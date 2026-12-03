@@ -22,6 +22,9 @@ def _lookup_boj(ref: str) -> dict:
     ref = require_problem_ref("boj", ref)
     try:
         info = api_client.get_problem_info(int(ref))
+    except api_client.ProblemNotFound:
+        # solved.ac 에는 있지만 다른 OJ(정올 등)에만 있는 번호다.
+        raise HTTPException(status_code=400, detail=f"백준에 없는 문제입니다: {ref}") from None
     except requests.HTTPError as e:
         if e.response is not None and e.response.status_code == 404:
             raise HTTPException(status_code=400, detail=f"백준에 없는 문제입니다: {ref}") from None

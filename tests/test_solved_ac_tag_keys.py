@@ -23,7 +23,7 @@ def clean_caches():
 def _response(items):
     resp = MagicMock()
     resp.raise_for_status.return_value = None
-    resp.json.return_value = {"items": items}
+    resp.json.return_value = {"tags": items}
     return resp
 
 
@@ -39,9 +39,9 @@ def test_a_null_key_does_not_stop_the_rest_of_the_list():
     응답 안에 있던 태그도 추측 키로 나간다.
     """
     items = [
-        {"key": "dp", "displayNames": [{"name": "다이나믹 프로그래밍"}]},
-        {"key": None, "displayNames": [{"name": "깨진 항목"}]},
-        {"key": "greedy", "displayNames": [{"name": "그리디 알고리즘"}]},
+        {"key": "dp", "names": {"ko": "다이나믹 프로그래밍"}},
+        {"key": None, "names": {"ko": "깨진 항목"}},
+        {"key": "greedy", "names": {"ko": "그리디 알고리즘"}},
     ]
     with _patch_list(items):
         assert solved_ac.get_tag_key_by_name("그리디 알고리즘") == "greedy"
@@ -51,7 +51,7 @@ def test_a_null_key_does_not_stop_the_rest_of_the_list():
 
 def test_a_guessed_key_never_enters_the_permanent_cache():
     """목록에 없는 태그의 추측 키는 성공 캐시에 들어가지 않는다."""
-    with _patch_list([{"key": "dp", "displayNames": []}]):
+    with _patch_list([{"key": "dp", "names": {}}]):
         assert solved_ac.get_tag_key_by_name("소수 판별") == "소수_판별"
     assert "소수 판별" not in solved_ac._TAG_KEY_CACHE
     assert "소수 판별" in solved_ac._TAG_KEY_FALLBACK
@@ -59,10 +59,10 @@ def test_a_guessed_key_never_enters_the_permanent_cache():
 
 def test_a_guessed_key_expires_and_yields_to_the_real_one():
     """목록이 갱신되면 만료 후 진짜 키를 받아온다 — 추측이 영구 고착되지 않는다."""
-    with _patch_list([{"key": "dp", "displayNames": []}]):
+    with _patch_list([{"key": "dp", "names": {}}]):
         assert solved_ac.get_tag_key_by_name("소수 판별") == "소수_판별"
 
-    real = [{"key": "primality_test", "displayNames": [{"name": "소수 판별"}]}]
+    real = [{"key": "primality_test", "names": {"ko": "소수 판별"}}]
     with _patch_list(real):
         assert solved_ac.get_tag_key_by_name("소수 판별") == "소수_판별", "만료 전에는 재조회하지 않는다"
         guess, _ = solved_ac._TAG_KEY_FALLBACK["소수 판별"]
@@ -77,7 +77,7 @@ def test_absent_tags_get_a_longer_reprieve_than_unreachable_ones():
     """
     assert solved_ac._FALLBACK_TTL_ABSENT > solved_ac._FALLBACK_TTL_UNREACHABLE
 
-    with _patch_list([{"key": "dp", "displayNames": []}]):
+    with _patch_list([{"key": "dp", "names": {}}]):
         solved_ac.get_tag_key_by_name("없는 태그")
     absent_expiry = solved_ac._TAG_KEY_FALLBACK["없는 태그"][1]
 

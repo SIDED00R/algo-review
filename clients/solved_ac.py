@@ -4,84 +4,103 @@ import requests
 
 # TIER_NAMES 의 정본은 constants.py 다 — 여기 두면 DB 레이어가 이 모듈을 import 하게 된다.
 from clients.boj_problem import fetch_boj_soup
-from clients.utils import BROWSER_USER_AGENT, ProblemSearchError
+from clients.utils import BROWSER_USER_AGENT, ProblemNotFound, ProblemSearchError
+from config import settings
 from constants import TIER_NAMES
 
 logger = logging.getLogger("uvicorn.error")
 
-SOLVED_AC_BASE = "https://solved.ac/api/v3"
+SOLVED_AC_BASE = "https://solved.ac/api/v4"
 
-HEADERS = {
-    "User-Agent": BROWSER_USER_AGENT,
-    "Accept": "application/json, text/plain, */*",
-    "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
-    "Referer": "https://solved.ac/",
-    "Origin": "https://solved.ac",
-}
+# 사용자 토큰 없는 검색(이 앱의 모든 검색)은 8항·100자까지다 — 넘으면 401 SIGN_IN_REQUIRED.
+# 묶음 조회는 `id:A|id:B|…` 로 8개씩 묻는다(6자리 번호 8개여도 79자).
+_IDS_PER_SEARCH = 8
 
 
-def _extract_tag_names(data: dict) -> list[str]:
-    tags = []
-    for tag in data.get("tags", []):
-        display_names = tag.get("displayNames", [])
-        # 스키마가 흔들려도 KeyError 로 import 전체를 죽이지 않는다(호출부 루프가 try 밖이다).
-        ko = next((d.get("name") for d in display_names if d.get("language") == "ko"), None)
-        en = next((d.get("name") for d in display_names if d.get("language") == "en"), None)
-        name = ko or en or tag.get("key", "")
-        if name:
-            tags.append(name)
-    return tags
+def _headers() -> dict:
+    """v4 는 모든 요청에 앱 자격증명을 요구한다. settings 는 호출 시점에 읽는다."""
+    return {
+        "User-Agent": BROWSER_USER_AGENT,
+        "Accept": "application/json",
+        "x-client-id": settings.solved_ac_client_id,
+        "x-client-secret": settings.solved_ac_client_secret,
+    }
+
+
+def _title(data: dict, problem_id: int) -> str:
+    """백준 제목 중 한국어 → 원제. 백준 항목에서 고르지 못하면 전체 titles 에서 같은 순서로 고른다.
+
+    titles 에는 같은 문제에 연결된 다른 OJ(정올 등) 제목도 섞여 온다 — 2884 는 정올의 한국어 원문
+    `시계` 가 백준의 한국어 번역 `알람 시계` 보다 앞에 있다."""
+    titles = [t for t in data.get("titles") or [] if t.get("title")]
+    for candidates in ([t for t in titles if t.get("ojId") == "boj"], titles):
+        ko = next((t["title"] for t in candidates if t.get("language") == "ko"), None)
+        original = next((t["title"] for t in candidates if t.get("isOriginal")), None)
+        if ko or original:
+            return ko or original
+    return f"문제 {problem_id}"
+
+
+def _tag_names(data: dict) -> list[str]:
+    """문제의 태그 이름 목록. v4 문제 응답의 태그엔 key 만 있어 이름은 태그 목록에서 붙인다.
+
+    목록 조회 실패는 예외 전파 — key 를 이름 대신 저장하면 같은 태그가 DB 에서
+    `math`·`수학` 두 이름으로 갈라진다."""
+    keys = [t.get("key") for t in data.get("tags", []) if t.get("key")]
+    if keys and not _TAG_NAME_BY_KEY:
+        _fetch_tag_catalog()
+    # 공개 태그 목록에 없는 key(숨김 태그, 캐시를 채운 뒤 새로 생긴 태그)는 key 를 그대로 쓴다.
+    return [_TAG_NAME_BY_KEY.get(key, key) for key in keys]
+
+
+def _problem_meta(data: dict, problem_id: int) -> dict:
+    tier = data.get("level", 0)
+    return {
+        "id": problem_id,
+        "title": _title(data, problem_id),
+        "tier": tier,
+        "tier_name": TIER_NAMES.get(tier, "Unknown"),
+        "tags": _tag_names(data),
+    }
 
 
 def get_problems_bulk(problem_ids: list[int]) -> dict[int, dict]:
+    """번호 → 메타. 실패한 묶음은 건너뛴다(결과에 그 번호가 빠진다).
+
+    v4 엔 묶음 조회가 없어 검색으로 8개씩 묻는다. 검색 1회는 호출 한도 3 단위, 번호별 조회는 1 단위다."""
     result = {}
-    for i in range(0, len(problem_ids), 100):
-        batch = problem_ids[i:i + 100]
-        url = f"{SOLVED_AC_BASE}/problem/lookup"
+    for i in range(0, len(problem_ids), _IDS_PER_SEARCH):
+        batch = problem_ids[i:i + _IDS_PER_SEARCH]
         try:
             resp = requests.get(
-                url,
-                params={"problemIds": ",".join(str(p) for p in batch)},
-                headers=HEADERS,
+                f"{SOLVED_AC_BASE}/problems",
+                params={"q": "|".join(f"id:{p}" for p in batch)},
+                headers=_headers(),
                 timeout=15,
             )
             resp.raise_for_status()
-            items = resp.json()
+            # 메타 조립도 try 안에 둔다 — 태그 목록 조회 실패가 import 전체를 죽이지 않게.
+            metas = [_problem_meta(data, data["problemId"])
+                     for data in resp.json().get("problems", []) if data.get("problemId")]
         except Exception as e:
-            logger.warning("solved.ac 문제 배치 조회 실패 — 이 묶음은 건너뛴다: %s", e)
+            logger.warning("solved.ac 문제 묶음 조회 실패 — 이 묶음은 건너뛴다: %s", e)
             continue
 
-        for data in items:
-            pid = data.get("problemId")
-            if not pid:
-                continue
-            tags = _extract_tag_names(data)
-            tier = data.get("level", 0)
-            result[pid] = {
-                "id": pid,
-                "title": data.get("titleKo") or data.get("title", f"문제 {pid}"),
-                "tier": tier,
-                "tier_name": TIER_NAMES.get(tier, "Unknown"),
-                "tags": tags,
-            }
+        for meta in metas:
+            result[meta["id"]] = meta
     return result
 
 
 def get_problem_info(problem_id: int) -> dict:
-    url = f"{SOLVED_AC_BASE}/problem/show"
-    resp = requests.get(url, params={"problemId": problem_id}, headers=HEADERS, timeout=10)
+    """없는 문제는 404 HTTPError, 다른 OJ(정올 등)에만 있는 번호는 ProblemNotFound, 그 밖의 실패도 예외 전파.
+
+    v4 는 다른 OJ 문제(번호 100022~)도 200 으로 돌려준다 — 걸러내지 않으면 그 문제의 메타가 백준 문제로 저장된다."""
+    resp = requests.get(f"{SOLVED_AC_BASE}/problems/{problem_id}", headers=_headers(), timeout=10)
     resp.raise_for_status()
     data = resp.json()
-
-    tags = _extract_tag_names(data)
-    tier = data.get("level", 0)
-    return {
-        "id": problem_id,
-        "title": data.get("titleKo") or data.get("title", f"문제 {problem_id}"),
-        "tier": tier,
-        "tier_name": TIER_NAMES.get(tier, "Unknown"),
-        "tags": tags,
-    }
+    if not any(judge.get("ojId") == "boj" for judge in data.get("judgeIds") or []):
+        raise ProblemNotFound(f"백준에 없는 문제입니다: {problem_id}")
+    return _problem_meta(data, problem_id)
 
 
 def _fetch_boj_sections(problem_id: int) -> dict:
@@ -145,20 +164,22 @@ def search_problems_by_tag(tag_key: str, min_tier: int, max_tier: int,
     min_key = tier_code_by_level[min_tier]
     max_key = tier_code_by_level[max_tier]
 
-    query = f"tag:{tag_key} tier:{min_key}..{max_key} solved:1000.."
-    url = f"{SOLVED_AC_BASE}/search/problem"
+    # oj:boj — v4 는 정올 등 다른 OJ 문제도 돌려준다. 백준에 없는 번호가 추천되면 링크가 깨진다.
+    # 모르는 필터는 오류 없이 무시되므로 필터 이름을 바꿀 땐 /search/analyze 로 확인한다.
+    query = f"tag:{tag_key} tier:{min_key}..{max_key} solved:1000.. oj:boj"
+    url = f"{SOLVED_AC_BASE}/problems"
     params = {
-        "query": query,
+        "q": query,
         "page": 1,
         "sort": "solved",
         "direction": "desc",
     }
 
     try:
-        resp = requests.get(url, params=params, headers=HEADERS, timeout=10)
+        resp = requests.get(url, params=params, headers=_headers(), timeout=10)
         resp.raise_for_status()
         data = resp.json()
-        items = data.get("items", [])
+        items = data.get("problems", [])
     except Exception as e:
         # 전면 실패를 빈 목록으로 돌려주면 호출부가 "조건에 맞는 문제 없음"과 구분할 수 없다.
         logger.warning("solved.ac 태그 검색 실패: %s", e)
@@ -172,7 +193,7 @@ def search_problems_by_tag(tag_key: str, min_tier: int, max_tier: int,
         tier = item.get("level", 0)
         results.append({
             "id": pid,
-            "title": item.get("titleKo") or item.get("title", f"문제 {pid}"),
+            "title": _title(item, pid),
             "tier": tier,
             "tier_name": TIER_NAMES.get(tier, "Unknown"),
         })
@@ -191,6 +212,34 @@ _FALLBACK_TTL_UNREACHABLE = 60
 _FALLBACK_TTL_ABSENT = 3600
 _TAG_KEY_FALLBACK: dict[str, tuple[str, float]] = {}   # key_lower -> (추측 키, 만료 시각)
 
+# key → 표시 이름(한국어, 없으면 영어). `_TAG_KEY_CACHE` 와 같은 태그 목록 조회로 채운다.
+_TAG_NAME_BY_KEY: dict[str, str] = {}
+
+
+def _fetch_tag_catalog() -> None:
+    """`/tags` 로 이름→key·key→이름 캐시를 채운다. 실패는 예외 전파.
+
+    목록을 다 읽은 뒤 한 번에 반영한다 — 한 항목씩 채우면 채우는 도중 다른 스레드의 `_tag_names` 가
+    비지 않은 캐시를 보고 조회를 건너뛰어, 아직 안 들어간 태그를 key 로 돌려준다."""
+    resp = requests.get(f"{SOLVED_AC_BASE}/tags", headers=_headers(), timeout=10)
+    resp.raise_for_status()
+    key_by_name: dict[str, str] = {}
+    name_by_key: dict[str, str] = {}
+    for item in resp.json().get("tags", []):
+        # `or ""` 로 받는다 — JSON 의 `"key": null` 은 .get 이 None 을 주고 .lower() 가
+        # AttributeError 를 낸다.
+        key = item.get("key") or ""
+        if not key:
+            continue
+        names = item.get("names") or {}
+        for name in names.values():
+            if name:
+                key_by_name[name.lower()] = key
+        key_by_name[key.lower()] = key
+        name_by_key[key] = names.get("ko") or names.get("en") or key
+    _TAG_KEY_CACHE.update(key_by_name)
+    _TAG_NAME_BY_KEY.update(name_by_key)
+
 
 def _remember_guess(key_lower: str, ttl: float) -> str:
     """이름을 그대로 키로 쓰는 추측값을 만료와 함께 기록하고 돌려준다."""
@@ -208,22 +257,8 @@ def get_tag_key_by_name(tag_name: str) -> str:
     if guess is not None and time.time() < guess[1]:
         return guess[0]
 
-    url = f"{SOLVED_AC_BASE}/tag/list"
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=10)
-        resp.raise_for_status()
-        items = resp.json().get("items", [])
-        for item in items:
-            # `or ""` 로 받는다 — JSON 의 `"key": null` 은 .get 이 None 을 주고 .lower() 가
-            # AttributeError 를 낸다.
-            key = item.get("key") or ""
-            if not key:
-                continue
-            for d in item.get("displayNames", []):
-                name = d.get("name")
-                if name:
-                    _TAG_KEY_CACHE[name.lower()] = key
-            _TAG_KEY_CACHE[key.lower()] = key
+        _fetch_tag_catalog()
         result = _TAG_KEY_CACHE.get(key_lower)
         if result:
             return result
