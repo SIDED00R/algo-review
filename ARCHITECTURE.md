@@ -127,7 +127,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 ### 외부 클라이언트 레이어 (`clients/`)
 | 파일 | 단일 책임 |
 |------|----------|
-| `clients/solved_ac.py` | solved.ac API, BOJ 스크래핑. `TIER_NAMES` 의 정본은 `constants.py` 다. `get_boj_problem_sections()` 는 실패 시 `None` — CF 쌍둥이 함수와 같은 계약이다 |
+| `clients/solved_ac.py` | solved.ac API v4(모든 요청에 `x-client-id`·`x-client-secret` — `SOLVED_AC_CLIENT_ID`/`SECRET`), BOJ 스크래핑. 문제의 태그는 key 만 오므로 이름은 `/tags` 목록에서 붙이고, 묶음 조회는 검색 `id:A\|id:B…` 8개씩(사용자 토큰 없는 검색의 항 수 상한), 추천 검색은 `oj:boj` 로 다른 OJ 문제를 거른다. `TIER_NAMES` 의 정본은 `constants.py` 다. `get_boj_problem_sections()` 는 실패 시 `None` — CF 쌍둥이 함수와 같은 계약이다 |
 | `clients/boj_problem.py` | 백준 문제 페이지 요청(`fetch_boj_soup`, 404 는 `ProblemNotFound`)과 뷰어용 추출(`scrape_boj_problem` — 제목·시간/메모리 제한·섹션 HTML(그림·링크 절대 URL)·텍스트판(첨자는 `2^{31}`)·예제). `clients/solved_ac.py` 의 본문 수집도 이 요청을 쓴다 |
 | `clients/codeforces.py` | Codeforces API, 문제 메타/본문 스크래핑 |
 | `clients/leetcode.py` | LeetCode 공개 GraphQL(문제 목록 스냅샷·본문·태그 검색) + 세션 쿠키로 내 제출 코드. 문제 식별자는 titleSlug, 번호는 스냅샷으로 대응. 스냅샷은 42 요청이라 `api_cache` 에 하루 저장한다(`db` 는 지연 import) |

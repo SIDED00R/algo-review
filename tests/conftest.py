@@ -137,6 +137,7 @@ def clean_process_caches():
     db.reset_tag_stats_rebuild_flag()
     solved_ac._TAG_KEY_CACHE.clear()
     solved_ac._TAG_KEY_FALLBACK.clear()
+    solved_ac._TAG_NAME_BY_KEY.clear()
     codeforces._snapshot = None
     codeforces._lookup = None
     codeforces._last_force_refresh = 0.0
