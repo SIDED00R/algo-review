@@ -6,17 +6,18 @@ from clients import (ProblemSearchError, search_cf_problems_by_tag, search_lc_pr
 from constants import unsupported_platform
 
 # 테마별 문제 둘러보기 — 알고리즘 분야별 대표 문제를 플랫폼별 네이티브 난이도로 제공한다.
-# cf_tag 는 Codeforces problemset 태그명(공백 포함), boj_tag 는 solved.ac 태그 키, lc_tag 는 LeetCode
+# cf_tag 는 Codeforces problemset 태그명(공백 포함), boj_tag 는 solved.ac v4 태그 키, lc_tag 는 LeetCode
 # topicTag slug. 키가 없는 플랫폼에는 그 테마가 없다(SQL 은 LeetCode 뿐).
+# v4 는 v3 키 다수를 바꿨다(graphs→graph 등). 없는 키도 오류 없이 검색되므로 키는 /tags 목록과 대조한다.
 THEMES = [
     {"id": "dp", "label": "다이나믹 프로그래밍",
      "cf_tag": "dp", "boj_tag": "dp", "lc_tag": "dynamic-programming"},
     {"id": "greedy", "label": "그리디 알고리즘",
      "cf_tag": "greedy", "boj_tag": "greedy", "lc_tag": "greedy"},
     {"id": "graphs", "label": "그래프 이론",
-     "cf_tag": "graphs", "boj_tag": "graphs", "lc_tag": "graph"},
+     "cf_tag": "graphs", "boj_tag": "graph", "lc_tag": "graph"},
     {"id": "brute-force", "label": "완전 탐색",
-     "cf_tag": "brute force", "boj_tag": "bruteforcing", "lc_tag": "backtracking"},
+     "cf_tag": "brute force", "boj_tag": "brute", "lc_tag": "backtracking"},
     {"id": "dfs", "label": "DFS / 탐색",
      "cf_tag": "dfs and similar", "boj_tag": "dfs", "lc_tag": "depth-first-search"},
     {"id": "binary-search", "label": "이분 탐색",
@@ -24,7 +25,7 @@ THEMES = [
     {"id": "shortest-path", "label": "최단 경로",
      "cf_tag": "shortest paths", "boj_tag": "shortest_path", "lc_tag": "shortest-path"},
     {"id": "data-structures", "label": "자료 구조",
-     "cf_tag": "data structures", "boj_tag": "data_structures", "lc_tag": "hash-table"},
+     "cf_tag": "data structures", "boj_tag": "ds", "lc_tag": "hash-table"},
     {"id": "strings", "label": "문자열",
      "cf_tag": "strings", "boj_tag": "string", "lc_tag": "string"},
     {"id": "math", "label": "수학",
