@@ -324,7 +324,7 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 | `GITHUB_CLIENT_ID` | 선택 | GitHub OAuth 앱 Client ID |
 | `GITHUB_CLIENT_SECRET` | 선택 | GitHub OAuth 앱 Client Secret |
 | `APP_URL` | 운영 필수 | 서버 공개 https 주소. 구글 로그인·GitHub OAuth 콜백 주소, 미로그인 `/` 를 보내는 로그인 주소, 쿠키 Secure 판정의 기준이다. 설정하지 않으면 기본값 `http://localhost:8080` 이 쓰인다 — Cloud Run 에서 https 주소가 아니면 로그인 게이트가 예외 경로(`/health` 등) 밖의 모든 요청을 503 으로 막는다 |
-| `SOLVED_AC_CLIENT_ID` | ✅ (DEMO_MODE=false 일 때) | solved.ac v4 앱 Client ID([Backstage](https://backstage.solved.ac/developer/apps)에서 등록). 백준 추천·테마·문제 메타 조회가 쓴다 — 없으면 이 기능들이 실패한다(백준 문제 뷰어는 acmicpc.net 을 직접 읽어 영향 없음) |
+| `SOLVED_AC_CLIENT_ID` | ✅ (DEMO_MODE=false 일 때) | solved.ac v4 앱 Client ID([Backstage](https://backstage.solved.ac/developer/apps)에서 등록). 백준 추천·테마·문제 직접 열기·BaekjoonHub 가져오기와 리뷰의 문제 메타(제목·티어·태그) 조회가 쓴다. 없으면 추천과 백준 직접 열기는 실패하고, 테마는 캐시가 남아 있을 때만 보이며, BaekjoonHub 가져오기는 전부 실패로 끝나고, 리뷰는 자리표시 메타(`문제 N`, Unrated)로 저장된다(나중에 조회가 성공하면 복구) |
 | `SOLVED_AC_CLIENT_SECRET` | ✅ (DEMO_MODE=false 일 때) | 위 앱의 Client Secret |
 | `CODEFORCES_API_KEY` | 선택 | CF 소스코드 import용 |
 | `CODEFORCES_API_SECRET` | 선택 | CF 소스코드 import용 |

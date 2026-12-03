@@ -4,7 +4,7 @@ import requests
 
 # TIER_NAMES 의 정본은 constants.py 다 — 여기 두면 DB 레이어가 이 모듈을 import 하게 된다.
 from clients.boj_problem import fetch_boj_soup
-from clients.utils import BROWSER_USER_AGENT, ProblemSearchError
+from clients.utils import BROWSER_USER_AGENT, ProblemNotFound, ProblemSearchError
 from config import settings
 from constants import TIER_NAMES
 
@@ -28,11 +28,17 @@ def _headers() -> dict:
 
 
 def _title(data: dict, problem_id: int) -> str:
-    """한국어 제목, 없으면 원제 — v3 의 `titleKo or title` 과 같은 우선순위다."""
+    """백준 제목 중 한국어 → 원제. 백준 항목에서 고르지 못하면 전체 titles 에서 같은 순서로 고른다.
+
+    titles 에는 같은 문제에 연결된 다른 OJ(정올 등) 제목도 섞여 온다 — 2884 는 정올의 한국어 원문
+    `시계` 가 백준의 한국어 번역 `알람 시계` 보다 앞에 있다."""
     titles = [t for t in data.get("titles") or [] if t.get("title")]
-    ko = next((t["title"] for t in titles if t.get("language") == "ko"), None)
-    original = next((t["title"] for t in titles if t.get("isOriginal")), None)
-    return ko or original or f"문제 {problem_id}"
+    for candidates in ([t for t in titles if t.get("ojId") == "boj"], titles):
+        ko = next((t["title"] for t in candidates if t.get("language") == "ko"), None)
+        original = next((t["title"] for t in candidates if t.get("isOriginal")), None)
+        if ko or original:
+            return ko or original
+    return f"문제 {problem_id}"
 
 
 def _tag_names(data: dict) -> list[str]:
@@ -43,7 +49,7 @@ def _tag_names(data: dict) -> list[str]:
     keys = [t.get("key") for t in data.get("tags", []) if t.get("key")]
     if keys and not _TAG_NAME_BY_KEY:
         _fetch_tag_catalog()
-    # 공개 태그 목록에 없는 key(숨김 태그)는 key 를 그대로 쓴다.
+    # 공개 태그 목록에 없는 key(숨김 태그, 캐시를 채운 뒤 새로 생긴 태그)는 key 를 그대로 쓴다.
     return [_TAG_NAME_BY_KEY.get(key, key) for key in keys]
 
 
@@ -86,10 +92,15 @@ def get_problems_bulk(problem_ids: list[int]) -> dict[int, dict]:
 
 
 def get_problem_info(problem_id: int) -> dict:
-    """없는 문제는 404 HTTPError, 그 밖의 실패도 예외 전파."""
+    """없는 문제는 404 HTTPError, 다른 OJ(정올 등)에만 있는 번호는 ProblemNotFound, 그 밖의 실패도 예외 전파.
+
+    v4 는 다른 OJ 문제(번호 100022~)도 200 으로 돌려준다 — 걸러내지 않으면 그 문제의 메타가 백준 문제로 저장된다."""
     resp = requests.get(f"{SOLVED_AC_BASE}/problems/{problem_id}", headers=_headers(), timeout=10)
     resp.raise_for_status()
-    return _problem_meta(resp.json(), problem_id)
+    data = resp.json()
+    if not any(judge.get("ojId") == "boj" for judge in data.get("judgeIds") or []):
+        raise ProblemNotFound(f"백준에 없는 문제입니다: {problem_id}")
+    return _problem_meta(data, problem_id)
 
 
 def _fetch_boj_sections(problem_id: int) -> dict:
@@ -206,9 +217,14 @@ _TAG_NAME_BY_KEY: dict[str, str] = {}
 
 
 def _fetch_tag_catalog() -> None:
-    """`/tags` 로 이름→key·key→이름 캐시를 채운다. 실패는 예외 전파."""
+    """`/tags` 로 이름→key·key→이름 캐시를 채운다. 실패는 예외 전파.
+
+    목록을 다 읽은 뒤 한 번에 반영한다 — 한 항목씩 채우면 채우는 도중 다른 스레드의 `_tag_names` 가
+    비지 않은 캐시를 보고 조회를 건너뛰어, 아직 안 들어간 태그를 key 로 돌려준다."""
     resp = requests.get(f"{SOLVED_AC_BASE}/tags", headers=_headers(), timeout=10)
     resp.raise_for_status()
+    key_by_name: dict[str, str] = {}
+    name_by_key: dict[str, str] = {}
     for item in resp.json().get("tags", []):
         # `or ""` 로 받는다 — JSON 의 `"key": null` 은 .get 이 None 을 주고 .lower() 가
         # AttributeError 를 낸다.
@@ -218,9 +234,11 @@ def _fetch_tag_catalog() -> None:
         names = item.get("names") or {}
         for name in names.values():
             if name:
-                _TAG_KEY_CACHE[name.lower()] = key
-        _TAG_KEY_CACHE[key.lower()] = key
-        _TAG_NAME_BY_KEY[key] = names.get("ko") or names.get("en") or key
+                key_by_name[name.lower()] = key
+        key_by_name[key.lower()] = key
+        name_by_key[key] = names.get("ko") or names.get("en") or key
+    _TAG_KEY_CACHE.update(key_by_name)
+    _TAG_NAME_BY_KEY.update(name_by_key)
 
 
 def _remember_guess(key_lower: str, ttl: float) -> str:

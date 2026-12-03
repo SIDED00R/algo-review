@@ -17,11 +17,12 @@ _TAGS = {"tags": [
 ]}
 
 
-def _problem(pid, level=1, titles=None, tags=("math",)):
+def _problem(pid, level=1, titles=None, tags=("math",), judges=("boj",)):
     if titles is None:
         titles = [{"language": "en", "title": "A+B", "isOriginal": True},
                   {"language": "ko", "title": "에이 더하기 비", "isOriginal": False}]
     return {"problemId": pid, "level": level, "titles": titles,
+            "judgeIds": [{"ojId": oj, "problemId": str(pid), "subId": "", "solverCount": None} for oj in judges],
             "tags": [{"key": key, "isMeta": False} for key in tags]}
 
 
@@ -65,6 +66,7 @@ def fake_api(monkeypatch):
 
 def test_every_request_carries_the_app_credentials(fake_api):
     solved_ac.get_problem_info(1000)
+    solved_ac.get_problems_bulk([1000])
     solved_ac.search_problems_by_tag("math", 1, 5, exclude_ids=set())
 
     assert fake_api["calls"], "요청이 나가지 않았다"
@@ -79,6 +81,25 @@ def test_problem_info_uses_the_korean_title_and_korean_tag_names(fake_api):
     assert fake_api["calls"][0]["url"].endswith("/api/v4/problems/1000")
     assert info == {"id": 1000, "title": "에이 더하기 비", "tier": 1,
                     "tier_name": solved_ac.TIER_NAMES[1], "tags": ["수학"]}
+
+
+def test_the_boj_title_wins_over_another_judges_korean_title():
+    """2884 실측 순서: 백준 영어 원문 → 정올 한국어 원문 → 백준 한국어 번역. 백준 제목은 `알람 시계`."""
+    data = _problem(2884, judges=("boj", "jungol"), titles=[
+        {"ojId": "boj", "language": "en", "title": "SPAVANAC", "isOriginal": True},
+        {"ojId": "jungol", "language": "ko", "title": "시계", "isOriginal": True},
+        {"ojId": "boj", "language": "ko", "title": "알람 시계", "isOriginal": False},
+    ])
+    assert solved_ac._title(data, 2884) == "알람 시계"
+
+
+def test_a_number_only_on_another_judge_is_not_a_boj_problem(fake_api, monkeypatch):
+    """v4 는 정올·doj 문제(번호 100022~)도 200 으로 준다 — 백준 문제로 받으면 그 메타가 리뷰에 저장된다."""
+    monkeypatch.setattr(solved_ac.requests, "get", lambda url, **k: (
+        _Resp(_TAGS) if url.endswith("/tags") else _Resp(_problem(101001, judges=("doj",)))))
+
+    with pytest.raises(solved_ac.ProblemNotFound):
+        solved_ac.get_problem_info(101001)
 
 
 def test_title_falls_back_to_the_original_when_there_is_no_korean_one():
@@ -103,6 +124,19 @@ def test_tag_list_failure_fails_the_lookup_instead_of_storing_keys(fake_api):
         solved_ac.get_problem_info(1000)
 
 
+def test_the_tag_catalog_is_applied_only_after_the_whole_list_is_read(fake_api, monkeypatch):
+    """한 항목씩 채우면 채우는 도중 다른 스레드가 비지 않은 캐시를 보고 조회를 건너뛴다.
+
+    순회가 중간에 멈추면(여기선 깨진 항목의 예외) 캐시에 아무것도 남지 않아야 다 읽은 뒤 반영한 것이다."""
+    broken = {"tags": [{"key": "math", "names": {"ko": "수학"}}, {"key": "impl", "names": "깨진 값"}]}
+    monkeypatch.setattr(solved_ac.requests, "get", lambda url, **k: _Resp(broken))
+
+    with pytest.raises(AttributeError):
+        solved_ac._fetch_tag_catalog()
+    assert solved_ac._TAG_NAME_BY_KEY == {}
+    assert solved_ac._TAG_KEY_CACHE == {}
+
+
 def test_the_tag_list_is_fetched_once_and_reused(fake_api):
     solved_ac.get_problem_info(1000)
     solved_ac.get_problem_info(1001)
@@ -120,6 +154,13 @@ def test_bulk_lookup_asks_at_most_eight_ids_per_search(fake_api):
     assert searches[0] == "|".join(f"id:{pid}" for pid in range(1000, 1008))
     assert sorted(result) == ids
     assert result[1000]["title"] == "에이 더하기 비" and result[1000]["tags"] == ["수학"]
+
+
+def test_a_tag_list_failure_skips_the_bulk_batch_instead_of_raising(fake_api):
+    """import 라우트(routes/import_github.py)는 get_problems_bulk 를 try 없이 부른다 — 예외가 새면 import 전체가 500 이다."""
+    fake_api["tags_status"] = 503
+
+    assert solved_ac.get_problems_bulk(list(range(1000, 1010))) == {}
 
 
 def test_a_failed_bulk_batch_is_skipped_without_losing_the_others(fake_api):

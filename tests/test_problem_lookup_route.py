@@ -100,6 +100,17 @@ def test_boj_unknown_problem_is_400_and_solved_ac_outage_is_502(client, monkeypa
     assert "ConnectionError" in resp.json()["detail"]
 
 
+def test_boj_number_that_only_exists_on_another_judge_is_400(client, monkeypatch):
+    """solved.ac v4 가 정올·doj 문제로 돌려준 번호(clients 가 ProblemNotFound)는 없는 문제와 같게 400 이다."""
+    def other_judge(pid):
+        raise api_client.ProblemNotFound(f"백준에 없는 문제입니다: {pid}")
+
+    monkeypatch.setattr(api_client, "get_problem_info", other_judge)
+    resp = _lookup(client, platform="boj", ref="101001")
+    assert resp.status_code == 400
+    assert "없는 문제" in resp.json()["detail"]
+
+
 def test_blank_ref_is_a_400_with_the_platform_hint(client, monkeypatch):
     monkeypatch.setattr(api_client, "get_codeforces_problem_info", lambda ref: pytest.fail("빈 입력을 조회했다"))
 
