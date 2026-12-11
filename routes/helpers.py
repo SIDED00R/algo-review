@@ -15,6 +15,7 @@ import db
 import clients as api_client
 from config import settings
 from constants import TIER_NAMES, lc_difficulty_label, unsupported_platform
+from markdown_escape import escape_single_tildes
 from routes.models import MAX_CODE_LENGTH, validate_platform
 
 logger = logging.getLogger("uvicorn.error")
@@ -222,17 +223,18 @@ def _review_section_lines(review: dict) -> list[str]:
     if review.get("efficiency") == db.PENDING_EFFICIENCY:
         return lines + ["⏳ AI 리뷰 대기 중 — 앱에서 리뷰를 실행하면 이 문서가 갱신됩니다."]
 
+    # 리뷰 텍스트는 GitHub 가 GFM 으로 그린다 — `1~2, 3~4` 가 취소선이 되지 않게 이스케이프한다.
     lines.append(f"- 효율성: {_EFFICIENCY_LABELS.get(review.get('efficiency'), '-')}")
     if review.get("complexity"):
-        lines.append(f"- 시간복잡도: {review['complexity']}")
+        lines.append(f"- 시간복잡도: {escape_single_tildes(review['complexity'])}")
     if review.get("better_algorithm"):
-        lines.append(f"- 더 나은 알고리즘: {review['better_algorithm']}")
+        lines.append(f"- 더 나은 알고리즘: {escape_single_tildes(review['better_algorithm'])}")
     for label, key in (("잘한 점", "strengths"), ("개선할 점", "weaknesses")):
         items = review.get(key) or []
         if items:
-            lines += ["", f"### {label}", ""] + [f"- {item}" for item in items]
+            lines += ["", f"### {label}", ""] + [f"- {escape_single_tildes(str(item))}" for item in items]
     if review.get("feedback"):
-        lines += ["", "### 상세 피드백", "", review["feedback"]]
+        lines += ["", "### 상세 피드백", "", escape_single_tildes(review["feedback"])]
     return lines
 
 

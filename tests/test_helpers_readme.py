@@ -49,3 +49,17 @@ def test_readme_completed_review_includes_details():
     assert "### 잘한 점" in out and "- 가독성" in out
     assert "### 개선할 점" in out and "- 엣지케이스" in out
     assert "### 상세 피드백" in out and "잘 작성된 풀이입니다." in out
+
+
+def test_readme_review_text_escapes_single_tildes():
+    # GitHub 는 `1~2, 3~4` 의 `2, 3` 을 취소선으로 그린다 — 리뷰가 쓰는 모든 칸에서 막는다.
+    out = _readme({
+        "efficiency": "ok", "complexity": "O(N) ~ O(N log N)", "better_algorithm": "구간 1~2, 3~4 분할",
+        "feedback": "범위 1~2, 3~4\n```python\nx = ~a\n```",
+        "strengths": ["입력 1~2, 3~4 처리"], "weaknesses": ["반복 5~6, 7~8 회"],
+    })
+    assert r"- 시간복잡도: O(N) \~ O(N log N)" in out
+    assert r"- 더 나은 알고리즘: 구간 1\~2, 3\~4 분할" in out
+    assert r"- 입력 1\~2, 3\~4 처리" in out
+    assert r"- 반복 5\~6, 7\~8 회" in out
+    assert "범위 1\\~2, 3\\~4\n```python\nx = ~a\n```" in out

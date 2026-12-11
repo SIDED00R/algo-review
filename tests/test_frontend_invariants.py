@@ -214,6 +214,15 @@ def test_markdown_rendering_falls_back_when_the_cdn_is_blocked(js):
         assert "DOMPurify.sanitize" not in src, f"{name} 이 DOMPurify 를 직접 부른다"
 
 
+def test_single_tilde_is_not_rendered_as_strikethrough(js):
+    """GFM 은 `~한 개~` 쌍도 취소선으로 그린다 — AI 답의 `1~2, 3~4` 가 `2, 3` 취소선이 된다."""
+    render = _js_function_body(js["utils.js"], "function renderMarkdown")
+    assert re.search(r"markdownParser\(\)\s*\.parse\(", render), "renderMarkdown 이 기본 marked 로 그린다"
+    parser = _js_function_body(js["utils.js"], "function markdownParser")
+    assert re.search(r"del\s*\(\s*token\s*\)", parser), "취소선 렌더러를 덮어쓰지 않는다"
+    assert re.search(r"startsWith\(\s*['\"]~~['\"]\s*\)", parser), "~~ 두 개짜리를 구분하지 않는다"
+
+
 def test_outage_is_not_reported_as_empty_data(js):
     """res.ok 를 안 보면 503(온디맨드 DB 정지)이 '기록이 없습니다'로 표시된다."""
     # 전 파일에서 원시 fetch 를 막고, utils.js 안의 fetchJsonOk 정의 한 곳만 예외로 둔다.
