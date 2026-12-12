@@ -16,16 +16,18 @@ header {
   padding: 0 var(--s-5); height: var(--h-header);
 }
 
+/* 헤더 첫 줄이 모자라는 폭(작은 폰)에서는 로고 글자가 말줄임으로 줄어든다 — 동작 버튼과 햄버거가 화면 안에 남는다 */
 .logo {
-  display: inline-flex; align-items: center; gap: var(--s-2);
+  display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0;
   font-size: var(--fs-md);
   font-weight: 600;
   white-space: nowrap;
   color: var(--fg);
 }
+.logo-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* 로고 표지 — 아바타 자리의 원 */
 .logo-mark {
-  display: inline-flex; align-items: center; justify-content: center;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
   width: var(--h-sm); height: var(--h-sm); border-radius: var(--r-pill);
   border: var(--bw) solid var(--line); background: var(--surface-1);
   font-size: var(--fs-xs); font-weight: 600;
@@ -139,8 +141,8 @@ main { padding: var(--s-5) var(--s-5) var(--s-7); }
 }
 
 /* ═══ 헤더 접힘 ═══
-   탭 7개가 탭 줄 한 줄에 들어가지 않는 폭부터 햄버거 메뉴로 접는다 — 탭 줄은 스크롤바를 숨기므로
-   넘치면 오른쪽 탭이 표시 없이 잘린다. */
+   탭 7개가 탭 줄 한 줄에 들어가지 않을 수 있는 폭부터 햄버거 메뉴로 접는다 — 한글 서체가 플랫폼마다 달라
+   탭 줄 폭에 여유를 둔다. 탭 줄은 스크롤바를 숨기므로 넘치면 오른쪽 탭이 표시 없이 잘린다. */
 @media (max-width: 760px) {
   .header-inner { padding: 0 var(--s-4); }
   .menu-btn { display: flex; }

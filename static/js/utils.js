@@ -143,22 +143,22 @@ function problemLabel(problem) {
 }
 
 /** 추천·테마 문제 목록의 행 하나 — 약칭 배지 · 제목 · #번호 · (extra) 테마 라벨. 누르면 인앱 뷰어로 연다.
- *  p 는 서버 문제 dict 다. id 는 플랫폼 식별자(BOJ 번호·CF ref·LC slug)이고, CF 문제는 rating 을 갖는다. */
-function problemRowHtml(platform, p, extra = '') {
-  const level = levelInfo(platform, platformSpec(platform).levelValue(p));
+ *  problem 은 서버 문제 dict 다. id 는 플랫폼 식별자(BOJ 번호·CF ref·LC slug)이고, CF 문제는 rating 을 갖는다. */
+function problemRowHtml(platform, problem, extra = '') {
+  const level = levelInfo(platform, platformSpec(platform).levelValue(problem));
   // CF 는 레이팅으로 색이 갈린다 — 표의 difficultyClass 는 리뷰(tier 0)용이라 색이 없다.
-  const cls = p.rating != null ? cfRatingClass(p.rating) : difficultyClass(platform, p.tier);
-  const tierName = p.tier_name || `*${p.rating}`;
-  const label = problemLabel({ platform, problem_id: p.problem_id, problem_ref: String(p.id) });
+  const badgeClass = problem.rating != null ? cfRatingClass(problem.rating) : difficultyClass(platform, problem.tier);
+  const tierName = problem.tier_name || `*${problem.rating}`;
+  const label = problemLabel({ platform, problem_id: problem.problem_id, problem_ref: String(problem.id) });
   const badgeTitle = escapeHtml(level?.label ?? tierName);
   return `
     <div class="problem-row is-clickable"
          data-platform="${escapeHtml(platform)}"
-         data-ref="${escapeHtml(String(p.id))}"
-         data-title="${escapeHtml(p.title)}"
+         data-ref="${escapeHtml(String(problem.id))}"
+         data-title="${escapeHtml(problem.title)}"
          data-tier="${escapeHtml(tierName)}">
-      <span class="tier-badge ${cls}" title="${badgeTitle}">${escapeHtml(level?.short ?? tierName)}</span>
-      <span class="problem-row-title">${escapeHtml(p.title)}
+      <span class="tier-badge ${badgeClass}" title="${badgeTitle}">${escapeHtml(level?.short ?? tierName)}</span>
+      <span class="problem-row-title">${escapeHtml(problem.title)}
         <span class="problem-row-id">#${escapeHtml(label)}</span></span>
       ${extra ? `<span class="problem-row-tags">${extra}</span>` : ''}
     </div>`;

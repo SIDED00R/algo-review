@@ -186,6 +186,8 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
   background: var(--overlay-bg); border-radius: var(--r-lg); box-shadow: var(--shadow-overlay);
   animation: dropdown-open var(--dur-slow) var(--ease);
 }
+/* 오른쪽 끝 칸에서 화면 밖으로 나가는 목록 — dropdown.js 가 붙이고, 트리거 오른쪽 끝에 맞춰 왼쪽으로 펼친다 */
+.dropdown-menu.is-end { left: auto; right: 0; }
 .dropdown-item {
   display: flex; align-items: center; gap: var(--s-2);
   min-height: var(--h-sm); padding: var(--s-1) var(--s-2); border-radius: var(--r);
@@ -439,7 +441,7 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
   font-size: var(--fs-md); margin-bottom: var(--s-2);
   padding-bottom: var(--s-1); border-bottom: var(--bw) solid var(--line);
 }
-.points-box ul { padding-left: 2em; }
+.points-box ul { padding-left: var(--indent-list); }
 .points-box li { font-size: var(--fs-md); line-height: 1.6; margin-bottom: var(--s-1); }
 
 .markdown-body { font-size: var(--fs-md); line-height: 1.75; }
@@ -451,7 +453,8 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 .markdown-body ul, .markdown-body ol { padding-left: var(--s-5); margin-bottom: var(--s-2); }
 .markdown-body li { margin-bottom: var(--s-1); }
 .markdown-body code { background: var(--neutral-muted);
-  padding: .2em .4em; border-radius: var(--r); font-size: 85%; font-family: var(--font-mono); }
+  padding: var(--pad-code-inline); border-radius: var(--r); font-size: var(--fs-code-inline);
+  font-family: var(--font-mono); }
 .markdown-body pre { margin: var(--s-2) 0; }
 .markdown-body pre code { background: none; border: none; padding: 0; }
 .markdown-body strong { color: var(--fg); font-weight: 600; }
@@ -505,6 +508,12 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .problem-row-id { color: var(--fg-muted); font-weight: 400; }
 .problem-row-tags { display: flex; gap: var(--s-1); flex-shrink: 0; }
+/* 좁은 화면에서는 테마 라벨을 제목 아래 줄로 내린다 — 한 줄에 두면 라벨이 제목 칸을 밀어 없애고 행을 넘친다. */
+@media (max-width: 640px) {
+  .problem-row { flex-wrap: wrap; row-gap: var(--s-1); }
+  .problem-row-tags { order: 1; flex-basis: 100%; flex-wrap: wrap;
+    padding-left: calc(var(--w-row-badge) + var(--s-3)); }
+}
 /* 행이 호버로 회색 칸이 되면 그 안의 회색 채움 칸이 묻힌다 — 안쪽 칸은 바탕색으로 띄운다. */
 .row:hover .btn-code:not(:hover), .row:hover .btn-sm:disabled { background: var(--surface-1); }
 /* 상자 본문 자리에 들어간 안내(로딩·빈 결과·오류)는 상자 안쪽 여백을 둔다 */

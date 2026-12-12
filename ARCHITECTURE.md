@@ -179,7 +179,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 
 | 파일 | 단일 책임 |
 |------|----------|
-| `css/tokens.css` | 리셋 + 디자인 토큰(GitHub Primer 느낌 — 흰 바탕 위 경계선 상자, 시스템 서체 + 한글 Pretendard 14px 본문). 크기·간격·선 두께·컴포넌트 치수·시간 값은 전부 여기에만 두고 다른 CSS 는 토큰을 불러 쓴다(`test_lengths_and_durations_live_only_in_tokens`, 미디어쿼리 조건만 예외). 크롬은 무채색이고 유채색은 데이터(티어·CF 등급·효율 판정)에만 쓰되, 예외로 강조색(`--accent*`, 파랑)은 선택 상태·포커스에, 주 동작색(`--primary*`, 초록)은 주 버튼에, `--accent-nav-line` 은 현재 탭 밑줄에만 쓴다는 규칙의 정의 지점(`test_accent_is_limited_to_actions_selection_and_focus`). 데이터 색 38쌍은 테마별 전경/배경/경계를 짝으로 두고 전부 4.5:1 이상을 만족한다 |
+| `css/tokens.css` | 리셋 + 디자인 토큰(GitHub Primer 느낌 — 바탕과 같은 색의 상자를 경계선으로 나눔, 시스템 서체 + 한글 Pretendard 14px 본문). 크기·간격·선 두께·컴포넌트 치수·시간 값은 전부 여기에만 두고 다른 CSS 는 토큰을 불러 쓴다(`test_lengths_and_durations_live_only_in_tokens`, 미디어쿼리 조건만 예외). 크롬은 무채색이고 유채색은 데이터(티어·CF 등급·효율 판정)에만 쓰되, 예외로 강조색(`--accent*`, 파랑)은 선택 상태·포커스·목록 행의 AI 버튼(`.btn-ai`)에, 주 동작색(`--primary*`, 초록)은 주 버튼에, `--accent-nav-line` 은 현재 탭 밑줄에만 쓴다는 규칙의 정의 지점(`test_accent_is_limited_to_actions_selection_and_focus`). 데이터 색 38쌍은 테마별 전경/배경/경계를 짝으로 두고 전부 4.5:1 이상을 만족한다 |
 | `css/base.css` | 요소 기본값, 타이포 스케일, 전역 `:focus-visible` 링, `prefers-reduced-motion` |
 | `css/components.css` | 버튼·폼·드롭다운(`.dropdown`)·상자(`.box`·`.subhead`)·문제 목록(`.group-strip`·`.problem-row`)·배지·태그·알림·스피너·코드블록·표·제출 원장(`.ledger`)·페이지네이션 |
 | `css/layout.css` | 두 줄 헤더(로고·동작 줄 + 밑줄 탭 줄), 콘텐츠 성격별 컨테이너 3종(`.measure-work` / `.measure-list` / `.measure-prose`), 목록 행, 반응형 |

@@ -6,8 +6,8 @@
 
    규칙 하나: 크롬(헤더·탭·버튼·폼·경계선)은 무채색이고, 화면의 유채색은 데이터다
    — 백준 티어, CF 레이팅, 효율 판정, 차트.
-   예외는 셋이고 쓰는 자리가 정해져 있다: 강조색(--accent*, 파랑)은 선택 상태(칩·현재 페이지)·포커스,
-   주 버튼색(--primary*, 초록)은 화면의 주 동작 버튼, 현재 탭 밑줄(--accent-nav-line)은 현재 탭.
+   예외는 셋이고 쓰는 자리가 정해져 있다: 강조색(--accent*, 파랑)은 선택 상태(칩·현재 페이지)·포커스·
+   목록 행의 AI 버튼(.btn-ai), 주 버튼색(--primary*, 초록)은 화면의 주 동작 버튼, 현재 탭 밑줄(--accent-nav-line)은 현재 탭.
    ══════════════════════════════════════════════════════════════════════════ */
 
 :root {
@@ -89,10 +89,10 @@
   --spinner: 14px;
   --spinner-sm: 11px;
 
-  /* 컴포넌트 치수 — 화면 하나에서만 쓰는 폭·높이. 이름이 쓰는 곳이다 */
+  /* 컴포넌트 치수 — 컴포넌트 하나에서만 쓰는 폭·높이. 이름이 쓰는 곳이다 */
   --w-filter: 160px;          /* 툴바 검색칸 최소 폭 */
   --w-range-select: 130px;    /* 난이도 최소·최대 선택칸 */
-  --w-row-badge: 48px;        /* 문제 행 난이도 배지 칸 — 네 자리 레이팅(2400)까지 제목 시작이 맞는다 */
+  --w-row-badge: 64px;        /* 문제 행 난이도 배지 칸 — LeetCode Medium·네 자리 레이팅까지 제목 시작이 맞는다 */
   --w-stat-name: 140px;       /* 통계 태그 이름 열 */
   --w-stat-name-sm: 88px;
   --w-stat-count: 80px;
@@ -101,6 +101,8 @@
   --w-palette: 560px;         /* ⌘K 팔레트 */
   --w-hint-min: 160px;        /* 에디터 자동완성 목록 */
   --h-menu-max: 320px;        /* 드롭다운 목록 최대 높이 — 넘치면 목록 안에서 스크롤 */
+  --indent-list: 2em;         /* 리뷰 잘한 점·개선할 점 목록 들여쓰기 — 글자 크기를 따른다 */
+  --pad-code-inline: .2em .4em;  /* 마크다운 본문(피드백·리포트·문제 질문 답변)의 인라인 코드 칸 */
   --h-bar: 6px;               /* 통계 막대 */
   --h-chart: 280px;
   --h-code-max: 420px;
@@ -157,6 +159,7 @@
   --fs-base: 16px;
   --fs-lg: 18px;                               /* 카드·섹션 제목 */
   --fs-xl: clamp(20px, 1.2vw + 16px, 22px);   /* 화면 제목 */
+  --fs-code-inline: 85%;                       /* 마크다운 인라인 코드 — 둘러싼 글자 크기를 따른다 */
 
   /* 컨테이너 폭 — 콘텐츠 성격별로 셋 */
   --w-work: 1000px;
@@ -221,8 +224,8 @@
   --lc-medium-fg:#E0C77B; --lc-medium-bg:#1F1A0D; --lc-medium-line:#463D20;
   --lc-hard-fg:#E07E7B; --lc-hard-bg:#1E0E0D; --lc-hard-line:#452221;
 
-  /* 판정 배지는 fg 만 쓴다. bg/line 은 tier·cf 와 같은 3종 세트로 유지하고,
-     good/poor 의 bg·line 은 아래 --status-* 별칭이 소비한다. */
+  /* 판정 글자(.eff-*)는 fg 만, 판정 라벨(.eff-label)은 fg·bg·line 3종을 쓴다.
+     good/poor 의 bg·line 은 아래 --status-* 별칭도 소비한다. */
   --eff-good-fg:#85D6A7; --eff-good-bg:#101C15; --eff-good-line:#264031;
   --eff-ok-fg:#E0C27B; --eff-ok-bg:#1E190D; --eff-ok-line:#453A21;
   --eff-poor-fg:#E07E7B; --eff-poor-bg:#1D0E0E; --eff-poor-line:#442422;

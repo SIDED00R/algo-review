@@ -150,6 +150,19 @@ def test_all_fill_review_form_entry_points_confirm_overwrite():
             f"{name}({label}) 에서 덮어쓰기 확인이 fillReviewForm 호출보다 뒤에 있다")
 
 
+def test_push_change_check_compares_against_the_code_sent_for_review(js):
+    """GitHub 에 올리기 전 '코드가 바뀌었다' 확인은 **요청에 실은** 코드·언어와 비교한다.
+
+    응답이 온 뒤(10~20초 뒤) 입력칸을 다시 읽어 기준으로 삼으면, 기다리는 사이 고친 코드가
+    기준이 되어 확인 없이 올라간다 — README 의 리뷰와 저장소의 코드가 어긋난 채 덮어써진다.
+    """
+    src = js["review.js"]
+    assert re.search(r"\brenderReview\(\s*result\s*,\s*data\s*,\s*payload\s*\)", src), \
+        "리뷰 결과에 요청 시점의 코드·언어를 넘기지 않는다"
+    assert not re.search(r"\breviewed\s*=\s*currentCodeAndLanguage\(\)", src), \
+        "렌더 시점의 입력칸을 리뷰 기준으로 다시 읽는다"
+
+
 def test_imported_review_refetches_instead_of_mutating_a_snapshot(js):
     """AI 리뷰가 끝나면 목록을 **서버에서 다시 받는다**.
 
@@ -329,13 +342,13 @@ def test_chrome_does_not_consume_verdict_tokens(css):
     """크롬 요소가 --eff-* 를 직접 쓰면 효율 판정 팔레트를 조정할 때 함께 변한다.
 
     "GitHub 연결됨" 배지와 "효율적" 판정이 같은 토큰을 쓰면 한쪽을 조정할 때 다른 쪽이
-    함께 변한다. --eff-* 는 판정 배지(.eff-*)와 리뷰 결과(.points-box)만 쓴다.
+    함께 변한다. --eff-* 는 판정 배지(.eff-*)만 쓴다.
     """
     for name in ("components.css", "surfaces.css", "layout.css", "base.css"):
         for line_no, line in enumerate(css[name].split("\n"), 1):
             if "var(--eff-" not in line:
                 continue
-            allowed = line.lstrip().startswith(".eff-") or ".points-box" in line
+            allowed = line.lstrip().startswith(".eff-")
             assert allowed, f"{name}:{line_no} 이 판정 토큰을 직접 쓴다 — {line.strip()[:70]}"
 
 
