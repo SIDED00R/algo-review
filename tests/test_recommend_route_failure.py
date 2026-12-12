@@ -12,6 +12,7 @@ import pytest
 import requests
 
 import db
+import problem_pool
 import recommender
 from clients import ProblemSearchError, solved_ac
 from constants import TIER_NAMES
@@ -60,7 +61,7 @@ def test_route_reports_the_failure_instead_of_blaming_the_user(minimal_client, m
 
 
 def test_genuinely_empty_result_has_no_error(minimal_client, monkeypatch):
-    """실패가 아니라 정말 조건에 맞는 문제가 없는 경우 — 여기에는 error 가 없어야 한다."""
+    """실패가 아니라 정말 조건에 맞는 문제가 없는 경우 — error 없이 '범위 안에 없음'으로 알린다."""
     db.save_review(**_BOJ)
     monkeypatch.setattr(recommend.recommender, "get_recommendations", lambda *a, **k: [])
 
@@ -68,12 +69,15 @@ def test_genuinely_empty_result_has_no_error(minimal_client, monkeypatch):
 
     assert body["recommendations"] == []
     assert body["error"] == ""
+    assert body["empty_reason"] == "no_match"
 
 
-def test_no_records_still_short_circuits(minimal_client):
-    """기록이 아예 없으면 취약 태그가 없어 검색 자체를 하지 않는다."""
+def test_no_records_still_short_circuits(minimal_client, monkeypatch):
+    """기록이 아예 없으면 검색 자체를 하지 않고 '기록 없음'으로 알린다."""
+    monkeypatch.setattr(problem_pool, "get_pool", lambda *a, **k: pytest.fail("기록이 없는데 검색했다"))
     body = minimal_client.get("/api/recommend?platform=boj").json()
     assert body["weak_tags"] == [] and body["recommendations"] == []
+    assert (body["empty_reason"], body["error"]) == ("no_history", "")
 
 
 def test_no_graded_tier_reports_na_instead_of_a_fake_tier(minimal_client):
@@ -83,25 +87,35 @@ def test_no_graded_tier_reports_na_instead_of_a_fake_tier(minimal_client):
     assert body["tier_name"] == "N/A"
 
 
+def _record_pool_ranges(monkeypatch, result=lambda platform, tag, lo, hi: []):
+    """problem_pool.get_pool 대역 — 추천이 요청한 (태그, 최소, 최대)를 기록한다."""
+    seen = []
+
+    def _get_pool(platform, tag, lo, hi):
+        seen.append((tag, lo, hi))
+        return result(platform, tag, lo, hi)
+
+    monkeypatch.setattr(problem_pool, "get_pool", _get_pool)
+    return seen
+
+
+def _import_only_history():
+    """리뷰 없이 가져온 기록만 있다 — 등급 있는 리뷰가 없어 평균은 추천용 기본값(10.0)이다."""
+    db.save_solved_problem(problem_id=1000, title="A+B", tier=1, tags=["math"], platform="boj")
+
+
 def test_no_graded_tier_has_zero_avg_tier_and_real_band(minimal_client, monkeypatch):
     """등급 있는 기록이 없어 avg_tier 가 0 이어도 tier_range 는 실제로 검색에 쓰인 밴드다."""
-    monkeypatch.setattr(recommend.recommender, "get_weak_tags_scored", lambda *a, **k: ["math"])
-    monkeypatch.setattr(recommend.recommender, "get_tag_key_by_name", lambda t: t)
-
-    seen_bands = []
-
-    def _search(tag_key, min_tier, max_tier, exclude_ids):
-        seen_bands.append((min_tier, max_tier))
-        return []
-
-    monkeypatch.setattr(recommend.recommender, "search_problems_by_tag", _search)
+    _import_only_history()
+    seen = _record_pool_ranges(monkeypatch)
 
     body = minimal_client.get("/api/recommend?platform=boj").json()
 
     assert body["avg_tier"] == 0
-    assert seen_bands, "search_problems_by_tag 가 호출되지 않았다"
-    assert body["tier_range"] == f"{TIER_NAMES[seen_bands[0][0]]} ~ {TIER_NAMES[seen_bands[1][1]]}"
-    assert body["tier_range"] == "Silver II ~ Platinum III"
+    assert seen, "문제 풀을 조회하지 않았다"
+    assert body["tier_range"] == f"{TIER_NAMES[seen[0][1]]} ~ {TIER_NAMES[seen[1][2]]}"
+    assert body["tier_range"] == "Silver II ~ Gold I"
+    assert body["range"] == {"min": 9, "max": 15}
 
 
 def test_graded_tier_present_shows_real_avg_tier_and_range(minimal_client):
@@ -112,72 +126,48 @@ def test_graded_tier_present_shows_real_avg_tier_and_range(minimal_client):
     body = minimal_client.get("/api/recommend?platform=boj").json()
 
     assert body["avg_tier"] > 0
-    assert body["tier_range"] == recommender.tier_range_description(8.0)
+    assert body["tier_range"] == recommender.range_description("boj", recommender.bands("boj", 8.0))
 
 
 def test_recommendation_band_uses_raw_avg_not_display_value(minimal_client, monkeypatch):
     """등급 없는 상태에서도 추천 밴드는 표시용 0 이 아니라 원래 기본값(10.0)으로 계산돼야
     한다 — avg_tier 를 표시값으로 재대입하면 밴드가 Bronze 대(1~2)로 무너진다."""
-    monkeypatch.setattr(recommend.recommender, "get_weak_tags_scored", lambda *a, **k: ["math"])
-    monkeypatch.setattr(recommend.recommender, "get_tag_key_by_name", lambda t: t)
-
-    seen_bands = []
-
-    def _search(tag_key, min_tier, max_tier, exclude_ids):
-        seen_bands.append((min_tier, max_tier))
-        return []
-
-    monkeypatch.setattr(recommend.recommender, "search_problems_by_tag", _search)
+    _import_only_history()
+    seen = _record_pool_ranges(monkeypatch)
 
     minimal_client.get("/api/recommend?platform=boj")
 
-    assert seen_bands, "search_problems_by_tag 가 호출되지 않았다"
-    # avg=10.0(기본값) 기준 same 밴드는 (9, 12) — Gold V ~ Gold III.
+    assert seen, "문제 풀을 조회하지 않았다"
+    # avg=10.0(기본값) 기준 same 밴드는 (9, 12) — Silver II ~ Gold IV.
     # avg=0(표시값)이 새어 들어가면 (1, 2) — Bronze V ~ Bronze IV 로 무너진다.
-    assert seen_bands[0] == (9, 12), f"밴드가 표시값(0)으로 계산됐다: {seen_bands[0]}"
+    assert seen[0][1:] == (9, 12), f"밴드가 표시값(0)으로 계산됐다: {seen[0]}"
 
 
 def test_one_tag_failure_does_not_discard_the_others(minimal_client, monkeypatch):
-    """태그별로 실패를 격리한다 — 첫 실패에서 던지면 이미 성공한 태그의 결과까지 버린다.
-
-    태그마다 별도 HTTP 호출이므로 한 태그의 실패가 나머지를 무효로 만들 이유가 없다.
-    """
+    """태그별로 실패를 격리한다 — 첫 실패에서 던지면 이미 성공한 태그의 결과까지 버린다."""
     db.save_review(**_BOJ)
-    # 취약 태그 목록은 이 테스트의 관심사가 아니다 — 두 개로 고정한다.
-    monkeypatch.setattr(recommend.recommender, "get_weak_tags_scored",
-                        lambda *a, **k: ["math", "dp"])
+    failing = {}
 
-    calls = {"n": 0}
+    def _pool(platform, tag, lo, hi):
+        failing.setdefault("tag", tag)   # 첫 후보 태그의 풀만 못 가져온다
+        return None if tag == failing["tag"] else [{"id": f"{tag}-{lo}", "title": "T", "tier": lo}]
 
-    def _search(tag_key, min_tier, max_tier, exclude_ids):
-        calls["n"] += 1
-        # same/hard 밴드가 각자 try/except 로 격리되므로 same 밴드가 실패해도 같은 태그의
-        # hard 밴드 호출은 그대로 이어진다 — 두 밴드 모두 실패해야 그 태그가 실패로 세어진다.
-        # 여기서는 첫 호출(첫 태그의 same 밴드)만 실패시킨다.
-        if calls["n"] == 1:
-            raise ProblemSearchError("일시적 실패")
-        return [{"id": 1000 + calls["n"], "title": "T", "tier": 5, "tier_name": "Bronze I"}]
-
-    monkeypatch.setattr(recommend.recommender, "search_problems_by_tag", _search)
-    monkeypatch.setattr(recommend.recommender, "get_tag_key_by_name", lambda t: t)
+    _record_pool_ranges(monkeypatch, _pool)
 
     body = minimal_client.get("/api/recommend?platform=boj").json()
 
     assert body["error"] == "", "일부 실패인데 전면 실패로 보고했다"
     assert body["recommendations"], "성공한 태그의 결과까지 버렸다"
+    assert failing["tag"] not in [rec["tag_key"] for rec in body["recommendations"]]
 
 
 def test_all_tags_failing_is_still_reported_as_failure(minimal_client, monkeypatch):
     """부분 실패를 살리느라 전면 실패까지 조용해지면 안 된다."""
     db.save_review(**_BOJ)
-
-    def _search(**kwargs):
-        raise ProblemSearchError("solved.ac 문제 검색에 실패했습니다.")
-
-    monkeypatch.setattr(recommend.recommender, "search_problems_by_tag", _search)
-    monkeypatch.setattr(recommend.recommender, "get_tag_key_by_name", lambda t: t)
+    _record_pool_ranges(monkeypatch, lambda *a: None)
 
     body = minimal_client.get("/api/recommend?platform=boj").json()
 
     assert body["error"], "전부 실패했는데 error 가 없다"
     assert body["recommendations"] == []
+    assert body["empty_reason"] == ""

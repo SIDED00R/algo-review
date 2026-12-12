@@ -1,14 +1,16 @@
+import re
 from datetime import datetime, timezone
-from clients import (ProblemSearchError, get_tag_key_by_name,
-                     search_cf_problems_by_tag, search_lc_problems_by_tag, search_problems_by_tag)
+
+import db
+import problem_pool
+from clients import ProblemSearchError
 from constants import LC_DIFFICULTY_NAMES, TIER_NAMES, unsupported_platform
 from timestamps import parse_stored
-import db
 
 TIER_RANGE_LOW       = 1
 TIER_RANGE_SAME_HIGH = 2
 TIER_RANGE_HARD_LOW  = 3
-TIER_RANGE_HARD_HIGH = 8
+TIER_RANGE_HARD_HIGH = 5
 SAME_PER_TAG = 1
 HARD_PER_TAG = 2
 
@@ -17,6 +19,46 @@ CF_RANGE_SAME_HIGH = 100
 CF_RANGE_HARD_HIGH = 500
 
 LC_TIER_MIN, LC_TIER_MAX = 1, 3   # Easy ~ Hard
+
+WANT_TAGS = 3          # 추천을 채울 태그 수
+TRY_TAGS = 6           # 문제가 없는 태그를 건너뛰며 시도하는 최대 태그 수
+NEAR_LEVEL_BELOW = 3   # 백준: 평균 티어 - 3 이상에서 푼 문제만 '지금 수준의 풀이'로 센다
+
+# 추천 후보가 되는 핵심 태그(코딩 테스트 단골 분야) — (검색 키, 표시 이름).
+# 희귀 태그(런타임 전의 전처리·3차원 기하학 등)는 인기 문제가 거의 없어, 취약 1~3위가 되면 추천이 통째로 빈다.
+# 순서는 대략 문제 수 순이다 — 한 번도 안 푼 태그끼리는 점수가 같아 이 순서로 시도한다.
+# 백준 키는 solved.ac v4 /tags, CF 는 problemset 태그, LC 는 topicTag slug·이름과 2026-12 에 대조했다.
+# 백준 표시 이름은 그 key 의 v4 names.ko 와 같아야 한다 — 저장된 태그 이름(v4 names.ko)을 이 이름과 직접 대조한다.
+CORE_TAGS = {
+    "boj": [
+        ("impl", "구현"), ("math", "수학"), ("ds", "자료 구조"), ("graph", "그래프"),
+        ("dp", "다이나믹 프로그래밍"), ("greedy", "그리디"), ("string", "문자열"), ("brute", "브루트포싱"),
+        ("graph_traversal", "그래프 탐색"), ("sort", "정렬"), ("tree", "트리"), ("number_theory", "정수론"),
+        ("segtree", "세그먼트 트리"), ("binary_search", "이분 탐색"), ("prefix_sum", "누적 합"),
+        ("sim", "시뮬레이션"), ("bfs", "너비 우선 탐색"), ("bitmask", "비트마스킹"), ("shortest_path", "최단 경로"),
+        ("dfs", "깊이 우선 탐색"), ("dsu", "분리 집합"), ("backtrack", "백트래킹"), ("pq", "우선순위 큐"),
+        ("parametric_search", "매개 변수 탐색"), ("dnc", "분할 정복"), ("stack", "스택"),
+        ("two_pointer", "두 포인터"), ("toposort", "위상 정렬"), ("mst", "최소 스패닝 트리"),
+        ("combinatorics", "조합론"),
+    ],
+    "codeforces": [(tag, tag) for tag in (
+        "greedy", "math", "implementation", "dp", "constructive algorithms", "data structures", "brute force",
+        "binary search", "sortings", "graphs", "dfs and similar", "trees", "number theory", "combinatorics",
+        "strings", "bitmasks", "two pointers", "dsu", "divide and conquer", "shortest paths", "hashing",
+    )],
+    "leetcode": [
+        ("array", "Array"), ("string", "String"), ("hash-table", "Hash Table"), ("math", "Math"),
+        ("dynamic-programming", "Dynamic Programming"), ("sorting", "Sorting"), ("greedy", "Greedy"),
+        ("binary-search", "Binary Search"), ("depth-first-search", "Depth-First Search"),
+        ("bit-manipulation", "Bit Manipulation"), ("prefix-sum", "Prefix Sum"), ("tree", "Tree"),
+        ("two-pointers", "Two Pointers"), ("breadth-first-search", "Breadth-First Search"),
+        ("heap-priority-queue", "Heap (Priority Queue)"), ("simulation", "Simulation"), ("graph", "Graph Theory"),
+        ("stack", "Stack"), ("binary-tree", "Binary Tree"), ("sliding-window", "Sliding Window"),
+        ("backtracking", "Backtracking"), ("union-find", "Union-Find"), ("linked-list", "Linked List"),
+        ("divide-and-conquer", "Divide and Conquer"), ("trie", "Trie"), ("shortest-path", "Shortest Path"),
+        ("topological-sort", "Topological Sort"), ("database", "Database"),
+    ],
+}
 
 
 def _boj_bands(avg_tier: float) -> tuple[int, int, int, int]:
@@ -48,6 +90,48 @@ def _lc_bands(avg_tier: float) -> tuple[int, int, int, int]:
     반올림은 half-up — helpers.average_difficulty 의 라벨·프런트 배지와 같은 규칙이다."""
     level = min(LC_TIER_MAX, max(LC_TIER_MIN, int(avg_tier + 0.5)))
     return level, level, min(LC_TIER_MAX, level + 1), LC_TIER_MAX
+
+
+def bands(platform: str, avg: float, lo: int | None = None, hi: int | None = None) -> tuple[int, int, int, int]:
+    """(same_min, same_max, hard_min, hard_max). 범위를 안 주면 평균 난이도로 자동으로 정한다.
+
+    범위를 주면 아래 절반이 same(쉬운 쪽), 위 절반이 hard 다. 한쪽 끝만 주면 다른 끝은 자동 범위의 끝을 쓰되,
+    범위가 자동 범위의 폭보다 좁아지면 그 폭까지 넓힌다(한계에서 멈춤). 평균 10 이면 자동 범위는 9~15(폭 6)라
+    최소 골드 V(11) → 11~17, 최소 다이아 V(21) → 21~27(다이아 V ~ 루비 IV)이다.
+    끝값 검증은 호출부(problem_pool.check_level_range)가 한다.
+    """
+    if platform == "boj":
+        auto = _boj_bands(avg)
+    elif platform == "codeforces":
+        auto = _cf_bands(avg)
+    elif platform == "leetcode":
+        auto = _lc_bands(avg)
+    else:
+        raise unsupported_platform(platform)
+    if lo is None and hi is None:
+        return auto
+    limit_lo, limit_hi = problem_pool.LEVEL_LIMITS[platform]
+    width = auto[3] - auto[0]
+    if lo is None:
+        lo = max(limit_lo, min(auto[0], hi - width))
+    if hi is None:
+        hi = min(limit_hi, max(auto[3], lo + width))
+    if lo == hi:
+        return lo, lo, lo, lo
+    mid = (lo + hi) // 2
+    return lo, mid, mid + 1, hi
+
+
+def range_description(platform: str, band: tuple[int, int, int, int]) -> str:
+    """화면의 '추천 난이도 범위' — same_min ~ hard_max."""
+    lo, hi = band[0], band[3]
+    if platform == "boj":
+        return f"{TIER_NAMES.get(lo, '?')} ~ {TIER_NAMES.get(hi, '?')}"
+    if platform == "codeforces":
+        return f"CF {lo} ~ CF {hi}"
+    if platform == "leetcode":
+        return f"{LC_DIFFICULTY_NAMES[lo]} ~ {LC_DIFFICULTY_NAMES[hi]}"
+    raise unsupported_platform(platform)
 
 
 def _score_tags(tag_data: list) -> list:
@@ -84,141 +168,121 @@ def _score_tags(tag_data: list) -> list:
     return tag_data
 
 
-def get_weak_tags_scored(top_n: int = 5, platform: str = "boj") -> list[str]:
-    tag_data = db.get_tag_weakness_data(platform=platform)
-    scored = _score_tags(tag_data)
-    return [d["tag"] for d in scored[:top_n]]
+def _core_search_tag(platform: str, stored_tag: str) -> str | None:
+    """저장된 태그 이름이 핵심 태그면 그 검색 키, 아니면 None.
 
-
-def get_recommendations(weak_tags: list[str], platform: str = "boj",
-                        extra_exclude: set | None = None, *,
-                        avg_difficulty: float) -> list[dict]:
-    """취약 태그별 추천 문제.
-
-    weak_tags 와 avg_difficulty 는 호출부가 구해서 넘긴다.
-    avg_difficulty 는 BOJ 면 평균 티어(티어 척도 1~30), Codeforces 면 평균 레이팅(CF 척도 800~3500)이다.
+    백준은 표시 이름이나 key 와 같을 때만(대소문자 무시) 맞춘다 — solved.ac /tags 를 부르지 않으므로 그 조회가 막혀도
+    풀이 기록을 잃지 않는다. slug 대조는 쓰지 않는다('트리DP'·'유향 MST' 가 dp·mst 로 잘못 맞는다).
+    LC 는 이름이 바뀐 태그(Graph → Graph Theory, Union Find → Union-Find)가 옛 기록에 남아 있어 slug 로도 맞춘다.
     """
-    if not weak_tags:
-        return []
-    if platform == "codeforces":
-        return _get_cf_recommendations(weak_tags, extra_exclude=extra_exclude,
-                                       avg_rating=avg_difficulty)
+    lowered = stored_tag.lower()
     if platform == "boj":
-        return _get_boj_recommendations(weak_tags, extra_exclude=extra_exclude,
-                                        avg_tier=avg_difficulty)
-    if platform == "leetcode":
-        return _get_lc_recommendations(weak_tags, extra_exclude=extra_exclude,
-                                       avg_tier=avg_difficulty)
-    raise unsupported_platform(platform)
+        return next((search for search, name in CORE_TAGS["boj"] if lowered in (name.lower(), search)), None)
+    slug = re.sub(r"[^a-z0-9]+", "-", lowered).strip("-")
+    return next((search for search, name in CORE_TAGS[platform] if lowered == name.lower() or slug == search), None)
 
 
-def _get_boj_recommendations(weak_tags: list[str], extra_exclude: set | None = None, *,
-                             avg_tier: float) -> list[dict]:
-    same_min, same_max, hard_min, hard_max = _boj_bands(avg_tier)
+def near_level_floor(platform: str, avg: float) -> int | None:
+    """'지금 수준의 풀이'로 셀 최저 티어. 백준만 — CF 기록은 tier 가 0 이고, LC 는 난이도가 셋뿐이다."""
+    return max(1, int(avg) - NEAR_LEVEL_BELOW) if platform == "boj" else None
 
-    solved_ids = db.get_solved_problem_ids() | (extra_exclude or set())
 
+def weak_core_tags(platform: str, avg: float) -> list[dict]:
+    """취약한 순서의 핵심 태그 후보. 태그 달린 기록이 하나도 없으면 빈 목록이다.
+
+    점수는 _score_tags 그대로(수준 근처 풀이 수 0.5 · 비효율 비율 0.3 · 마지막 기록 경과 0.2)이고,
+    아직 안 푼 핵심 태그도 풀이 0개로 넣는다. 항목: tag(표시 이름)·search_tag·solve_count(수준 근처)·
+    last_solved_at·poor_ratio·days_since·weakness_score.
+    """
+    if platform not in CORE_TAGS:
+        raise unsupported_platform(platform)
+    # 핵심 태그는 검색 키로 묶어 센다 — 옛 이름과 새 이름이 같은 핵심 태그면 한 태그다. 나머지는 이름 그대로.
+    tag_data = db.get_tag_weakness_data(platform=platform, min_tier=near_level_floor(platform, avg),
+                                        tag_key=lambda name: _core_search_tag(platform, name) or name)
+    if not tag_data:
+        return []
+    by_search = {row["tag"]: row for row in tag_data}
+    candidates = []
+    for search_tag, name in CORE_TAGS[platform]:
+        row = by_search.get(search_tag)
+        candidates.append({"tag": name, "search_tag": search_tag, "solve_count": row["near_count"] if row else 0,
+                           "last_solved_at": row["last_solved_at"] if row else "",
+                           "poor_ratio": row["poor_ratio"] if row else 0.0})
+    return _score_tags(candidates)
+
+
+def reason_text(platform: str, candidate: dict, avg: float) -> str:
+    """추천 이유 한 줄 — 예: 'Silver IV 이상에서 2문제 · 마지막 기록 45일 전 · 비효율 판정 50%'."""
+    floor = near_level_floor(platform, avg)
+    where = f"{TIER_NAMES.get(floor, '?')} 이상에서 " if floor is not None else ""
+    count = candidate["solve_count"]
+    parts = [f"{where}{count}문제" if count else f"{where}푼 문제 없음"]
+    if candidate["last_solved_at"]:
+        parts.append(f"마지막 기록 {candidate['days_since']}일 전")
+    if candidate["poor_ratio"] > 0:
+        parts.append(f"비효율 판정 {round(candidate['poor_ratio'] * 100)}%")
+    return " · ".join(parts)
+
+
+def _solved_refs(platform: str) -> set:
+    if platform == "boj":
+        return db.get_solved_problem_ids()
+    return db.get_solved_refs(platform)
+
+
+def _for_display(platform: str, problem: dict) -> dict:
+    """풀 항목을 화면 카드 모양으로. CF 풀은 레이팅만 담아 배지 라벨(tier_name)을 붙인다."""
+    if platform == "codeforces":
+        return {**problem, "tier": 0, "tier_name": f"CF {problem['rating']}"}
+    return problem
+
+
+def _pick(pool: list[dict] | None, exclude: set, count: int) -> list[dict]:
+    """exclude 에 없는 문제를 앞에서부터 count 개 고르고, 고른 것은 exclude 에 더한다.
+
+    고르면서 바로 더한다 — 백준 풀은 인접 그룹 캐시를 이어 붙여, 경계를 넘어 티어가 바뀐 같은 문제가
+    두 번 들어 있을 수 있다(themes.merge_theme_problems 와 같은 사정)."""
+    picked = []
+    for problem in pool or []:
+        if len(picked) == count:
+            break
+        if problem["id"] not in exclude:
+            picked.append(problem)
+            exclude.add(problem["id"])
+    return picked
+
+
+def get_recommendations(candidates: list[dict], platform: str, band: tuple[int, int, int, int],
+                        extra_exclude: set | None = None, *, avg: float) -> list[dict]:
+    """취약한 후보부터 태그마다 쉬운 쪽(same) SAME_PER_TAG 개, 어려운 쪽(hard) HARD_PER_TAG 개를 고른다.
+
+    안 푼 문제가 없는 태그는 건너뛰고 다음 후보로 넘어간다 — WANT_TAGS 개를 채우거나 TRY_TAGS 개를 시도하면 멈춘다.
+    태그가 여럿인 문제가 두 태그에 같이 나오지 않게, 앞 태그에서 고른 문제는 뒤 태그에서 뺀다.
+    문제 풀은 problem_pool(그룹 캐시)에서 가져온다. 시도한 태그의 풀을 하나도 못 가져왔으면 ProblemSearchError.
+    """
+    same_lo, same_hi, hard_lo, hard_hi = band
+    exclude = _solved_refs(platform) | (extra_exclude or set())   # 고른 문제를 더해 간다
     recommendations = []
-    failures = 0
-    for tag_name in weak_tags:
-        tag_key = get_tag_key_by_name(tag_name)
-
-        # 태그마다 별도 HTTP 호출이라 실패를 밴드 단위로도 격리한다. 실패한 밴드는 빈
-        # 결과로 두고, 두 밴드 모두 실패한 태그만 실패로 본다.
-        try:
-            same_problems = search_problems_by_tag(
-                tag_key=tag_key, min_tier=same_min, max_tier=same_max, exclude_ids=solved_ids,
-            )[:SAME_PER_TAG]
-        except ProblemSearchError:
-            same_problems = []
-            same_failed = True
-        else:
-            same_failed = False
-        try:
-            hard_problems = search_problems_by_tag(
-                tag_key=tag_key, min_tier=hard_min, max_tier=hard_max, exclude_ids=solved_ids,
-            )[:HARD_PER_TAG]
-        except ProblemSearchError:
-            hard_problems = []
-            hard_failed = True
-        else:
-            hard_failed = False
-
-        if same_failed and hard_failed:
-            failures += 1
+    tried = failed = 0
+    for candidate in candidates[:TRY_TAGS]:
+        if len(recommendations) >= WANT_TAGS:
+            break
+        tried += 1
+        same_pool = problem_pool.get_pool(platform, candidate["search_tag"], same_lo, same_hi)
+        hard_pool = problem_pool.get_pool(platform, candidate["search_tag"], hard_lo, hard_hi)
+        if same_pool is None and hard_pool is None:
+            failed += 1
             continue
-
-        problems = same_problems + hard_problems
-        problems = list({p["id"]: p for p in problems}.values())
-
-        if problems:
-            recommendations.append({
-                "tag": tag_name,
-                "tag_key": tag_key,
-                "problems": problems,
-            })
-
-    if failures == len(weak_tags):
-        raise ProblemSearchError("solved.ac 문제 검색에 실패했습니다.")
+        same = _pick(same_pool, exclude, SAME_PER_TAG)
+        hard = _pick(hard_pool, exclude, HARD_PER_TAG)
+        if not same and not hard:
+            continue
+        recommendations.append({
+            "tag": candidate["tag"],
+            "tag_key": candidate["search_tag"],
+            "reason": reason_text(platform, candidate, avg),
+            "problems": [_for_display(platform, p) for p in same + hard],
+        })
+    if tried and failed == tried:
+        raise ProblemSearchError("문제 검색에 실패했습니다.")
     return recommendations
-
-
-def _get_cf_recommendations(weak_tags: list[str], extra_exclude: set | None = None, *,
-                            avg_rating: float) -> list[dict]:
-    cf_same_min, cf_same_max, cf_hard_min, cf_hard_max = _cf_bands(avg_rating)
-
-    exclude_refs = db.get_solved_refs("codeforces") | (extra_exclude or set())
-
-    recommendations = []
-    # CF 는 태그별 실패 격리를 하지 않는다. 실패 조건은 프로세스 전역 스냅샷 하나이며
-    # 태그와 무관하다. 격리하면 같은 수 MB 다운로드를 태그·밴드 수만큼 반복한다.
-    for tag in weak_tags:
-        same_problems = search_cf_problems_by_tag(tag, cf_same_min, cf_same_max, exclude_refs)[:SAME_PER_TAG]
-        hard_problems = search_cf_problems_by_tag(tag, cf_hard_min, cf_hard_max, exclude_refs)[:HARD_PER_TAG]
-        problems = same_problems + hard_problems
-        if problems:
-            recommendations.append({
-                "tag": tag,
-                "tag_key": tag,
-                "problems": problems,
-            })
-    return recommendations
-
-
-def _get_lc_recommendations(weak_tags: list[str], extra_exclude: set | None = None, *,
-                            avg_tier: float) -> list[dict]:
-    same_min, same_max, hard_min, hard_max = _lc_bands(avg_tier)
-
-    exclude_refs = db.get_solved_refs("leetcode") | (extra_exclude or set())
-
-    recommendations = []
-    # CF 와 같은 이유로 태그별 실패 격리를 하지 않는다 — 실패 조건은 스냅샷 하나다.
-    for tag in weak_tags:
-        same_problems = search_lc_problems_by_tag(tag, same_min, same_max, exclude_refs)[:SAME_PER_TAG]
-        hard_problems = search_lc_problems_by_tag(tag, hard_min, hard_max, exclude_refs)[:HARD_PER_TAG]
-        # Hard 평균이면 same·hard 밴드가 같아 같은 문제가 두 번 나온다.
-        problems = list({p["id"]: p for p in same_problems + hard_problems}.values())
-        if problems:
-            recommendations.append({
-                "tag": tag,
-                "tag_key": tag,
-                "problems": problems,
-            })
-    return recommendations
-
-
-def tier_range_description(avg_tier: float) -> str:
-    same_min, _, _, hard_max = _boj_bands(avg_tier)
-    return f"{TIER_NAMES.get(same_min, '?')} ~ {TIER_NAMES.get(hard_max, '?')}"
-
-
-def lc_difficulty_range_description(avg_tier: float) -> str:
-    """BOJ 의 tier_range_description 과 짝."""
-    same_min, _, _, hard_max = _lc_bands(avg_tier)
-    return f"{LC_DIFFICULTY_NAMES[same_min]} ~ {LC_DIFFICULTY_NAMES[hard_max]}"
-
-
-def cf_rating_range_description(avg_rating: float) -> str:
-    """BOJ 의 tier_range_description 과 짝."""
-    same_min, _, _, hard_max = _cf_bands(avg_rating)
-    return f"CF {same_min} ~ CF {hard_max}"

@@ -53,8 +53,10 @@
   - BOJ / Codeforces 플랫폼 전환 탭 제공
   - 태그 통계, 티어(레이팅) 변화, 누적 분석 리포트
 - **문제 추천**
-  - 약한 태그와 현재 수준 + 도전 난이도를 혼합해 다음 문제를 추천합니다.
-  - BOJ / Codeforces / LeetCode 각각 지원 (LeetCode 는 Easy/Medium/Hard 밴드, SQL 문제는 `Database` 태그로 묶임)
+  - 코딩 테스트 단골 분야(구현·DP·그래프·이분 탐색 등 플랫폼마다 20~30개) 중 약한 태그 3개를 골라, 태그마다 쉬운 쪽 1문제와 어려운 쪽 2문제를 추천합니다. 약한 정도는 지금 수준 근처에서 푼 문제 수(백준은 평균 티어 −3 이상만 셉니다)·비효율 판정 비율·마지막 기록 이후 경과일로 매기고, 아직 안 푼 분야도 후보에 들어갑니다. 태그마다 왜 골랐는지 한 줄로 보여줍니다.
+  - 안 푼 문제가 없는 태그는 건너뛰고 다음 약한 태그로 넘어갑니다(최대 6개까지 시도).
+  - 난이도는 기본이 '자동'(평균 −1 ~ +5, 백준 티어 기준)이고, 최소~최대 드롭다운으로 직접 고르면 그 범위의 아래 절반에서 1문제, 위 절반에서 2문제를 고릅니다. 범위 안에 추천할 문제가 없으면 범위를 넓히라고 안내합니다.
+  - BOJ / Codeforces / LeetCode 각각 지원 (LeetCode 는 Easy/Medium/Hard 3단계, SQL 문제는 `Database` 태그로 묶임)
 - **테마별 문제**
   - 사용자 데이터와 무관하게 알고리즘 분야별(DP·그리디·그래프 등 10개) 대표 문제를 플랫폼(Codeforces/백준/LeetCode) 토글 + 테마 칩으로 둘러봅니다. `SQL (Database)` 테마는 LeetCode 에만 있습니다.
   - 테마 칩은 여러 개 켤 수 있고, 켠 테마의 문제를 합쳐서(중복은 한 번) 보여줍니다. 난이도는 최소~최대 드롭다운으로 고릅니다(백준 Bronze V~Ruby I, CF 800~3500, LeetCode Easy~Hard). 목록은 티어 계열별로 나뉩니다.
@@ -327,7 +329,7 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 | `GITHUB_CLIENT_ID` | 선택 | GitHub OAuth 앱 Client ID |
 | `GITHUB_CLIENT_SECRET` | 선택 | GitHub OAuth 앱 Client Secret |
 | `APP_URL` | 운영 필수 | 서버 공개 https 주소. 구글 로그인·GitHub OAuth 콜백 주소, 미로그인 `/` 를 보내는 로그인 주소, 쿠키 Secure 판정의 기준이다. 설정하지 않으면 기본값 `http://localhost:8080` 이 쓰인다 — Cloud Run 에서 https 주소가 아니면 로그인 게이트가 예외 경로(`/health` 등) 밖의 모든 요청을 503 으로 막는다 |
-| `SOLVED_AC_CLIENT_ID` | ✅ (DEMO_MODE=false 일 때) | solved.ac v4 앱 Client ID([Backstage](https://backstage.solved.ac/developer/apps)에서 등록). 백준 추천·테마·문제 직접 열기·BaekjoonHub 가져오기와 리뷰의 문제 메타(제목·티어·태그) 조회가 쓴다. 없으면 추천과 백준 직접 열기는 실패하고, 테마는 캐시가 남아 있을 때만 보이며, BaekjoonHub 가져오기는 전부 실패로 끝나고, 리뷰는 자리표시 메타(`문제 N`, Unrated)로 저장된다(나중에 조회가 성공하면 복구) |
+| `SOLVED_AC_CLIENT_ID` | ✅ (DEMO_MODE=false 일 때) | solved.ac v4 앱 Client ID([Backstage](https://backstage.solved.ac/developer/apps)에서 등록). 백준 추천·테마·문제 직접 열기·BaekjoonHub 가져오기와 리뷰의 문제 메타(제목·티어·태그) 조회가 쓴다. 없으면 백준 직접 열기는 실패하고, 추천과 테마는 캐시가 남아 있을 때만 보이며, BaekjoonHub 가져오기는 전부 실패로 끝나고, 리뷰는 자리표시 메타(`문제 N`, Unrated)로 저장된다(나중에 조회가 성공하면 복구) |
 | `SOLVED_AC_CLIENT_SECRET` | ✅ (DEMO_MODE=false 일 때) | 위 앱의 Client Secret |
 | `CODEFORCES_API_KEY` | 선택 | CF 소스코드 import용 |
 | `CODEFORCES_API_SECRET` | 선택 | CF 소스코드 import용 |

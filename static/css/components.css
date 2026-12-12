@@ -401,6 +401,7 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 .rec-tag-title { font-size: var(--fs-label); font-weight: 600; color: var(--fg-dim);
   letter-spacing: .02em; margin: var(--s-5) 0 var(--s-2); }
 .rec-tag-title-flush { margin: 0; }
+.rec-reason { font-size: var(--fs-sm); color: var(--fg-muted); margin: calc(-1 * var(--s-1)) 0 var(--s-2); }
 .rec-problems { display: grid; gap: var(--s-2); }
 .rec-problem-card {
   background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r);

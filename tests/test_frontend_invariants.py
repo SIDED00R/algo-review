@@ -1423,8 +1423,9 @@ def test_theme_list_is_loaded_per_platform(js):
 
 
 def test_theme_range_table_matches_the_server(js):
-    """드롭다운 기본값·끝값이 서버(themes.DEFAULT_RANGE·LEVEL_LIMITS)와 다르면 첫 화면과 '범위 기본값' 요청이 어긋나고,
-    끝값을 넘는 선택지는 400 을 받는다."""
+    """드롭다운 기본값·끝값이 서버(themes.DEFAULT_RANGE·problem_pool.LEVEL_LIMITS)와 다르면 첫 화면과 '범위 기본값'
+    요청이 어긋나고, 끝값을 넘는 선택지는 400 을 받는다."""
+    import problem_pool
     import themes
     utils = js["utils.js"]
     table = utils[utils.index("const PLATFORMS = {"):utils.index("function platformSpec")]
@@ -1436,10 +1437,23 @@ def test_theme_range_table_matches_the_server(js):
         assert re.search(rf"defaultRange:\s*\[{lo},\s*{hi}\]", spec), f"{platform} 기본 범위가 서버와 다르다"
         assert re.search(rf"levelOptions:.*{expected_options[platform]}", spec), f"{platform} 선택지가 바뀌었다"
     # 위 선택지 식이 만드는 끝값 — CF 800 + 27*100 = 3500.
-    assert themes.LEVEL_LIMITS == {"boj": (1, 30), "codeforces": (800, 3500), "leetcode": (1, 3)}
+    assert problem_pool.LEVEL_LIMITS == {"boj": (1, 30), "codeforces": (800, 3500), "leetcode": (1, 3)}
     src = js["themes.js"]
     assert "/api/themes/problems?" in src
     assert "/problems?platform=" not in src, "없어진 단일 테마 엔드포인트를 부른다"
+
+
+def test_recommend_range_and_empty_reasons_are_wired(html, js):
+    """추천 범위 드롭다운의 '자동'은 빈 값이어야 min·max 를 안 보낸다 — 값이 실리면 서버가 자동 범위를 쓰지 않는다.
+    빈 결과 이유(no_match)를 안 읽으면 범위가 좁아 빈 결과도 '기록 없음'으로 안내된다."""
+    for select_id in ("recommend-min", "recommend-max"):
+        assert f'id="{select_id}"' in html
+    src = js["recommend.js"]
+    assert "'<option value=\"\">자동</option>'" in src
+    body = _js_function_body(src, "async function fetchRecommend")
+    assert re.search(r"if \(value\) params\.set\(end, value\)", body), "빈 값('자동')도 min·max 로 실린다"
+    assert "data.empty_reason === 'no_match'" in src
+    assert "rec.reason" in src
 
 
 def test_every_platform_opens_the_in_app_viewer(js):

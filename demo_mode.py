@@ -96,19 +96,27 @@ DEMO_BOJ_PROBLEM = {
     "url": "https://www.acmicpc.net/problem/1929",
 }
 
+# 추천 데모 — 키 집합은 routes/recommend.py 실제 응답과 같다. range 는 평균(DEMO_RECOMMEND_AVG)의 자동 범위다.
+DEMO_RECOMMEND_AVG = {"boj": 11, "codeforces": 1200, "leetcode": 2}
+
 DEMO_RECOMMENDATIONS = {
     "avg_tier": 0,
     "tier_name": "CF 1200",
     "tier_range": "CF 1100 ~ CF 1700",
+    "range": {"min": 1100, "max": 1700},
     "weak_tags": ["greedy", "dp", "graphs"],
+    "error": "",
+    "empty_reason": "",
     "recommendations": [
         {
             "tag": "greedy",
             "tag_key": "greedy",
+            "reason": "2문제 · 마지막 기록 38일 전 · 비효율 판정 50%",
             "problems": [
                 {
                     "id": "1285C",
                     "title": "Fadi and LCM",
+                    "rating": 1400,
                     "tier": 0,
                     "tier_name": "CF 1400",
                     "url": "https://codeforces.com/problemset/problem/1285/C",
@@ -116,6 +124,7 @@ DEMO_RECOMMENDATIONS = {
                 {
                     "id": "1399C",
                     "title": "Boats Competition",
+                    "rating": 1300,
                     "tier": 0,
                     "tier_name": "CF 1300",
                     "url": "https://codeforces.com/problemset/problem/1399/C",
@@ -125,10 +134,12 @@ DEMO_RECOMMENDATIONS = {
         {
             "tag": "dp",
             "tag_key": "dp",
+            "reason": "1문제 · 마지막 기록 61일 전",
             "problems": [
                 {
                     "id": "837D",
                     "title": "Round Subset",
+                    "rating": 1700,
                     "tier": 0,
                     "tier_name": "CF 1700",
                     "url": "https://codeforces.com/problemset/problem/837/D",
@@ -136,6 +147,7 @@ DEMO_RECOMMENDATIONS = {
                 {
                     "id": "1513C",
                     "title": "Add One",
+                    "rating": 1400,
                     "tier": 0,
                     "tier_name": "CF 1400",
                     "url": "https://codeforces.com/problemset/problem/1513/C",
@@ -145,10 +157,12 @@ DEMO_RECOMMENDATIONS = {
         {
             "tag": "graphs",
             "tag_key": "graphs",
+            "reason": "푼 문제 없음",
             "problems": [
                 {
                     "id": "580C",
                     "title": "Kefa and Park",
+                    "rating": 1500,
                     "tier": 0,
                     "tier_name": "CF 1500",
                     "url": "https://codeforces.com/problemset/problem/580/C",
@@ -190,11 +204,15 @@ DEMO_RECOMMENDATIONS_LC = {
     "avg_tier": 2,
     "tier_name": "LeetCode Medium",
     "tier_range": "Medium ~ Hard",
-    "weak_tags": ["Dynamic Programming", "Database", "Graph"],
+    "range": {"min": 2, "max": 3},
+    "weak_tags": ["Dynamic Programming", "Database", "Graph Theory"],
+    "error": "",
+    "empty_reason": "",
     "recommendations": [
         {
             "tag": "Dynamic Programming",
-            "tag_key": "Dynamic Programming",
+            "tag_key": "dynamic-programming",
+            "reason": "1문제 · 마지막 기록 24일 전 · 비효율 판정 100%",
             "problems": [
                 {"id": "coin-change", "problem_id": 322, "title": "Coin Change", "tier": 2, "tier_name": "Medium",
                  "url": "https://leetcode.com/problems/coin-change/"},
@@ -204,7 +222,8 @@ DEMO_RECOMMENDATIONS_LC = {
         },
         {
             "tag": "Database",
-            "tag_key": "Database",
+            "tag_key": "database",
+            "reason": "푼 문제 없음",
             "problems": [
                 {"id": "department-highest-salary", "problem_id": 184, "title": "Department Highest Salary",
                  "tier": 2, "tier_name": "Medium", "url": "https://leetcode.com/problems/department-highest-salary/"},
@@ -213,8 +232,9 @@ DEMO_RECOMMENDATIONS_LC = {
             ],
         },
         {
-            "tag": "Graph",
-            "tag_key": "Graph",
+            "tag": "Graph Theory",
+            "tag_key": "graph",
+            "reason": "푼 문제 없음",
             "problems": [
                 {"id": "course-schedule", "problem_id": 207, "title": "Course Schedule", "tier": 2,
                  "tier_name": "Medium", "url": "https://leetcode.com/problems/course-schedule/"},
@@ -226,28 +246,34 @@ DEMO_RECOMMENDATIONS_LC = {
 DEMO_RECOMMENDATIONS_BOJ = {
     "avg_tier": 11,
     "tier_name": "Gold V",
-    "tier_range": "Silver II ~ Gold II",
-    "weak_tags": ["다이나믹 프로그래밍", "그래프 이론", "그리디 알고리즘"],
+    "tier_range": "Silver I ~ Platinum V",
+    "range": {"min": 10, "max": 16},
+    "weak_tags": ["다이나믹 프로그래밍", "그래프", "그리디"],
+    "error": "",
+    "empty_reason": "",
     "recommendations": [
         {
             "tag": "다이나믹 프로그래밍",
             "tag_key": "dp",
+            "reason": "Silver III 이상에서 1문제 · 마지막 기록 52일 전 · 비효율 판정 100%",
             "problems": [
                 {"id": 1932, "title": "정수 삼각형", "tier": 10, "tier_name": "Silver I"},
                 {"id": 9251, "title": "LCS", "tier": 11, "tier_name": "Gold V"},
             ],
         },
         {
-            "tag": "그래프 이론",
-            "tag_key": "graphs",
+            "tag": "그래프",
+            "tag_key": "graph",
+            "reason": "Silver III 이상에서 2문제 · 마지막 기록 90일 전",
             "problems": [
                 {"id": 1753, "title": "최단경로", "tier": 12, "tier_name": "Gold IV"},
                 {"id": 1197, "title": "최소 스패닝 트리", "tier": 12, "tier_name": "Gold IV"},
             ],
         },
         {
-            "tag": "그리디 알고리즘",
+            "tag": "그리디",
             "tag_key": "greedy",
+            "reason": "Silver III 이상에서 푼 문제 없음",
             "problems": [
                 {"id": 1931, "title": "회의실 배정", "tier": 10, "tier_name": "Silver I"},
             ],

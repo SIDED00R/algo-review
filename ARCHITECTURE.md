@@ -87,9 +87,9 @@
 | `analyzer.py` | LLM 코드 분석 + 응답 파싱(`parse_review_json` — 본문 전체를 감싼 코드 펜스는 벗긴다)·정규화(`normalize_review_result`). 제출 언어가 SQL 이면 쿼리 리뷰 프롬프트를 쓴다(`build_review_prompts` — JSON 키는 동일). `claude_gate` 의 답을 먼저 쓰고, 없거나 JSON 객체로 못 읽으면 `llm_client` |
 | `claude_gate.py` | LLM 제공자 선택 — 토큰이 있으면 요청자를 가리지 않고 `claude_client` 로 답을 받고, 아니거나 어떤 이유로든 실패하면 None(호출부가 `llm_client` 로 진행). 실패 사유는 warning 로그로만 남긴다 |
 | `problem_tutor.py` | 문제 질문 답변 — 뷰어가 보낸 본문·질문·(선택) 코드·앞선 문답으로 프롬프트를 조립하고, `claude_gate` 답을 먼저 쓰고 없으면 `llm_client`. (답, 답한 모델 표시 이름)을 돌려준다 |
-| `recommender.py` | 취약 태그 기반 문제 추천 알고리즘 — 밴드는 BOJ 티어 / CF 레이팅 / LeetCode 난이도(1~3) |
+| `recommender.py` | 취약 태그 기반 문제 추천 알고리즘. 후보는 플랫폼별 핵심 태그(`CORE_TAGS`)뿐이고 안 푼 핵심 태그도 넣는다. 점수는 수준 근처 풀이 수(백준은 평균 티어 −3 이상, `near_count`)·비효율 비율·경과일. 문제는 `problem_pool` 그룹 캐시에서 고르며, 안 푼 문제가 없는 태그는 건너뛰어 3개 태그를 채운다(최대 6개 시도). 범위는 자동(BOJ 평균 −1~+5 / CF −100~+500 / LC 같은 난이도~Hard)이거나 사용자 범위를 절반으로 나눈 것(아래 절반 1문제·위 절반 2문제). 태그마다 추천 이유 한 줄(`reason`) |
 | `themes.py` | 테마(알고리즘 분야) 목록과 테마 문제 응답 — 고른 테마들의 풀을 합집합으로 합치고(중복은 한 번, `themes` 에 소속 테마), 고른 난이도 범위(`resolve_range`, 비면 `DEFAULT_RANGE`) 안에서 같은 난이도마다 테마를 돌아가며 새 문제를 담는다 — 테마마다 2개·합쳐서 4개(LeetCode 8·16). 난이도마다 첫 테마를 한 칸씩 돌려, 상한에 걸려 자리를 덜 받는 테마(BOJ·CF 는 테마가 4개보다 많으면 아예 빠지는 테마)가 난이도마다 바뀐다. 테마 목록은 플랫폼별이다(`SQL (Database)` 는 LeetCode 전용) |
-| `problem_pool.py` | 플랫폼 × 태그 × 난이도 그룹 단위 문제 풀(푼 문제 제외 전 원본) + DB 캐시 24h. 백준은 티어 5개 묶음(브론즈~루비)마다 solved.ac 검색 1회이고 그룹별 최소 풀이자 수가 다르다(B·S·G 1000 / P 200 / D 100 / R 30). CF·LC 는 스냅샷 한 그룹. 요청 범위에 걸친 그룹만 가져오고, 검색 실패는 만료 캐시로 폴백하되 저장하지 않는다. 검색 성공 0개는 빈 목록으로 캐시한다 |
+| `problem_pool.py` | 플랫폼 × 태그 × 난이도 그룹 단위 문제 풀(푼 문제 제외 전 원본) + DB 캐시 24h. 테마와 추천이 함께 쓰고, 고를 수 있는 난이도 끝값(`LEVEL_LIMITS`)과 범위 검증(`check_level_range`)도 여기 있다. 백준은 티어 5개 묶음(브론즈~루비)마다 solved.ac 검색 1회이고 그룹별 최소 풀이자 수가 다르다(B·S·G 1000 / P 200 / D 100 / R 30). CF·LC 는 스냅샷 한 그룹. 요청 범위에 걸친 그룹만 가져오고, 검색 실패는 만료 캐시로 폴백하되 저장하지 않는다. 검색 성공 0개는 빈 목록으로 캐시한다 |
 | `statement_translator.py` | 문제 본문 한국어 번역(출처·HTML 보존 여부는 호출자가 지정). `claude_gate` 의 답을 먼저 쓰고, 없으면 `llm_client` 를 쓴다 — CF 뷰어는 한 요청에 섹션 4개를 동시 번역하므로 싱글턴의 근거가 가장 큰 곳이다 |
 
 ### 데모 인프라
@@ -157,7 +157,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | `routes/leetcode_judge.py` | `POST /api/leetcode/run` · `POST /api/leetcode/submit` | 뷰어의 예제 실행·제출을 LeetCode 채점기로 위임. 언어는 `python3`·`cpp`·`mysql`(뷰어 select 값 = langSlug). 데모 403, 세션 없음·만료 401, 429(프로세스 전역 분당 20회 상한 또는 LeetCode 자체 제한 — 연속 실행 서너 번이면 걸린다), 상류 502 |
 | `routes/problem_cache.py` | — | 문제 뷰어 응답의 프로세스 캐시 + 같은 문제 동시 요청 병합. 라우터가 `cf:{ref}`·`lc:{slug}`·`boj:{번호}` 키로 쓴다 |
 | `routes/execute.py` | `POST /api/execute` | Python/C++ 코드 실행을 실행 전용 서비스로 **위임**(`EXECUTOR_URL`) + IP 레이트리밋. `EXECUTOR_URL` 이 없으면 403 — 앱은 어떤 경로로도 직접 실행하지 않는다 |
-| `routes/recommend.py` | `GET /api/recommend` | 문제 추천 API |
+| `routes/recommend.py` | `GET /api/recommend?platform=&exclude=&min=&max=` | 문제 추천 API. min·max 를 생략하면 평균 난이도로 자동 범위, 범위 밖·최소>최대는 400. 빈 결과는 `empty_reason`(`no_history` 태그 달린 기록 없음 / `no_match` 범위 안에 안 푼 문제 없음)과 `error`(검색 실패)로 구분한다. 데모도 범위를 적용한다 |
 | `routes/themes.py` | `GET /api/themes?platform=`, `GET /api/themes/problems?platform=&themes=a,b&min=&max=` | 플랫폼별 테마 목록 + 고른 테마들의 범위 내 문제 합집합 (푼 문제 제외). 테마 없음·범위 밖·최소>최대는 400, 그 플랫폼에 없는 테마는 404 |
 | `routes/drafts.py` | `GET /api/drafts/{key}`, `POST /api/drafts/{key}` | 에디터 임시 저장본 조회/저장. 없는 저장본은 404 가 아니라 빈 값이다 — 프론트가 '아직 없음' 과 '조회 실패' 를 구분해야 한다 |
 | `routes/history.py` | `GET /api/reviews/grouped`, `GET /api/reviews/problem/{platform}/{ref}` | 리뷰 기록 조회 |
@@ -251,13 +251,13 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | `routes/import_github.py` | `clients.get_problems_bulk` | 대량 문제 정보 조회 |
 | `routes/import_codeforces.py` | `clients.get_codeforces_user_submissions` | CF 제출 기록 조회 |
 | `routes/themes.py` | `themes.resolve_range` · `themes.build_theme_response` · `themes.merge_theme_problems` | 범위 검증, 테마 풀 합집합에서 푼 문제 제외 후 응답 생성(데모는 데모 데이터를 `merge_theme_problems` 로 합친다) |
-| `themes.py` | `problem_pool.get_pool` | 테마 태그의 범위 내 문제 풀 |
+| `themes.py` · `recommender.py` | `problem_pool.get_pool` | 테마·추천 태그의 범위 내 문제 풀 |
+| `themes.py` · `routes/recommend.py` | `problem_pool.check_level_range` | 난이도 범위 검증(끝값·최소 ≤ 최대) |
 | `problem_pool.py` | `clients.search_cf_problems_by_tag` | CF 태그별 문제 풀 조회 |
 | `problem_pool.py` | `clients.search_problems_by_tag` | solved.ac 태그 × 티어 그룹별 문제 풀 조회(그룹별 `min_solved`) |
-| `problem_pool.py` · `recommender.py` | `clients.search_lc_problems_by_tag` | LeetCode 스냅샷에서 태그·난이도로 검색(유료 제외, 풀이 수순) |
+| `problem_pool.py` | `clients.search_lc_problems_by_tag` | LeetCode 스냅샷에서 태그·난이도로 검색(유료 제외, 풀이 수순) |
 | `problem_pool.py` | `db.cache_get` / `db.cache_set` / `db.cache_get_stale` | 그룹 풀 DB 캐시 조회/저장, 외부 API 실패 시 만료 캐시 폴백 |
-| `recommender.py` | `db.get_tag_weakness_data` | 태그 취약점 점수 데이터 조회 |
-| `recommender.py` | `clients.search_problems_by_tag` | solved.ac 태그 검색 |
+| `recommender.py` | `db.get_tag_weakness_data` | 태그 취약점 점수 데이터 조회(`min_tier` 이상 문제 수 `near_count` 포함, `tag_key` 로 옛 이름·새 이름을 핵심 태그 하나로 묶어 센다) |
 | `routes/auth.py` | `clients.exchange_github_code` | GitHub OAuth 토큰 교환 |
 | `routes/google_auth.py` | `clients.google_auth_url` · `clients.exchange_google_code` · `login_gate.make_session` | 구글 로그인 → 세션 쿠키 |
 | `routes/auth.py` | `db.save_github_settings` | GitHub 토큰 저장 |
@@ -388,7 +388,7 @@ DB 가 컨테이너 임시 파일이다. DB 쓰기 자체는 열려 있다(리�
 | 플랫폼별 폴백의 모집단 | 한 플랫폼 전용 집계 함수를 다른 플랫폼의 폴백에 그대로 쓰면, 태그 이름이 겹치는 순간 판정이 새어 든다(BOJ 의 poor 가 CF 추천 점수로). 이름이 겹치지 않는 대부분의 태그에서는 값이 0 이라 **아무도 이상함을 못 느낀다** | 모집단 함수는 플랫폼을 **인자로 받고 기본값을 두지 않는다**. 폴백은 그 플랫폼의 통계 화면과 같은 모집단을 센다(BOJ=문제당 첫 판정 행, CF=전 회차) |
 | URL 에 넣는 외부 문자열 | 문제 제목이 그대로 저장소 폴더명이 된다. `?` 는 쿼리 구분자, `#` 는 프래그먼트 구분자라 인코딩 없이 보간하면 요청이 **잘린 경로**로 나간다 — README 와 코드가 같은 경로를 덮어쓰는데 GitHub 는 양쪽 다 2xx 를 주므로 성공으로 집계된다 | 경로를 `quote(path, safe="/")` 로 인코딩한다. 세 함수(`get_github_file_sha`·`push_file_to_github`·`get_raw_github_content`)가 같은 헬퍼를 쓴다 |
 | 상태코드 vs 응답 본문 | 상류가 친절한 메시지(`comment`)를 실어 준다고 그것을 먼저 보면, 레이트리밋·점검 응답(5xx·429)이 400(입력 오류)으로 보고된다. 사용자는 자기 입력을 고치려 하고 상류 장애는 알림에 잡히지 않는다 | **상태코드를 먼저** 본다. 4xx 안에서만 `comment` 를 요청자 메시지로 쓴다 |
-| 만료 없는 캐시의 추측값 | 추측 키를 만료 없는 성공 캐시에 넣으면 프로세스 수명 동안 남는다. 그 키로 검색하면 200 + 빈 목록이라 예외도 나지 않아 추천이 error 없이 조용히 빈다 | 추측은 **만료를 달아** 별도 dict 에 둔다. "조회 실패"(짧게)와 "조회 성공 + 목록에 없음"(길게)은 성격이 달라 TTL 도 나눈다 |
+| 태그 이름 → 검색 키 추측 | 저장된 태그 이름을 검색 키로 바꾸는 데 외부 목록(`/tags`)이 필요하면, 그 조회가 막힐 때 추측 키가 나간다. 추측 키로 검색하면 200 + 빈 목록이라 예외도 나지 않고, 추측 키로 핵심 태그를 대조하면 풀이 기록이 전부 버려져 "푼 문제 없음" 이 거짓 이유로 나간다(문제 풀은 캐시에서 나와 error 도 없다) | 추천은 이름→키를 조회하지 않는다. 저장 이름(v4 `names.ko`)을 핵심 태그 표(`CORE_TAGS`)의 이름·key 와 직접 대조하고, 표에 없는 이름은 후보에서 뺀다(`tests/test_recommend_core_tags.py`) |
 | 게이트 자신의 사각지대 | 정적 검사가 한 파일을 통째로 못 보게 되어도 **아무것도 빨강이 나지 않는다**(`_is_iife_module` 이 `re.M` 으로 파일 중간의 IIFE 에 걸려 `github.js` 를 깊이 1 기준으로 읽던 때가 그랬다) | 파일마다 마커를 주입해 게이트가 그것을 보는지 확인한다(`test_the_load_order_check_can_see_into_every_file`). 커버리지는 검사 대상 개수의 하한으로도 함께 못박는다 |
 | 파생 캐시의 트리거 소유자 | 비정규화 캐시를 최신으로 만드는 코드가 **한 소비자에게만** 붙어 있으면, 그 경로를 부르지 않는 소비자는 낡은 값을 인스턴스 수명 내내 읽는다(`/api/stats` 만 재계산을 트리거하는데 `/api/recommend` 도 같은 표를 읽던 상태) | 캐시를 읽는 소비자는 재계산도 함께 트리거하거나, **아예 원본에서 센다**. 추천은 후자를 택한다 — 이미 같은 행을 읽어 왔으므로 추가 쿼리도 없다 |
 | 프로세스 전역 쿨다운 | check 와 set 사이가 보호되지 않으면 콜드 스타트의 동시 요청 N 개가 전부 전면 스캔 + 전면 재기록을 한다. 그 재기록이 증분 갱신의 read-modify-write 와 겹치면 정답이 stale+1 로 덮인다 | `threading.Lock` 으로 감싼다. 표가 **차 있으면** `acquire(blocking=False)` 로 잡고 못 잡으면 기다리지 않는다(최대 `_TAG_STATS_RECONCILE_SEC` 만큼 뒤처진 값을 돌려준다). 표가 **비어 있으면** 최대 `_TAG_STATS_LOCK_WAIT_SEC`(5초) 기다린다 — 그 상태로 응답하면 `/api/report` 가 400 "아직 저장된 기록이 없습니다" 를 낸다. 전면 재기록은 `ORDER BY` 로 잠금 순서를 고정한다 |

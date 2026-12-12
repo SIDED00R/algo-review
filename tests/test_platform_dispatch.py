@@ -76,7 +76,16 @@ def test_analyzer_rejects_before_calling_the_llm(monkeypatch):
 
 def test_recommender_rejects():
     with pytest.raises(ValueError) as e:
-        recommender.get_recommendations(["dp"], platform=_UNKNOWN, avg_difficulty=1)
+        recommender.weak_core_tags(_UNKNOWN, 1)
+    assert _unsupported(e.value)
+    with pytest.raises(ValueError) as e:
+        recommender.bands(_UNKNOWN, 1)
+    assert _unsupported(e.value)
+
+
+def test_recommend_range_rejects():
+    with pytest.raises(ValueError) as e:
+        problem_pool.check_level_range(_UNKNOWN, None, None)
     assert _unsupported(e.value)
 
 

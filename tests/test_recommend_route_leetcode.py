@@ -1,5 +1,6 @@
 """LeetCode 추천 — 3단계 난이도 밴드와 slug 제외가 배선되는지."""
 import db
+import problem_pool
 import recommender
 from routes import recommend as recommend_route
 
@@ -16,32 +17,33 @@ def test_lc_bands_follow_the_three_difficulties():
     assert recommender._lc_bands(1.5) == (2, 2, 3, 3)
     # 2.5 는 half-up 으로 Hard — 프런트 Math.round(2.5)=3 과 같아야 배지·범위가 맞는다(round() 는 2 다).
     assert recommender._lc_bands(2.5) == (3, 3, 3, 3)
-    assert recommender.lc_difficulty_range_description(2.5) == "Hard ~ Hard"
+    assert recommender.range_description("leetcode", recommender.bands("leetcode", 2.5)) == "Hard ~ Hard"
     assert recommender._lc_bands(2.6) == (3, 3, 3, 3)
     assert recommender._lc_bands(10.0) == (3, 3, 3, 3), "BOJ 척도 기본값이 들어와도 Hard 로 클램프한다"
-    assert recommender.lc_difficulty_range_description(1.0) == "Easy ~ Hard"
-    assert recommender.lc_difficulty_range_description(3.0) == "Hard ~ Hard"
+    assert recommender.range_description("leetcode", recommender.bands("leetcode", 1.0)) == "Easy ~ Hard"
+    assert recommender.range_description("leetcode", recommender.bands("leetcode", 3.0)) == "Hard ~ Hard"
 
 
 def test_leetcode_recommendations_search_same_and_harder_bands_and_dedupe(monkeypatch):
     calls = []
 
-    def _search(tag, lo, hi, exclude):
-        calls.append((tag, lo, hi, set(exclude)))
-        return [{"id": f"{tag}-{lo}{hi}-a", "problem_id": 1, "title": "t", "tier": lo, "tier_name": "Easy", "url": "u"},
-                {"id": f"{tag}-{lo}{hi}-b", "problem_id": 2, "title": "t", "tier": hi, "tier_name": "Hard", "url": "u"}]
+    def _pool(platform, tag, lo, hi):
+        calls.append((platform, tag, lo, hi))
+        return [{"id": f"{tag}-{lo}{hi}-a", "problem_id": 1, "title": "t", "tier": lo, "tier_name": "Easy"},
+                {"id": f"{tag}-{lo}{hi}-b", "problem_id": 2, "title": "t", "tier": hi, "tier_name": "Hard"},
+                {"id": "two-sum", "problem_id": 3, "title": "t", "tier": lo, "tier_name": "Easy"}]
 
-    monkeypatch.setattr(recommender, "search_lc_problems_by_tag", _search)
+    monkeypatch.setattr(problem_pool, "get_pool", _pool)
     _lc_review(1, "two-sum", 1, ["Array"])
+    array = next(c for c in recommender.weak_core_tags("leetcode", 1.0) if c["tag"] == "Array")
 
-    recs = recommender.get_recommendations(["Array"], platform="leetcode", extra_exclude={"x"}, avg_difficulty=1.0)
-    assert calls == [("Array", 1, 1, {"two-sum", "x"}), ("Array", 2, 3, {"two-sum", "x"})]
-    assert [p["id"] for p in recs[0]["problems"]] == ["Array-11-a", "Array-23-a", "Array-23-b"]
+    recs = recommender.get_recommendations([array], "leetcode", recommender.bands("leetcode", 1.0), {"x"}, avg=1.0)
+    assert calls == [("leetcode", "array", 1, 1), ("leetcode", "array", 2, 3)]
+    assert [p["id"] for p in recs[0]["problems"]] == ["array-11-a", "array-23-a", "array-23-b"]
 
     # Hard 평균이면 same·hard 밴드가 같다 — 같은 문제가 두 번 나오면 안 된다.
-    calls.clear()
-    recs = recommender.get_recommendations(["Array"], platform="leetcode", avg_difficulty=3.0)
-    assert [p["id"] for p in recs[0]["problems"]] == ["Array-33-a", "Array-33-b"]
+    recs = recommender.get_recommendations([array], "leetcode", recommender.bands("leetcode", 3.0), avg=3.0)
+    assert [p["id"] for p in recs[0]["problems"]] == ["array-33-a", "array-33-b"]
 
 
 def test_recommend_route_reports_leetcode_difficulty_and_lowercases_excludes(minimal_app, monkeypatch):
@@ -49,8 +51,8 @@ def test_recommend_route_reports_leetcode_difficulty_and_lowercases_excludes(min
     _lc_review(175, "combine-two-tables", 2, ["Database"], efficiency="poor")
     seen = {}
 
-    def _recs(weak_tags, platform, extra_exclude, avg_difficulty):
-        seen.update(platform=platform, extra_exclude=set(extra_exclude), avg=avg_difficulty)
+    def _recs(candidates, platform, band, extra_exclude, *, avg):
+        seen.update(platform=platform, extra_exclude=set(extra_exclude), avg=avg)
         return []
 
     monkeypatch.setattr(recommend_route.recommender, "get_recommendations", _recs)

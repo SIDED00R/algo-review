@@ -1,5 +1,4 @@
 import logging
-import time
 import requests
 
 # TIER_NAMES 의 정본은 constants.py 다 — 여기 두면 DB 레이어가 이 모듈을 import 하게 된다.
@@ -202,71 +201,26 @@ def search_problems_by_tag(tag_key: str, min_tier: int, max_tier: int,
     return results
 
 
-# 성공 조회로 얻은 키만 담는다(만료 없는 캐시다). 추측 키로 검색하면 200 + 빈 목록이라
-# ProblemSearchError 도 나지 않고 추천이 조용히 빈다.
-_TAG_KEY_CACHE: dict[str, str] = {}
-
-# 추측 키는 만료를 달아 따로 둔다. 두 가지 실패를 구분한다:
-#   - 조회 자체가 실패(장애·차단): 짧게
-#   - 조회는 성공했는데 목록에 없음: 안정적인 사실이므로 길게
-_FALLBACK_TTL_UNREACHABLE = 60
-_FALLBACK_TTL_ABSENT = 3600
-_TAG_KEY_FALLBACK: dict[str, tuple[str, float]] = {}   # key_lower -> (추측 키, 만료 시각)
-
-# key → 표시 이름(한국어, 없으면 영어). `_TAG_KEY_CACHE` 와 같은 태그 목록 조회로 채운다.
+# key → 표시 이름(한국어, 없으면 영어). 태그 목록(`/tags`) 조회로 채운다.
 _TAG_NAME_BY_KEY: dict[str, str] = {}
 
 
 def _fetch_tag_catalog() -> None:
-    """`/tags` 로 이름→key·key→이름 캐시를 채운다. 실패는 예외 전파.
+    """`/tags` 로 key→이름 캐시를 채운다. 실패는 예외 전파.
 
     목록을 다 읽은 뒤 한 번에 반영한다 — 한 항목씩 채우면 채우는 도중 다른 스레드의 `_tag_names` 가
     비지 않은 캐시를 보고 조회를 건너뛰어, 아직 안 들어간 태그를 key 로 돌려준다."""
     resp = requests.get(f"{SOLVED_AC_BASE}/tags", headers=_headers(), timeout=10)
     resp.raise_for_status()
-    key_by_name: dict[str, str] = {}
     name_by_key: dict[str, str] = {}
     for item in resp.json().get("tags", []):
-        # `or ""` 로 받는다 — JSON 의 `"key": null` 은 .get 이 None 을 주고 .lower() 가
-        # AttributeError 를 낸다.
+        # `"key": null`·빈 key 항목은 건너뛴다 — 담으면 None·빈 키가 캐시에 들어간다.
         key = item.get("key") or ""
         if not key:
             continue
         names = item.get("names") or {}
-        for name in names.values():
-            if name:
-                key_by_name[name.lower()] = key
-        key_by_name[key.lower()] = key
         name_by_key[key] = names.get("ko") or names.get("en") or key
-    _TAG_KEY_CACHE.update(key_by_name)
     _TAG_NAME_BY_KEY.update(name_by_key)
-
-
-def _remember_guess(key_lower: str, ttl: float) -> str:
-    """이름을 그대로 키로 쓰는 추측값을 만료와 함께 기록하고 돌려준다."""
-    guess = key_lower.replace(" ", "_")
-    _TAG_KEY_FALLBACK[key_lower] = (guess, time.time() + ttl)
-    return guess
-
-
-def get_tag_key_by_name(tag_name: str) -> str:
-    key_lower = tag_name.lower()
-    cached = _TAG_KEY_CACHE.get(key_lower)
-    if cached is not None:
-        return cached
-    guess = _TAG_KEY_FALLBACK.get(key_lower)
-    if guess is not None and time.time() < guess[1]:
-        return guess[0]
-
-    try:
-        _fetch_tag_catalog()
-        result = _TAG_KEY_CACHE.get(key_lower)
-        if result:
-            return result
-        return _remember_guess(key_lower, _FALLBACK_TTL_ABSENT)
-    except Exception as e:
-        logger.warning("solved.ac 태그 목록 조회 실패 (%s): %s", tag_name, e)
-    return _remember_guess(key_lower, _FALLBACK_TTL_UNREACHABLE)
 
 
 def _build_tier_key_map() -> dict[int, str]:
