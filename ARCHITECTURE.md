@@ -31,6 +31,7 @@
 │ statement_      │             └──────────────┬────────────────────┘
 │   translator.py │                            │
 │  themes.py      │                            │
+│ problem_pool.py │                            │
 │  claude_gate.py │                            │
 │ claude_client.py│                            │
 │ problem_tutor.py│                            │
@@ -51,7 +52,7 @@
 
 ┌───────────────────────────────────────────────────────────────────┐
 │  warmup.py — server.py lifespan 기동 시 백그라운드 태스크로 실행     │
-│  themes.py: 신선하지 않은 플랫폼×테마만 골라 문제 풀 캐시 예열      │
+│  problem_pool.py: 기본 범위의 신선하지 않은 그룹 풀만 골라 예열    │
 └───────────────────────────────────────────────────────────────────┘
 
 ┌───────────────────────────────────────────────────────────────────┐
@@ -75,7 +76,7 @@
 | `llm_client.py` | OpenAI 호환 클라이언트 싱글턴 + 응답 가드 — LLM 을 부르는 모듈(`analyzer`·`statement_translator`)이 공유한다. 호출마다 클라이언트를 만들면 httpx 커넥션 풀과 TLS 핸드셰이크를 매번 버리고, `max_retries` 를 안 박으면 실효 상한이 3×timeout + 백오프가 된다 |
 | `claude_client.py` | Claude 구독 원샷 호출 — Claude Agent SDK 가 CLI 를 띄워 답 한 덩어리를 받는다. 도구 0개(`--tools ""`)·프롬프트 글자 그대로(`verbatim_prompts` — `@<경로>` 파일 펼치기 끔)·설정 파일/MCP 미사용·1턴·세션 미저장. 호출마다 CLI 프로세스(약 230MB)가 떠서 동시 호출을 2개로 묶고, 30초 안에 자리가 안 나거나 120초 안에 답이 없으면 `ClaudeUnavailable` |
 | `login_gate.py` | 로그인 게이트 — `LoginGateMiddleware` 가 운영 요청의 세션 쿠키(서명·만료·허용 이메일)를 확인해 미로그인이면 `/` 는 `APP_URL` 의 로그인 주소로 보내고(Cloud Run 주소가 둘이라 state 쿠키 호스트를 콜백 호스트에 맞춘다) 나머지는 401. 세션 쿠키 발급(`make_session`)·검증(`session_email`)·빠진 로그인 설정 목록(`missing_login_settings` — 로그인 흐름 라우트도 같은 기준으로 503). 예외 경로·데모·설정 누락은 보안 경계 16번 |
-| `warmup.py` | 기동 직후 백그라운드로 플랫폼×테마 문제 풀 캐시 예열 |
+| `warmup.py` | 기동 직후 백그라운드로 플랫폼×테마의 기본 범위(백준 B~P 그룹) 문제 풀 캐시 예열 |
 | `timestamps.py` | 저장 시각의 단일 규약 — 항상 오프셋 있는 UTC 로 저장(`utc_now_iso`), 읽을 때 오프셋 없는 값은 UTC 로 해석(`parse_stored`) |
 | `markdown_escape.py` | GitHub README 의 리뷰 텍스트에서 물결표 한 개(`~`)를 `\~` 로 이스케이프(`escape_single_tildes`) — GFM 은 `1~2, 3~4` 의 `2, 3` 을 취소선으로 그린다. 펜스 코드 블록(목록·인용 안 포함)·한 줄 안의 인라인 코드·URL·`~~` 는 그대로(줄 단위 판정이라 4칸 들여쓴 코드 블록과 줄을 넘는 인라인 코드는 예외). 앱 화면은 `utils.js` 의 `renderMarkdown` 이 marked 의 취소선 토크나이저를 `~~` 에만 쓰게 해 한 개짜리를 물결표 그대로 그린다 |
 | `backfill_statements.py` | 기존 기록의 `problem_statement` 백필(일회성 CLI). BOJ 는 GitHub README, CF 는 codeforces.com 재수집. dry-run 기본, `--apply` 로만 기록 |
@@ -87,7 +88,8 @@
 | `claude_gate.py` | LLM 제공자 선택 — 토큰이 있으면 요청자를 가리지 않고 `claude_client` 로 답을 받고, 아니거나 어떤 이유로든 실패하면 None(호출부가 `llm_client` 로 진행). 실패 사유는 warning 로그로만 남긴다 |
 | `problem_tutor.py` | 문제 질문 답변 — 뷰어가 보낸 본문·질문·(선택) 코드·앞선 문답으로 프롬프트를 조립하고, `claude_gate` 답을 먼저 쓰고 없으면 `llm_client`. (답, 답한 모델 표시 이름)을 돌려준다 |
 | `recommender.py` | 취약 태그 기반 문제 추천 알고리즘 — 밴드는 BOJ 티어 / CF 레이팅 / LeetCode 난이도(1~3) |
-| `themes.py` | 테마(알고리즘 분야)별 플랫폼별(CF/백준/LeetCode) 대표 문제 풀 조회, 네이티브 난이도 밴드 분류 + DB 캐시. 테마 목록은 플랫폼별이다(`SQL (Database)` 는 LeetCode 전용) |
+| `themes.py` | 테마(알고리즘 분야) 목록과 테마 문제 응답 — 고른 테마들의 풀을 합집합으로 합치고(중복은 한 번, `themes` 에 소속 테마), 고른 난이도 범위(`resolve_range`, 비면 `DEFAULT_RANGE`) 안에서 같은 난이도마다 테마를 돌아가며 새 문제를 담는다 — 테마마다 2개·합쳐서 4개(LeetCode 8·16). 난이도마다 첫 테마를 한 칸씩 돌려, 상한에 걸려 자리를 덜 받는 테마(BOJ·CF 는 테마가 4개보다 많으면 아예 빠지는 테마)가 난이도마다 바뀐다. 테마 목록은 플랫폼별이다(`SQL (Database)` 는 LeetCode 전용) |
+| `problem_pool.py` | 플랫폼 × 태그 × 난이도 그룹 단위 문제 풀(푼 문제 제외 전 원본) + DB 캐시 24h. 백준은 티어 5개 묶음(브론즈~루비)마다 solved.ac 검색 1회이고 그룹별 최소 풀이자 수가 다르다(B·S·G 1000 / P 200 / D 100 / R 30). CF·LC 는 스냅샷 한 그룹. 요청 범위에 걸친 그룹만 가져오고, 검색 실패는 만료 캐시로 폴백하되 저장하지 않는다. 검색 성공 0개는 빈 목록으로 캐시한다 |
 | `statement_translator.py` | 문제 본문 한국어 번역(출처·HTML 보존 여부는 호출자가 지정). `claude_gate` 의 답을 먼저 쓰고, 없으면 `llm_client` 를 쓴다 — CF 뷰어는 한 요청에 섹션 4개를 동시 번역하므로 싱글턴의 근거가 가장 큰 곳이다 |
 
 ### 데모 인프라
@@ -156,7 +158,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | `routes/problem_cache.py` | — | 문제 뷰어 응답의 프로세스 캐시 + 같은 문제 동시 요청 병합. 라우터가 `cf:{ref}`·`lc:{slug}`·`boj:{번호}` 키로 쓴다 |
 | `routes/execute.py` | `POST /api/execute` | Python/C++ 코드 실행을 실행 전용 서비스로 **위임**(`EXECUTOR_URL`) + IP 레이트리밋. `EXECUTOR_URL` 이 없으면 403 — 앱은 어떤 경로로도 직접 실행하지 않는다 |
 | `routes/recommend.py` | `GET /api/recommend` | 문제 추천 API |
-| `routes/themes.py` | `GET /api/themes?platform=`, `GET /api/themes/{theme_id}/problems` | 플랫폼별 테마 목록 + 테마 문제 조회 (푼 문제 제외). 그 플랫폼에 없는 테마는 404 |
+| `routes/themes.py` | `GET /api/themes?platform=`, `GET /api/themes/problems?platform=&themes=a,b&min=&max=` | 플랫폼별 테마 목록 + 고른 테마들의 범위 내 문제 합집합 (푼 문제 제외). 테마 없음·범위 밖·최소>최대는 400, 그 플랫폼에 없는 테마는 404 |
 | `routes/drafts.py` | `GET /api/drafts/{key}`, `POST /api/drafts/{key}` | 에디터 임시 저장본 조회/저장. 없는 저장본은 404 가 아니라 빈 값이다 — 프론트가 '아직 없음' 과 '조회 실패' 를 구분해야 한다 |
 | `routes/history.py` | `GET /api/reviews/grouped`, `GET /api/reviews/problem/{platform}/{ref}` | 리뷰 기록 조회 |
 | `routes/solved.py` | `/api/solved-history/*`, `POST /api/review-imported/*` | 가져온 기록 관리 + AI 리뷰 요청 |
@@ -197,7 +199,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | `draft.js` | 에디터 임시 저장 — 디바운스 자동 저장·복원·'임시 저장' 버튼. 문제 뷰어만 열 때 `{platform}:{ref}` 에 붙는다. 코드 리뷰 탭 에디터는 저장하지 않는다. `setDraftBlank` 로 등록한 내용(문제 스텁)은 빈 코드로 취급한다 |
 | `review.js` | 코드 리뷰 제출 및 결과 표시 |
 | `recommend.js` | 문제 추천 표시 |
-| `themes.js` | 테마별 문제 탭 — 플랫폼 토글, 테마 칩, 3계층 캐시(메모리/localStorage/서버), 유휴 프리페치 |
+| `themes.js` | 테마별 문제 탭 — 플랫폼 토글, 테마 칩 다중 선택, 난이도 최소~최대 드롭다운(선택지는 `utils.js` 플랫폼 표의 `levelOptions`), 플랫폼별 선택 기억, 티어 계열별 그룹 제목, 3계층 캐시(메모리/localStorage 는 플랫폼마다 마지막 쿼리 하나/서버), 유휴 프리페치 |
 | `pane-splitter.js` | 분할 손잡이 — `role="separator"` 요소를 포인터 캡처·화살표 키(PageUp/Down·Home/End, 더블클릭은 기본값)로 움직여 첫 패널 비율을 컨테이너 CSS 변수(%)에 쓰고 localStorage(`viewer:split:v1:*`)에 저장한다. 최소 크기는 CSS 가 지키고(clamp() 의 양 끝 — 상하 분할의 아래 패널은 낮은 창에서 min-height 가 지킨다) 여기서는 같은 수치로 aria-valuenow·저장값을 맞춘다. 요소 ID 를 모른다(배선은 problem-modal.js) |
 | `problem-modal.js` | 문제 뷰어 모달(백준·CF·LeetCode, 전체 화면·닫기는 ✕ 버튼) — 조회, 샘플 실행(`samples` 가 있는 응답에서만; `judge: 'leetcode'` 면 `leetcode-judge.js` 로 넘긴다), 리뷰 이동. 샘플 결과는 `sampleVerdict` 가 판정(통과·출력 불일치·런타임 오류·컴파일 오류·시간 초과·실행 불가)하고 `renderSampleResult` 가 그린다 — stderr 는 stdout 과 별개의 블록에 항상 보인다(통과 케이스는 접힘). 본문이 HTML 한 덩어리인 응답(LeetCode)과 섹션별 HTML 응답(백준 `statement_sections_html`, 링크는 새 탭)은 `sanitizeHtml` 로 그린다. `fillCodeSnippet` 이 선택 언어의 공식 스텁을 채운다(에디터가 비었거나 직전 스텁 그대로일 때만). 분할 손잡이 2개(`#pm-split-v`·`#pm-split-h`)를 `attachPaneSplitter` 로 붙이고(최소 px 는 surfaces.css 의 clamp() 와 같다) 패널 크기가 바뀌면 `refreshViewerEditor` 가 CodeMirror 를 refresh 한다 |
 | `problem-open.js` | 추천 탭 '문제 직접 열기' 카드 — 번호·slug·URL 을 `/api/problem/lookup` 으로 정규 ref·제목·난이도로 풀어 추천 카드와 같은 `openProblemModal` 로 뷰어를 연다. 플랫폼 select 는 뷰어가 있는 CF·LeetCode 만 |
@@ -221,7 +223,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 |--------|--------|------|
 | `server.py` | `db.run_migrations` | lifespan 기동 시 Alembic `upgrade head` |
 | `server.py` | `warmup.warm_theme_caches` | lifespan 기동 시 테마 캐시 예열 백그라운드 태스크 시작 (데모 제외) |
-| `warmup.py` | `themes.theme_pool_is_fresh` · `themes.get_theme_problem_pool` | 플랫폼×테마를 돌며 신선도를 먼저 보고 **신선하지 않은 것만** 예열한다. 하루 첫 인스턴스 외에는 외부 호출이 0이다 |
+| `warmup.py` | `problem_pool.group_is_fresh` · `problem_pool.get_group` | 플랫폼×테마×기본 범위 그룹을 돌며 신선도를 먼저 보고 **신선하지 않은 것만** 예열한다. 하루 첫 인스턴스 외에는 외부 호출이 0이다 |
 | `routes/problem_resolve.py` | `clients.get_codeforces_problem_info` | CF 문제 메타데이터 조회 |
 | `routes/problem_resolve.py` | `clients.get_leetcode_problem_info` | LeetCode 문제 메타데이터 조회 (번호·slug·URL → slug) |
 | `routes/problem_resolve.py` | `clients.get_problem_info` | BOJ 문제 메타데이터 조회 |
@@ -248,11 +250,12 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | `routes/import_github.py` | `clients.get_baekjoonhub_problems` | BaekjoonHub 저장소 트리 파싱 |
 | `routes/import_github.py` | `clients.get_problems_bulk` | 대량 문제 정보 조회 |
 | `routes/import_codeforces.py` | `clients.get_codeforces_user_submissions` | CF 제출 기록 조회 |
-| `routes/themes.py` | `themes.build_theme_response` | 플랫폼별 테마 문제 풀에서 푼 문제 제외 후 응답 생성 |
-| `themes.py` | `clients.search_cf_problems_by_tag` | 테마(CF 태그)별 대표 문제 풀 조회 |
-| `themes.py` | `clients.search_problems_by_tag` | 테마(solved.ac 태그)별 대표 문제 풀 조회 |
-| `themes.py` · `recommender.py` | `clients.search_lc_problems_by_tag` | LeetCode 스냅샷에서 태그·난이도로 검색(유료 제외, 풀이 수순) |
-| `themes.py` | `db.cache_get` / `db.cache_set` / `db.cache_get_stale` | 테마 문제 풀 DB 캐시 조회/저장, 외부 API 실패 시 만료 캐시 폴백 |
+| `routes/themes.py` | `themes.resolve_range` · `themes.build_theme_response` · `themes.merge_theme_problems` | 범위 검증, 테마 풀 합집합에서 푼 문제 제외 후 응답 생성(데모는 데모 데이터를 `merge_theme_problems` 로 합친다) |
+| `themes.py` | `problem_pool.get_pool` | 테마 태그의 범위 내 문제 풀 |
+| `problem_pool.py` | `clients.search_cf_problems_by_tag` | CF 태그별 문제 풀 조회 |
+| `problem_pool.py` | `clients.search_problems_by_tag` | solved.ac 태그 × 티어 그룹별 문제 풀 조회(그룹별 `min_solved`) |
+| `problem_pool.py` · `recommender.py` | `clients.search_lc_problems_by_tag` | LeetCode 스냅샷에서 태그·난이도로 검색(유료 제외, 풀이 수순) |
+| `problem_pool.py` | `db.cache_get` / `db.cache_set` / `db.cache_get_stale` | 그룹 풀 DB 캐시 조회/저장, 외부 API 실패 시 만료 캐시 폴백 |
 | `recommender.py` | `db.get_tag_weakness_data` | 태그 취약점 점수 데이터 조회 |
 | `recommender.py` | `clients.search_problems_by_tag` | solved.ac 태그 검색 |
 | `routes/auth.py` | `clients.exchange_github_code` | GitHub OAuth 토큰 교환 |
@@ -270,7 +273,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | `history.js` | `POST /api/rereview/{platform}/{ref}` | 대기 기록의 AI 리뷰 실행 + README 갱신 |
 | `recommend.js` | `GET /api/recommend` | 문제 추천 요청 |
 | `themes.js` | `GET /api/themes?platform=` | 플랫폼별 테마 목록 요청 (localStorage 24h 캐시, 플랫폼별 키) |
-| `themes.js` | `GET /api/themes/{theme_id}/problems` | 플랫폼별 테마 문제 요청 (메모리/localStorage 30분 캐시) |
+| `themes.js` | `GET /api/themes/problems` | 고른 테마·범위의 문제 요청 (메모리 캐시 + localStorage 는 플랫폼마다 마지막 쿼리 30분) |
 | `import-history.js` | `GET /api/solved-history` | 가져온 기록 목록 조회 |
 | `load-submission.js` | `GET /api/reviews/problem/{platform}/{ref}` | 지난 제출 코드·언어·문제 설명 조회 |
 | `command-palette.js` | `GET /api/reviews/grouped` | 팔레트 문제 검색 목록 |

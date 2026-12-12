@@ -411,8 +411,14 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 .rec-problem-card.is-clickable { cursor: pointer; transition: border-color var(--dur) var(--ease); }
 .rec-problem-card.is-clickable:hover { border-color: var(--line-strong); }
 
-/* ═══ 테마 칩 목록 · 문제 헤더 ═══ */
+/* ═══ 테마 칩 목록 · 난이도 범위 · 문제 헤더 ═══ */
 .theme-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.range-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2);
+  margin: var(--s-3) 0; color: var(--fg-muted); font-size: var(--fs-sm); }
+.range-filter .select { width: auto; }
+.rec-problem-meta { display: flex; align-items: center; gap: var(--s-2); flex-shrink: 0; }
+.theme-tag { font-size: var(--fs-label); color: var(--fg-muted); border: 1px solid var(--line);
+  border-radius: var(--r-pill); padding: 0 var(--s-2); }
 .themes-list-header { display: flex; justify-content: space-between;
   align-items: center; margin: var(--s-1) 0 var(--s-3); }
 .platform-toggle { display: flex; gap: var(--s-2); margin-bottom: var(--s-3); }

@@ -701,13 +701,13 @@ def test_every_async_render_path_checks_its_generation_token(js):
     성공 경로만 막고 catch 에 가드가 없으면, A 를 닫고 B 를 연 뒤 A 의 요청이 실패했을 때
     B 의 스피너 자리에 A 의 오류가 그려진다. 한 곳만 비대칭이면 규약이 아니다.
 
-    토큰을 쓰는 함수만 본다. 경쟁이 없는 다른 async 함수까지 요구하면 거짓 빨강이 난다
-    (테마 목록 로딩처럼 선택 상태에 묶이지 않는 경로가 있다).
+    토큰을 쓰는 함수만 본다. 경쟁이 없는 다른 async 함수까지 요구하면 거짓 빨강이 난다.
     """
     guarded = [
         ("problem-modal.js", "async function openProblemModal", r"_currentProblem\?\.ref !== ref"),
         ("problem-ask.js", "async function askAboutProblem", r"_askProblem !== problem"),
         ("tier-chart.js", "async function loadTierChart", r"token !== _chartToken"),
+        ("themes.js", "async function loadThemes", r"token !== _themeToken"),
         ("themes.js", "async function loadThemeProblems", r"token !== _themeToken"),
         ("stats.js", "async function loadStats", r"token !== _statsToken"),
         ("history.js", "async function loadHistory", r"token !== _historyToken"),
@@ -1420,6 +1420,26 @@ def test_theme_list_is_loaded_per_platform(js):
     assert re.search(r"themes:list:v2:\$\{platform\}", src), "localStorage 키에 플랫폼이 없다"
     toggle = src[src.index("data-themes-platform]').forEach"):]
     assert "loadThemes()" in toggle, "플랫폼을 바꿔도 칩을 다시 그리지 않는다"
+
+
+def test_theme_range_table_matches_the_server(js):
+    """드롭다운 기본값·끝값이 서버(themes.DEFAULT_RANGE·LEVEL_LIMITS)와 다르면 첫 화면과 '범위 기본값' 요청이 어긋나고,
+    끝값을 넘는 선택지는 400 을 받는다."""
+    import themes
+    utils = js["utils.js"]
+    table = utils[utils.index("const PLATFORMS = {"):utils.index("function platformSpec")]
+    expected_options = {"boj": r"length:\s*30\b.*i \+ 1", "codeforces": r"length:\s*28\b.*800 \+ i \* 100",
+                        "leetcode": r"\[1, 'Easy'\], \[2, 'Medium'\], \[3, 'Hard'\]"}
+    for platform, (lo, hi) in themes.DEFAULT_RANGE.items():
+        spec = table[table.index(f"  {platform}: {{"):]
+        spec = spec[:spec.index("\n  },")]
+        assert re.search(rf"defaultRange:\s*\[{lo},\s*{hi}\]", spec), f"{platform} 기본 범위가 서버와 다르다"
+        assert re.search(rf"levelOptions:.*{expected_options[platform]}", spec), f"{platform} 선택지가 바뀌었다"
+    # 위 선택지 식이 만드는 끝값 — CF 800 + 27*100 = 3500.
+    assert themes.LEVEL_LIMITS == {"boj": (1, 30), "codeforces": (800, 3500), "leetcode": (1, 3)}
+    src = js["themes.js"]
+    assert "/api/themes/problems?" in src
+    assert "/problems?platform=" not in src, "없어진 단일 테마 엔드포인트를 부른다"
 
 
 def test_every_platform_opens_the_in_app_viewer(js):

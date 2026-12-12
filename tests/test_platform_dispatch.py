@@ -7,6 +7,7 @@ import pytest
 from fastapi import HTTPException
 
 import analyzer
+import problem_pool
 import recommender
 import themes
 from clients.utils import get_problem_url
@@ -81,7 +82,13 @@ def test_recommender_rejects():
 
 def test_theme_pool_rejects():
     with pytest.raises(ValueError) as e:
-        themes.get_theme_problem_pool(_UNKNOWN, themes.find_theme("dp"))
+        problem_pool.get_pool(_UNKNOWN, "dp", 1, 3)
+    assert _unsupported(e.value)
+
+
+def test_theme_range_rejects():
+    with pytest.raises(ValueError) as e:
+        themes.resolve_range(_UNKNOWN, None, None)
     assert _unsupported(e.value)
 
 
@@ -93,7 +100,7 @@ def test_theme_solved_set_rejects():
 
 def test_theme_response_rejects():
     with pytest.raises(ValueError) as e:
-        themes.build_theme_response(_UNKNOWN, themes.find_theme("dp"))
+        themes.build_theme_response(_UNKNOWN, [themes.find_theme("dp")], 1, 3)
     assert _unsupported(e.value)
 
 

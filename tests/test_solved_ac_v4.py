@@ -188,3 +188,10 @@ def test_tag_search_asks_only_for_boj_problems(fake_api, monkeypatch):
     assert seen["params"]["sort"] == "solved" and seen["params"]["direction"] == "desc"
     assert found == [{"id": 1541, "title": "에이 더하기 비", "tier": 9,
                       "tier_name": solved_ac.TIER_NAMES[9]}]
+
+
+def test_tag_search_uses_the_given_solved_floor(fake_api):
+    """높은 티어 그룹은 풀이자 하한을 낮춰 검색한다(problem_pool.BOJ_GROUPS) — 하한이 쿼리에 실려야 한다."""
+    solved_ac.search_problems_by_tag("math", 16, 20, exclude_ids=set(), min_solved=200)
+
+    assert fake_api["calls"][-1]["params"]["q"] == "tag:math tier:p5..p1 solved:200.. oj:boj"
