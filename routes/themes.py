@@ -1,5 +1,6 @@
-import themes as theme_service
 from fastapi import APIRouter, HTTPException, Query, Response
+
+import themes as theme_service
 from routes.helpers import require_platform
 
 router = APIRouter()
@@ -14,9 +15,13 @@ def get_themes(response: Response, platform: str = "codeforces"):
 
 
 @router.get("/api/themes/problems")
-def get_theme_problems(response: Response, platform: str = "codeforces", themes: str = "",
-                       min_level: int | None = Query(None, alias="min"),
-                       max_level: int | None = Query(None, alias="max")):
+def get_theme_problems(
+    response: Response,
+    platform: str = "codeforces",
+    themes: str = "",
+    min_level: int | None = Query(None, alias="min"),
+    max_level: int | None = Query(None, alias="max"),
+):
     """themes 는 쉼표로 구분한 테마 id. min·max 를 생략하면 플랫폼 기본 범위다."""
     # 푼 문제 제외 결과라 사용자 상태에 의존 — 브라우저 캐시 금지(클라이언트 캐싱은 localStorage 계층이 담당).
     response.headers["Cache-Control"] = "no-store"

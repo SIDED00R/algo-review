@@ -1,4 +1,5 @@
 """escape_single_tildes — GFM 이 물결표 한 개 쌍을 취소선으로 그리지 않게 한다."""
+
 from markdown_escape import escape_single_tildes
 
 
@@ -61,8 +62,9 @@ def test_list_item_text_is_not_mistaken_for_fence():
 
 def test_triple_backtick_inline_code_at_line_start_is_not_a_fence():
     # 백틱 펜스의 정보 문자열에는 백틱이 올 수 없다 — 줄 머리의 "```a~b```" 는 인라인 코드다.
-    assert escape_single_tildes("```a~b``` 는 인라인 코드\n범위 1~2, 3~4") == \
-        "```a~b``` 는 인라인 코드\n범위 1\\~2, 3\\~4"
+    assert (
+        escape_single_tildes("```a~b``` 는 인라인 코드\n범위 1~2, 3~4") == "```a~b``` 는 인라인 코드\n범위 1\\~2, 3\\~4"
+    )
     text = "```x``` 처럼 쓴다\n```\ny = ~a\n```\n뒤 1~2, 3~4"
     assert escape_single_tildes(text) == "```x``` 처럼 쓴다\n```\ny = ~a\n```\n뒤 1\\~2, 3\\~4"
 

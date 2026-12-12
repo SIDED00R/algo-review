@@ -1,4 +1,5 @@
 """헬스체크 엔드포인트 + 전역 예외 핸들러 (server.app 전체를 통해 검증)."""
+
 from sqlalchemy.exc import OperationalError
 
 import db

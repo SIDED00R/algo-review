@@ -7,12 +7,15 @@ push_solution 은 파일별 PUT 이다(가져오기처럼 수백 건을 훑는 �
 나머지가 진행된다). push_review_bundle 은 README+코드를 한 커밋으로 묶는다(단건 등록은
 저장소 이력이 문제 단위로 남는다).
 """
+
 import logging
 import re
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta, timezone
+
 from fastapi import HTTPException
-import db
+
 import clients as api_client
+import db
 from config import settings
 from constants import EFFICIENCY_LABELS, TIER_NAMES, lc_difficulty_label, unsupported_platform
 from markdown_escape import escape_single_tildes
@@ -23,8 +26,9 @@ logger = logging.getLogger("uvicorn.error")
 KST = timezone(timedelta(hours=9))
 
 
-def push_solution(repo: str, token: str, folder: str, file_stem: str,
-                  ext: str, code: str, readme: str, msg: str) -> bool:
+def push_solution(
+    repo: str, token: str, folder: str, file_stem: str, ext: str, code: str, readme: str, msg: str
+) -> bool:
     """README + 코드 파일을 저장소에 push. 코드 push 성공 여부 반환."""
     readme_ok = api_client.push_file_to_github(repo, token, f"{folder}/README.md", readme, msg)
     code_ok = api_client.push_file_to_github(repo, token, f"{folder}/{file_stem}{ext}", code, msg)
@@ -62,8 +66,7 @@ def run_llm(action: str, call, *args, **kwargs):
 def require_openai_key(suffix: str = "") -> None:
     """LLM 을 쓰는 라우터의 공통 전제. 설정 누락은 서버 문제라 500 이다."""
     if not settings.openai_api_key:
-        raise HTTPException(status_code=500,
-                            detail="OPENAI_API_KEY가 설정되지 않았습니다." + suffix)
+        raise HTTPException(status_code=500, detail="OPENAI_API_KEY가 설정되지 않았습니다." + suffix)
 
 
 def average_difficulty(platform: str) -> tuple[float, bool, str]:
@@ -114,8 +117,8 @@ def require_reviewable_code(code: str) -> str:
     if len(code or "") > MAX_CODE_LENGTH:
         raise HTTPException(
             status_code=400,
-            detail=f"코드가 {MAX_CODE_LENGTH:,}자를 넘어 리뷰할 수 없습니다. "
-                   "리뷰 탭에서 핵심 부분만 붙여 넣어 주세요.")
+            detail=f"코드가 {MAX_CODE_LENGTH:,}자를 넘어 리뷰할 수 없습니다. 리뷰 탭에서 핵심 부분만 붙여 넣어 주세요.",
+        )
     return code
 
 
@@ -131,8 +134,7 @@ def require_language(language: str) -> str:
     """
     value = (language or "").strip()
     if not value:
-        raise HTTPException(status_code=400,
-                            detail="언어를 선택해주세요. 파일 확장자를 정하는 데 필요합니다.")
+        raise HTTPException(status_code=400, detail="언어를 선택해주세요. 파일 확장자를 정하는 데 필요합니다.")
     return value
 
 
@@ -206,7 +208,8 @@ def merged_github_target(repo_override: str = "", token_override: str = "") -> t
             raise HTTPException(
                 status_code=400,
                 detail="저장소와 토큰은 함께 지정해야 합니다. 한쪽만 주면 저장된 연결 정보와 "
-                       "섞여 의도하지 않은 저장소에 커밋될 수 있습니다.")
+                "섞여 의도하지 않은 저장소에 커밋될 수 있습니다.",
+            )
         return repo, token
     gh_settings = db.get_github_settings()
     if not gh_settings:
@@ -243,16 +246,29 @@ def _readme_exists(repo: str, token: str, folder: str) -> bool:
     try:
         return api_client.get_github_file_sha(repo, f"{folder}/README.md", token) is not None
     except Exception as e:
-        logger.warning("README 존재 확인 실패 (repo=%s, folder=%s) — 보수적으로 '있다'로 본다: %s",
-                       repo, folder, e)
+        logger.warning("README 존재 확인 실패 (repo=%s, folder=%s) — 보수적으로 '있다'로 본다: %s", repo, folder, e)
         return True
 
 
-def push_review_bundle(repo: str, token: str, *, platform: str, problem_ref: str, title: str,
-                       tier_name: str, tags: list, language: str, code: str, url: str = "",
-                       review: dict | None = None, description: str = "",
-                       input_desc: str = "", output_desc: str = "",
-                       submitted_at: str = "", require_sections: bool = True) -> str:
+def push_review_bundle(
+    repo: str,
+    token: str,
+    *,
+    platform: str,
+    problem_ref: str,
+    title: str,
+    tier_name: str,
+    tags: list,
+    language: str,
+    code: str,
+    url: str = "",
+    review: dict | None = None,
+    description: str = "",
+    input_desc: str = "",
+    output_desc: str = "",
+    submitted_at: str = "",
+    require_sections: bool = True,
+) -> str:
     """README + 코드 파일을 저장소에 push 하고 폴더 경로를 반환한다. 실패 시 HTTPException(500).
 
     description 이 비어 있으면 플랫폼별 문제 본문을 스크래핑한다.
@@ -290,19 +306,26 @@ def push_review_bundle(repo: str, token: str, *, platform: str, problem_ref: str
                 raise HTTPException(
                     status_code=502,
                     detail="문제 본문을 불러오지 못해 기존 README 를 덮어쓰지 않았습니다. "
-                           "문제 설명을 직접 붙여 넣은 뒤 다시 올려주세요.")
+                    "문제 설명을 직접 붙여 넣은 뒤 다시 올려주세요.",
+                )
             # 지킬 기존 문서가 없다 — 본문 없이 진행한다.
             sections = {}
         description = sections.get("description", "")
         input_desc = sections.get("input", "")
         output_desc = sections.get("output", "")
 
-    readme = build_readme(problem_ref, title, tier_name, tags, language, url,
-                          description, input_desc, output_desc, review, submitted_at)
-    ok = api_client.push_files_to_github(repo, token, [
-        {"path": f"{folder}/README.md", "content": readme},
-        {"path": f"{folder}/{problem_ref}{ext}", "content": code},
-    ], msg)
+    readme = build_readme(
+        problem_ref, title, tier_name, tags, language, url, description, input_desc, output_desc, review, submitted_at
+    )
+    ok = api_client.push_files_to_github(
+        repo,
+        token,
+        [
+            {"path": f"{folder}/README.md", "content": readme},
+            {"path": f"{folder}/{problem_ref}{ext}", "content": code},
+        ],
+        msg,
+    )
     if not ok:
         # push_files_to_github 는 네트워크 오류·401·404·422 를 전부 False 로 삼킨다.
         # 상류 실패로 본다.
@@ -314,8 +337,9 @@ def require_github_target() -> tuple[str, str]:
     """연결된 저장소/토큰을 반환한다. 미연결·미선택이면 400 으로 안내한다."""
     github_repo, github_token = merged_github_target()
     if not github_token:
-        raise HTTPException(status_code=400,
-                            detail="GitHub 연결이 필요합니다. 헤더의 '🐙 GitHub 연결' 버튼을 눌러주세요.")
+        raise HTTPException(
+            status_code=400, detail="GitHub 연결이 필요합니다. 헤더의 '🐙 GitHub 연결' 버튼을 눌러주세요."
+        )
     if not github_repo:
         raise HTTPException(status_code=400, detail="GitHub 저장소를 선택해주세요.")
     return github_repo, github_token
@@ -335,7 +359,7 @@ def _format_kst(moment: datetime) -> str:
     """KST 로 변환해 표기한다. tz 가 없는 값은 UTC 로 간주한다(timestamps.parse_stored 와
     같은 규칙) — 오프셋 없이 저장된 옛 행은 전부 Cloud Run(UTC)이 쓴 것이다."""
     if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=timezone.utc)
+        moment = moment.replace(tzinfo=UTC)
     moment = moment.astimezone(KST)
     return f"{moment.year}년 {moment.month}월 {moment.day}일 {moment.strftime('%H:%M:%S')}"
 
@@ -363,10 +387,19 @@ def split_statement_markers(description: str) -> tuple[str, str, str]:
     return found.get("문제", parts[0].strip()), found.get("입력", ""), found.get("출력", "")
 
 
-def build_readme(problem_ref: str, title: str,
-                 tier_name: str, tags: list, language: str, url: str,
-                 description: str = "", input_desc: str = "", output_desc: str = "",
-                 review: dict | None = None, submitted_at: str = "") -> str:
+def build_readme(
+    problem_ref: str,
+    title: str,
+    tier_name: str,
+    tags: list,
+    language: str,
+    url: str,
+    description: str = "",
+    input_desc: str = "",
+    output_desc: str = "",
+    review: dict | None = None,
+    submitted_at: str = "",
+) -> str:
     # 호출자가 입력/출력을 따로 주지 않았고 본문에 마커가 있으면 되쪼갠다.
     if description and not (input_desc or output_desc):
         description, input_desc, output_desc = split_statement_markers(description)

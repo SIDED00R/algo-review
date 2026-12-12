@@ -3,15 +3,23 @@
 리뷰 기록과 가져온 기록은 서버가 걸러 페이지 단위로 준다. 전 행을 보내면 화면이 20건만
 그리는데도 응답이 기록 수에 비례해 자란다.
 """
+
 import db
 from db.paging import MAX_PAGE_SIZE
 
 
 def mk_review(**kw):
     args = {
-        "problem_id": 1000, "title": "테스트 문제", "tier": 10, "tags": ["dp"],
-        "code": "print(1)", "feedback": "좋음", "efficiency": "good",
-        "platform": "boj", "problem_ref": None, "tier_name": "",
+        "problem_id": 1000,
+        "title": "테스트 문제",
+        "tier": 10,
+        "tags": ["dp"],
+        "code": "print(1)",
+        "feedback": "좋음",
+        "efficiency": "good",
+        "platform": "boj",
+        "problem_ref": None,
+        "tier_name": "",
     }
     args.update(kw)
     db.save_review(**args)
@@ -19,9 +27,15 @@ def mk_review(**kw):
 
 def mk_solved(**kw):
     args = {
-        "problem_id": 2000, "title": "가져온 문제", "tier": 10, "tags": ["bfs"],
-        "code": "print(1)", "language": "Python 3", "platform": "boj",
-        "problem_ref": None, "tier_name": "",
+        "problem_id": 2000,
+        "title": "가져온 문제",
+        "tier": 10,
+        "tags": ["bfs"],
+        "code": "print(1)",
+        "language": "Python 3",
+        "platform": "boj",
+        "problem_ref": None,
+        "tier_name": "",
     }
     args.update(kw)
     db.save_solved_problem(**args)
@@ -34,6 +48,7 @@ def seed_reviews(n, start=1000):
 
 
 # ── 상한과 경계 ──────────────────────────────────────────────────────────
+
 
 def test_per_page_is_capped_by_the_server():
     """상한이 없으면 `?per_page=999999` 하나로 전 행 응답이 되살아난다."""
@@ -63,13 +78,13 @@ def test_out_of_range_paging_arguments_are_clamped():
 
 # ── 페이지가 전체를 빠짐없이 한 번씩 덮는지 ──────────────────────────────
 
+
 def test_pages_partition_the_whole_set_without_gaps_or_overlaps():
     """정렬이 불안정하면 같은 문제가 두 페이지에 나오고 다른 문제는 사라진다."""
     seed_reviews(25)
     seen = []
     for page in (1, 2, 3):
-        seen += [p["problem_ref"] for p in
-                 db.get_problems_grouped(page=page, per_page=10)["problems"]]
+        seen += [p["problem_ref"] for p in db.get_problems_grouped(page=page, per_page=10)["problems"]]
     assert len(seen) == 25
     assert len(set(seen)) == 25
 
@@ -80,6 +95,7 @@ def test_total_does_not_change_with_the_page():
 
 
 # ── 필터가 SQL 에서 걸리는지 ─────────────────────────────────────────────
+
 
 def test_search_matches_title_ref_and_tags():
     mk_review(problem_id=1, problem_ref="1", title="다익스트라 연습", tags=["graph"])
@@ -172,12 +188,12 @@ def test_filtered_total_counts_the_filtered_rows(at_time):
 
 # ── 정렬 ────────────────────────────────────────────────────────────────
 
+
 def test_problem_number_sort_is_numeric_not_lexicographic():
     """문자열로 정렬하면 `1000` 이 `999` 보다 앞선다 — 번호순이 아니게 된다."""
     for pid in (999, 1000, 1001):
         mk_review(problem_id=pid, problem_ref=str(pid))
-    refs = [p["problem_ref"] for p in
-            db.get_problems_grouped(sort="pid_asc")["problems"]]
+    refs = [p["problem_ref"] for p in db.get_problems_grouped(sort="pid_asc")["problems"]]
     assert refs == ["999", "1000", "1001"]
 
 
@@ -211,6 +227,7 @@ def test_default_sort_is_most_recently_submitted_first(at_time):
 
 
 # ── 목록에 싣지 않는 것 ──────────────────────────────────────────────────
+
 
 def test_list_rows_never_carry_the_code():
     """코드가 목록에 섞이면 한 페이지 응답이 수십 배로 뛴다 — 상세에서만 준다."""

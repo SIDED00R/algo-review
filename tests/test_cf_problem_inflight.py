@@ -4,6 +4,7 @@
 수 초~십수 초 걸리고, 그 사이 들어온 같은 문제 요청은 전부 캐시 미스가 되어 각자 번역을 돌린다.
 in-flight 맵이 그 구간을 한 작업으로 묶는다.
 """
+
 import asyncio
 import threading
 
@@ -18,10 +19,16 @@ from routes import problem_cache
 
 _RAW = {
     "title": "Watermelon",
-    "statement": "본문", "input": "입력 설명", "output": "출력 설명", "note": "노트",
-    "time_limit": "1 second", "memory_limit": "256 megabytes",
-    "samples": [], "url": "https://codeforces.com/problemset/problem/4/A",
-    "contest_id": 4, "index": "A",
+    "statement": "본문",
+    "input": "입력 설명",
+    "output": "출력 설명",
+    "note": "노트",
+    "time_limit": "1 second",
+    "memory_limit": "256 megabytes",
+    "samples": [],
+    "url": "https://codeforces.com/problemset/problem/4/A",
+    "contest_id": 4,
+    "index": "A",
 }
 _URL = "/api/problem/cf/4A"
 
@@ -68,17 +75,18 @@ def _client():
 
 def test_concurrent_requests_scrape_and_translate_once(stubs):
     """동시 2건이 유료 번역을 두 벌 돌리면 안 된다."""
+
     async def _main():
         async with _client() as client:
             pending = [asyncio.ensure_future(client.get(_URL)) for _ in range(2)]
-            await asyncio.sleep(0.2)   # 두 요청 모두 라우터에 진입할 시간
+            await asyncio.sleep(0.2)  # 두 요청 모두 라우터에 진입할 시간
             stubs["gate"].set()
             return await asyncio.gather(*pending)
 
     first, second = asyncio.run(_main())
 
     assert [first.status_code, second.status_code] == [200, 200]
-    assert len(stubs["translate"]) == 4     # 유료 호출 — 동시 요청 수와 무관해야 한다
+    assert len(stubs["translate"]) == 4  # 유료 호출 — 동시 요청 수와 무관해야 한다
     assert len(stubs["scrape"]) == 1
     assert first.json() == second.json()
     assert first.json()["statement_sections_ko"]["statement"] == "[ko]본문"
@@ -101,12 +109,13 @@ def test_sequential_requests_still_hit_the_cache(stubs):
 
 def test_waiter_survives_the_initiator_cancellation(stubs):
     """개시 요청이 끊겨도 대기 중인 요청은 정상 응답을 받아야 한다."""
+
     async def _main():
         async with _client() as client:
             initiator = asyncio.ensure_future(client.get(_URL))
-            await asyncio.sleep(0.2)   # 개시자가 작업을 등록할 시간
+            await asyncio.sleep(0.2)  # 개시자가 작업을 등록할 시간
             waiter = asyncio.ensure_future(client.get(_URL))
-            await asyncio.sleep(0.1)   # 대기자가 그 작업에 붙을 시간
+            await asyncio.sleep(0.1)  # 대기자가 그 작업에 붙을 시간
             initiator.cancel()
             stubs["gate"].set()
             resp = await waiter
@@ -173,6 +182,7 @@ def test_concurrent_waiters_share_the_failure(stubs, monkeypatch):
 
 def test_malformed_ref_is_rejected_before_any_scraping(stubs):
     """400 분기는 in-flight 맵에 아무것도 남기지 않는다."""
+
     async def _main():
         async with _client() as client:
             return await client.get("/api/problem/cf/nope")

@@ -9,6 +9,7 @@ r"""프론트의 언어 자동 감지 — 언어별 관용 코드가 올바른 o
 은 두 엔진의 해석이 같다. 표를 눈으로 읽는 것만으로는 어느 패턴이 어느 언어를 먼저
 삼키는지 알 수 없어, 실제 판정을 돌려야 한다.
 """
+
 import re
 from pathlib import Path
 
@@ -20,7 +21,7 @@ _UTILS = _STATIC / "js" / "utils.js"
 
 def _pattern_table() -> list[tuple[str, re.Pattern]]:
     src = _UTILS.read_text(encoding="utf-8")
-    table = src[src.index("const _LANG_PATTERNS"):src.index("function detectLanguage")]
+    table = src[src.index("const _LANG_PATTERNS") : src.index("function detectLanguage")]
     out = []
     for language, body, flags in re.findall(r"\['([^']+)',\s*/(.*)/([a-z]*)\],\s*$", table, re.M):
         py_flags = re.M if "m" in flags else 0
@@ -45,16 +46,19 @@ def _detect(table, code: str) -> str:
 # 실제 제출에서 관측되는 형태. 언어마다 "그 언어를 쓰면 거의 반드시 나오는" 줄을 고른다.
 _SAMPLES = [
     ("Python 3", "import sys\ndef main():\n    print(input())\nmain()"),
-    ("Python 3", "fmt = '{}'\nprint(fmt.format(3))"),          # fmt 변수가 Go 로 새면 안 된다
+    ("Python 3", "fmt = '{}'\nprint(fmt.format(3))"),  # fmt 변수가 Go 로 새면 안 된다
     ("Python 3", "n = int(input())\nprint(n * 2)"),
     ("GNU C++17", "#include <iostream>\nusing namespace std;\nint main(){ int n; cin >> n; cout << n; }"),
     ("GNU C++17", "#include <bits/stdc++.h>\nint main(){ std::vector<int> v; }"),
     ("C", '#include <stdio.h>\nint main(void){ int n; scanf("%d", &n); printf("%d", n); return 0; }'),
-    ("Java", "import java.util.Scanner;\npublic class Main { public static void main(String[] a){"
-             " Scanner s=new Scanner(System.in); System.out.println(1); } }"),
-    ("Java", "import java.util.*;"),                            # 조각만 붙여넣는 경우
+    (
+        "Java",
+        "import java.util.Scanner;\npublic class Main { public static void main(String[] a){"
+        " Scanner s=new Scanner(System.in); System.out.println(1); } }",
+    ),
+    ("Java", "import java.util.*;"),  # 조각만 붙여넣는 경우
     ("Kotlin", "import java.io.*\nfun main() { val n = readLine()!!.toInt(); println(n) }"),
-    ("Kotlin", "println(readLine()!!)"),                        # fun main 없는 조각
+    ("Kotlin", "println(readLine()!!)"),  # fun main 없는 조각
     ("Swift", "import Foundation\nlet n = Int(readLine()!)!\nprint(n)"),
     ("Rust", "use std::io;\nfn main(){ let mut s = String::new(); }"),
     ("Go", 'package main\nimport "fmt"\nfunc main(){ fmt.Println(1) }'),
@@ -62,8 +66,7 @@ _SAMPLES = [
     ("JavaScript", "const fs = require('fs');\nconsole.log(1);"),
     ("Ruby", "def solve(n)\n  n * 2\nend\nputs solve(gets.to_i)"),
     ("Ruby", "puts gets.chomp"),
-    ("TypeScript", "const lines: string[] = require('fs').readFileSync(0,'utf8').split('\n');\n"
-                   "console.log(lines[0]);"),
+    ("TypeScript", "const lines: string[] = require('fs').readFileSync(0,'utf8').split('\n');\nconsole.log(lines[0]);"),
     ("TypeScript", "interface Point { x: number }\nconst p: Point = { x: 1 };"),
     ("MySQL", "SELECT p.firstName, a.city\nFROM Person p\nLEFT JOIN Address a ON p.personId = a.personId;"),
     ("MySQL", "select id, name from Employee where salary > 100 order by id"),
@@ -79,7 +82,7 @@ _COLLISIONS = [
     ("Ruby", "n = gets.to_i\nputs n * 2"),
     ("Ruby", "a, b = gets.split.map(&:to_i)\nputs a + b"),
     # `end` 한 줄만으로 Ruby 를 판정하면 다른 언어를 삼킨다 — Ruby 블록과 짝지어야 한다
-    ("Ruby", "class Solver\n  def run\n    1\n  end\nend"),   # puts/gets 없는 Ruby
+    ("Ruby", "class Solver\n  def run\n    1\n  end\nend"),  # puts/gets 없는 Ruby
     # `var 이름: 타입 =` 는 Swift·Kotlin 둘 다의 문법이다
     ("Swift", "import Foundation\nvar n: Int = Int(readLine()!)!\nprint(n)"),
     ("Kotlin", "fun main() {\n    var n: Int = 0\n    println(n)\n}"),
@@ -91,19 +94,21 @@ _COLLISIONS = [
     # `std::` 는 Rust 의 `use std::io` 와도 겹친다
     ("Rust", "use std::io;\nfn main(){ let mut s = String::new(); io::stdin().read_line(&mut s).unwrap(); }"),
     # `import` 는 거의 모든 언어에 있다
-    ("Java", "import java.io.*;\nclass Main { public static void main(String[] a) throws IOException {"
-             " BufferedReader br = new BufferedReader(new InputStreamReader(System.in)); } }"),
+    (
+        "Java",
+        "import java.io.*;\nclass Main { public static void main(String[] a) throws IOException {"
+        " BufferedReader br = new BufferedReader(new InputStreamReader(System.in)); } }",
+    ),
     ("Python 3", "import sys\na, b = map(int, sys.stdin.readline().split())\nprint(a + b)"),
     # SQL 마커(SELECT … FROM)는 다른 언어의 문자열 안에도 나온다 — SQL 은 표의 맨 끝이다
     ("Python 3", "q = 'SELECT * FROM t'\nprint(q)"),
-    ("Java", "import java.sql.*;\npublic class Main { String q = \"SELECT id FROM t\"; }"),
+    ("Java", 'import java.sql.*;\npublic class Main { String q = "SELECT id FROM t"; }'),
 ]
 
 _SAMPLES = _SAMPLES + _COLLISIONS
 
 
-@pytest.mark.parametrize("expected,code", _SAMPLES,
-                         ids=[f"{i}-{lang}" for i, (lang, _) in enumerate(_SAMPLES)])
+@pytest.mark.parametrize("expected,code", _SAMPLES, ids=[f"{i}-{lang}" for i, (lang, _) in enumerate(_SAMPLES)])
 def test_idiomatic_code_is_detected_as_its_language(table, expected, code):
     assert _detect(table, code) == expected
 
@@ -114,18 +119,20 @@ def test_unknown_code_returns_empty(table):
     지원하지 않는 언어를 억지로 맞히면 안 된다 — 그 값이 저장소 확장자와 DB `language`
     가 되고 `_ext_to_language` 가 같은 값을 되돌려 재리뷰로도 복구되지 않는다.
     """
-    assert _detect(table, "main :: IO ()\nmain = putStrLn \"hi\"") == ""     # Haskell
-    assert _detect(table, "local a = 1\nfor i=1,10 do\nend") == ""          # Lua
-    assert _detect(table, "x = 1\nend") == ""                               # 정체불명
+    assert _detect(table, 'main :: IO ()\nmain = putStrLn "hi"') == ""  # Haskell
+    assert _detect(table, "local a = 1\nfor i=1,10 do\nend") == ""  # Lua
+    assert _detect(table, "x = 1\nend") == ""  # 정체불명
     assert _detect(table, "") == ""
 
 
 def _review_language_values() -> set[str]:
     """`#code-language` 의 선택지 — 서버 리뷰 언어 목록(constants.REVIEW_LANGUAGES)으로 채운다."""
     from constants import REVIEW_LANGUAGES
+
     html = (_STATIC / "index.html").read_text(encoding="utf-8")
-    assert re.search(r'id="code-language"[^>]*data-options="review-languages"', html), \
+    assert re.search(r'id="code-language"[^>]*data-options="review-languages"', html), (
         "#code-language 가 서버 리뷰 언어 목록으로 채워지지 않는다"
+    )
     return {value for value, _, _ in REVIEW_LANGUAGES}
 
 
@@ -145,5 +152,4 @@ def test_dropdown_options_without_a_pattern_are_listed(table):
     """
     options = _review_language_values()
     detected = {language for language, _ in table}
-    assert options - detected == {"PyPy3"}, \
-        f"패턴 없는 옵션이 바뀌었다: {sorted(options - detected)}"
+    assert options - detected == {"PyPy3"}, f"패턴 없는 옵션이 바뀌었다: {sorted(options - detected)}"

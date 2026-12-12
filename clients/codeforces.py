@@ -1,11 +1,12 @@
+import hashlib
 import logging
+import random
 import re
 import threading
 import time
-import random
-import hashlib
 from itertools import zip_longest
 from urllib.parse import urlencode, urljoin
+
 import requests
 from bs4 import BeautifulSoup
 
@@ -51,6 +52,7 @@ _lookup: dict[tuple[int, str], dict] | None = None
 
 def get_codeforces_problem_info(problem_ref: str) -> dict:
     from clients.utils import get_problem_url
+
     contest_id, index = normalize_codeforces_problem_ref(problem_ref)
     problem = _get_codeforces_problem_lookup().get((contest_id, index))
     if not problem:
@@ -101,18 +103,18 @@ def normalize_cf_math(text: str) -> str:
     번역 실패 시 원문이 그대로 프론트로 나가므로 번역 단계가 아니라 스크래핑 단계에서 통일한다.
     디스플레이(6달러)를 먼저 처리해야 인라인 규칙이 앞의 3달러만 먹고 짝을 어긋내지 않는다.
     """
-    text = re.sub(r'\$\$\$\$\$\$(.+?)\$\$\$\$\$\$', r'$$\1$$', text, flags=re.DOTALL)
-    return re.sub(r'\$\$\$(.+?)\$\$\$', r'$\1$', text, flags=re.DOTALL)
+    text = re.sub(r"\$\$\$\$\$\$(.+?)\$\$\$\$\$\$", r"$$\1$$", text, flags=re.DOTALL)
+    return re.sub(r"\$\$\$(.+?)\$\$\$", r"$\1$", text, flags=re.DOTALL)
 
 
 # 수식 이미지 마커의 유일한 정의. 소비처: statement_translator, tex_markers_to_markdown,
 # static/js/problem-modal.js 의 restoreFormulaImages.
-TEX_IMG_MARKER_RE = re.compile(r'⟦img:(https?://[^⟧\s]+)⟧')
+TEX_IMG_MARKER_RE = re.compile(r"⟦img:(https?://[^⟧\s]+)⟧")
 
 
 def tex_markers_to_markdown(text: str) -> str:
     """수식 이미지 마커를 마크다운 이미지로 바꾼다 — GitHub README push 경로용."""
-    return TEX_IMG_MARKER_RE.sub(r'![수식](\1)', text)
+    return TEX_IMG_MARKER_RE.sub(r"![수식](\1)", text)
 
 
 def _drop_element_keeping_tail(el, replacement: str = "") -> None:
@@ -135,8 +137,12 @@ def _drop_element_keeping_tail(el, replacement: str = "") -> None:
 
 # KaTeX 0.16 이 유니코드로 인식하지 못하는 기호만 LaTeX 명령으로 바꾼다.
 _KATEX_UNSUPPORTED = {
-    "×": r"\times", "÷": r"\div", "±": r"\pm",
-    "°": r"^\circ", "″": r"\prime\prime", "¬": r"\lnot",
+    "×": r"\times",
+    "÷": r"\div",
+    "±": r"\pm",
+    "°": r"^\circ",
+    "″": r"\prime\prime",
+    "¬": r"\lnot",
 }
 
 
@@ -155,7 +161,7 @@ def _replace_tex_spans_with_latex(el) -> None:
     """
     for span in el.xpath('.//span[contains(@class,"tex-span")]'):
         # 첨자를 먼저 텍스트로 접어 넣어야 아래 itertext() 에 반영된다.
-        for node in span.xpath('.//sup | .//sub'):
+        for node in span.xpath(".//sup | .//sub"):
             inner = " ".join("".join(node.itertext()).split())
             operator = "^" if node.tag == "sup" else "_"
             _drop_element_keeping_tail(node, f"{operator}{{{inner}}}" if inner else "")
@@ -164,7 +170,7 @@ def _replace_tex_spans_with_latex(el) -> None:
         if not body:
             _drop_element_keeping_tail(span)
         elif "$" in body:
-            _drop_element_keeping_tail(span, body)   # 짝이 어긋나므로 감싸지 않는다
+            _drop_element_keeping_tail(span, body)  # 짝이 어긋나므로 감싸지 않는다
         else:
             _drop_element_keeping_tail(span, f"${_to_katex_math(body)}$")
 
@@ -179,7 +185,7 @@ def _replace_tex_images_with_markers(el) -> None:
         src = img.get("src", "")
         if src:
             # 소비처 정규식이 https?:// 만 매칭한다 — 프로토콜 상대 경로를 절대 URL 로 승격한다.
-            if not re.match(r'^https?://', src):
+            if not re.match(r"^https?://", src):
                 src = urljoin("https://codeforces.com", src)
             _drop_element_keeping_tail(img, f"⟦img:{src}⟧")
 
@@ -197,10 +203,7 @@ def cf_xpath_text(tree, expr: str) -> str:
     el = nodes[0]
     # script/noscript/style 은 MathJax 마크업이라 itertext() 에서 수식이 중복된다.
     # section-title 은 "Input"/"Output" 제목이 본문에 섞이는 것을 막으려고 제거한다.
-    for unwanted in el.xpath(
-        './/*[self::script or self::noscript or self::style'
-        ' or contains(@class,"section-title")]'
-    ):
+    for unwanted in el.xpath('.//*[self::script or self::noscript or self::style or contains(@class,"section-title")]'):
         _drop_element_keeping_tail(unwanted)
     _replace_tex_spans_with_latex(el)
     _replace_tex_images_with_markers(el)
@@ -219,18 +222,20 @@ def _extract_samples(container) -> list[dict]:
         inp_pres = test.xpath('.//div[contains(@class,"input")]//pre')
         out_pres = test.xpath('.//div[contains(@class,"output")]//pre')
         for inp, out in zip_longest(inp_pres, out_pres):
-            samples.append({
-                "input":  "\n".join(inp.itertext()).strip() if inp is not None else "",
-                "output": "\n".join(out.itertext()).strip() if out is not None else "",
-            })
+            samples.append(
+                {
+                    "input": "\n".join(inp.itertext()).strip() if inp is not None else "",
+                    "output": "\n".join(out.itertext()).strip() if out is not None else "",
+                }
+            )
     return samples
 
 
 def _extract_cf_sections(tree) -> dict:
     return {
-        "description": cf_xpath_text(tree, f'{_CF_PROBLEM_BASE_XPATH}/div[2]'),
-        "input":       cf_xpath_text(tree, f'{_CF_PROBLEM_BASE_XPATH}/div[3]'),
-        "output":      cf_xpath_text(tree, f'{_CF_PROBLEM_BASE_XPATH}/div[4]'),
+        "description": cf_xpath_text(tree, f"{_CF_PROBLEM_BASE_XPATH}/div[2]"),
+        "input": cf_xpath_text(tree, f"{_CF_PROBLEM_BASE_XPATH}/div[3]"),
+        "output": cf_xpath_text(tree, f"{_CF_PROBLEM_BASE_XPATH}/div[4]"),
     }
 
 
@@ -274,7 +279,7 @@ def scrape_cf_problem(problem_ref: str) -> dict:
 
     note_text = cf_xpath_text(tree, '//*[contains(@class,"note")]')
 
-    sample_container = tree.xpath(f'{_CF_PROBLEM_BASE_XPATH}/div[5]')
+    sample_container = tree.xpath(f"{_CF_PROBLEM_BASE_XPATH}/div[5]")
     samples = _extract_samples(sample_container[0]) if sample_container else []
 
     sections = _extract_cf_sections(tree)
@@ -294,8 +299,9 @@ def scrape_cf_problem(problem_ref: str) -> dict:
     }
 
 
-def _codeforces_api_request(method_name: str, params: dict | None = None,
-                            api_key: str | None = None, api_secret: str | None = None) -> dict:
+def _codeforces_api_request(
+    method_name: str, params: dict | None = None, api_key: str | None = None, api_secret: str | None = None
+) -> dict:
     params = {k: v for k, v in (params or {}).items() if v is not None}
     params["lang"] = "en"
 
@@ -418,7 +424,7 @@ def _try_refresh_snapshot() -> bool:
     if now - _last_force_refresh < _FORCE_REFRESH_COOLDOWN:
         return False
     if not _snapshot_lock.acquire(blocking=False):
-        return False   # 이미 다른 스레드가 갱신 중이다
+        return False  # 이미 다른 스레드가 갱신 중이다
     try:
         if now - _last_force_refresh < _FORCE_REFRESH_COOLDOWN:
             return False
@@ -442,10 +448,11 @@ def get_codeforces_user_info(handle: str) -> dict:
     return users[0]
 
 
-def get_codeforces_user_submissions(handle: str, count: int = 1000,
-                                    api_key: str | None = None,
-                                    api_secret: str | None = None) -> list[dict]:
+def get_codeforces_user_submissions(
+    handle: str, count: int = 1000, api_key: str | None = None, api_secret: str | None = None
+) -> list[dict]:
     from clients.utils import get_problem_url
+
     result = _codeforces_api_request(
         "user.status",
         {"handle": handle, "from": 1, "count": count, "includeSources": "true" if api_key and api_secret else None},
@@ -466,20 +473,21 @@ def get_codeforces_user_submissions(handle: str, count: int = 1000,
         if problem_ref in seen:
             continue
         seen.add(problem_ref)
-        submissions.append({
-            "problem_ref": problem_ref,
-            "title": problem.get("name", problem_ref),
-            "tier_name": cf_rating_label(problem.get("rating")),
-            "tags": problem.get("tags", []),
-            "language": sub.get("programmingLanguage", ""),
-            "code": sub.get("source", "") or "",
-            "problem_url": get_problem_url("codeforces", problem_ref),
-        })
+        submissions.append(
+            {
+                "problem_ref": problem_ref,
+                "title": problem.get("name", problem_ref),
+                "tier_name": cf_rating_label(problem.get("rating")),
+                "tags": problem.get("tags", []),
+                "language": sub.get("programmingLanguage", ""),
+                "code": sub.get("source", "") or "",
+                "problem_url": get_problem_url("codeforces", problem_ref),
+            }
+        )
     return submissions
 
 
-def search_cf_problems_by_tag(tag: str, min_rating: int, max_rating: int,
-                               exclude_refs: set) -> list[dict]:
+def search_cf_problems_by_tag(tag: str, min_rating: int, max_rating: int, exclude_refs: set) -> list[dict]:
     # 태그별 API 재호출 대신 프로세스 1회 스냅샷을 로컬 필터링 — 테마/추천에서 반복 호출돼도 fetch는 1번.
     try:
         problems, stats_map = _get_cf_problemset_snapshot()
@@ -502,17 +510,19 @@ def search_cf_problems_by_tag(tag: str, min_rating: int, max_rating: int,
         ref = f"{contest_id}{index}"
         if ref in exclude_refs:
             continue
-        results.append({
-            "id": ref,
-            "title": p.get("name", ref),
-            "tier": 0,
-            # 배지 표시 전용 짧은 라벨. 저장 경로로 흘리면 안 된다 —
-            # 리뷰에 남는 라벨은 cf_rating_label('Codeforces N')이고 평균 레이팅 파서가 그 접두사를 읽는다.
-            "tier_name": f"CF {rating}",
-            "rating": rating,
-            "url": f"https://codeforces.com/problemset/problem/{contest_id}/{index}",
-            "_solved_count": stats_map.get((contest_id, index), 0),
-        })
+        results.append(
+            {
+                "id": ref,
+                "title": p.get("name", ref),
+                "tier": 0,
+                # 배지 표시 전용 짧은 라벨. 저장 경로로 흘리면 안 된다 —
+                # 리뷰에 남는 라벨은 cf_rating_label('Codeforces N')이고 평균 레이팅 파서가 그 접두사를 읽는다.
+                "tier_name": f"CF {rating}",
+                "rating": rating,
+                "url": f"https://codeforces.com/problemset/problem/{contest_id}/{index}",
+                "_solved_count": stats_map.get((contest_id, index), 0),
+            }
+        )
 
     results.sort(key=lambda x: -x["_solved_count"])
     for r in results:

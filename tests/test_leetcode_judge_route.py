@@ -1,4 +1,5 @@
 """/api/leetcode/run · /api/leetcode/submit — 채점기 클라이언트를 대역으로 두고 해석·오류 매핑·상한을 본다."""
+
 import clients as api_client
 from clients import ProblemNotFound
 from clients.leetcode_judge import LeetCodeRateLimited, LeetCodeSessionError
@@ -22,16 +23,25 @@ def test_run_resolves_slug_and_forwards_cases(minimal_app, monkeypatch):
 
     monkeypatch.setattr(route, "run_examples", _run)
     client = _client(minimal_app, monkeypatch)
-    r = client.post("/api/leetcode/run", json={"problem_ref": "https://leetcode.com/problems/Two-Sum/",
-                                               "language": "cpp", "code": "int x;", "cases": ["[2,7]\n9"]})
+    r = client.post(
+        "/api/leetcode/run",
+        json={
+            "problem_ref": "https://leetcode.com/problems/Two-Sum/",
+            "language": "cpp",
+            "code": "int x;",
+            "cases": ["[2,7]\n9"],
+        },
+    )
     assert r.status_code == 200, r.text
     assert seen == {"slug": "two-sum", "question_id": "1", "language": "cpp", "code": "int x;", "cases": ["[2,7]\n9"]}
 
 
 def test_submit_forwards_and_returns_judge_result(minimal_app, monkeypatch):
-    monkeypatch.setattr(route, "submit_solution",
-                        lambda slug, qid, lang, code: {"submission_id": "7", "accepted": True,
-                                                       "status_msg": "Accepted"})
+    monkeypatch.setattr(
+        route,
+        "submit_solution",
+        lambda slug, qid, lang, code: {"submission_id": "7", "accepted": True, "status_msg": "Accepted"},
+    )
     client = _client(minimal_app, monkeypatch)
     r = client.post("/api/leetcode/submit", json={"problem_ref": "two-sum", "language": "mysql", "code": "select 1"})
     assert r.status_code == 200 and r.json()["accepted"] is True
@@ -39,14 +49,18 @@ def test_submit_forwards_and_returns_judge_result(minimal_app, monkeypatch):
 
 def test_error_mapping(minimal_app, monkeypatch):
     client = _client(minimal_app, monkeypatch)
-    assert client.post("/api/leetcode/run",
-                       json={"problem_ref": "two-sum", "code": "x", "cases": []}).status_code == 400
-    assert client.post("/api/leetcode/run", json={"problem_ref": "two-sum", "language": "java", "code": "x",
-                                                  "cases": ["1"]}).status_code == 400
+    assert (
+        client.post("/api/leetcode/run", json={"problem_ref": "two-sum", "code": "x", "cases": []}).status_code == 400
+    )
+    assert (
+        client.post(
+            "/api/leetcode/run", json={"problem_ref": "two-sum", "language": "java", "code": "x", "cases": ["1"]}
+        ).status_code
+        == 400
+    )
     assert client.post("/api/leetcode/submit", json={"problem_ref": "Bad Slug!", "code": "x"}).status_code == 400
 
-    monkeypatch.setattr(route, "submit_solution",
-                        lambda *a: (_ for _ in ()).throw(LeetCodeSessionError("세션 만료")))
+    monkeypatch.setattr(route, "submit_solution", lambda *a: (_ for _ in ()).throw(LeetCodeSessionError("세션 만료")))
     r = client.post("/api/leetcode/submit", json={"problem_ref": "two-sum", "code": "x"})
     assert (r.status_code, r.json()["detail"]) == (401, "세션 만료")
 
@@ -65,6 +79,7 @@ def test_global_rate_limit(minimal_app, monkeypatch):
     client = _client(minimal_app, monkeypatch)
     monkeypatch.setattr(route, "_GLOBAL_LIMIT_PER_MINUTE", 2)
     monkeypatch.setattr(route, "submit_solution", lambda *a: {"accepted": True})
-    codes = [client.post("/api/leetcode/submit", json={"problem_ref": "two-sum", "code": "x"}).status_code
-             for _ in range(3)]
+    codes = [
+        client.post("/api/leetcode/submit", json={"problem_ref": "two-sum", "code": "x"}).status_code for _ in range(3)
+    ]
     assert codes == [200, 200, 429]

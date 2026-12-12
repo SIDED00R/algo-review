@@ -2,6 +2,7 @@
 
 test_routes_smoke.py 와 같은 이유로 대상 라우터만 얹은 최소 앱을 쓴다(server.py lifespan 회피).
 """
+
 import pytest
 from fastapi import HTTPException
 
@@ -9,8 +10,13 @@ import db
 from routes import pending_review
 
 _PROBLEM_INFO = {
-    "id": 1000, "platform": "boj", "problem_ref": "1000",
-    "title": "A+B", "tier": 1, "tier_name": "Bronze V", "tags": ["구현"],
+    "id": 1000,
+    "platform": "boj",
+    "problem_ref": "1000",
+    "title": "A+B",
+    "tier": 1,
+    "tier_name": "Bronze V",
+    "tags": ["구현"],
 }
 _BODY = {"platform": "boj", "problem_id": 1000, "code": "print(1)", "language": "Python 3"}
 
@@ -34,8 +40,7 @@ def test_requires_code(minimal_client):
 
 
 def test_saves_pending_row_after_successful_push(minimal_client, monkeypatch):
-    monkeypatch.setattr(pending_review, "push_review_bundle",
-                        lambda *a, **k: "백준/Bronze/1000번. A+B")
+    monkeypatch.setattr(pending_review, "push_review_bundle", lambda *a, **k: "백준/Bronze/1000번. A+B")
 
     body = minimal_client.post("/api/review/pending", json=_BODY).json()
     assert body["pushed"] is True

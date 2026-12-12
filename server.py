@@ -10,7 +10,8 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
-from sqlalchemy.exc import OperationalError, TimeoutError as SQLTimeoutError
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as SQLTimeoutError
 
 import db
 import warmup
@@ -19,9 +20,29 @@ from config import settings
 from db.connection import session_scope
 from login_gate import LoginGateMiddleware
 from routes import (
-    auth, review, pending_review, rereview, github_push, problem, problem_leetcode, problem_boj, problem_lookup,
-    execute, recommend, history, solved, import_github, import_codeforces, import_leetcode, leetcode_judge,
-    stats, report, themes, drafts, problem_ask, google_auth,
+    auth,
+    drafts,
+    execute,
+    github_push,
+    google_auth,
+    history,
+    import_codeforces,
+    import_github,
+    import_leetcode,
+    leetcode_judge,
+    pending_review,
+    problem,
+    problem_ask,
+    problem_boj,
+    problem_leetcode,
+    problem_lookup,
+    recommend,
+    report,
+    rereview,
+    review,
+    solved,
+    stats,
+    themes,
 )
 
 logger = logging.getLogger("uvicorn.error")
@@ -62,7 +83,9 @@ async def _db_unavailable_handler(request: Request, exc: OperationalError):
     logger.warning("DB 연결 실패: %s", exc)
     return JSONResponse(
         status_code=503,
-        content={"detail": "데이터베이스에 연결할 수 없습니다 (온디맨드 정지 상태일 수 있습니다). 잠시 후 다시 시도해주세요."},
+        content={
+            "detail": "데이터베이스에 연결할 수 없습니다 (온디맨드 정지 상태일 수 있습니다). 잠시 후 다시 시도해주세요."
+        },
     )
 
 
@@ -81,11 +104,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(LoginGateMiddleware)
 
 
-allowed_origins = [
-    origin.strip()
-    for origin in settings.cors_origins.split(",")
-    if origin.strip()
-]
+allowed_origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
@@ -139,13 +158,16 @@ def health():
 # 정적 자산 캐시 버전 — index.html 의 `?v=__V__` 를 기동 시 한 번 치환한다.
 # Cloud Run 의 K_REVISION 을 토큰으로 쓴다. 로컬에는 없어 static/ 최근 mtime 으로 대체한다
 # (index.html 만 보면 JS/CSS 만 고쳤을 때 토큰이 그대로다).
-_ASSET_VERSION = os.getenv("K_REVISION") or str(int(max(
-    p.stat().st_mtime for p in STATIC_DIR.rglob("*") if p.is_file()
-)))
+_ASSET_VERSION = os.getenv("K_REVISION") or str(
+    int(max(p.stat().st_mtime for p in STATIC_DIR.rglob("*") if p.is_file()))
+)
 # 화면이 쓰는 선택지·등급표(app_meta)도 같은 때 한 번 실어 둔다 — 화면은 이 값을 다시 적지 않는다.
-_INDEX_HTML = ((STATIC_DIR / "index.html").read_text(encoding="utf-8")
-               .replace("__V__", _ASSET_VERSION)
-               .replace("__APP_META__", app_meta_script_json()))
+_INDEX_HTML = (
+    (STATIC_DIR / "index.html")
+    .read_text(encoding="utf-8")
+    .replace("__V__", _ASSET_VERSION)
+    .replace("__APP_META__", app_meta_script_json())
+)
 
 
 @app.get("/")

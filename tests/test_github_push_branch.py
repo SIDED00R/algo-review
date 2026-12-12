@@ -8,6 +8,7 @@ GET 으로 알아낸 브랜치를 마지막 PATCH 까지 그대로 쓴다. PATCH
    raise_for_status() 가 터진다 — 그 시점엔 tree·commit 객체가 이미 만들어져 고아로
    남고, 사용자에게는 "GitHub push에 실패했습니다" 만 보인다.
 """
+
 import pytest
 
 from clients import github
@@ -30,6 +31,7 @@ class _Resp:
 
 def _fake_api(default_branch: str, calls: list):
     """default_branch 만 존재하는 저장소를 흉내낸다."""
+
     def _get(url, **kwargs):
         calls.append(("GET", url))
         if "/git/ref/heads/" in url:
@@ -76,5 +78,4 @@ def test_master_repo_does_not_waste_a_failing_patch(monkeypatch):
 
     github.push_files_to_github("u/r", "tok", _FILES, "msg")
 
-    assert not any(url.endswith("/git/refs/heads/main") for method, url in calls
-                   if method == "PATCH")
+    assert not any(url.endswith("/git/refs/heads/main") for method, url in calls if method == "PATCH")

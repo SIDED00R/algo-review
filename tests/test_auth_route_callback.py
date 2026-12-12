@@ -3,6 +3,7 @@
 compare_digest 는 non-ASCII str 에 TypeError 를 던진다 — state 는 요청 쿼리에서 오는
 임의 문자열이라 그대로 넣으면 500 이 샌다. 이 경로의 정상 실패는 리다이렉트다.
 """
+
 import pytest
 
 from routes import auth

@@ -8,6 +8,7 @@ CI 는 dialect 매트릭스로 같은 스위트를 두 방언에 각각 돌린�
 
 in-memory sqlite 는 쓰지 않는다 — alembic 이 별도 커넥션으로 붙으면 스키마가 사라진다.
 """
+
 import pathlib
 from datetime import datetime
 
@@ -50,6 +51,7 @@ def isolated_execute_route(monkeypatch):
       않으면 스위트 뒷부분의 /api/execute 테스트가 429 로 떨어진다.
     """
     from routes import execute as execute_route
+
     monkeypatch.setattr(execute_route.settings, "executor_url", None)
     monkeypatch.setattr(execute_route, "_recent_calls", {})
     monkeypatch.setattr(execute_route, "_global_calls", [])
@@ -63,6 +65,7 @@ def no_login_gate(monkeypatch):
     401·503 이 된다. 게이트를 보는 테스트는 스스로 설정을 넣는다.
     """
     from config import settings
+
     monkeypatch.setattr(settings, "google_client_id", "")
     monkeypatch.setattr(settings, "google_client_secret", "")
     monkeypatch.setattr(settings, "auth_allowed_emails", "")
@@ -90,14 +93,16 @@ def _assert_disposable_target(url):
             return
         raise RuntimeError(
             f"테스트가 임시 sqlite 파일이 아닌 DB 를 가리킵니다: {database} — "
-            ".env 의 DATABASE_URL·DB_PATH 가 격리를 덮고 있는지 확인하세요.")
+            ".env 의 DATABASE_URL·DB_PATH 가 격리를 덮고 있는지 확인하세요."
+        )
     if backend.startswith("postgresql"):
-        host = (url.query.get("host") or url.host or "")
+        host = url.query.get("host") or url.host or ""
         if url.database in ("test", "postgres") and host in ("localhost", "127.0.0.1", ""):
             return
         raise RuntimeError(
             f"테스트가 로컬 CI 용이 아닌 postgres 를 가리킵니다: {url.render_as_string(hide_password=True)} — "
-            "스위트는 DROP TABLE 을 수행합니다 — 중단합니다.")
+            "스위트는 DROP TABLE 을 수행합니다 — 중단합니다."
+        )
     raise RuntimeError(f"지원하지 않는 테스트 대상 방언입니다: {backend}")
 
 
@@ -172,9 +177,10 @@ def minimal_app():
 def client(monkeypatch):
     """server.app 전체를 얹은 TestClient. lifespan 의 warmup 백그라운드 태스크(외부 API)를
     no-op 으로 막는다."""
+    from fastapi.testclient import TestClient
+
     import server
     import warmup
-    from fastapi.testclient import TestClient
 
     async def _noop():
         return None
@@ -194,6 +200,7 @@ def at_time(monkeypatch):
     두 저장 경로가 timestamps.utc_now_iso() 하나를 쓰므로 고정할 지점도 하나다.
     인자로 받는 iso 는 **UTC 벽시계**다(운영의 Cloud Run 컨테이너와 같다).
     """
+
     def _apply(iso: str):
         fixed = datetime.fromisoformat(iso)
 

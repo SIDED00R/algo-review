@@ -4,20 +4,21 @@ SQLite 는 쓰기를 직렬화하므로 이 계열의 결함이 로컬 스위트
 CI 의 postgres 다리(`.github/workflows/deploy.yml` 의 dialect 매트릭스)가 유일한 재현
 환경이라, 이 파일은 그 다리에서만 돈다.
 """
+
 import threading
 import time
 
 import pytest
+from conftest import IS_POSTGRES
 
 import db
-from conftest import IS_POSTGRES
 from db.connection import session_scope
 from db.models import TagStat
 from db.reviews import _bump_tag_stats
 
 pytestmark = pytest.mark.skipif(
-    not IS_POSTGRES,
-    reason="SQLite 는 쓰기를 직렬화해 이 경합이 재현되지 않는다 (CI postgres 다리 전용)")
+    not IS_POSTGRES, reason="SQLite 는 쓰기를 직렬화해 이 경합이 재현되지 않는다 (CI postgres 다리 전용)"
+)
 
 
 def _run_concurrently(fn, count):
@@ -32,7 +33,7 @@ def _run_concurrently(fn, count):
             value = fn(i)
             with lock:
                 results.append(value)
-        except Exception as e:      # noqa: BLE001 — 무엇이 새는지 보는 것이 목적이다
+        except Exception as e:  # noqa: BLE001 — 무엇이 새는지 보는 것이 목적이다
             with lock:
                 errors.append(e)
 
@@ -68,13 +69,12 @@ def test_bumping_the_same_new_tag_from_two_transactions_does_not_raise():
 
     _, errors = _run_concurrently(bump, 2)
     assert not errors, (
-        f"동시 집계에서 예외가 샜다 — 이 예외는 save_review 를 빠져나가 이미 과금된 "
-        f"리뷰를 롤백시킨다: {errors!r}")
+        f"동시 집계에서 예외가 샜다 — 이 예외는 save_review 를 빠져나가 이미 과금된 리뷰를 롤백시킨다: {errors!r}"
+    )
 
     with session_scope() as session:
         stat = session.get(TagStat, tag)
-    assert stat is not None and stat.total_count == 2, (
-        f"두 번 집계돼야 한다: {stat and stat.total_count}")
+    assert stat is not None and stat.total_count == 2, f"두 번 집계돼야 한다: {stat and stat.total_count}"
 
 
 def test_concurrent_first_reviews_sharing_a_new_tag_all_survive():
@@ -82,21 +82,30 @@ def test_concurrent_first_reviews_sharing_a_new_tag_all_survive():
 
     위 테스트가 좁힌 창을 실제 `save_review` 경로에서 확인한다.
     """
+
     def save(i):
         db.save_review(
-            2000 + i, f"문제 {2000 + i}", 5, ["동시성태그"], "print(1)", "fb", "good",
-            platform="boj", problem_ref=str(2000 + i), tier_name="Silver I",
-            language="Python 3")
+            2000 + i,
+            f"문제 {2000 + i}",
+            5,
+            ["동시성태그"],
+            "print(1)",
+            "fb",
+            "good",
+            platform="boj",
+            problem_ref=str(2000 + i),
+            tier_name="Silver I",
+            language="Python 3",
+        )
         return i
 
     results, errors = _run_concurrently(save, 8)
     assert not errors, f"동시 저장에서 예외가 샜다 — 과금된 리뷰가 롤백된다: {errors!r}"
     assert len(results) == 8
 
-    db.reset_tag_stats_rebuild_flag()      # 재계산 쿨다운이 지난 상태를 만든다
+    db.reset_tag_stats_rebuild_flag()  # 재계산 쿨다운이 지난 상태를 만든다
     stats = {s["tag"]: s for s in db.get_tag_stats()}
-    assert stats["동시성태그"]["total_count"] == 8, (
-        f"재계산 후에도 집계가 맞지 않는다: {stats.get('동시성태그')}")
+    assert stats["동시성태그"]["total_count"] == 8, f"재계산 후에도 집계가 맞지 않는다: {stats.get('동시성태그')}"
 
 
 def test_only_one_request_can_claim_an_imported_record():
@@ -110,21 +119,29 @@ def test_only_one_request_can_claim_an_imported_record():
     라우터는 `claim_solved_problem`(단일 DELETE ... RETURNING)으로 선점한다. 세는 것은
     "몇 개의 요청이 유료 호출까지 갔는가" 다.
     """
-    db.save_solved_problem(4000, "t", 5, ["dp"], code="print(1)", language="Python 3",
-                           platform="boj", problem_ref="4000", tier_name="Silver I")
+    db.save_solved_problem(
+        4000,
+        "t",
+        5,
+        ["dp"],
+        code="print(1)",
+        language="Python 3",
+        platform="boj",
+        problem_ref="4000",
+        tier_name="Silver I",
+    )
 
     def claim(_i):
         got = db.claim_solved_problem("boj", "4000")
         if not got:
             return False
-        time.sleep(0.15)          # LLM 호출 자리 — 이 창에서 다른 요청이 들어온다
+        time.sleep(0.15)  # LLM 호출 자리 — 이 창에서 다른 요청이 들어온다
         return True
 
     results, errors = _run_concurrently(claim, 4)
     assert not errors, f"동시 선점에서 예외가 샜다: {errors!r}"
     reviewed = sum(1 for r in results if r)
-    assert reviewed == 1, (
-        f"{reviewed}개 요청이 유료 리뷰까지 진행했다 — 조회-삭제가 원자적이지 않다")
+    assert reviewed == 1, f"{reviewed}개 요청이 유료 리뷰까지 진행했다 — 조회-삭제가 원자적이지 않다"
 
 
 def test_only_one_request_fills_a_pending_round():
@@ -134,22 +151,39 @@ def test_only_one_request_fills_a_pending_round():
     앞선 것을 지운다(둘 다 이미 과금된 LLM 결과다). UPDATE 의 WHERE 에
     `efficiency = PENDING` 을 함께 걸어 선점으로 만든다.
     """
-    db.save_review(problem_id=1, title="문제", tier=10, tags=["dp"], code="print(1)",
-                   feedback="", efficiency=db.PENDING_EFFICIENCY, problem_ref="1",
-                   language="Python 3")
+    db.save_review(
+        problem_id=1,
+        title="문제",
+        tier=10,
+        tags=["dp"],
+        code="print(1)",
+        feedback="",
+        efficiency=db.PENDING_EFFICIENCY,
+        problem_ref="1",
+        language="Python 3",
+    )
     target = db.get_reviews_by_problem("boj", "1")[0]["id"]
 
     def fill(i):
-        return db.update_pending_review("boj", "1", {
-            "efficiency": "good" if i == 0 else "poor",
-            "complexity": "", "better_algorithm": "",
-            "feedback": f"{i} 번 요청의 리뷰", "strengths": [], "weaknesses": [],
-        }, review_id=target)
+        return db.update_pending_review(
+            "boj",
+            "1",
+            {
+                "efficiency": "good" if i == 0 else "poor",
+                "complexity": "",
+                "better_algorithm": "",
+                "feedback": f"{i} 번 요청의 리뷰",
+                "strengths": [],
+                "weaknesses": [],
+            },
+            review_id=target,
+        )
 
     results, errors = _run_concurrently(fill, 8)
     assert not errors, errors
-    assert sum(1 for r in results if r) == 1, \
+    assert sum(1 for r in results if r) == 1, (
         f"선점이 성립하지 않았다 — {sum(1 for r in results if r)} 개 요청이 성공했다"
+    )
 
     row = db.get_reviews_by_problem("boj", "1")[0]
     assert row["efficiency"] != db.PENDING_EFFICIENCY
@@ -167,18 +201,35 @@ def test_concurrent_fills_of_two_rounds_reconcile_to_one_count():
     맞추므로, 그 경로를 태운 값은 타이밍과 무관하게 1 이어야 한다.
     """
     for _ in range(2):
-        db.save_review(problem_id=2, title="문제", tier=10, tags=["greedy"], code="print(2)",
-                       feedback="", efficiency=db.PENDING_EFFICIENCY, problem_ref="2",
-                       language="Python 3")
-        time.sleep(0.01)   # created_at 이 겹치지 않게 — 회차 순서가 결정되어야 한다
+        db.save_review(
+            problem_id=2,
+            title="문제",
+            tier=10,
+            tags=["greedy"],
+            code="print(2)",
+            feedback="",
+            efficiency=db.PENDING_EFFICIENCY,
+            problem_ref="2",
+            language="Python 3",
+        )
+        time.sleep(0.01)  # created_at 이 겹치지 않게 — 회차 순서가 결정되어야 한다
     ids = [r["id"] for r in db.get_reviews_by_problem("boj", "2")]
     assert len(ids) == 2
 
     def fill(i):
-        return db.update_pending_review("boj", "2", {
-            "efficiency": "good", "complexity": "", "better_algorithm": "",
-            "feedback": "", "strengths": [], "weaknesses": [],
-        }, review_id=ids[i])
+        return db.update_pending_review(
+            "boj",
+            "2",
+            {
+                "efficiency": "good",
+                "complexity": "",
+                "better_algorithm": "",
+                "feedback": "",
+                "strengths": [],
+                "weaknesses": [],
+            },
+            review_id=ids[i],
+        )
 
     results, errors = _run_concurrently(fill, 2)
     assert not errors, errors

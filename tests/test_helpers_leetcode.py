@@ -1,17 +1,30 @@
 """LeetCode 가 라우터 공용 헬퍼·통계·리포트에 배선되는지."""
+
 import pytest
 from fastapi import HTTPException
 
 import clients as api_client
 import db
 from clients.utils import _ext_to_language, get_file_extension, get_problem_url
-from routes import helpers, report as report_route, stats as stats_route
+from routes import helpers
+from routes import report as report_route
+from routes import stats as stats_route
 
 
 def _lc_review(problem_id, slug, tier, tags, efficiency="good"):
     label = {1: "Easy", 2: "Medium", 3: "Hard"}[tier]
-    db.save_review(problem_id=problem_id, title=slug, tier=tier, tier_name=f"LeetCode {label}", tags=tags,
-                   code="c", feedback="", efficiency=efficiency, platform="leetcode", problem_ref=slug)
+    db.save_review(
+        problem_id=problem_id,
+        title=slug,
+        tier=tier,
+        tier_name=f"LeetCode {label}",
+        tags=tags,
+        code="c",
+        feedback="",
+        efficiency=efficiency,
+        platform="leetcode",
+        problem_ref=slug,
+    )
 
 
 def test_problem_ref_is_normalized_to_a_slug_and_numbers_are_rejected():
@@ -22,8 +35,10 @@ def test_problem_ref_is_normalized_to_a_slug_and_numbers_are_rejected():
 
 
 def test_solution_folder_uses_difficulty_and_slug():
-    assert helpers.build_solution_target("leetcode", "two-sum", "Two Sum", "LeetCode Easy") == \
-        ("LeetCode/Easy/two-sum. Two Sum", "[LeetCode] two-sum. Two Sum")
+    assert helpers.build_solution_target("leetcode", "two-sum", "Two Sum", "LeetCode Easy") == (
+        "LeetCode/Easy/two-sum. Two Sum",
+        "[LeetCode] two-sum. Two Sum",
+    )
     assert helpers.build_solution_target("leetcode", "x", "T", "")[0] == "LeetCode/Unrated/x. T"
 
 
@@ -58,14 +73,23 @@ def test_push_review_bundle_scrapes_lc_sections_and_names_the_sql_file(monkeypat
         pushed["files"] = {f["path"]: f["content"] for f in files}
         return True
 
-    monkeypatch.setattr(api_client, "get_lc_problem_sections",
-                        lambda ref: {"description": "테이블 설명", "input": "", "output": ""})
+    monkeypatch.setattr(
+        api_client, "get_lc_problem_sections", lambda ref: {"description": "테이블 설명", "input": "", "output": ""}
+    )
     monkeypatch.setattr(api_client, "push_files_to_github", _push)
 
     folder = helpers.push_review_bundle(
-        "u/r", "t", platform="leetcode", problem_ref="combine-two-tables", title="Combine Two Tables",
-        tier_name="LeetCode Easy", tags=["Database"], language="MySQL", code="SELECT 1",
-        require_sections=False)
+        "u/r",
+        "t",
+        platform="leetcode",
+        problem_ref="combine-two-tables",
+        title="Combine Two Tables",
+        tier_name="LeetCode Easy",
+        tags=["Database"],
+        language="MySQL",
+        code="SELECT 1",
+        require_sections=False,
+    )
     assert folder == "LeetCode/Easy/combine-two-tables. Combine Two Tables"
     readme = pushed["files"][f"{folder}/README.md"]
     assert f"{folder}/combine-two-tables.sql" in pushed["files"]
@@ -79,15 +103,22 @@ def test_stats_and_report_for_leetcode(minimal_app, monkeypatch):
     _lc_review(175, "combine-two-tables", 2, ["Database"], efficiency="poor")
 
     body = minimal_app(stats_route.router).get("/api/stats", params={"platform": "leetcode"}).json()
-    assert (body["platform"], body["avg_tier"], body["avg_tier_name"], body["total_reviews"]) == \
-        ("leetcode", 1.5, "LeetCode Medium", 2)
+    assert (body["platform"], body["avg_tier"], body["avg_tier_name"], body["total_reviews"]) == (
+        "leetcode",
+        1.5,
+        "LeetCode Medium",
+        2,
+    )
     assert {s["tag"]: s["poor_count"] for s in body["tag_stats"]} == {"Array": 0, "Database": 1}
     assert minimal_app(stats_route.router).get("/api/stats", params={"platform": "boj"}).json()["total_reviews"] == 0
 
     seen = {}
     monkeypatch.setattr(report_route, "require_openai_key", lambda: None)
-    monkeypatch.setattr(report_route.analyzer, "get_cumulative_analysis",
-                        lambda tag_stats, history: seen.update(tags=sorted(s["tag"] for s in tag_stats)) or "리포트")
+    monkeypatch.setattr(
+        report_route.analyzer,
+        "get_cumulative_analysis",
+        lambda tag_stats, history: seen.update(tags=sorted(s["tag"] for s in tag_stats)) or "리포트",
+    )
     r = minimal_app(report_route.router).get("/api/report", params={"platform": "leetcode"})
     assert r.status_code == 200 and r.json() == {"report": "리포트"}
     assert seen == {"tags": ["Array", "Database"]}

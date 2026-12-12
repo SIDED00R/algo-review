@@ -1,5 +1,5 @@
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import db
 import problem_pool
@@ -7,22 +7,22 @@ from clients import ProblemSearchError
 from constants import LC_DIFFICULTY_NAMES, TIER_NAMES, unsupported_platform
 from timestamps import parse_stored
 
-TIER_RANGE_LOW       = 1
+TIER_RANGE_LOW = 1
 TIER_RANGE_SAME_HIGH = 2
-TIER_RANGE_HARD_LOW  = 3
+TIER_RANGE_HARD_LOW = 3
 TIER_RANGE_HARD_HIGH = 5
 SAME_PER_TAG = 1
 HARD_PER_TAG = 2
 
-CF_RANGE_LOW       = 100
+CF_RANGE_LOW = 100
 CF_RANGE_SAME_HIGH = 100
 CF_RANGE_HARD_HIGH = 500
 
-LC_TIER_MIN, LC_TIER_MAX = 1, 3   # Easy ~ Hard
+LC_TIER_MIN, LC_TIER_MAX = 1, 3  # Easy ~ Hard
 
-WANT_TAGS = 3          # 추천을 채울 태그 수
-TRY_TAGS = 6           # 문제가 없는 태그를 건너뛰며 시도하는 최대 태그 수
-NEAR_LEVEL_BELOW = 3   # 백준: 평균 티어 - 3 이상에서 푼 문제만 '지금 수준의 풀이'로 센다
+WANT_TAGS = 3  # 추천을 채울 태그 수
+TRY_TAGS = 6  # 문제가 없는 태그를 건너뛰며 시도하는 최대 태그 수
+NEAR_LEVEL_BELOW = 3  # 백준: 평균 티어 - 3 이상에서 푼 문제만 '지금 수준의 풀이'로 센다
 
 # 추천 후보가 되는 핵심 태그(코딩 테스트 단골 분야) — (검색 키, 표시 이름).
 # 희귀 태그(런타임 전의 전처리·3차원 기하학 등)는 인기 문제가 거의 없어, 취약 1~3위가 되면 추천이 통째로 빈다.
@@ -31,32 +31,92 @@ NEAR_LEVEL_BELOW = 3   # 백준: 평균 티어 - 3 이상에서 푼 문제만 '�
 # 백준 표시 이름은 그 key 의 v4 names.ko 와 같아야 한다 — 저장된 태그 이름(v4 names.ko)을 이 이름과 직접 대조한다.
 CORE_TAGS = {
     "boj": [
-        ("impl", "구현"), ("math", "수학"), ("ds", "자료 구조"), ("graph", "그래프"),
-        ("dp", "다이나믹 프로그래밍"), ("greedy", "그리디"), ("string", "문자열"), ("brute", "브루트포싱"),
-        ("graph_traversal", "그래프 탐색"), ("sort", "정렬"), ("tree", "트리"), ("number_theory", "정수론"),
-        ("segtree", "세그먼트 트리"), ("binary_search", "이분 탐색"), ("prefix_sum", "누적 합"),
-        ("sim", "시뮬레이션"), ("bfs", "너비 우선 탐색"), ("bitmask", "비트마스킹"), ("shortest_path", "최단 경로"),
-        ("dfs", "깊이 우선 탐색"), ("dsu", "분리 집합"), ("backtrack", "백트래킹"), ("pq", "우선순위 큐"),
-        ("parametric_search", "매개 변수 탐색"), ("dnc", "분할 정복"), ("stack", "스택"),
-        ("two_pointer", "두 포인터"), ("toposort", "위상 정렬"), ("mst", "최소 스패닝 트리"),
+        ("impl", "구현"),
+        ("math", "수학"),
+        ("ds", "자료 구조"),
+        ("graph", "그래프"),
+        ("dp", "다이나믹 프로그래밍"),
+        ("greedy", "그리디"),
+        ("string", "문자열"),
+        ("brute", "브루트포싱"),
+        ("graph_traversal", "그래프 탐색"),
+        ("sort", "정렬"),
+        ("tree", "트리"),
+        ("number_theory", "정수론"),
+        ("segtree", "세그먼트 트리"),
+        ("binary_search", "이분 탐색"),
+        ("prefix_sum", "누적 합"),
+        ("sim", "시뮬레이션"),
+        ("bfs", "너비 우선 탐색"),
+        ("bitmask", "비트마스킹"),
+        ("shortest_path", "최단 경로"),
+        ("dfs", "깊이 우선 탐색"),
+        ("dsu", "분리 집합"),
+        ("backtrack", "백트래킹"),
+        ("pq", "우선순위 큐"),
+        ("parametric_search", "매개 변수 탐색"),
+        ("dnc", "분할 정복"),
+        ("stack", "스택"),
+        ("two_pointer", "두 포인터"),
+        ("toposort", "위상 정렬"),
+        ("mst", "최소 스패닝 트리"),
         ("combinatorics", "조합론"),
     ],
-    "codeforces": [(tag, tag) for tag in (
-        "greedy", "math", "implementation", "dp", "constructive algorithms", "data structures", "brute force",
-        "binary search", "sortings", "graphs", "dfs and similar", "trees", "number theory", "combinatorics",
-        "strings", "bitmasks", "two pointers", "dsu", "divide and conquer", "shortest paths", "hashing",
-    )],
+    "codeforces": [
+        (tag, tag)
+        for tag in (
+            "greedy",
+            "math",
+            "implementation",
+            "dp",
+            "constructive algorithms",
+            "data structures",
+            "brute force",
+            "binary search",
+            "sortings",
+            "graphs",
+            "dfs and similar",
+            "trees",
+            "number theory",
+            "combinatorics",
+            "strings",
+            "bitmasks",
+            "two pointers",
+            "dsu",
+            "divide and conquer",
+            "shortest paths",
+            "hashing",
+        )
+    ],
     "leetcode": [
-        ("array", "Array"), ("string", "String"), ("hash-table", "Hash Table"), ("math", "Math"),
-        ("dynamic-programming", "Dynamic Programming"), ("sorting", "Sorting"), ("greedy", "Greedy"),
-        ("binary-search", "Binary Search"), ("depth-first-search", "Depth-First Search"),
-        ("bit-manipulation", "Bit Manipulation"), ("prefix-sum", "Prefix Sum"), ("tree", "Tree"),
-        ("two-pointers", "Two Pointers"), ("breadth-first-search", "Breadth-First Search"),
-        ("heap-priority-queue", "Heap (Priority Queue)"), ("simulation", "Simulation"), ("graph", "Graph Theory"),
-        ("stack", "Stack"), ("binary-tree", "Binary Tree"), ("sliding-window", "Sliding Window"),
-        ("backtracking", "Backtracking"), ("union-find", "Union-Find"), ("linked-list", "Linked List"),
-        ("divide-and-conquer", "Divide and Conquer"), ("trie", "Trie"), ("shortest-path", "Shortest Path"),
-        ("topological-sort", "Topological Sort"), ("database", "Database"),
+        ("array", "Array"),
+        ("string", "String"),
+        ("hash-table", "Hash Table"),
+        ("math", "Math"),
+        ("dynamic-programming", "Dynamic Programming"),
+        ("sorting", "Sorting"),
+        ("greedy", "Greedy"),
+        ("binary-search", "Binary Search"),
+        ("depth-first-search", "Depth-First Search"),
+        ("bit-manipulation", "Bit Manipulation"),
+        ("prefix-sum", "Prefix Sum"),
+        ("tree", "Tree"),
+        ("two-pointers", "Two Pointers"),
+        ("breadth-first-search", "Breadth-First Search"),
+        ("heap-priority-queue", "Heap (Priority Queue)"),
+        ("simulation", "Simulation"),
+        ("graph", "Graph Theory"),
+        ("stack", "Stack"),
+        ("binary-tree", "Binary Tree"),
+        ("sliding-window", "Sliding Window"),
+        ("backtracking", "Backtracking"),
+        ("union-find", "Union-Find"),
+        ("linked-list", "Linked List"),
+        ("divide-and-conquer", "Divide and Conquer"),
+        ("trie", "Trie"),
+        ("shortest-path", "Shortest Path"),
+        ("topological-sort", "Topological Sort"),
+        ("database", "Database"),
     ],
 }
 
@@ -64,10 +124,12 @@ CORE_TAGS = {
 def _boj_bands(avg_tier: float) -> tuple[int, int, int, int]:
     """(same_min, same_max, hard_min, hard_max) — 검색 밴드와 표시 문구가 같은 값을 쓴다."""
     tier = int(avg_tier)
-    return (max(1, tier - TIER_RANGE_LOW),
-            min(30, tier + TIER_RANGE_SAME_HIGH),
-            min(30, tier + TIER_RANGE_HARD_LOW),
-            min(30, tier + TIER_RANGE_HARD_HIGH))
+    return (
+        max(1, tier - TIER_RANGE_LOW),
+        min(30, tier + TIER_RANGE_SAME_HIGH),
+        min(30, tier + TIER_RANGE_HARD_LOW),
+        min(30, tier + TIER_RANGE_HARD_HIGH),
+    )
 
 
 def _cf_bands(avg_rating: float) -> tuple[int, int, int, int]:
@@ -78,10 +140,12 @@ def _cf_bands(avg_rating: float) -> tuple[int, int, int, int]:
     클램프되어 경계가 겹칠 수 있다.)
     """
     rating = int(avg_rating)
-    return (max(800, rating - CF_RANGE_LOW),
-            min(3500, rating + CF_RANGE_SAME_HIGH),
-            min(3500, rating + CF_RANGE_SAME_HIGH + 1),
-            min(3500, rating + CF_RANGE_HARD_HIGH))
+    return (
+        max(800, rating - CF_RANGE_LOW),
+        min(3500, rating + CF_RANGE_SAME_HIGH),
+        min(3500, rating + CF_RANGE_SAME_HIGH + 1),
+        min(3500, rating + CF_RANGE_HARD_HIGH),
+    )
 
 
 def _lc_bands(avg_tier: float) -> tuple[int, int, int, int]:
@@ -138,7 +202,7 @@ def _score_tags(tag_data: list) -> list:
     if not tag_data:
         return []
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     max_count = max(d["solve_count"] for d in tag_data) or 1
 
     for d in tag_data:
@@ -155,14 +219,10 @@ def _score_tags(tag_data: list) -> list:
     max_days = max(1, max(d["days_since"] for d in tag_data))
 
     for d in tag_data:
-        count_score   = 1 - (d["solve_count"] / max_count)
-        poor_score    = d["poor_ratio"]
+        count_score = 1 - (d["solve_count"] / max_count)
+        poor_score = d["poor_ratio"]
         recency_score = d["days_since"] / max_days
-        d["weakness_score"] = (
-            count_score   * 0.5 +
-            poor_score    * 0.3 +
-            recency_score * 0.2
-        )
+        d["weakness_score"] = count_score * 0.5 + poor_score * 0.3 + recency_score * 0.2
 
     tag_data.sort(key=lambda x: x["weakness_score"], reverse=True)
     return tag_data
@@ -197,17 +257,26 @@ def weak_core_tags(platform: str, avg: float) -> list[dict]:
     if platform not in CORE_TAGS:
         raise unsupported_platform(platform)
     # 핵심 태그는 검색 키로 묶어 센다 — 옛 이름과 새 이름이 같은 핵심 태그면 한 태그다. 나머지는 이름 그대로.
-    tag_data = db.get_tag_weakness_data(platform=platform, min_tier=near_level_floor(platform, avg),
-                                        tag_key=lambda name: _core_search_tag(platform, name) or name)
+    tag_data = db.get_tag_weakness_data(
+        platform=platform,
+        min_tier=near_level_floor(platform, avg),
+        tag_key=lambda name: _core_search_tag(platform, name) or name,
+    )
     if not tag_data:
         return []
     by_search = {row["tag"]: row for row in tag_data}
     candidates = []
     for search_tag, name in CORE_TAGS[platform]:
         row = by_search.get(search_tag)
-        candidates.append({"tag": name, "search_tag": search_tag, "solve_count": row["near_count"] if row else 0,
-                           "last_solved_at": row["last_solved_at"] if row else "",
-                           "poor_ratio": row["poor_ratio"] if row else 0.0})
+        candidates.append(
+            {
+                "tag": name,
+                "search_tag": search_tag,
+                "solve_count": row["near_count"] if row else 0,
+                "last_solved_at": row["last_solved_at"] if row else "",
+                "poor_ratio": row["poor_ratio"] if row else 0.0,
+            }
+        )
     return _score_tags(candidates)
 
 
@@ -252,8 +321,14 @@ def _pick(pool: list[dict] | None, exclude: set, count: int) -> list[dict]:
     return picked
 
 
-def get_recommendations(candidates: list[dict], platform: str, band: tuple[int, int, int, int],
-                        extra_exclude: set | None = None, *, avg: float) -> list[dict]:
+def get_recommendations(
+    candidates: list[dict],
+    platform: str,
+    band: tuple[int, int, int, int],
+    extra_exclude: set | None = None,
+    *,
+    avg: float,
+) -> list[dict]:
     """취약한 후보부터 태그마다 쉬운 쪽(same) SAME_PER_TAG 개, 어려운 쪽(hard) HARD_PER_TAG 개를 고른다.
 
     안 푼 문제가 없는 태그는 건너뛰고 다음 후보로 넘어간다 — WANT_TAGS 개를 채우거나 TRY_TAGS 개를 시도하면 멈춘다.
@@ -261,7 +336,7 @@ def get_recommendations(candidates: list[dict], platform: str, band: tuple[int, 
     문제 풀은 problem_pool(그룹 캐시)에서 가져온다. 시도한 태그의 풀을 하나도 못 가져왔으면 ProblemSearchError.
     """
     same_lo, same_hi, hard_lo, hard_hi = band
-    exclude = _solved_refs(platform) | (extra_exclude or set())   # 고른 문제를 더해 간다
+    exclude = _solved_refs(platform) | (extra_exclude or set())  # 고른 문제를 더해 간다
     recommendations = []
     tried = failed = 0
     for candidate in candidates[:TRY_TAGS]:
@@ -277,12 +352,14 @@ def get_recommendations(candidates: list[dict], platform: str, band: tuple[int, 
         hard = _pick(hard_pool, exclude, HARD_PER_TAG)
         if not same and not hard:
             continue
-        recommendations.append({
-            "tag": candidate["tag"],
-            "tag_key": candidate["search_tag"],
-            "reason": reason_text(platform, candidate, avg),
-            "problems": [_for_display(platform, p) for p in same + hard],
-        })
+        recommendations.append(
+            {
+                "tag": candidate["tag"],
+                "tag_key": candidate["search_tag"],
+                "reason": reason_text(platform, candidate, avg),
+                "problems": [_for_display(platform, p) for p in same + hard],
+            }
+        )
     if tried and failed == tried:
         raise ProblemSearchError("문제 검색에 실패했습니다.")
     return recommendations

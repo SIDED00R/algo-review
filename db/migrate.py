@@ -1,4 +1,5 @@
 """프로그래매틱 Alembic 마이그레이션 실행."""
+
 import logging
 from pathlib import Path
 

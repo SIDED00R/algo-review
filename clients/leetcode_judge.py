@@ -6,6 +6,7 @@
 
 쿠키 값은 어떤 예외 메시지·로그에도 싣지 않는다.
 """
+
 import json
 import logging
 import time
@@ -59,7 +60,7 @@ def split_example_cases(example_testcases: str, meta_data: str) -> list[str]:
         params = 0
     if params < 1 or len(lines) % params:
         return [text]
-    return ["\n".join(lines[i:i + params]) for i in range(0, len(lines), params)]
+    return ["\n".join(lines[i : i + params]) for i in range(0, len(lines), params)]
 
 
 def _credentials() -> list[tuple[str, str]]:
@@ -68,6 +69,7 @@ def _credentials() -> list[tuple[str, str]]:
     DB 를 못 읽으면(온디맨드 DB 정지) 설정값만으로 진행한다 — 채점기 호출에 DB 는 필수가 아니다.
     """
     import db  # 지연 import(clients.leetcode 와 같은 방식)
+
     candidates = []
     try:
         stored = db.cache_get_stale(SESSION_CACHE_KEY)
@@ -80,13 +82,16 @@ def _credentials() -> list[tuple[str, str]]:
     if all(env) and env not in candidates:
         candidates.append(env)
     if not candidates:
-        raise LeetCodeSessionError("LeetCode 세션이 설정되지 않았습니다. LEETCODE_SESSION·LEETCODE_CSRFTOKEN 을 넣어주세요.")
+        raise LeetCodeSessionError(
+            "LeetCode 세션이 설정되지 않았습니다. LEETCODE_SESSION·LEETCODE_CSRFTOKEN 을 넣어주세요."
+        )
     return candidates
 
 
 def _store_credentials(session: str, csrf: str) -> None:
     """갱신된 세션 저장. 부수 효과라 실패해도 호출 결과는 그대로 돌려준다 — 예외 문자열에는 바인딩 값(쿠키)이 실리므로 타입명만 남긴다."""
     import db
+
     try:
         db.cache_set(SESSION_CACHE_KEY, {"session": session, "csrf": csrf})
     except SQLAlchemyError as e:
@@ -97,13 +102,15 @@ def _client(slug: str, session: str, csrf: str) -> requests.Session:
     client = requests.Session()
     client.cookies.set("LEETCODE_SESSION", session, domain="leetcode.com")
     client.cookies.set("csrftoken", csrf, domain="leetcode.com")
-    client.headers.update({
-        "User-Agent": BROWSER_USER_AGENT,
-        "Content-Type": "application/json",
-        "Referer": f"{_BASE}/problems/{slug}/",
-        "Origin": _BASE,
-        "x-csrftoken": csrf,
-    })
+    client.headers.update(
+        {
+            "User-Agent": BROWSER_USER_AGENT,
+            "Content-Type": "application/json",
+            "Referer": f"{_BASE}/problems/{slug}/",
+            "Origin": _BASE,
+            "x-csrftoken": csrf,
+        }
+    )
     return client
 
 
@@ -168,16 +175,27 @@ def _poll(client: requests.Session, submission_id: str) -> dict:
 
 
 def _error_text(body: dict) -> str:
-    return (body.get("full_compile_error") or body.get("compile_error")
-            or body.get("full_runtime_error") or body.get("runtime_error") or "")
+    return (
+        body.get("full_compile_error")
+        or body.get("compile_error")
+        or body.get("full_runtime_error")
+        or body.get("runtime_error")
+        or ""
+    )
 
 
 def run_examples(slug: str, question_id: str, language: str, code: str, cases: list[str]) -> dict:
     """예제 실행. 제출 기록은 남지 않는다. 기대 출력은 LeetCode 가 정답 코드로 계산해 준다."""
-    client, body = _post_with_credentials(slug, f"/problems/{slug}/interpret_solution/", {
-        "lang": language, "question_id": question_id, "typed_code": code,
-        "data_input": "\n".join(cases),
-    })
+    client, body = _post_with_credentials(
+        slug,
+        f"/problems/{slug}/interpret_solution/",
+        {
+            "lang": language,
+            "question_id": question_id,
+            "typed_code": code,
+            "data_input": "\n".join(cases),
+        },
+    )
     result = _poll(client, str(body["interpret_id"]))
     actual = result.get("code_answer") or []
     expected = result.get("expected_code_answer") or []
@@ -185,18 +203,22 @@ def run_examples(slug: str, question_id: str, language: str, code: str, cases: l
     error = _error_text(result)
     if result.get("run_success") and len(compare) != len(cases):
         # 채점기가 본 케이스 수와 우리가 나눈 수가 다르면 판정을 짝지을 수 없다 — 틀린 것을 통과로 보이지 않게 전체를 실패로.
-        error = (f"채점기는 {len(compare)}개 케이스로 판정했는데 입력은 {len(cases)}개로 나뉘었습니다. "
-                 "커스텀 입력의 줄 구성을 확인해주세요.")
+        error = (
+            f"채점기는 {len(compare)}개 케이스로 판정했는데 입력은 {len(cases)}개로 나뉘었습니다. "
+            "커스텀 입력의 줄 구성을 확인해주세요."
+        )
         result["run_success"] = False
         result["status_msg"] = "케이스 수 불일치"
     out_cases = []
     for i, case_input in enumerate(cases):
-        out_cases.append({
-            "input": case_input,
-            "expected": expected[i] if i < len(expected) else "",
-            "actual": actual[i] if i < len(actual) else "",
-            "passed": bool(result.get("run_success")) and i < len(compare) and compare[i] == "1",
-        })
+        out_cases.append(
+            {
+                "input": case_input,
+                "expected": expected[i] if i < len(expected) else "",
+                "actual": actual[i] if i < len(actual) else "",
+                "passed": bool(result.get("run_success")) and i < len(compare) and compare[i] == "1",
+            }
+        )
     return {
         "status_msg": result.get("status_msg") or "",
         "run_success": bool(result.get("run_success")),
@@ -208,17 +230,24 @@ def run_examples(slug: str, question_id: str, language: str, code: str, cases: l
 
 def submit_solution(slug: str, question_id: str, language: str, code: str) -> dict:
     """실제 제출. 계정의 제출 목록에 기록이 남는다."""
-    client, body = _post_with_credentials(slug, f"/problems/{slug}/submit/", {
-        "lang": language, "question_id": question_id, "typed_code": code,
-    })
+    client, body = _post_with_credentials(
+        slug,
+        f"/problems/{slug}/submit/",
+        {
+            "lang": language,
+            "question_id": question_id,
+            "typed_code": code,
+        },
+    )
     submission_id = str(body["submission_id"])
     url = f"{_BASE}/submissions/detail/{submission_id}/"
     try:
         result = _poll(client, submission_id)
     except (UpstreamUnavailable, LeetCodeSessionError):
         # 제출은 이미 접수됐다 — "다시 시도" 문구를 내면 중복 제출을 부른다.
-        raise UpstreamUnavailable("제출은 접수됐지만 채점 결과를 받지 못했습니다. 다시 제출하지 말고 "
-                                  f"제출 기록에서 확인해주세요: {url}") from None
+        raise UpstreamUnavailable(
+            f"제출은 접수됐지만 채점 결과를 받지 못했습니다. 다시 제출하지 말고 제출 기록에서 확인해주세요: {url}"
+        ) from None
     return {
         "submission_id": submission_id,
         "url": url,

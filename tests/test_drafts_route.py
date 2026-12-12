@@ -58,6 +58,7 @@ def test_malformed_key_is_rejected(client):
 def test_oversized_code_is_rejected(client):
     """리뷰 제출과 같은 상한을 쓴다 — 임시 저장만 무제한이면 상한이 무의미하다."""
     from routes.models import MAX_CODE_LENGTH
+
     res = client.post("/api/drafts/main", json={"code": "x" * (MAX_CODE_LENGTH + 1)})
     assert res.status_code == 422
     # 거부된 요청이 기존 저장본을 건드리지 않는다.

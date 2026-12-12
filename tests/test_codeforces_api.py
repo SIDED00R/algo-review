@@ -1,4 +1,5 @@
 """CF API 응답 파싱 — comment 우선 처리와 자격증명 비노출 (네트워크 불필요)."""
+
 from urllib.parse import urlencode
 
 import pytest
@@ -35,7 +36,10 @@ def test_api_request_surfaces_cf_comment_without_leaking_credentials(monkeypatch
 
     with pytest.raises(ValueError) as exc_info:
         codeforces._codeforces_api_request(
-            "user.info", {"handles": "nope"}, api_key="AK", api_secret="ASECRET",
+            "user.info",
+            {"handles": "nope"},
+            api_key="AK",
+            api_secret="ASECRET",
         )
 
     message = str(exc_info.value)
@@ -52,14 +56,14 @@ def test_signed_request_error_never_leaks_the_api_signature(monkeypatch):
     500 detail 로 클라이언트에게 반환되고 로그에도 남는다. 서버에 CODEFORCES_API_KEY 가
     설정된 배포에서는 요청자가 키를 넣지 않아도 운영자 키+유효 서명이 노출된다.
     """
+
     class _Resp:
         status_code = 502
         ok = False
-        url = ("https://codeforces.com/api/user.status"
-               "?apiKey=SECRETKEY123&apiSig=abc123DEADBEEF&handle=x")
+        url = "https://codeforces.com/api/user.status?apiKey=SECRETKEY123&apiSig=abc123DEADBEEF&handle=x"
 
         def json(self):
-            raise ValueError("not json")   # CF 가 HTML 오류 페이지를 준 경우
+            raise ValueError("not json")  # CF 가 HTML 오류 페이지를 준 경우
 
         def raise_for_status(self):
             raise requests.HTTPError(f"502 Server Error: for url: {self.url}")
@@ -67,14 +71,15 @@ def test_signed_request_error_never_leaks_the_api_signature(monkeypatch):
     # 형제 테스트와 같이 monkeypatch 를 쓴다 — 수동 save/restore 는 실패 시 원복이 새기 쉽다.
     monkeypatch.setattr(codeforces.requests, "get", lambda *a, **k: _Resp())
     with pytest.raises(ValueError) as exc:
-        codeforces._codeforces_api_request("user.status", {"handle": "x"},
-                                           api_key="SECRETKEY123", api_secret="SECRET456")
+        codeforces._codeforces_api_request(
+            "user.status", {"handle": "x"}, api_key="SECRETKEY123", api_secret="SECRET456"
+        )
     message = str(exc.value)
 
     assert "SECRETKEY123" not in message
     assert "DEADBEEF" not in message
     assert "apiSig" not in message
-    assert "502" in message   # 상태코드는 남긴다
+    assert "502" in message  # 상태코드는 남긴다
 
 
 class _MappedResponse:
@@ -97,21 +102,20 @@ _LIMIT = {"status": "FAILED", "comment": "Call limit exceeded"}
 # CF 가 실제로 주는 응답 형태 → 라우터가 매핑할 예외.
 # UpstreamUnavailable = 502(상류 장애), 그 외 ValueError = 400(요청자 입력 오류).
 _MAPPING = [
-    (503, _LIMIT,                                        UpstreamUnavailable),
-    (429, _LIMIT,                                        UpstreamUnavailable),
-    (500, {"status": "FAILED", "comment": "boom"},        UpstreamUnavailable),
-    (503, _NO_JSON,                                       UpstreamUnavailable),
-    (403, _NO_JSON,                                       UpstreamUnavailable),   # Cloudflare 차단
-    (200, _NO_JSON,                                       UpstreamUnavailable),   # 점검 페이지
-    (200, [1, 2, 3],                                      UpstreamUnavailable),   # dict 가 아닌 JSON
-    (200, {"status": "OK"},                               UpstreamUnavailable),   # result 누락
-    (400, {"status": "FAILED", "comment": "handle: bad"},  ValueError),
-    (404, {"status": "FAILED"},                            ValueError),
+    (503, _LIMIT, UpstreamUnavailable),
+    (429, _LIMIT, UpstreamUnavailable),
+    (500, {"status": "FAILED", "comment": "boom"}, UpstreamUnavailable),
+    (503, _NO_JSON, UpstreamUnavailable),
+    (403, _NO_JSON, UpstreamUnavailable),  # Cloudflare 차단
+    (200, _NO_JSON, UpstreamUnavailable),  # 점검 페이지
+    (200, [1, 2, 3], UpstreamUnavailable),  # dict 가 아닌 JSON
+    (200, {"status": "OK"}, UpstreamUnavailable),  # result 누락
+    (400, {"status": "FAILED", "comment": "handle: bad"}, ValueError),
+    (404, {"status": "FAILED"}, ValueError),
 ]
 
 
-@pytest.mark.parametrize("status,body,expected", _MAPPING,
-                         ids=[f"{s}-{e.__name__}" for s, _, e in _MAPPING])
+@pytest.mark.parametrize("status,body,expected", _MAPPING, ids=[f"{s}-{e.__name__}" for s, _, e in _MAPPING])
 def test_response_shape_maps_to_the_right_exception(monkeypatch, status, body, expected):
     """상태코드를 comment 보다 먼저 본다.
 
@@ -119,8 +123,7 @@ def test_response_shape_maps_to_the_right_exception(monkeypatch, status, body, e
     5xx·429 가 400 으로 보고되어, 사용자는 자기 입력을 고치려 하고 상류 장애는 알림에
     잡히지 않는다.
     """
-    monkeypatch.setattr(codeforces.requests, "get",
-                        lambda *a, **k: _MappedResponse(status, body))
+    monkeypatch.setattr(codeforces.requests, "get", lambda *a, **k: _MappedResponse(status, body))
     with pytest.raises(expected) as caught:
         codeforces._codeforces_api_request("problemset.problems")
     if expected is ValueError:
@@ -133,9 +136,14 @@ def test_no_exception_escapes_as_something_other_than_value_error(monkeypatch):
     쿼리스트링에 apiKey·apiSig 가 실리므로, 다른 타입이 새면 그 메시지가 라우터의
     `except Exception` 을 타고 그대로 응답에 담길 수 있다.
     """
-    for status, body in [(200, {"status": "OK"}), (200, {}), (200, [1]), (200, "text"),
-                         (500, _NO_JSON), (400, {"status": "FAILED"})]:
-        monkeypatch.setattr(codeforces.requests, "get",
-                            lambda *a, **k: _MappedResponse(status, body))
+    for status, body in [
+        (200, {"status": "OK"}),
+        (200, {}),
+        (200, [1]),
+        (200, "text"),
+        (500, _NO_JSON),
+        (400, {"status": "FAILED"}),
+    ]:
+        monkeypatch.setattr(codeforces.requests, "get", lambda *a, **k: _MappedResponse(status, body))
         with pytest.raises(ValueError):
             codeforces._codeforces_api_request("problemset.problems")

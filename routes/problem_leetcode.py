@@ -5,12 +5,14 @@
 그 경로를 알린다. `code_snippets` 는 뷰어 언어별 공식 코드 스텁(python3·cpp 는 `class Solution`, mysql 은 SQL 주석 한 줄)이고,
 `statement_text_ko` 는 번역 본문의 텍스트판(GitHub README 용)이다.
 """
+
 import asyncio
+
+from fastapi import APIRouter, HTTPException
 
 import clients as api_client
 from clients.leetcode import lc_html_to_text, normalize_leetcode_problem_ref
 from clients.leetcode_judge import JUDGE_LANGUAGES, split_example_cases
-from fastapi import APIRouter, HTTPException
 from routes import problem_cache
 from routes.helpers import upstream_failure
 from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
@@ -47,8 +49,7 @@ async def _fetch_and_translate(cache_key: str, slug: str) -> dict:
     if html and len(html) <= MAX_TRANSLATE_LENGTH:
         # 유료 호출이다 — 상한을 넘으면 원문을 그대로 보여준다(번역 실패와 같은 처리).
         try:
-            content_ko = await asyncio.to_thread(
-                translate_statement, html, raw["title"], source="LeetCode", html=True)
+            content_ko = await asyncio.to_thread(translate_statement, html, raw["title"], source="LeetCode", html=True)
             translated = True
         except Exception:
             pass
@@ -68,12 +69,14 @@ async def _fetch_and_translate(cache_key: str, slug: str) -> dict:
         "url": raw["url"],
         "translated": translated,
         "judge": "leetcode",
-        "samples": [{"input": case}
-                    for case in split_example_cases(raw.get("example_testcases", ""), raw.get("meta_data", ""))],
+        "samples": [
+            {"input": case} for case in split_example_cases(raw.get("example_testcases", ""), raw.get("meta_data", ""))
+        ],
         # 에디터 초기 코드. 임시 저장본이 없을 때만 프런트가 채운다. 뷰어 언어 select 값 = 채점 언어라
         # 그 밖의 스텁은 싣지 않는다.
-        "code_snippets": {lang: code for lang, code in (raw.get("code_snippets") or {}).items()
-                          if lang in JUDGE_LANGUAGES},
+        "code_snippets": {
+            lang: code for lang, code in (raw.get("code_snippets") or {}).items() if lang in JUDGE_LANGUAGES
+        },
     }
     # 번역 성공 시 영구 캐시, 실패 시 60초 뒤 재시도. 본문이 없는 유료 문제는 번역할 것이 없어 영구 캐시한다.
     problem_cache.cache_set(cache_key, result, translated or not html)

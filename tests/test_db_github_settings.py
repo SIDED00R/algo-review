@@ -1,4 +1,5 @@
 """db.github_settings 파사드의 현행 동작 고정."""
+
 import db
 
 

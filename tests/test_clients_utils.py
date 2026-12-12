@@ -8,6 +8,7 @@ rereview 가 "저장된 언어 정보가 없어 파일명을 재현할 수 없�
 - 컴파일러 이름이 앞에 붙어 `c++` 부분문자열이 없는 C++ 표기 (`GNU G++17 7.3.0`, `Clang++17`)
 - `get_file_extension` 이 만드는데 `_ext_to_language` 가 모르던 확장자 (`.hs`/`.scala`/`.fs`/`.d`)
 """
+
 import pytest
 
 from clients.utils import _ext_to_language, get_file_extension
@@ -15,20 +16,42 @@ from clients.utils import _ext_to_language, get_file_extension
 # 실제로 관측되는 언어 문자열 → 기대 확장자
 _CASES = [
     # BOJ C 계열 — 표준 연도가 붙는다
-    ("C99", ".c"), ("C11", ".c"), ("C90", ".c"),
-    ("C99 (Clang)", ".c"), ("C11 (Clang)", ".c"), ("C2x", ".c"),
-    ("C", ".c"), ("GNU C11", ".c"),
+    ("C99", ".c"),
+    ("C11", ".c"),
+    ("C90", ".c"),
+    ("C99 (Clang)", ".c"),
+    ("C11 (Clang)", ".c"),
+    ("C2x", ".c"),
+    ("C", ".c"),
+    ("GNU C11", ".c"),
     # C++ — 컴파일러 이름이 앞에 붙어 `c++` 부분문자열이 없다
-    ("GNU G++17 7.3.0", ".cpp"), ("GNU G++20 11.2.0 (64 bit, winlibs)", ".cpp"),
-    ("Clang++17", ".cpp"), ("C++17", ".cpp"), ("MS C++ 2017", ".cpp"),
+    ("GNU G++17 7.3.0", ".cpp"),
+    ("GNU G++20 11.2.0 (64 bit, winlibs)", ".cpp"),
+    ("Clang++17", ".cpp"),
+    ("C++17", ".cpp"),
+    ("MS C++ 2017", ".cpp"),
     # 나머지
-    ("Python 3", ".py"), ("PyPy 3-64", ".py"), ("Java 11", ".java"),
-    ("node.js", ".js"), ("Kotlin (JVM)", ".kt"), ("Rust 2018", ".rs"),
-    ("Go", ".go"), ("Golang", ".go"), ("Ruby", ".rb"), ("C#", ".cs"),
-    ("Swift", ".swift"), ("Haskell", ".hs"), ("Scala", ".scala"),
-    ("F#", ".fs"), ("D", ".d"), ("PHP", ".php"), ("TypeScript", ".ts"),
+    ("Python 3", ".py"),
+    ("PyPy 3-64", ".py"),
+    ("Java 11", ".java"),
+    ("node.js", ".js"),
+    ("Kotlin (JVM)", ".kt"),
+    ("Rust 2018", ".rs"),
+    ("Go", ".go"),
+    ("Golang", ".go"),
+    ("Ruby", ".rb"),
+    ("C#", ".cs"),
+    ("Swift", ".swift"),
+    ("Haskell", ".hs"),
+    ("Scala", ".scala"),
+    ("F#", ".fs"),
+    ("D", ".d"),
+    ("PHP", ".php"),
+    ("TypeScript", ".ts"),
     # 매핑 대상이 아닌 것은 .txt 로 남아야 한다
-    ("", ".txt"), ("Text", ".txt"), ("Assembly (32bit)", ".txt"),
+    ("", ".txt"),
+    ("Text", ".txt"),
+    ("Assembly (32bit)", ".txt"),
 ]
 
 

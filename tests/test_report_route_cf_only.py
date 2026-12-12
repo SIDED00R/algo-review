@@ -7,6 +7,7 @@ tag_stats() 는 BOJ 첫 제출에만 집계되므로, 플랫폼을 정하지 않
 데이터 공백 추론으로 정하면 두 플랫폼을 함께 쓰는 사용자가 CF 리포트를 볼 수 없다 —
 리포트 탭에 토글이 있어도 서버가 그 값을 보지 않으면 소용이 없다.
 """
+
 import pytest
 
 import db
@@ -14,14 +15,28 @@ from config import settings
 from routes import report
 
 _CF_KW = dict(
-    problem_id=0, title="Watermelon", tier=0, tags=["math"],
-    code="print(1)", feedback="f", efficiency="good",
-    platform="codeforces", problem_ref="4A", tier_name="Codeforces 800",
+    problem_id=0,
+    title="Watermelon",
+    tier=0,
+    tags=["math"],
+    code="print(1)",
+    feedback="f",
+    efficiency="good",
+    platform="codeforces",
+    problem_ref="4A",
+    tier_name="Codeforces 800",
 )
 _BOJ_KW = dict(
-    problem_id=1000, title="A+B", tier=1, tags=["math"],
-    code="print(1)", feedback="f", efficiency="good",
-    platform="boj", problem_ref="1000", tier_name="Bronze V",
+    problem_id=1000,
+    title="A+B",
+    tier=1,
+    tags=["math"],
+    code="print(1)",
+    feedback="f",
+    efficiency="good",
+    platform="boj",
+    problem_ref="1000",
+    tier_name="Bronze V",
 )
 
 

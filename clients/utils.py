@@ -1,8 +1,9 @@
 import re
 
 # 헤더 나머지는 사이트마다 다르므로 UA 만 공유한다.
-BROWSER_USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                      "(KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36")
+BROWSER_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36"
+)
 
 
 class UpstreamUnavailable(ValueError):
@@ -41,6 +42,7 @@ _D_LANG_RE = re.compile(r"(?:^|\s)d(?:\s|$)")
 def get_problem_url(platform: str, problem_ref: str | int) -> str:
     from clients.codeforces import normalize_codeforces_problem_ref
     from constants import unsupported_platform
+
     platform = (platform or "boj").lower()
     if platform == "codeforces":
         contest_id, index = normalize_codeforces_problem_ref(str(problem_ref))
@@ -49,6 +51,7 @@ def get_problem_url(platform: str, problem_ref: str | int) -> str:
         return f"https://boj.kr/{problem_ref}"
     if platform == "leetcode":
         from clients.leetcode import normalize_leetcode_problem_ref
+
         return f"https://leetcode.com/problems/{normalize_leetcode_problem_ref(str(problem_ref))}/"
     raise unsupported_platform(platform)
 
@@ -99,11 +102,24 @@ def _ext_to_language(filename: str) -> str:
     """확장자에서 언어를 되돌린다. get_file_extension 이 만드는 모든 확장자를 받아야 한다.
     빠뜨리면 그 언어로 push 한 풀이를 다시 가져올 때 language 가 빈 문자열이 된다."""
     ext_map = {
-        ".py": "Python 3", ".java": "Java", ".cpp": "C++", ".cc": "C++",
-        ".c": "C", ".js": "JavaScript", ".ts": "TypeScript", ".kt": "Kotlin",
-        ".rs": "Rust", ".go": "Go", ".rb": "Ruby", ".swift": "Swift",
-        ".cs": "C#", ".php": "PHP", ".hs": "Haskell", ".scala": "Scala",
-        ".fs": "F#", ".d": "D",
+        ".py": "Python 3",
+        ".java": "Java",
+        ".cpp": "C++",
+        ".cc": "C++",
+        ".c": "C",
+        ".js": "JavaScript",
+        ".ts": "TypeScript",
+        ".kt": "Kotlin",
+        ".rs": "Rust",
+        ".go": "Go",
+        ".rb": "Ruby",
+        ".swift": "Swift",
+        ".cs": "C#",
+        ".php": "PHP",
+        ".hs": "Haskell",
+        ".scala": "Scala",
+        ".fs": "F#",
+        ".d": "D",
         # 방언은 확장자에 남지 않는다 — 앱의 SQL 언어 옵션인 MySQL 로 되돌린다.
         ".sql": "MySQL",
     }

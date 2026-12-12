@@ -1,13 +1,15 @@
 """Alembic 마이그레이션 자체 검증 — 세 가지 DB 상태가 upgrade head 로 수렴하는지 확인한다."""
-import pytest
-from sqlalchemy import inspect, text
 
-import db
-from db.connection import dispose_engine, get_engine, session_scope
+import pytest
+
 # conftest 를 `tests.conftest` 로 임포트하면 pytest 가 이미 top-level `conftest` 로
 # 올려 둔 것과 **다른 모듈 객체**가 생긴다(Settings() 재평가 포함). 지금은 두 값이
 # 결정적이라 무해하지만, conftest 에 가변 상태가 생기면 두 사본이 갈린다.
 from conftest import IS_POSTGRES, TABLES
+from sqlalchemy import inspect, text
+
+import db
+from db.connection import dispose_engine, get_engine, session_scope
 
 # conftest 와 같은 목록을 쓴다 — 두 곳에 적으면 테이블 추가 시 한쪽만 고쳐져
 # truncate 누락으로 조용한 테스트 오염이 생긴다.
@@ -33,8 +35,9 @@ def test_migration_is_idempotent():
 @pytest.mark.skipif(
     IS_POSTGRES,
     reason="격리 수단(DB_PATH)이 sqlite 전용이다 — config.sqlalchemy_url 은 db_type 을 먼저 "
-           "보므로 postgres 다리에서는 DB_PATH 가 무시되고 세션 공유 DB 에 DROP TABLE 이 "
-           "실행된다. 단정 하나가 실패하면 그 뒤 모든 테스트가 무너져 원인 추적이 어렵다.")
+    "보므로 postgres 다리에서는 DB_PATH 가 무시되고 세션 공유 DB 에 DROP TABLE 이 "
+    "실행된다. 단정 하나가 실패하면 그 뒤 모든 테스트가 무너져 원인 추적이 어렵다.",
+)
 def test_legacy_db_without_alembic_version_converges(tmp_path, monkeypatch):
     """alembic_version 없이 일부 테이블만 있는 기존 DB 가 upgrade 로 나머지 테이블 + stamp 를 얻는다.
 
@@ -58,8 +61,8 @@ def test_legacy_db_without_alembic_version_converges(tmp_path, monkeypatch):
         db.run_migrations()
 
         names = _table_names()
-        assert "api_cache" in names          # 누락됐던 테이블이 재생성됨
-        assert "alembic_version" in names     # stamp 됨
+        assert "api_cache" in names  # 누락됐던 테이블이 재생성됨
+        assert "alembic_version" in names  # stamp 됨
         # baseline 이후 리비전도 이미 반영된 상태를 덮어쓰지 않고 통과해야 한다.
         columns = {c["name"] for c in inspect(get_engine()).get_columns("reviews")}
         assert "language" in columns

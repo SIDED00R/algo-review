@@ -6,6 +6,7 @@
 
 호출은 앱만 할 수 있다(`--no-allow-unauthenticated` + 앱 SA 에만 run.invoker).
 """
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, field_validator
 

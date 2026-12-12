@@ -5,6 +5,7 @@
 수 있다. 도구가 없어도 CLI 는 기본값으로 프롬프트 속 `@<경로>` 를 추론 전에 파일 내용으로
 펼친다 — `verbatim_prompts` 가 이것과 슬래시 명령 해석을 끈다.
 """
+
 import threading
 from contextlib import aclosing
 
@@ -52,9 +53,9 @@ def complete(system_prompt: str, user_prompt: str) -> str:
 def _options(system_prompt: str) -> ClaudeAgentOptions:
     return ClaudeAgentOptions(
         system_prompt=system_prompt,
-        tools=[],                # CLI 에 --tools "" 로 전달된다 — 내장 도구를 전부 뺀다
-        verbatim_prompts=True,   # `@<경로>` 파일 펼치기·슬래시 명령을 끈다(CLI 2.1.248 이상)
-        setting_sources=[],      # 사용자·프로젝트 설정 파일(훅·권한·CLAUDE.md)을 읽지 않는다
+        tools=[],  # CLI 에 --tools "" 로 전달된다 — 내장 도구를 전부 뺀다
+        verbatim_prompts=True,  # `@<경로>` 파일 펼치기·슬래시 명령을 끈다(CLI 2.1.248 이상)
+        setting_sources=[],  # 사용자·프로젝트 설정 파일(훅·권한·CLAUDE.md)을 읽지 않는다
         strict_mcp_config=True,  # MCP 서버를 하나도 붙이지 않는다
         max_turns=1,
         model=settings.claude_model or None,
@@ -79,8 +80,7 @@ async def _ask(system_prompt: str, user_prompt: str) -> str:
     if result is None:
         raise ClaudeUnavailable("결과 메시지 없음")
     if result.is_error:
-        raise ClaudeUnavailable(
-            f"result error: subtype={result.subtype} status={result.api_error_status}")
+        raise ClaudeUnavailable(f"result error: subtype={result.subtype} status={result.api_error_status}")
     if result.stop_reason == "max_tokens":
         raise ClaudeUnavailable("출력 상한에 걸려 답이 잘림")
     text = (result.result or "").strip()

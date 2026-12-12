@@ -3,6 +3,7 @@
 server.py 의 lifespan(warmup 백그라운드 태스크가 외부 API 를 친다)을 피하려고
 대상 라우터만 얹은 최소 앱을 조립한다. 외부 API 호출 경로는 여기서 다루지 않는다.
 """
+
 import pytest
 
 import db
@@ -34,7 +35,7 @@ def test_stats_codeforces_empty(minimal_client):
     assert r.status_code == 200
     body = r.json()
     assert body["platform"] == "codeforces"
-    assert body["avg_tier_name"] == "N/A"   # 기록이 없으면 가짜 레이팅을 내보내지 않는다
+    assert body["avg_tier_name"] == "N/A"  # 기록이 없으면 가짜 레이팅을 내보내지 않는다
 
 
 def test_stats_rejects_unknown_platform(minimal_client):
@@ -43,8 +44,9 @@ def test_stats_rejects_unknown_platform(minimal_client):
 
 
 def test_stats_boj_reflects_saved_review(minimal_client):
-    db.save_review(problem_id=1, title="문제", tier=12, tags=["dp"],
-                   code="x", feedback="f", efficiency="good", problem_ref="1")
+    db.save_review(
+        problem_id=1, title="문제", tier=12, tags=["dp"], code="x", feedback="f", efficiency="good", problem_ref="1"
+    )
     body = minimal_client.get("/api/stats", params={"platform": "boj"}).json()
     assert body["total_reviews"] == 1
     assert body["avg_tier"] == 12.0

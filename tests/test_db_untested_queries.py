@@ -10,14 +10,22 @@
 | `get_solved_problem_keys` | `import_codeforces` 중복 방지 | 매 가져오기가 전량 재삽입을 시도 |
 | `get_average_cf_rating` 의 중복 제거 | 추천 난이도 | 같은 문제를 여러 번 푼 만큼 평균이 왜곡 |
 """
+
 import db
 
 
 def _save(problem_id, ref, platform="boj", **kw):
     args = {
-        "problem_id": problem_id, "title": f"문제 {problem_id}", "tier": 10,
-        "tags": ["구현"], "code": "print(1)", "feedback": "", "efficiency": "good",
-        "platform": platform, "problem_ref": ref, "tier_name": "Silver I",
+        "problem_id": problem_id,
+        "title": f"문제 {problem_id}",
+        "tier": 10,
+        "tags": ["구현"],
+        "code": "print(1)",
+        "feedback": "",
+        "efficiency": "good",
+        "platform": platform,
+        "problem_ref": ref,
+        "tier_name": "Silver I",
         "language": "Python 3",
     }
     args.update(kw)
@@ -25,6 +33,7 @@ def _save(problem_id, ref, platform="boj", **kw):
 
 
 # ── get_tier_history ──
+
 
 def test_tier_history_returns_boj_rows_in_ascending_order(at_time):
     at_time("2026-01-01T10:00:00")
@@ -34,7 +43,7 @@ def test_tier_history_returns_boj_rows_in_ascending_order(at_time):
 
     rows = db.get_tier_history()
 
-    assert [r["problem_id"] for r in rows] == [1000, 1001]   # 오름차순
+    assert [r["problem_id"] for r in rows] == [1000, 1001]  # 오름차순
     assert rows[0]["tier"] == 10 and rows[1]["tier"] == 12
     assert rows[0]["tier_name"] == "Silver I"
 
@@ -69,6 +78,7 @@ def test_tier_history_excludes_codeforces_and_unrated():
 
 # ── get_review_history ──
 
+
 def test_review_history_returns_newest_first_and_respects_limit(at_time):
     for i in range(3):
         at_time(f"2026-0{i + 1}-01T10:00:00")
@@ -76,9 +86,9 @@ def test_review_history_returns_newest_first_and_respects_limit(at_time):
 
     rows = db.get_review_history(limit=2)
 
-    assert [r["problem_id"] for r in rows] == [1002, 1001]   # 최신순
+    assert [r["problem_id"] for r in rows] == [1002, 1001]  # 최신순
     assert rows[0]["tier_name"] == "Silver I"
-    assert rows[0]["tags"] == ["구현"]                        # 정규화를 거친 값이다
+    assert rows[0]["tags"] == ["구현"]  # 정규화를 거친 값이다
 
 
 def test_review_history_filters_by_platform():
@@ -87,17 +97,26 @@ def test_review_history_filters_by_platform():
 
     assert [r["platform"] for r in db.get_review_history(platform="boj")] == ["boj"]
     assert [r["problem_ref"] for r in db.get_review_history(platform="codeforces")] == ["4A"]
-    assert len(db.get_review_history()) == 2   # 필터 없으면 둘 다
+    assert len(db.get_review_history()) == 2  # 필터 없으면 둘 다
 
 
 # ── get_solved_problem_keys ──
 
+
 def test_solved_problem_keys_covers_both_tables():
     """리뷰 기록과 가져온 기록을 합쳐야 한다 — 한쪽만 보면 이미 리뷰한 문제를 다시 가져온다."""
     _save(1000, "1000")
-    db.save_solved_problem(problem_id=2000, title="B", tier=1, tier_name="Bronze V",
-                           tags=[], code="x", language="Python 3",
-                           platform="boj", problem_ref="2000")
+    db.save_solved_problem(
+        problem_id=2000,
+        title="B",
+        tier=1,
+        tier_name="Bronze V",
+        tags=[],
+        code="x",
+        language="Python 3",
+        platform="boj",
+        problem_ref="2000",
+    )
 
     keys = db.get_solved_problem_keys()
 
@@ -108,14 +127,23 @@ def test_solved_problem_keys_covers_both_tables():
 def test_solved_problem_keys_are_deduplicated():
     """같은 문제가 두 테이블에 다 있어도 키는 하나다(set)."""
     _save(1000, "1000")
-    db.save_solved_problem(problem_id=1000, title="A", tier=1, tier_name="Bronze V",
-                           tags=[], code="x", language="Python 3",
-                           platform="boj", problem_ref="1000")
+    db.save_solved_problem(
+        problem_id=1000,
+        title="A",
+        tier=1,
+        tier_name="Bronze V",
+        tags=[],
+        code="x",
+        language="Python 3",
+        platform="boj",
+        problem_ref="1000",
+    )
 
     assert len([k for k in db.get_solved_problem_keys() if k == ("boj", "1000")]) == 1
 
 
 # ── get_average_cf_rating ──
+
 
 def test_average_cf_rating_uses_only_the_latest_submission_per_problem(at_time):
     """이름이 약속한 `latest` 를 실제로 검증한다.

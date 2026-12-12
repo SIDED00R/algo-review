@@ -3,6 +3,7 @@
 싱글턴과 응답 가드를 여기 한 곳에 둔다 — 새 호출 지점이 생겨도 같은 보장을 받는다.
 문제 뷰어는 한 요청에 섹션 4개를 동시 번역하므로 클라이언트 재사용의 이득이 크다.
 """
+
 import threading
 
 from openai import OpenAI
@@ -26,9 +27,12 @@ def get_client() -> OpenAI:
         return _client
     with _client_lock:
         if _client is None:
-            _client = OpenAI(api_key=settings.openai_api_key,
-                             base_url=settings.openai_base_url or None,
-                             timeout=_API_TIMEOUT, max_retries=_MAX_RETRIES)
+            _client = OpenAI(
+                api_key=settings.openai_api_key,
+                base_url=settings.openai_base_url or None,
+                timeout=_API_TIMEOUT,
+                max_retries=_MAX_RETRIES,
+            )
     return _client
 
 

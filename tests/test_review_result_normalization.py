@@ -10,6 +10,7 @@
 두 경우의 공통 원인이다. 정규화는 생산자(analyzer) 한 곳에서 끝내고, 저장 함수 둘은
 dict 를 직접 받는 공개 경로라 각자 한 번 더 막는다.
 """
+
 import json
 
 import pytest
@@ -21,12 +22,25 @@ from db.connection import session_scope
 from db.models import Review
 
 _NULLED = {
-    "efficiency": None, "complexity": None, "space_complexity": None, "better_algorithm": None,
-    "feedback": None, "strengths": None, "weaknesses": None,
+    "efficiency": None,
+    "complexity": None,
+    "space_complexity": None,
+    "better_algorithm": None,
+    "feedback": None,
+    "strengths": None,
+    "weaknesses": None,
 }
-_BASE = dict(problem_id=1000, title="A+B", tier=1, tags=["math"],
-             code="print(1)", platform="boj", problem_ref="1000",
-             tier_name="Bronze V", language="Python 3")
+_BASE = dict(
+    problem_id=1000,
+    title="A+B",
+    tier=1,
+    tags=["math"],
+    code="print(1)",
+    platform="boj",
+    problem_ref="1000",
+    tier_name="Bronze V",
+    language="Python 3",
+)
 
 
 def test_normalize_turns_null_lists_into_empty_lists():
@@ -48,8 +62,7 @@ def test_update_pending_review_never_stores_the_string_null():
     db.save_review(**_BASE, feedback="", efficiency=db.PENDING_EFFICIENCY)
 
     target = db.get_reviews_by_problem("boj", "1000")[0]["id"]
-    assert db.update_pending_review("boj", "1000", dict(_NULLED, efficiency="good"),
-                                    review_id=target)
+    assert db.update_pending_review("boj", "1000", dict(_NULLED, efficiency="good"), review_id=target)
 
     row = db.get_reviews_by_problem("boj", "1000")[0]
     assert row["strengths"] == [] and row["weaknesses"] == []
@@ -58,12 +71,10 @@ def test_update_pending_review_never_stores_the_string_null():
 def test_saved_json_columns_are_never_the_literal_null_text():
     """API 응답이 아니라 컬럼 값을 직접 본다 — 정규화가 읽기 쪽에만 있으면 통과해 버린다."""
     kwargs = dict(_BASE, tags=None)
-    db.save_review(**kwargs, feedback="f", efficiency="good",
-                   strengths=None, weaknesses=None)
+    db.save_review(**kwargs, feedback="f", efficiency="good", strengths=None, weaknesses=None)
 
     with session_scope() as session:
-        stored = session.execute(
-            select(Review.strengths, Review.weaknesses, Review.tags)).all()
+        stored = session.execute(select(Review.strengths, Review.weaknesses, Review.tags)).all()
     for row in stored:
         for value in row:
             assert value != "null", "json.dumps(None) 이 그대로 저장됐다"

@@ -1,4 +1,5 @@
 """구글 로그인(OAuth 2.0 인가 코드 흐름) — 인가 URL 조립과 코드 → ID 토큰 클레임 교환."""
+
 import base64
 import json
 import time
@@ -13,14 +14,20 @@ _ISSUERS = ("https://accounts.google.com", "accounts.google.com")
 
 def google_auth_url(client_id: str, redirect_uri: str, state: str) -> str:
     """이메일만 받는 인가 URL. prompt=select_account 로 매번 계정을 고르게 한다."""
-    return _AUTH_URL + "?" + urlencode({
-        "client_id": client_id,
-        "redirect_uri": redirect_uri,
-        "response_type": "code",
-        "scope": "openid email",
-        "state": state,
-        "prompt": "select_account",
-    })
+    return (
+        _AUTH_URL
+        + "?"
+        + urlencode(
+            {
+                "client_id": client_id,
+                "redirect_uri": redirect_uri,
+                "response_type": "code",
+                "scope": "openid email",
+                "state": state,
+                "prompt": "select_account",
+            }
+        )
+    )
 
 
 def _jwt_claims(id_token: str) -> dict:
@@ -34,13 +41,17 @@ def exchange_google_code(code: str, client_id: str, client_secret: str, redirect
     ID 토큰의 서명은 검증하지 않는다 — 구글 토큰 엔드포인트에서 TLS 로 직접 받은 토큰이다
     (OpenID Connect Core 3.1.3.7). 브라우저를 거쳐 온 토큰에는 이 함수를 쓰면 안 된다.
     """
-    resp = requests.post(_TOKEN_URL, data={
-        "code": code,
-        "client_id": client_id,
-        "client_secret": client_secret,
-        "redirect_uri": redirect_uri,
-        "grant_type": "authorization_code",
-    }, timeout=10)
+    resp = requests.post(
+        _TOKEN_URL,
+        data={
+            "code": code,
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "redirect_uri": redirect_uri,
+            "grant_type": "authorization_code",
+        },
+        timeout=10,
+    )
     resp.raise_for_status()
     id_token = resp.json().get("id_token") or ""
     if not id_token:

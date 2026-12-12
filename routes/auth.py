@@ -1,15 +1,17 @@
-import hmac
 import hashlib
+import hmac
+import logging
 import secrets
 import time
-import logging
-import db
-import clients as api_client
+
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
+
+import clients as api_client
+import db
 from config import settings
-from routes.models import SetRepoRequest
 from routes.helpers import upstream_failure
+from routes.models import SetRepoRequest
 
 _logger = logging.getLogger("uvicorn.error")
 
@@ -99,8 +101,7 @@ def github_oauth_callback(request: Request, code: str = "", error: str = "", sta
     state_nonce = state.split(".")[0] if state else ""
     # compare_digest 는 non-ASCII str 에 TypeError 를 던진다 — state 는 요청 쿼리에서
     # 오는 임의 문자열이라 그대로 넣으면 500 이 샌다. 이 경로의 정상 실패는 리다이렉트다.
-    if (not cookie_nonce or not state_nonce.isascii()
-            or not hmac.compare_digest(cookie_nonce, state_nonce)):
+    if not cookie_nonce or not state_nonce.isascii() or not hmac.compare_digest(cookie_nonce, state_nonce):
         _logger.warning("GitHub OAuth callback: nonce mismatch (possible CSRF)")
         return RedirectResponse(f"{app_url}/?github=error")
     valid, nonce = _validate_state(state)

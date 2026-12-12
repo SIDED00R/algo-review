@@ -7,6 +7,7 @@
 
 여기서는 `requests` 만 스텁하고 **실제 생산자**를 호출한다.
 """
+
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -47,8 +48,10 @@ def test_codeforces_scrape_failure_is_recognised():
 
 def test_a_real_statement_is_not_mistaken_for_a_failure():
     """정상 본문을 실패로 보면 반대 방향으로 조용히 망가진다 — 본문 없이 리뷰가 나간다."""
-    page = ('<html><body><div id="problem_description"><p>두 정수를 더하시오.</p></div>'
-            '<div id="problem_input"><p>첫 줄에 A 와 B.</p></div></body></html>')
+    page = (
+        '<html><body><div id="problem_description"><p>두 정수를 더하시오.</p></div>'
+        '<div id="problem_input"><p>첫 줄에 A 와 B.</p></div></body></html>'
+    )
     with patch.object(solved_ac.requests, "get", lambda *a, **k: _html(page)):
         result = api_client.get_problem_statement(1000)
     assert result.strip()

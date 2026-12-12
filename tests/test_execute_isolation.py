@@ -4,6 +4,7 @@
 상속해 sys.path[0] 가 리포 루트가 되고, 제출 코드가 `import config` 로 .env 를 읽는다
 (config 의 env_file 은 CWD 상대 경로다). 환경변수 필터·cwd 격리·-I 를 함께 고정한다.
 """
+
 import os
 
 import pytest
@@ -34,13 +35,14 @@ def test_submitted_code_does_not_run_in_the_repo_directory():
     assert os.path.abspath(r["stdout"].strip()) != os.path.abspath(os.getcwd())
 
 
-@pytest.mark.parametrize("key", ["OPENAI_API_KEY", "DB_PASSWORD", "GITHUB_CLIENT_SECRET",
-                                 "CODEFORCES_API_SECRET", "CODEFORCES_PASSWORD"])
+@pytest.mark.parametrize(
+    "key", ["OPENAI_API_KEY", "DB_PASSWORD", "GITHUB_CLIENT_SECRET", "CODEFORCES_API_SECRET", "CODEFORCES_PASSWORD"]
+)
 def test_secret_environment_variables_do_not_reach_the_subprocess(monkeypatch, key):
     """실제로 심은 센티넬이 새지 않는지 본다."""
     monkeypatch.setenv(key, "sentinel-must-not-leak")
 
-    assert key not in safe_env()   # 필터 자체
+    assert key not in safe_env()  # 필터 자체
     r = _py(f"import os; print(os.environ.get({key!r}, ''))", "", 5)
 
     assert r["exit_code"] == 0
@@ -56,8 +58,7 @@ def test_safe_keys_do_reach_the_subprocess(monkeypatch):
 
 def test_normal_code_still_runs():
     """격리가 정상 실행을 막지 않아야 한다 — 표준 라이브러리는 쓸 수 있다."""
-    r = _py("import sys, math, collections\nprint(math.gcd(12, 18), input())",
-                    "hello", 5)
+    r = _py("import sys, math, collections\nprint(math.gcd(12, 18), input())", "hello", 5)
 
     assert r["exit_code"] == 0
     assert r["stdout"].strip() == "6 hello"
@@ -83,8 +84,7 @@ def _client():
 
 def test_endpoint_is_disabled_without_an_executor(monkeypatch):
     monkeypatch.setattr(execute_route.settings, "executor_url", None)
-    monkeypatch.setattr(execute_route, "_delegate",
-                        lambda *a, **k: pytest.fail("위임 대상이 없으면 실행하면 안 된다"))
+    monkeypatch.setattr(execute_route, "_delegate", lambda *a, **k: pytest.fail("위임 대상이 없으면 실행하면 안 된다"))
 
     resp = _client().post("/api/execute", json=_REQ)
 
@@ -95,6 +95,7 @@ def test_endpoint_is_disabled_without_an_executor(monkeypatch):
 #
 # `-I`(isolated)는 모든 PYTHON* 환경변수를 무시한다 — PYTHONIOENCODING 은 env 가 아니라
 # 커맨드라인 플래그로 줘야 한다.
+
 
 @pytest.mark.parametrize("text", ["안녕하세요", "你好世界", "Привет", "😀🎉", "café"])
 def test_non_ascii_output_survives(text):

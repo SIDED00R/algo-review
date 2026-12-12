@@ -3,16 +3,23 @@
 둘 다 서버에 저장된 계정 하나(LEETCODE_SESSION)로 호출한다 — 개인용 앱이다. 사용자 인증이 없는
 공개 엔드포인트라 프로세스 전역 분당 상한을 둔다(익명 남용으로 계정이 제한되는 것을 막는 몫).
 """
+
 import logging
 import threading
 import time
 
+from fastapi import APIRouter, HTTPException
+
 import clients as api_client
 from clients import ProblemNotFound, UpstreamUnavailable
 from clients.leetcode import normalize_leetcode_problem_ref
-from clients.leetcode_judge import (JUDGE_LANGUAGES, LeetCodeRateLimited, LeetCodeSessionError, run_examples,
-                                    submit_solution)
-from fastapi import APIRouter, HTTPException
+from clients.leetcode_judge import (
+    JUDGE_LANGUAGES,
+    LeetCodeRateLimited,
+    LeetCodeSessionError,
+    run_examples,
+    submit_solution,
+)
 from routes.models import LeetcodeRunRequest, LeetcodeSubmitRequest
 
 router = APIRouter()

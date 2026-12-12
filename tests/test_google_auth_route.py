@@ -1,4 +1,5 @@
 """구글 로그인 흐름 — 인가 URL·state 쿠키, 콜백 검증(state·이메일 인증·허용 목록), ID 토큰 클레임 검사."""
+
 import base64
 import json
 import time
@@ -62,8 +63,11 @@ def _callback(client, *, cookie_state="s1", state="s1", code="c"):
 
 @pytest.mark.parametrize("cookie_state, state", [(None, "s1"), ("s1", "s2"), ("s1", "상태")])
 def test_callback_rejects_a_missing_or_mismatched_state(auth_client, login_on, monkeypatch, cookie_state, state):
-    monkeypatch.setattr(google_auth.api_client, "exchange_google_code",
-                        lambda *a: (_ for _ in ()).throw(AssertionError("교환하면 안 된다")))
+    monkeypatch.setattr(
+        google_auth.api_client,
+        "exchange_google_code",
+        lambda *a: (_ for _ in ()).throw(AssertionError("교환하면 안 된다")),
+    )
     r = _callback(auth_client, cookie_state=cookie_state, state=state)
     assert r.status_code == 400
     assert SESSION_COOKIE not in r.headers.get("set-cookie", "")
@@ -72,15 +76,17 @@ def test_callback_rejects_a_missing_or_mismatched_state(auth_client, login_on, m
 @pytest.mark.parametrize("raw_cookie", ['google_oauth_state="\\351"', 'google_oauth_state="\\354\\203\\201"'])
 def test_callback_rejects_a_non_ascii_state_cookie(auth_client, login_on, raw_cookie):
     """쿠키는 8진 이스케이프로 비ASCII 가 된다 — compare_digest 의 TypeError 가 500 으로 새면 안 된다."""
-    r = auth_client.get("/auth/google/callback", params={"code": "c", "state": "s1"},
-                        headers={"cookie": raw_cookie})
+    r = auth_client.get("/auth/google/callback", params={"code": "c", "state": "s1"}, headers={"cookie": raw_cookie})
     assert r.status_code == 400
 
 
 def test_callback_signs_in_an_allowed_verified_email(auth_client, login_on, monkeypatch):
     seen = []
-    monkeypatch.setattr(google_auth.api_client, "exchange_google_code",
-                        lambda *a: seen.append(a) or {"email": "You@Gmail.com", "email_verified": True})
+    monkeypatch.setattr(
+        google_auth.api_client,
+        "exchange_google_code",
+        lambda *a: seen.append(a) or {"email": "You@Gmail.com", "email_verified": True},
+    )
     r = _callback(auth_client)
     assert r.status_code == 307 and r.headers["location"] == "/"
     assert seen == [("c", "cid", "secret", "https://app.example/auth/google/callback")]
@@ -88,14 +94,17 @@ def test_callback_signs_in_an_allowed_verified_email(auth_client, login_on, monk
     assert session_email(session) == _EMAIL
     cookie = next(h for h in r.headers.get_list("set-cookie") if h.startswith(f"{SESSION_COOKIE}="))
     assert "HttpOnly" in cookie and "SameSite=lax" in cookie and "Secure" in cookie
-    assert cookie.startswith(f"{SESSION_COOKIE}={session};")   # 따옴표로 감싸지지 않은 값 그대로
+    assert cookie.startswith(f"{SESSION_COOKIE}={session};")  # 따옴표로 감싸지지 않은 값 그대로
 
 
-@pytest.mark.parametrize("claims", [
-    {"email": "stranger@gmail.com", "email_verified": True},
-    {"email": _EMAIL, "email_verified": False},
-    {"email": _EMAIL},
-])
+@pytest.mark.parametrize(
+    "claims",
+    [
+        {"email": "stranger@gmail.com", "email_verified": True},
+        {"email": _EMAIL, "email_verified": False},
+        {"email": _EMAIL},
+    ],
+)
 def test_callback_refuses_other_or_unverified_accounts(auth_client, login_on, monkeypatch, claims):
     monkeypatch.setattr(google_auth.api_client, "exchange_google_code", lambda *a: claims)
     r = _callback(auth_client)
@@ -132,8 +141,13 @@ def _fake_token_endpoint(monkeypatch, claims, seen=None):
     monkeypatch.setattr(google_oauth.requests, "post", _post)
 
 
-_GOOD = {"iss": "https://accounts.google.com", "aud": "cid", "exp": time.time() + 600,
-         "email": _EMAIL, "email_verified": True}
+_GOOD = {
+    "iss": "https://accounts.google.com",
+    "aud": "cid",
+    "exp": time.time() + 600,
+    "email": _EMAIL,
+    "email_verified": True,
+}
 
 
 def test_exchange_returns_the_id_token_claims(monkeypatch):

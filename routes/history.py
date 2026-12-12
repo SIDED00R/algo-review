@@ -1,5 +1,6 @@
-import db
 from fastapi import APIRouter, Query
+
+import db
 from routes.helpers import require_platform
 
 router = APIRouter()
@@ -18,9 +19,9 @@ def list_reviews_grouped(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1),
 ):
-    return db.get_problems_grouped(q=q, platform=platform, tier_min=tier_min,
-                                   tier_max=tier_max, eff=eff, sort=sort,
-                                   page=page, per_page=per_page)
+    return db.get_problems_grouped(
+        q=q, platform=platform, tier_min=tier_min, tier_max=tier_max, eff=eff, sort=sort, page=page, per_page=per_page
+    )
 
 
 @router.get("/api/reviews/problem/{platform}/{problem_ref}")

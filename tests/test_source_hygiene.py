@@ -13,18 +13,33 @@ r"""소스 파일에 눈에 보이지 않는 문자가 섞이지 않았는지.
 일반 문자열이면 이 docstring 의 이스케이프가 컴파일 시 실제 제어 문자가 되어, 금지하는
 바로 그 문자를 스스로 만든다(파일 바이트에는 없으므로 이 테스트로는 잡히지 않는다).
 """
+
 import pathlib
 import unicodedata
 
 import pytest
 
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
-_EXTS = {".py", ".js", ".css", ".html", ".sh", ".yml", ".yaml", ".md", ".txt",
-         ".toml", ".ini", ".mako", ".example", ".cfg", ".json"}
+_EXTS = {
+    ".py",
+    ".js",
+    ".css",
+    ".html",
+    ".sh",
+    ".yml",
+    ".yaml",
+    ".md",
+    ".txt",
+    ".toml",
+    ".ini",
+    ".mako",
+    ".example",
+    ".cfg",
+    ".json",
+}
 # 확장자가 없지만 편집 대상인 파일들(`.env.example` 은 suffix 가 `.example` 이라 _EXTS 로 잡힌다).
 _EXTRA_NAMES = {"Dockerfile", ".dockerignore", ".gitattributes"}
-_SKIP = {"venv", ".git", "__pycache__", ".pytest_cache", ".ruff_cache",
-         "node_modules", "assets"}
+_SKIP = {"venv", ".git", "__pycache__", ".pytest_cache", ".ruff_cache", "node_modules", "assets"}
 
 # 정상적으로 쓰이는 제어 문자: 탭(0x09)·개행(0x0A)·캐리지리턴(0x0D)
 _ALLOWED_CONTROL = {0x09, 0x0A, 0x0D}
@@ -59,9 +74,13 @@ _DELIBERATE = {
 
 
 def _source_files() -> list[pathlib.Path]:
-    return [p for p in sorted(_ROOT.rglob("*"))
-            if p.is_file() and (p.suffix in _EXTS or p.name in _EXTRA_NAMES)
-            and not any(part in _SKIP for part in p.relative_to(_ROOT).parts)]
+    return [
+        p
+        for p in sorted(_ROOT.rglob("*"))
+        if p.is_file()
+        and (p.suffix in _EXTS or p.name in _EXTRA_NAMES)
+        and not any(part in _SKIP for part in p.relative_to(_ROOT).parts)
+    ]
 
 
 def test_the_scan_actually_covers_the_repo():
@@ -69,9 +88,17 @@ def test_the_scan_actually_covers_the_repo():
     files = _source_files()
     assert len(files) >= 100, f"{len(files)}개만 훑었다 — 경로·확장자 목록을 확인하라"
     names = {p.name for p in files}
-    assert {"utils.js", "reviews.py", "tokens.css", "index.html", "check_js.sh",
-            "Dockerfile", "pyproject.toml", "alembic.ini", ".env.example"} <= names, \
-        f"검사 대상에서 빠진 파일이 있다: {names}"
+    assert {
+        "utils.js",
+        "reviews.py",
+        "tokens.css",
+        "index.html",
+        "check_js.sh",
+        "Dockerfile",
+        "pyproject.toml",
+        "alembic.ini",
+        ".env.example",
+    } <= names, f"검사 대상에서 빠진 파일이 있다: {names}"
 
 
 @pytest.mark.parametrize("path", _source_files(), ids=lambda p: str(p.name))
@@ -79,11 +106,13 @@ def test_no_stray_or_invisible_characters(path):
     """한 번의 순회로 바이트와 문자를 함께 본다 — 파일마다 두 번 읽지 않는다."""
     rel = path.relative_to(_ROOT).as_posix()
     data = path.read_bytes()
-    control = [(i, byte) for i, byte in enumerate(data)
-               if (byte < 0x20 and byte not in _ALLOWED_CONTROL) or byte == 0x7F]
+    control = [
+        (i, byte) for i, byte in enumerate(data) if (byte < 0x20 and byte not in _ALLOWED_CONTROL) or byte == 0x7F
+    ]
     assert not control, (
         f"{rel} 에 제어 문자 {[(i, hex(b)) for i, b in control[:5]]} — "
-        f"편집 스크립트의 이스케이프가 실제 문자로 치환됐다")
+        f"편집 스크립트의 이스케이프가 실제 문자로 치환됐다"
+    )
 
     try:
         text = data.decode("utf-8")
@@ -99,9 +128,9 @@ def test_no_stray_or_invisible_characters(path):
             invisible.append((index, code, _INVISIBLE[code]))
         elif code not in _ALLOWED_CONTROL and unicodedata.category(ch) in _BAD_CATEGORIES:
             invisible.append((index, code, unicodedata.name(ch, "?")))
-    assert not invisible, (
-        f"{rel} 에 보이지 않는 문자: "
-        + ", ".join(f"위치 {i} U+{c:04X} ({why})" for i, c, why in invisible[:5]))
+    assert not invisible, f"{rel} 에 보이지 않는 문자: " + ", ".join(
+        f"위치 {i} U+{c:04X} ({why})" for i, c, why in invisible[:5]
+    )
 
 
 def test_the_deliberate_exceptions_still_exist():
@@ -109,5 +138,4 @@ def test_the_deliberate_exceptions_still_exist():
     for rel, code in _DELIBERATE:
         path = _ROOT / rel
         assert path.is_file(), f"예외 목록의 {rel} 이 없다 — 목록에서 지워라"
-        assert chr(code) in path.read_text(encoding="utf-8"), \
-            f"{rel} 에 U+{code:04X} 가 더는 없다 — 예외를 지워라"
+        assert chr(code) in path.read_text(encoding="utf-8"), f"{rel} 에 U+{code:04X} 가 더는 없다 — 예외를 지워라"

@@ -1,10 +1,10 @@
 import logging
 
 import requests
-
-import db
-import clients as api_client
 from fastapi import APIRouter, HTTPException
+
+import clients as api_client
+import db
 from routes.helpers import upstream_failure
 from routes.models import GithubImportRequest
 
@@ -21,7 +21,9 @@ def import_from_github(req: GithubImportRequest):
     except requests.exceptions.HTTPError as e:
         status = e.response.status_code if e.response is not None else 502
         if status == 404:
-            raise HTTPException(status_code=404, detail="저장소를 찾을 수 없습니다. owner/repo 형식과 철자를 확인하세요.")
+            raise HTTPException(
+                status_code=404, detail="저장소를 찾을 수 없습니다. owner/repo 형식과 철자를 확인하세요."
+            )
         if status == 401:
             # 400 이다 — 이 API 자체에는 인증 체계가 없고 WWW-Authenticate 도 없다.
             # 거절된 것은 요청 본문에 담겨 온 GitHub 토큰이므로 요청자 입력 오류다.
@@ -35,7 +37,9 @@ def import_from_github(req: GithubImportRequest):
         raise upstream_failure("GitHub API 오류", e)
 
     if not problems:
-        raise HTTPException(status_code=404, detail="백준 풀이 파일을 찾을 수 없습니다. BaekjoonHub 저장소가 맞는지 확인하세요.")
+        raise HTTPException(
+            status_code=404, detail="백준 풀이 파일을 찾을 수 없습니다. BaekjoonHub 저장소가 맞는지 확인하세요."
+        )
 
     existing_ids = db.get_solved_problem_ids()
     new_problems = [p for p in problems if p["problem_id"] not in existing_ids]

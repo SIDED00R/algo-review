@@ -8,6 +8,7 @@
     python backfill_statements.py --platform boj        # BOJ 만 dry-run
     python backfill_statements.py --apply               # 실제 기록
 """
+
 import argparse
 import re
 import sys
@@ -74,8 +75,7 @@ def reason_bucket(reason: str) -> str:
     return reason
 
 
-def fetch_boj_statement(problem: dict, repo: str, token: str,
-                        readme_paths: dict[int, list[str]]) -> tuple[str, str]:
+def fetch_boj_statement(problem: dict, repo: str, token: str, readme_paths: dict[int, list[str]]) -> tuple[str, str]:
     """GitHub README 에서 BOJ 본문을 읽는다. (본문, 사유) 를 반환하고 실패 시 본문은 빈 문자열.
 
     BaekjoonHub 경로는 공백을 U+2005 로, 특수문자를 전각으로 바꾸고 `번` 을 붙이지 않으며,
@@ -112,6 +112,7 @@ def fetch_cf_statement(problem: dict) -> tuple[str, str]:
 def db_target_label() -> str:
     """접속 대상 DB 를 비밀 없이 한 줄로 표기한다."""
     from sqlalchemy import make_url  # db/connection.py 와 같은 경로로 맞춘다
+
     try:
         return make_url(Settings().sqlalchemy_url).render_as_string(hide_password=True)
     except Exception as e:
@@ -126,12 +127,9 @@ def main() -> int:
     except (AttributeError, OSError):
         pass
 
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--platform", choices=["boj", "codeforces"],
-                        help="지정하지 않으면 둘 다")
-    parser.add_argument("--apply", action="store_true",
-                        help="실제로 DB 에 쓴다. 없으면 dry-run")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--platform", choices=["boj", "codeforces"], help="지정하지 않으면 둘 다")
+    parser.add_argument("--apply", action="store_true", help="실제로 DB 에 쓴다. 없으면 dry-run")
     parser.add_argument("--limit", type=int, help="처리할 문제 수 상한(시험 실행용)")
     args = parser.parse_args()
 
@@ -142,7 +140,7 @@ def main() -> int:
 
     problems = db.get_problems_missing_statement(args.platform)
     if args.limit is not None:
-        problems = problems[:args.limit]
+        problems = problems[: args.limit]
     if not problems:
         print("문제 설명이 빈 기록이 없습니다.")
         return 0
@@ -154,8 +152,7 @@ def main() -> int:
         repo = gh_settings.get("target_repo") or ""
         token = gh_settings.get("access_token") or ""
         if not (repo and token):
-            print("경고: GitHub 연결·저장소가 없어 BOJ 는 건너뜁니다 "
-                  "(이 스크립트의 BOJ 소스는 README 뿐입니다).\n")
+            print("경고: GitHub 연결·저장소가 없어 BOJ 는 건너뜁니다 (이 스크립트의 BOJ 소스는 README 뿐입니다).\n")
         else:
             # 트리는 한 번만 받는다. 폴더명 규칙이 문제마다 달라 개별 경로 요청은
             # 대부분 404 가 된다.
@@ -165,8 +162,7 @@ def main() -> int:
             except Exception as e:
                 print("경고: 저장소 트리를 받지 못했습니다 (" + str(e) + ") — BOJ 는 건너뜁니다.\n")
 
-    print("[" + mode + "] 대상 문제 " + str(len(problems)) + "개"
-          + (" · GitHub " + repo if repo else "") + "\n")
+    print("[" + mode + "] 대상 문제 " + str(len(problems)) + "개" + (" · GitHub " + repo if repo else "") + "\n")
 
     filled = skipped = rows_written = 0
     reasons: dict[str, int] = {}
@@ -208,11 +204,27 @@ def main() -> int:
         if args.apply:
             n = db.set_problem_statement(platform, ref, statement)
             rows_written += n
-            print("  OK    " + label.ljust(24) + " " + str(len(statement)).rjust(5)
-                  + "자 · 행 " + str(n) + "개 · " + source)
+            print(
+                "  OK    "
+                + label.ljust(24)
+                + " "
+                + str(len(statement)).rjust(5)
+                + "자 · 행 "
+                + str(n)
+                + "개 · "
+                + source
+            )
         else:
-            print("  OK    " + label.ljust(24) + " " + str(len(statement)).rjust(5)
-                  + "자 · 행 " + str(problem["empty_rows"]) + "개 예정 · " + source)
+            print(
+                "  OK    "
+                + label.ljust(24)
+                + " "
+                + str(len(statement)).rjust(5)
+                + "자 · 행 "
+                + str(problem["empty_rows"])
+                + "개 예정 · "
+                + source
+            )
 
     print("\n복구 가능 " + str(filled) + "개 / 건너뜀 " + str(skipped) + "개")
     if args.apply:

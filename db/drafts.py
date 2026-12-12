@@ -3,6 +3,7 @@
 키 하나가 에디터 자리 하나다(문제 뷰어 `codeforces:{ref}`).
 빈 코드는 저장하지 않고 행을 지운다.
 """
+
 from sqlalchemy.exc import IntegrityError
 
 from db.connection import session_scope
@@ -25,8 +26,7 @@ def get_draft(draft_key: str) -> dict | None:
 
 def _merge_draft(draft_key: str, code: str, language: str, now: str) -> None:
     with session_scope(commit=True) as session:
-        session.merge(CodeDraft(draft_key=draft_key, code=code,
-                                language=language, updated_at=now))
+        session.merge(CodeDraft(draft_key=draft_key, code=code, language=language, updated_at=now))
 
 
 def save_draft(draft_key: str, code: str, language: str = "") -> str | None:

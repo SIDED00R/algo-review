@@ -1,11 +1,13 @@
 import logging
-import db
-import clients as api_client
+
 from fastapi import APIRouter, HTTPException
-from config import settings
+
+import clients as api_client
+import db
 from clients import UpstreamUnavailable
+from config import settings
+from routes.helpers import build_readme, build_solution_target, merged_github_target, push_solution
 from routes.models import LeetcodeImportRequest
-from routes.helpers import build_readme, push_solution, build_solution_target, merged_github_target
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
@@ -27,8 +29,7 @@ def import_leetcode_history(req: LeetcodeImportRequest):
     except Exception as e:
         # 쿠키를 실은 호출 경로다 — 예외 원문을 노출하지 않고 타입명만 노출한다.
         logger.exception("LeetCode 기록 조회 실패")
-        raise HTTPException(status_code=502,
-                            detail=f"LeetCode 기록 조회 실패 ({type(e).__name__})") from None
+        raise HTTPException(status_code=502, detail=f"LeetCode 기록 조회 실패 ({type(e).__name__})") from None
 
     existing_keys = db.get_solved_problem_keys()
     new_subs = [s for s in submissions if ("leetcode", s["problem_ref"]) not in existing_keys]
@@ -54,10 +55,8 @@ def import_leetcode_history(req: LeetcodeImportRequest):
             ext = api_client.get_file_extension(sub["language"])
             ref = sub["problem_ref"]
             folder, msg = build_solution_target("leetcode", ref, sub["title"], sub["tier_name"])
-            readme = build_readme(ref, sub["title"], sub["tier_name"], sub["tags"],
-                                  sub["language"], sub["problem_url"])
-            if push_solution(github_repo, github_token, folder,
-                             ref, ext, sub["code"], readme, msg):
+            readme = build_readme(ref, sub["title"], sub["tier_name"], sub["tags"], sub["language"], sub["problem_url"])
+            if push_solution(github_repo, github_token, folder, ref, ext, sub["code"], readme, msg):
                 github_pushed += 1
 
     return {

@@ -1,11 +1,19 @@
 """'리뷰 대기'로 올린 풀이를 나중에 AI 리뷰로 채우고 저장소 문서를 갱신한다."""
+
 import logging
+
+from fastapi import APIRouter, HTTPException
 
 import analyzer
 import db
-from fastapi import APIRouter, HTTPException
-from routes.helpers import (merged_github_target, push_review_bundle, require_openai_key,
-                            require_platform, require_reviewable_code, run_llm)
+from routes.helpers import (
+    merged_github_target,
+    push_review_bundle,
+    require_openai_key,
+    require_platform,
+    require_reviewable_code,
+    run_llm,
+)
 from routes.problem_resolve import resolve_statement
 
 router = APIRouter()
@@ -18,18 +26,28 @@ def _run_review(platform: str, review: dict) -> dict:
     require_openai_key(" LLM을 쓸 수 있을 때 다시 시도해주세요.")
 
     problem_info = {
-        "id": review["problem_id"], "platform": platform,
-        "problem_ref": review["problem_ref"], "title": review["title"],
-        "tier": review["tier"], "tier_name": review["tier_name"], "tags": review["tags"],
+        "id": review["problem_id"],
+        "platform": platform,
+        "problem_ref": review["problem_ref"],
+        "title": review["title"],
+        "tier": review["tier"],
+        "tier_name": review["tier_name"],
+        "tags": review["tags"],
     }
     # 문제 단위로 저장된 본문을 넘긴다 — 비어 있으면 resolve_statement 가 스크래핑한다.
     statement = resolve_statement(
-        platform, problem_info,
-        db.get_stored_problem_statement(platform, review["problem_ref"]))
+        platform, problem_info, db.get_stored_problem_statement(platform, review["problem_ref"])
+    )
     # 저장된 코드에도 길이 상한을 적용한다 — 가져오기로 들어온 행은 요청 본문 검증을 거치지 않는다.
     require_reviewable_code(review["code"])
-    return run_llm("코드 분석 실패", analyzer.analyze_code, problem_info, statement, review["code"],
-                   language=review.get("language", ""))
+    return run_llm(
+        "코드 분석 실패",
+        analyzer.analyze_code,
+        problem_info,
+        statement,
+        review["code"],
+        language=review.get("language", ""),
+    )
 
 
 def _repush_bundle(platform: str, problem_ref: str, review: dict) -> tuple[bool, str | None]:
@@ -39,15 +57,24 @@ def _repush_bundle(platform: str, problem_ref: str, review: dict) -> tuple[bool,
         return False, "GitHub 연결·저장소 선택이 필요합니다. 리뷰는 저장되었습니다."
     if not review.get("language"):
         # language 가 빈 기록이다 — 확장자를 모르면 엉뚱한 파일을 새로 만들게 된다.
-        return False, ("저장된 언어 정보가 없어 파일명을 재현할 수 없습니다. "
-                       "리뷰 탭에서 언어를 선택해 다시 올려주세요. 리뷰는 저장되었습니다.")
+        return False, (
+            "저장된 언어 정보가 없어 파일명을 재현할 수 없습니다. "
+            "리뷰 탭에서 언어를 선택해 다시 올려주세요. 리뷰는 저장되었습니다."
+        )
 
     try:
         push_review_bundle(
-            github_repo, github_token,
-            platform=platform, problem_ref=problem_ref, title=review["title"],
-            tier_name=review["tier_name"], tags=review["tags"], language=review["language"],
-            code=review["code"], review=review, submitted_at=review.get("created_at", ""),
+            github_repo,
+            github_token,
+            platform=platform,
+            problem_ref=problem_ref,
+            title=review["title"],
+            tier_name=review["tier_name"],
+            tags=review["tags"],
+            language=review["language"],
+            code=review["code"],
+            review=review,
+            submitted_at=review.get("created_at", ""),
             # 이 회차 본문 → 문제 단위 저장 본문 순으로 쓴다. description 이 비면
             # push_review_bundle 이 스크래핑하고, 실패 시 빈 문제 설명 섹션을 올린다.
             description=review.get("problem_statement") or db.get_stored_problem_statement(platform, problem_ref),
@@ -83,16 +110,14 @@ def rereview_problem(platform: str, problem_ref: str):
         result = _run_review(platform, latest)
         # 리뷰한 그 회차에 쓴다 — LLM 이 도는 사이 대기 회차가 하나 더 쌓일 수 있어,
         # '최신 대기 행' 에 쓰면 리뷰한 적 없는 코드에 결과가 붙는다.
-        if not db.update_pending_review(platform, problem_ref, result,
-                                        review_id=latest["id"]):
+        if not db.update_pending_review(platform, problem_ref, result, review_id=latest["id"]):
             raise HTTPException(
-                status_code=409,
-                detail="이 회차가 그 사이에 채워졌거나 사라졌습니다. 목록을 다시 불러와 주세요.")
+                status_code=409, detail="이 회차가 그 사이에 채워졌거나 사라졌습니다. 목록을 다시 불러와 주세요."
+            )
         reviewed = True
         # 방금 채운 회차를 다시 읽는다 — 그 사이 더 최신 회차가 생겼을 수 있어 [0] 을
         # 집으면 README 에 다른 회차의 코드가 올라간다.
-        latest = next(r for r in db.get_reviews_by_problem(platform, problem_ref)
-                      if r["id"] == latest["id"])
+        latest = next(r for r in db.get_reviews_by_problem(platform, problem_ref) if r["id"] == latest["id"])
 
     pushed, detail = _repush_bundle(platform, problem_ref, latest)
     # 갱신된 리뷰 내용은 프론트가 기록 조회로 다시 읽는다 — 코드 전문을 응답에 싣지 않는다.

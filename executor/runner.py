@@ -3,6 +3,7 @@
 실행 전용 서비스(`executor/main.py`)가 쓴다. 앱 모듈을 import 하지 않는다 — 실행 서비스
 이미지에는 앱 코드가 들어가지 않는다.
 """
+
 import os
 import signal
 import subprocess
@@ -149,8 +150,7 @@ def _execute(cmd: list[str], stdin: bytes, timeout: int, cwd: str) -> dict:
         worker.join(timeout=1)
     if timed_out:
         return {"stdout": "", "stderr": f"[시간 초과 - {timeout}초]", "exit_code": -1}
-    return {"stdout": _decode(out, out_truncated[0]), "stderr": _decode(err, err_truncated[0]),
-            "exit_code": exit_code}
+    return {"stdout": _decode(out, out_truncated[0]), "stderr": _decode(err, err_truncated[0]), "exit_code": exit_code}
 
 
 def _run_python(code: str, stdin: bytes, timeout: int) -> dict:
@@ -159,8 +159,7 @@ def _run_python(code: str, stdin: bytes, timeout: int) -> dict:
     # cwd 는 임시 디렉터리다 — 제출 코드가 만드는 파일과 상대 경로 접근이 여기 갇힌다.
     try:
         with tempfile.TemporaryDirectory() as tmpdir:
-            return _execute([sys.executable, "-I", "-X", "utf8=1", "-u", "-c", code],
-                            stdin, timeout, tmpdir)
+            return _execute([sys.executable, "-I", "-X", "utf8=1", "-u", "-c", code], stdin, timeout, tmpdir)
     except FileNotFoundError:
         return {"stdout": "", "stderr": "[Python 실행 환경을 찾을 수 없습니다]", "exit_code": -1}
 
@@ -177,7 +176,7 @@ def _run_cpp(code: str, stdin: bytes, timeout: int, compile_timeout: int) -> dic
             return {"stdout": "", "stderr": "[g++ 컴파일러를 찾을 수 없습니다]", "exit_code": -1}
         # g++ 가 cc1plus/as/ld 를 자식으로 띄우므로 타임아웃 시 그룹째 죽여야 한다.
         pgid = proc.pid if os.name == "posix" else None
-        _close(proc.stdin)   # 컴파일은 입력을 읽지 않는다
+        _close(proc.stdin)  # 컴파일은 입력을 읽지 않는다
         out, err = bytearray(), bytearray()
         err_truncated = [False]
         workers = [
@@ -202,8 +201,7 @@ def _run_cpp(code: str, stdin: bytes, timeout: int, compile_timeout: int) -> dic
         if returncode != 0:
             # stage 는 프런트가 컴파일 실패를 런타임 오류와 구분해 표시하는 데 쓴다 — g++ 의 returncode 는
             # 제출 프로그램의 종료 코드와 같은 자리에 실린다.
-            return {"stdout": "", "stderr": _decode(err, err_truncated[0]), "exit_code": returncode,
-                    "stage": "compile"}
+            return {"stdout": "", "stderr": _decode(err, err_truncated[0]), "exit_code": returncode, "stage": "compile"}
         return _execute([exe], stdin, timeout, tmpdir)
 
 

@@ -1,8 +1,10 @@
 """문제 식별자 → 문제 메타/본문 해석. 리뷰·리뷰 대기 등록·재리뷰 라우터가 공유한다."""
+
+from fastapi import HTTPException
+
 import clients as api_client
 import db
 from constants import unsupported_platform
-from fastapi import HTTPException
 from routes.helpers import unsupported_platform_400
 
 # solved.ac 조회가 실패했을 때 쓰는 자리표시 제목. BOJ 문제의 실제 제목이 이 형태가 될 수
@@ -35,17 +37,18 @@ def is_unresolved_problem_info(info: dict, problem_id: int) -> bool:
     티어 0 + 태그 없음만으로는 판정할 수 없다. solved.ac 에 실제로 Unrated 로 등록된
     문제가 그 형태이고, 그것까지 자리표시로 보면 리뷰할 때마다 조회를 다시 하게 된다.
     """
-    return (info.get("title") == _UNRESOLVED_TITLE.format(problem_id)
-            and not info.get("tier") and not info.get("tags"))
+    return info.get("title") == _UNRESOLVED_TITLE.format(problem_id) and not info.get("tier") and not info.get("tags")
 
 
 # 문제 메타를 외부 API 에서 problem_ref 로 바로 읽는 플랫폼: (clients 함수 이름, 빈 입력 안내, 라벨).
 # 함수는 호출 시점에 이름으로 찾는다 — 테스트가 clients 의 함수를 대역으로 바꾼다.
 _REMOTE_LOOKUPS = {
-    "codeforces": ("get_codeforces_problem_info",
-                   "Codeforces 문제 번호를 입력하세요. 예: 4A 또는 4/A", "Codeforces"),
-    "leetcode": ("get_leetcode_problem_info",
-                 "LeetCode 문제 번호·slug·URL 을 입력하세요. 예: 175 또는 two-sum", "LeetCode"),
+    "codeforces": ("get_codeforces_problem_info", "Codeforces 문제 번호를 입력하세요. 예: 4A 또는 4/A", "Codeforces"),
+    "leetcode": (
+        "get_leetcode_problem_info",
+        "LeetCode 문제 번호·slug·URL 을 입력하세요. 예: 175 또는 two-sum",
+        "LeetCode",
+    ),
 }
 
 
@@ -61,8 +64,7 @@ def _resolve_remote(platform: str, problem_ref: str | None) -> dict:
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=502,
-                            detail=f"{label} 문제 조회 실패 ({type(e).__name__})") from None
+        raise HTTPException(status_code=502, detail=f"{label} 문제 조회 실패 ({type(e).__name__})") from None
 
 
 def resolve_problem_info(platform: str, problem_id: int | None, problem_ref: str | None) -> dict:

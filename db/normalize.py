@@ -1,4 +1,5 @@
 """DB에서 읽은 문제 행(row)의 공통 필드를 정규화하는 헬퍼."""
+
 import json
 
 from constants import TIER_NAMES, normalize_platform

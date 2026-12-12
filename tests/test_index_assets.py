@@ -1,5 +1,7 @@
 """index.html 자산 캐시 버전 치환 — 모든 로컬 자산이 배포마다 같은 `?v=` 로 갱신되는지."""
+
 import re
+
 
 def test_asset_urls_share_one_version(client):
     html = client.get("/").text

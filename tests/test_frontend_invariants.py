@@ -5,6 +5,7 @@
 
 여기 고정하는 것은 전부 "고쳐 놓으면 조용히 되돌아가는" 성질의 결함이다.
 """
+
 import re
 from pathlib import Path
 
@@ -43,7 +44,7 @@ def _js_function_body(src, signature):
         elif src[i] == "}":
             depth -= 1
             if depth == 0:
-                return src[brace:i + 1]
+                return src[brace : i + 1]
     raise AssertionError(f"{signature} 의 닫는 괄호를 찾지 못했다")
 
 
@@ -76,8 +77,9 @@ def test_run_samples_restores_the_button_in_a_finally_block(js):
     assert "finally" in run_samples, "runSamples 에 finally 가 없다"
     finally_block = run_samples.split("finally", 1)[1]
     assert "resetRunButton()" in finally_block
-    assert re.search(r"runToken\s*===\s*_runToken", finally_block), \
+    assert re.search(r"runToken\s*===\s*_runToken", finally_block), (
         "세대 확인 없이 되돌리면 진행 중인 실행의 버튼을 되살린다"
+    )
 
     # 모달을 열 때·닫을 때도 진행 중인 실행을 무효화하고 버튼을 되돌린다.
     # 문자 수 윈도우로 찾으면 함수에 한두 줄만 추가돼도 거짓 빨강이 난다 —
@@ -91,8 +93,9 @@ def test_run_samples_restores_the_button_in_a_finally_block(js):
 def test_run_samples_guards_the_result_node_before_writing(js):
     """사라진 노드에 쓰면 안 된다 — 노드 확인 없이 outerHTML 에 대입하면 TypeError 다."""
     src = js["problem-modal.js"]
-    assert not re.search(r"document\.getElementById\(tcId\)\.outerHTML", src), \
+    assert not re.search(r"document\.getElementById\(tcId\)\.outerHTML", src), (
         "노드 존재 확인 없이 outerHTML 에 대입하면 안 된다"
+    )
     assert re.search(r"const\s+cell\s*=\s*document\.getElementById\(tcId\)[\s\S]{0,120}?if\s*\(cell\)", src)
 
 
@@ -108,19 +111,23 @@ def test_sample_results_show_stderr_and_exit_code_regardless_of_stdout(js, css):
     # 통과한 케이스의 stderr 는 접힌다 — open 이 유일한 분기다.
     assert re.search(r"tc-stderr\"\$\{passed \? '' : ' open'\}", render)
     verdict = _js_function_body(src, "function sampleVerdict")
-    assert re.search(r"exit_code\s*===\s*-1", verdict) and "시간 초과" in verdict, \
+    assert re.search(r"exit_code\s*===\s*-1", verdict) and "시간 초과" in verdict, (
         "시간 초과를 -1 만으로 판정하면 안 된다"
+    )
     # 마커 없는 -1(SIGHUP 으로 죽은 프로그램의 returncode)은 -1 블록을 빠져나가 런타임 오류가 된다.
     minus_one = re.search(r"if\s*\(\s*result\.exit_code\s*===\s*-1\s*\)", verdict)
-    block = _js_function_body(verdict[minus_one.start():], minus_one.group(0))
-    assert "return" not in re.sub(r"if\s*\([\s\S]*?\)\s*return\s+'\w+';", "", block), \
+    block = _js_function_body(verdict[minus_one.start() :], minus_one.group(0))
+    assert "return" not in re.sub(r"if\s*\([\s\S]*?\)\s*return\s+'\w+';", "", block), (
         "마커 없는 -1 이 -1 블록 안에서 판정된다"
-    assert re.search(r"찾을 수 없습니다\]'\)[\s\S]*?return\s+'unavailable'", block), \
+    )
+    assert re.search(r"찾을 수 없습니다\]'\)[\s\S]*?return\s+'unavailable'", block), (
         "실행 불가가 실행기 마커로 갈리지 않는다"
+    )
     for label in ("통과", "출력 불일치", "런타임 오류", "컴파일 오류", "시간 초과", "실행 불가"):
         assert label in src, f"판정 라벨 '{label}' 이 없다"
-    assert re.search(r"\.tc-detail pre, \.tc-stderr pre\s*\{", css["components.css"]), \
+    assert re.search(r"\.tc-detail pre, \.tc-stderr pre\s*\{", css["components.css"]), (
         "stderr pre 가 코드 블록 스타일을 받지 않는다"
+    )
 
 
 def test_all_fill_review_form_entry_points_confirm_overwrite():
@@ -146,8 +153,7 @@ def test_all_fill_review_form_entry_points_confirm_overwrite():
         # 로더를 정의하면서 자기 버튼에서 호출도 한다.
         call = re.search(r"(?<!function )\bfillReviewForm\(", src)
         assert call, f"{name}({label}) 에 fillReviewForm 호출이 없다"
-        assert guard.start() < call.start(), (
-            f"{name}({label}) 에서 덮어쓰기 확인이 fillReviewForm 호출보다 뒤에 있다")
+        assert guard.start() < call.start(), f"{name}({label}) 에서 덮어쓰기 확인이 fillReviewForm 호출보다 뒤에 있다"
 
 
 def test_push_change_check_compares_against_the_code_sent_for_review(js):
@@ -157,10 +163,12 @@ def test_push_change_check_compares_against_the_code_sent_for_review(js):
     기준이 되어 확인 없이 올라간다 — README 의 리뷰와 저장소의 코드가 어긋난 채 덮어써진다.
     """
     src = js["review.js"]
-    assert re.search(r"\brenderReview\(\s*result\s*,\s*data\s*,\s*payload\s*\)", src), \
+    assert re.search(r"\brenderReview\(\s*result\s*,\s*data\s*,\s*payload\s*\)", src), (
         "리뷰 결과에 요청 시점의 코드·언어를 넘기지 않는다"
-    assert not re.search(r"\breviewed\s*=\s*currentCodeAndLanguage\(\)", src), \
+    )
+    assert not re.search(r"\breviewed\s*=\s*currentCodeAndLanguage\(\)", src), (
         "렌더 시점의 입력칸을 리뷰 기준으로 다시 읽는다"
+    )
 
 
 def test_imported_review_refetches_instead_of_mutating_a_snapshot(js):
@@ -172,8 +180,7 @@ def test_imported_review_refetches_instead_of_mutating_a_snapshot(js):
     """
     src = js["import-history.js"]
     body = _js_function_body(src, "async function requestImportedReview")
-    assert body.count("refreshImportList()") >= 2, \
-        "성공·실패 양쪽에서 목록을 다시 받아야 한다"
+    assert body.count("refreshImportList()") >= 2, "성공·실패 양쪽에서 목록을 다시 받아야 한다"
     assert "splice(" not in src, "목록 스냅샷을 직접 고치면 안 된다 — 서버가 정본이다"
     assert "allProblems" not in src, "목록 전체를 클로저에 잡지 않는다"
 
@@ -222,7 +229,7 @@ def test_markdown_rendering_falls_back_when_the_cdn_is_blocked(js):
     # 목록을 고정하면 그 밖의 파일이 직접 불러도 통과한다.
     for name, src in js.items():
         if name == "utils.js":
-            continue          # 헬퍼 정의 자체가 여기 있다
+            continue  # 헬퍼 정의 자체가 여기 있다
         assert "marked.parse" not in src, f"{name} 이 marked 를 직접 부른다"
         assert "DOMPurify.sanitize" not in src, f"{name} 이 DOMPurify 를 직접 부른다"
 
@@ -233,8 +240,9 @@ def test_single_tilde_is_not_rendered_as_strikethrough(js):
     assert re.search(r"markdownParser\(\)\s*\.parse\(", render), "renderMarkdown 이 기본 marked 로 그린다"
     parser = _js_function_body(js["utils.js"], "function markdownParser")
     # 렌더러가 아니라 토크나이저에서 막아야 `~…~` 사이의 인라인 코드·굵게·링크가 깨지지 않는다.
-    assert re.search(r"tokenizer\s*:", parser) and re.search(r"del\s*\(\s*src\s*\)", parser), \
+    assert re.search(r"tokenizer\s*:", parser) and re.search(r"del\s*\(\s*src\s*\)", parser), (
         "취소선 토크나이저를 덮어쓰지 않는다"
+    )
     assert re.search(r"startsWith\(\s*['\"]~~['\"]\s*\)", parser), "~~ 두 개짜리를 구분하지 않는다"
 
 
@@ -245,12 +253,9 @@ def test_outage_is_not_reported_as_empty_data(js):
         for line_no, line in enumerate(src.split("\n"), 1):
             # 전역 별칭도 원시 호출이다(`window.` `globalThis.` `self.`). 룩비하인드로
             # `.` 만 걸러내면 그 형태들이 통과하므로, 앞에 오는 전역 이름을 함께 본다.
-            if not re.search(
-                    r"(?<![.\w])fetch\s*\(|\b(?:window|globalThis|self)\s*\.\s*fetch\s*\(",
-                    line):
+            if not re.search(r"(?<![.\w])fetch\s*\(|\b(?:window|globalThis|self)\s*\.\s*fetch\s*\(", line):
                 continue
-            assert name == "utils.js", (
-                f"{name}:{line_no} 이 원시 fetch 를 쓴다 — fetchJsonOk 를 써야 한다")
+            assert name == "utils.js", f"{name}:{line_no} 이 원시 fetch 를 쓴다 — fetchJsonOk 를 써야 한다"
     assert re.search(r"async function fetchJsonOk", js["utils.js"])
     for name in ("tier-chart.js", "import-history.js", "history.js"):
         assert "fetchJsonOk(" in js[name], f"{name} 이 fetchJsonOk 를 쓰지 않는다"
@@ -263,7 +268,7 @@ def test_code_view_caches_only_successful_loads(js):
     # 양성 단정을 함께 둔다 — 부정 단정만 있으면 대입을 통째로 지워도 통과한다.
     assert re.search(r"dataset\.loaded\s*=", body), "성공 경로에 loaded 표시가 없다"
     # catch 블록 안에는 없어야 한다(문자 수 윈도우 대신 중괄호 균형으로 자른다).
-    catch_body = _js_function_body(body[body.index("} catch"):], "catch")
+    catch_body = _js_function_body(body[body.index("} catch") :], "catch")
     assert "dataset.loaded" not in catch_body
 
 
@@ -278,10 +283,8 @@ def test_tabify_indent_only_transforms_aligned_indentation(js):
     """폭이 INDENT_WIDTH 의 배수가 아닌 들여쓰기를 변환하면 탭/스페이스가 섞여 파이썬이
     TabError 로 거부한다(실측: 2·3칸 들여쓰기 붙여넣기). 배수가 아니면 원문을 그대로 둔다."""
     body = _js_function_body(js["editor.js"], "function tabifyIndent")
-    assert re.search(r"%\s*INDENT_WIDTH\s*===\s*0", body), \
-        "들여쓰기 폭이 INDENT_WIDTH 의 배수인지 검사하는 가드가 없다"
-    assert re.search(r"return code;", body), \
-        "배수가 아니면 원문을 그대로 반환해야 한다"
+    assert re.search(r"%\s*INDENT_WIDTH\s*===\s*0", body), "들여쓰기 폭이 INDENT_WIDTH 의 배수인지 검사하는 가드가 없다"
+    assert re.search(r"return code;", body), "배수가 아니면 원문을 그대로 반환해야 한다"
 
 
 def test_repo_select_listener_is_bound_once(js):
@@ -289,7 +292,8 @@ def test_repo_select_listener_is_bound_once(js):
     assert re.search(r"repoSelect\.dataset\.bound", js["github.js"])
     # 바인딩이 있는 형태(`} catch (e) {}`)도 빈 catch 다 — 괄호를 선택으로 둔다.
     assert not re.search(r"\}\s*catch\s*(?:\([^)]*\)\s*)?\{\s*\}", js["github.js"]), (
-        "빈 catch 는 실패를 무음으로 만든다")
+        "빈 catch 는 실패를 무음으로 만든다"
+    )
 
 
 # ── 접근성·CSS 불변식 ──
@@ -307,8 +311,7 @@ def _strip_css_comments(src):
 @pytest.fixture(scope="module")
 def css():
     """주석을 제거한 본문. 주석 자체를 봐야 하는 검사는 raw_css 를 쓴다."""
-    return {p.name: _strip_css_comments(p.read_text(encoding="utf-8"))
-            for p in _CSS_DIR.glob("*.css")}
+    return {p.name: _strip_css_comments(p.read_text(encoding="utf-8")) for p in _CSS_DIR.glob("*.css")}
 
 
 @pytest.fixture(scope="module")
@@ -360,8 +363,10 @@ def test_accent_is_limited_to_actions_selection_and_focus(css):
     """
     # 클래스 이름의 앞부분만 같은 것(.btn-ai-x·.active-x)은 허용 근거가 아니다.
     rules = {
-        "var(--accent": re.compile(r'\.(?:btn-ai|active|is-open)(?![\w-])|\[aria-selected="true"\]'
-                                   r"|:focus(?:-visible|-within)?(?![\w-])"),
+        "var(--accent": re.compile(
+            r'\.(?:btn-ai|active|is-open)(?![\w-])|\[aria-selected="true"\]'
+            r"|:focus(?:-visible|-within)?(?![\w-])"
+        ),
         "var(--primary": re.compile(r"\.btn-primary(?![\w-])"),
     }
     for name, src in css.items():
@@ -416,8 +421,7 @@ def test_javascript_does_not_consume_verdict_tokens(js):
     """
     for name, src in js.items():
         for line_no, line in enumerate(src.split("\n"), 1):
-            assert "--eff-" not in line, (
-                f"{name}:{line_no} 이 판정 토큰을 직접 읽는다 — {line.strip()[:70]}")
+            assert "--eff-" not in line, f"{name}:{line_no} 이 판정 토큰을 직접 읽는다 — {line.strip()[:70]}"
     assert "--chart-line" in js["tier-chart.js"], "차트가 전용 토큰을 쓰지 않는다"
     assert "--bar-high" in js["stats.js"], "통계 바가 전용 토큰을 쓰지 않는다"
 
@@ -513,9 +517,11 @@ def test_every_form_control_has_an_accessible_name(html, js):
 
 def test_hints_are_linked_to_their_controls(html):
     """id 는 있는데 아무도 참조하지 않으면 스크린리더가 읽지 않는다."""
-    for control, hint in (("problem-id", "problem-id-help"),
-                          ("code-language", "code-language-help"),
-                          ("open-problem-ref", "open-problem-help")):
+    for control, hint in (
+        ("problem-id", "problem-id-help"),
+        ("code-language", "code-language-help"),
+        ("open-problem-ref", "open-problem-help"),
+    ):
         block = html.split(f'id="{control}"')[1][:200]
         assert f'aria-describedby="{hint}"' in block, control
 
@@ -562,18 +568,21 @@ def test_ledger_marks_the_selected_submission(js):
     """제출 원장은 N 개 중 하나만 유효한 배타 선택이다 — 활성 회차만 aria-current 를 갖는다."""
     src = js["history.js"]
     assert 'aria-current="true"' in src, "선택된 회차에 aria-current 를 주지 않는다"
-    assert re.search(r"setAttribute\(\s*['\"]aria-current['\"]", src), \
+    assert re.search(r"setAttribute\(\s*['\"]aria-current['\"]", src), (
         "회차를 바꿀 때 새 aria-current 를 설정하지 않는다"
-    assert re.search(r"removeAttribute\(\s*['\"]aria-current['\"]\s*\)", src), \
+    )
+    assert re.search(r"removeAttribute\(\s*['\"]aria-current['\"]\s*\)", src), (
         "회차를 바꿀 때 이전 aria-current 를 지우지 않는다"
+    )
 
 
 def test_editor_has_a_keyboard_escape_route(js, html):
     """Tab·Shift-Tab 은 들여쓰기가 소비한다 — Esc 가 유일한 탈출 경로다(WCAG 2.1.2)."""
     body = _js_function_body(js["editor.js"], "function createEditor")
     assert re.search(r"['\"]Esc['\"]\s*:", body), "extraKeys 에 Esc 바인딩이 없다"
-    assert re.search(r"getInputField\(\)\.setAttribute\(\s*['\"]aria-describedby['\"]", body), \
+    assert re.search(r"getInputField\(\)\.setAttribute\(\s*['\"]aria-describedby['\"]", body), (
         "안내가 포커스를 받는 요소(textarea)에 연결되지 않았다"
+    )
     # aria-describedby 는 가리키는 id 가 없으면 조용히 아무것도 읽지 않는다.
     for editor_id in ("code-input", "pm-code", "scratch-code"):
         assert f'id="{editor_id}-escape-help"' in html, f"{editor_id} 안내 요소가 없다"
@@ -586,20 +595,17 @@ def test_the_problem_viewer_does_not_close_on_escape(js):
 
     등록만 고정하면 공통 모듈이 옵션을 무시하게 돼도 통과한다 — 양쪽을 함께 못박는다.
     """
-    assert re.search(r"opts\.escapeCloses\s*!==\s*false", js["modal-a11y.js"]), \
+    assert re.search(r"opts\.escapeCloses\s*!==\s*false", js["modal-a11y.js"]), (
         "registerModal 이 escapeCloses 를 보지 않는다 — 옵션이 no-op 이다"
+    )
 
-    call = re.search(r"registerModal\(\s*['\"]problem-modal['\"][^;]*\)",
-                     js["problem-modal.js"], re.S)
+    call = re.search(r"registerModal\(\s*['\"]problem-modal['\"][^;]*\)", js["problem-modal.js"], re.S)
     assert call, "문제 뷰어가 registerModal 로 등록되지 않는다"
-    assert re.search(r"escapeCloses:\s*false", call.group(0)), \
-        "문제 뷰어가 여전히 Esc 로 닫힌다"
+    assert re.search(r"escapeCloses:\s*false", call.group(0)), "문제 뷰어가 여전히 Esc 로 닫힌다"
 
     # 에디터가 없는 모달은 그대로 Esc 로 닫혀야 한다 — 전역으로 끄면 접근성 규약이 사라진다.
-    other = re.search(r"registerModal\(\s*['\"]review-modal['\"][^;]*\)",
-                      js["history.js"], re.S)
-    assert other and "escapeCloses" not in other.group(0), \
-        "리뷰 기록 모달까지 Esc 닫기를 껐다"
+    other = re.search(r"registerModal\(\s*['\"]review-modal['\"][^;]*\)", js["history.js"], re.S)
+    assert other and "escapeCloses" not in other.group(0), "리뷰 기록 모달까지 Esc 닫기를 껐다"
 
 
 def test_the_problem_viewer_binds_its_draft_after_clearing_the_editor(js):
@@ -612,9 +618,9 @@ def test_the_problem_viewer_binds_its_draft_after_clearing_the_editor(js):
     assert clear.start() < bind.start(), "에디터를 비우기 전에 임시 저장에 붙는다"
 
     # 닫기에서 떼지 않으면 닫는 순간의 마지막 편집(디바운스 대기분)이 유실된다.
-    assert re.search(r"unbindDraft\(\s*['\"]pm-code['\"]\s*\)",
-                     _js_function_body(src, "function closeProblemModal")), \
+    assert re.search(r"unbindDraft\(\s*['\"]pm-code['\"]\s*\)", _js_function_body(src, "function closeProblemModal")), (
         "모달을 닫을 때 대기 중인 임시 저장을 넘기지 않는다"
+    )
 
 
 def test_draft_autosave_waits_for_a_successful_load(js):
@@ -622,20 +628,17 @@ def test_draft_autosave_waits_for_a_successful_load(js):
     조회가 실패하는 순간(온디맨드 DB 정지 등)이 곧 유실이다."""
     src = js["draft.js"]
     body = _js_function_body(src, "async function saveDraft")
-    assert re.search(r"!st\.loaded\s*&&\s*!manual", body), \
-        "불러오지 못한 자리에도 자동 저장이 나간다"
+    assert re.search(r"!st\.loaded\s*&&\s*!manual", body), "불러오지 못한 자리에도 자동 저장이 나간다"
 
     bind = _js_function_body(src, "async function bindDraft")
-    assert bind.index("st.loaded = true") > bind.index("catch"), \
-        "조회에 실패해도 자동 저장이 켜진다"
+    assert bind.index("st.loaded = true") > bind.index("catch"), "조회에 실패해도 자동 저장이 켜진다"
 
 
 def test_draft_controls_exist_for_every_editor(html, js):
     """draft.js 는 `${editorId}-draft-status`·`-draft-btn` 규약으로 요소를 찾는다 —
     마크업 id 가 어긋나면 저장 상태가 조용히 아무 데도 표시되지 않는다."""
     src = js["draft.js"]
-    assert "${editorId}-draft-status" in src and "${editorId}-draft-btn" in src, \
-        "상태·버튼 조회 규약이 바뀌었다"
+    assert "${editorId}-draft-status" in src and "${editorId}-draft-btn" in src, "상태·버튼 조회 규약이 바뀌었다"
     # 저장 시각은 UTC 다 — 변환 없이 그리면 자정 근처에서 어긋난다.
     assert "parseStoredTime(" in src, "저장 시각을 변환 없이 그린다"
     assert "'pm-code':" in src, "pm-code 가 임시 저장 배선에서 빠졌다"
@@ -647,8 +650,9 @@ def test_the_review_tab_editor_is_not_drafted(html, js):
     """코드 리뷰 탭 에디터는 임시 저장·복원하지 않는다 — 새 리뷰를 쓸 때 이전 코드가 남는다."""
     src = js["draft.js"]
     assert "'code-input'" not in src, "코드 리뷰 탭 에디터가 임시 저장 배선에 있다"
-    assert not re.search(r"bindDraft\(\s*['\"]code-input['\"]", "\n".join(js.values())), \
+    assert not re.search(r"bindDraft\(\s*['\"]code-input['\"]", "\n".join(js.values())), (
         "코드 리뷰 탭 에디터를 임시 저장에 붙인다"
+    )
     assert "code-input-draft" not in html, "코드 리뷰 탭에 임시 저장 버튼·상태가 남아 있다"
 
 
@@ -681,17 +685,29 @@ def test_problem_viewer_fills_the_viewport(css):
 
 def test_problem_viewer_panes_are_split_by_accessible_handles(html, js):
     """손잡이 둘 — role=separator, 방향, 이름, 키보드 포커스. 위치도 고정한다(문제문·에디터 사이, 에디터·결과 사이)."""
-    for hid, orient, pane in (("pm-split-v", "vertical", "pm-pane-statement"),
-                              ("pm-split-h", "horizontal", "pm-pane-editor")):
+    for hid, orient, pane in (
+        ("pm-split-v", "vertical", "pm-pane-statement"),
+        ("pm-split-h", "horizontal", "pm-pane-editor"),
+    ):
         tag = re.search(rf'<div id="{hid}"[^>]*>', html)
         assert tag, f"#{hid} 가 없다"
-        for attr in ('role="separator"', f'aria-orientation="{orient}"', 'aria-label="',
-                     f'aria-controls="{pane}"', 'tabindex="0"'):
+        for attr in (
+            'role="separator"',
+            f'aria-orientation="{orient}"',
+            'aria-label="',
+            f'aria-controls="{pane}"',
+            'tabindex="0"',
+        ):
             assert attr in tag.group(0), f"#{hid} 에 {attr} 가 없다"
     i = html.index
     assert i('class="pm-left"') < i('id="pm-split-v"') < i('class="pm-right"')
-    assert i('id="pm-pane-editor"') < i('id="pm-code"') < i('id="pm-split-h"') \
-        < i('id="pm-pane-results"') < i('id="pm-test-results"')
+    assert (
+        i('id="pm-pane-editor"')
+        < i('id="pm-code"')
+        < i('id="pm-split-h"')
+        < i('id="pm-pane-results"')
+        < i('id="pm-test-results"')
+    )
     sp = js["pane-splitter.js"]
     assert re.search(r"window\.attachPaneSplitter\s*=", sp)
     assert "setPointerCapture(" in sp and "pointercancel" in sp
@@ -703,7 +719,9 @@ def test_problem_viewer_panes_are_split_by_accessible_handles(html, js):
     pm = js["problem-modal.js"]
     assert len(re.findall(r"attachPaneSplitter\(\{", pm)) == 2
     assert "viewer:split:v1:" in pm and "cssVar: '--pm-left-w'" in pm and "cssVar: '--pm-editor-h'" in pm
-    assert re.search(r"cmEditors\['pm-code'\]\?\.refresh\(\)", pm), "패널 크기가 바뀐 뒤 CodeMirror 를 refresh 하지 않는다"
+    assert re.search(r"cmEditors\['pm-code'\]\?\.refresh\(\)", pm), (
+        "패널 크기가 바뀐 뒤 CodeMirror 를 refresh 하지 않는다"
+    )
     order = re.findall(r"js/([a-z0-9-]+\.js)\?v=__V__", html)
     assert order.index("editor.js") < order.index("pane-splitter.js") < order.index("problem-modal.js")
 
@@ -720,13 +738,14 @@ def test_editor_pane_has_a_fixed_height_and_results_scroll_independently(css):
     top = re.search(r"^\.pm-pane-top\s*\{([^}]*)\}", src, re.M).group(1)
     assert "var(--pm-editor-h" in top and "clamp(" in top
     bottom = re.search(r"^\.pm-pane-bottom\s*\{([^}]*)\}", src, re.M).group(1)
-    assert "overflow-y: auto" in bottom and re.search(r"min-height:\s*var\(--pm-bottom-min\)", bottom), \
+    assert "overflow-y: auto" in bottom and re.search(r"min-height:\s*var\(--pm-bottom-min\)", bottom), (
         "결과 패널에 최소 높이가 없다 — 낮은 창에서 0 으로 눌린다"
+    )
     assert re.search(r"--pm-bottom-min:\s*[1-9]\d*px", css["tokens.css"]), "결과 패널 최소 높이 토큰이 0 이다"
     right = re.search(r"^\.pm-right\s*\{([^}]*)\}", src, re.M).group(1)
     assert re.search(r"overflow-y:\s*auto", right), "두 패널 최소 합보다 낮은 창에서 결과 패널에 닿을 수 없다"
     assert re.search(r"^\.pm-code \.CodeMirror\s*\{[^}]*height:\s*100%", src, re.M)
-    mobile = src[src.index("@media (max-width: 860px)"):]
+    mobile = src[src.index("@media (max-width: 860px)") :]
     assert re.search(r"\.pm-splitter\s*\{\s*display:\s*none", mobile), "좁은 화면에서 손잡이를 숨기지 않는다"
     assert re.search(r"\.pm-pane-bottom\s*\{[^}]*min-height:\s*0", mobile), "좁은 화면에서 결과 패널이 빈칸을 남긴다"
 
@@ -781,13 +800,15 @@ def test_every_async_render_path_checks_its_generation_token(js):
         body = _js_function_body(js[name], signature)
         assert re.search(pattern, body), f"{name}:{signature} 에 세대 가드가 없다"
         # catch 블록 안에도 있어야 한다 — 늦은 **실패**가 새 화면을 덮는 경로다.
-        catch_body = _js_function_body(body[body.index("catch"):], "catch")
+        catch_body = _js_function_body(body[body.index("catch") :], "catch")
         assert re.search(pattern, catch_body), (
-            f"{name}:{signature} 의 catch 에 세대 가드가 없다 — 늦은 실패가 새 화면을 덮는다")
+            f"{name}:{signature} 의 catch 에 세대 가드가 없다 — 늦은 실패가 새 화면을 덮는다"
+        )
 
     # report.js 는 화살표 함수 핸들러라 시그니처로 자를 수 없다 — 파일 단위로 확인한다.
     assert js["report.js"].count("token !== _reportToken") >= 2, (
-        "report.js 의 성공·실패 경로 중 한쪽에 세대 가드가 없다")
+        "report.js 의 성공·실패 경로 중 한쪽에 세대 가드가 없다"
+    )
 
 
 def test_open_problem_lookup_is_not_assumed_to_be_single_flight(js):
@@ -801,11 +822,13 @@ def test_open_problem_lookup_is_not_assumed_to_be_single_flight(js):
     empty = re.search(r"if\s*\(\s*!ref\s*\)", body)
     bump = re.search(r"const token = \+\+_openProblemToken", body)
     assert empty and bump and empty.start() < bump.start(), "세대를 빈 입력 검사 전에 올린다"
-    try_part = body[:body.index("catch")]
-    assert re.search(r"await[\s\S]*token !== _openProblemToken[\s\S]*openProblemModal\(", try_part), \
+    try_part = body[: body.index("catch")]
+    assert re.search(r"await[\s\S]*token !== _openProblemToken[\s\S]*openProblemModal\(", try_part), (
         "성공 경로에서 세대를 확인하기 전에 뷰어를 연다"
-    assert re.search(r"token === _openProblemToken", body.split("finally", 1)[1]), \
+    )
+    assert re.search(r"token === _openProblemToken", body.split("finally", 1)[1]), (
         "finally 가 세대 확인 없이 버튼을 되돌린다"
+    )
 
 
 def test_history_load_is_not_assumed_to_be_single_flight(js):
@@ -830,8 +853,7 @@ def test_modal_recovers_focus_that_escapes_to_the_body(js):
     src = js["modal-a11y.js"]
     assert re.search(r"addEventListener\(['\"]focusout['\"]", src), "포커스 이탈 감시가 없다"
     # root 가 마지막 수단으로 포커스를 받으려면 tabindex 가 있어야 한다.
-    assert re.search(r"root\.tabIndex\s*=\s*-1", src), \
-        "tabindex 없이 root.focus() 는 조용히 무효다"
+    assert re.search(r"root\.tabIndex\s*=\s*-1", src), "tabindex 없이 root.focus() 는 조용히 무효다"
 
 
 def test_timestamps_are_rendered_in_the_viewers_timezone(js):
@@ -847,20 +869,27 @@ def test_timestamps_are_rendered_in_the_viewers_timezone(js):
             stripped = raw.strip()
             if stripped.startswith("//") or stripped.startswith("*"):
                 continue
-            assert not re.search(r"(created_at|last_submitted|imported_at)[^;\n]*slice\(\s*0",
-                                 raw), \
+            assert not re.search(r"(created_at|last_submitted|imported_at)[^;\n]*slice\(\s*0", raw), (
                 f"{name}:{lineno} 이 시각 문자열을 잘라 쓴다 — localDate() 를 거쳐야 한다"
+            )
 
     # 부정 단정만 있으면 표시를 통째로 지워도 통과한다 — 변환기의 존재와 규칙도 고정한다.
     body = _js_function_body(js["utils.js"], "function parseStoredTime")
     assert re.search(r"const hasZone\s*=", body), "오프셋 유무 판정이 없다"
     # 판정만 있고 쓰지 않으면 규칙이 죽는다 — JS 는 오프셋 없는 ISO 를 **로컬 시각**으로
     # 읽으므로(ES2015+), Date 생성에 그 분기가 반영되어야 UTC 로 읽힌다.
-    assert re.search(r"new Date\([^)]*hasZone[^)]*\)", body), \
+    assert re.search(r"new Date\([^)]*hasZone[^)]*\)", body), (
         "오프셋이 없을 때 UTC 로 읽는 분기가 Date 생성에 반영되지 않았다"
+    )
     assert re.search(r"function localDate\(", js["utils.js"])
-    for name in ("history.js", "import-history.js", "tier-chart.js",
-                 "stats.js", "command-palette.js", "load-submission.js"):
+    for name in (
+        "history.js",
+        "import-history.js",
+        "tier-chart.js",
+        "stats.js",
+        "command-palette.js",
+        "load-submission.js",
+    ):
         assert "localDate(" in js[name], f"{name} 이 날짜를 변환 없이 그린다"
 
 
@@ -870,8 +899,7 @@ def test_tier_filter_is_boj_only(js):
     # 그룹 경계는 서버 표(APP_META) 한 곳에서 읽는다 — 화면이 같은 표를 또 가지면 두 벌이 갈린다.
     assert re.search(r"function tierGroupParams\(key\)", js["utils.js"])
     body = _js_function_body(js["utils.js"], "function tierGroupParams")
-    assert re.search(r"platform:\s*['\"]boj['\"]", body), \
-        "난이도 그룹을 고르면 platform 을 boj 로 고정해야 한다"
+    assert re.search(r"platform:\s*['\"]boj['\"]", body), "난이도 그룹을 고르면 platform 을 boj 로 고정해야 한다"
     assert "tierFilterGroups()" in body, "경계는 서버 표(tierFilterGroups)에서만 읽는다"
     assert "levelGroupsOf('boj')" in _js_function_body(js["app-meta.js"], "function tierFilterGroups")
     for name in ("history.js", "import-history.js"):
@@ -900,8 +928,7 @@ _REGEX_PRECEDERS = "(,=:[!&|?{};+-*%~^<>"
 _REGEX_KEYWORDS = ("return", "typeof", "case", "in", "of", "new", "do", "else", "yield", "await")
 # 이 키워드로 시작하는 블록은 **로드 시점에 실행된다**. 함수·객체·클래스 본문과 달리
 # 나중에 불리는 게 아니라 그 자리에서 돈다.
-_CONTROL_BLOCK = re.compile(
-    r"^(?:\}\s*)?(?:if|else|for|while|switch|try|catch|finally|do)\b|^\{$")
+_CONTROL_BLOCK = re.compile(r"^(?:\}\s*)?(?:if|else|for|while|switch|try|catch|finally|do)\b|^\{$")
 
 
 def _code_lines(src: str, unterminated: list | None = None) -> list[tuple[int, str, bool]]:
@@ -922,16 +949,16 @@ def _code_lines(src: str, unterminated: list | None = None) -> list[tuple[int, s
     깊이가 0 이 아니어도 로드 시점 실행으로 본다.
     """
     if not src.endswith("\n"):
-        src += "\n"          # 마지막 줄의 시작 깊이가 아니라 **끝난 뒤** 깊이를 보게 한다
+        src += "\n"  # 마지막 줄의 시작 깊이가 아니라 **끝난 뒤** 깊이를 보게 한다
 
     out: list[tuple[int, str, bool]] = []
     depth = 0
     line_start_depth = 0
-    buf: list[str] = []                 # 이 줄의 코드 문자(${} 안은 제외)
-    ctx: list[str] = []                 # 정규식 판별용 문맥(${} 안 포함, 줄을 넘어 이어진다)
-    brace_is_control: list[bool] = []    # 각 중괄호를 연 것이 제어 블록인가
+    buf: list[str] = []  # 이 줄의 코드 문자(${} 안은 제외)
+    ctx: list[str] = []  # 정규식 판별용 문맥(${} 안 포함, 줄을 넘어 이어진다)
+    brace_is_control: list[bool] = []  # 각 중괄호를 연 것이 제어 블록인가
     line_start_control = True
-    stack: list[tuple[str, int]] = []   # ('tpl', 0) 템플릿 텍스트 / ('sub', 진입 깊이) ${} 안
+    stack: list[tuple[str, int]] = []  # ('tpl', 0) 템플릿 텍스트 / ('sub', 진입 깊이) ${} 안
     i = 0
     n = len(src)
 
@@ -987,7 +1014,7 @@ def _code_lines(src: str, unterminated: list | None = None) -> list[tuple[int, s
             continue
         if ch == "/" and i + 1 < n and src[i + 1] == "*":
             end_at = src.find("*/", i + 2)
-            block = src[i:(end_at + 2) if end_at != -1 else n]
+            block = src[i : (end_at + 2) if end_at != -1 else n]
             for _ in range(block.count("\n")):
                 flush()
             i = (end_at + 2) if end_at != -1 else n
@@ -1019,8 +1046,7 @@ def _code_lines(src: str, unterminated: list | None = None) -> list[tuple[int, s
 
         if ch == "/":
             before = "".join(ctx).rstrip()
-            if (not before or before[-1] in _REGEX_PRECEDERS
-                    or before.endswith(_REGEX_KEYWORDS)):
+            if not before or before[-1] in _REGEX_PRECEDERS or before.endswith(_REGEX_KEYWORDS):
                 i += 1
                 in_class = False
                 while i < n and src[i] != "\n":
@@ -1044,7 +1070,7 @@ def _code_lines(src: str, unterminated: list | None = None) -> list[tuple[int, s
             depth += 1
         elif ch == "}":
             if in_subst and depth == stack[-1][1]:
-                stack.pop()                    # ${...} 가 닫혔다 — 템플릿 텍스트로 되돌아간다
+                stack.pop()  # ${...} 가 닫혔다 — 템플릿 텍스트로 되돌아간다
                 note("}")
                 i += 1
                 continue
@@ -1105,7 +1131,7 @@ def _strip_deferred_bodies(text: str) -> str:
     out = []
     i = 0
     n = len(text)
-    depth = 0            # () 와 [] 깊이
+    depth = 0  # () 와 [] 깊이
     while i < n:
         if text.startswith("=>", i) or re.match(r"\bfunction\b", text[i:]):
             i += 2 if text.startswith("=>", i) else len("function")
@@ -1186,7 +1212,8 @@ def _top_level_calls(src: str, name: str = "") -> set[str]:
     final_depth = lines[-1][0]
     assert final_depth == 0, (
         f"{name or 'JS'}: 중괄호 균형이 {final_depth} 로 끝났다 — 리터럴 처리가 깨져 "
-        f"이 파일의 로드 시점 호출을 검사하지 못한다")
+        f"이 파일의 로드 시점 호출을 검사하지 못한다"
+    )
 
     calls = set()
     for depth, stripped, load_time in lines:
@@ -1207,8 +1234,7 @@ def test_script_load_order_satisfies_load_time_dependencies(html):
 
     이벤트 핸들러 안의 호출은 이 계약과 무관하다 — 그때는 모든 스크립트가 이미 평가됐다.
     """
-    order = {name: i for i, name in
-             enumerate(re.findall(r"js/([a-z0-9-]+\.js)\?v=", html))}
+    order = {name: i for i, name in enumerate(re.findall(r"js/([a-z0-9-]+\.js)\?v=", html))}
     owners = _global_function_owners()
 
     violations = []
@@ -1221,9 +1247,7 @@ def test_script_load_order_satisfies_load_time_dependencies(html):
             assert provider in order, f"{provider} 가 index.html 에 없다"
             assert consumer in order, f"{consumer} 가 index.html 에 없다"
             if order[provider] > order[consumer]:
-                violations.append(
-                    f"{consumer} 가 로드 시점에 {name}() 를 부르는데 "
-                    f"정의 파일 {provider} 이 뒤에 실린다")
+                violations.append(f"{consumer} 가 로드 시점에 {name}() 를 부르는데 정의 파일 {provider} 이 뒤에 실린다")
     assert not violations, "스크립트 로드 순서:\n  " + "\n  ".join(violations)
 
 
@@ -1268,8 +1292,9 @@ def test_the_load_order_check_can_see_into_every_file(path):
         injected = src[:closer] + "\n  __probeMarker__();\n" + src[closer:]
     else:
         injected = src + "\n__probeMarker__();\n"
-    assert "__probeMarker__" in _top_level_calls(injected, path.name), \
+    assert "__probeMarker__" in _top_level_calls(injected, path.name), (
         f"{path.name}: 최상위 호출이 게이트에 보이지 않는다(기존 검출 {len(base_calls)}개)"
+    )
 
 
 @pytest.mark.parametrize("path", sorted(_JS_DIR.glob("*.js")), ids=lambda p: p.name)
@@ -1281,8 +1306,7 @@ def test_handler_bodies_stay_out_of_the_load_order_check(path):
     본격적인 JS 파서가 필요하다. 그 경계를 여기 명시해 둔다.
     """
     src = path.read_text(encoding="utf-8")
-    injected = src + ("\ndocument.addEventListener('x', () => {\n"
-                      "  __handlerMarker__();\n});\n")
+    injected = src + ("\ndocument.addEventListener('x', () => {\n  __handlerMarker__();\n});\n")
     assert "__handlerMarker__" not in _top_level_calls(injected, path.name)
 
 
@@ -1298,26 +1322,29 @@ def test_only_whole_file_wrappers_count_as_iife_modules():
     assert not _is_iife_module("(function () {\n  inner();\n})();\nrun();\n")
 
 
-@pytest.mark.parametrize("src", [
-    # 파이썬 소스에도 JS 소스에도 백슬래시가 그대로 남아야 하므로 raw 문자열을 쓰고,
-    # 줄바꿈만 이어붙인다. 일반 문자열에 쓰면 `\{` 가 유효하지 않은 이스케이프가 된다.
-    r"const f = s => /\{/.test(s);" "\n",                 # 화살표 뒤 정규식
-    "const h = a => (a / 2) + (a/3);\n",                          # 나눗셈
-    r"""const q = s => /['"]/.test(s);""" "\n",  # 따옴표를 담은 정규식
-    "const t = `<div>${c ? `<b>{</b>` : ''}</div>`;\n",   # 중첩 템플릿의 홀중괄호
-    "const t = `<div>${c ? `<b>}</b>` : ''}</div>`;\n",
-    "const t = `${JSON.stringify({a: 1})}`;\n",                   # ${} 안의 객체 리터럴
-    "const t = `\nline {\nline }\n`;\n",  # 여러 줄 템플릿
-    r"const r = /a\/b{/;" "\nfoo();\n",           # 정규식 안의 이스케이프된 슬래시
-    "function f(x, y) { return `${Math.round(x / y)}%`; }\n",   # ${} 안의 나눗셈
-    "const pct = `${a / b}%`;\n",
-    "const t = `\n  ${a / b}%\n`;\n",
-    "const t = `${s.replace(/[^0-9]/g, '')}`;\n",   # ${} 안의 정규식
-    "const t = `${`${a / b}`}`;\n",   # 3단 중첩
-    "const t = `${/[a-z]{2}/.test(s)}`;\n",   # ${} 첫 토큰이 정규식
-    r"const t = `${/\{/.test(s)}`;" "\n",   # ${} 첫 토큰이 홀중괄호 정규식
-    "const t = `${x}${/[0-9]{3}/.test(s)}`;\n",
-])
+@pytest.mark.parametrize(
+    "src",
+    [
+        # 파이썬 소스에도 JS 소스에도 백슬래시가 그대로 남아야 하므로 raw 문자열을 쓰고,
+        # 줄바꿈만 이어붙인다. 일반 문자열에 쓰면 `\{` 가 유효하지 않은 이스케이프가 된다.
+        r"const f = s => /\{/.test(s);" "\n",  # 화살표 뒤 정규식
+        "const h = a => (a / 2) + (a/3);\n",  # 나눗셈
+        r"""const q = s => /['"]/.test(s);""" "\n",  # 따옴표를 담은 정규식
+        "const t = `<div>${c ? `<b>{</b>` : ''}</div>`;\n",  # 중첩 템플릿의 홀중괄호
+        "const t = `<div>${c ? `<b>}</b>` : ''}</div>`;\n",
+        "const t = `${JSON.stringify({a: 1})}`;\n",  # ${} 안의 객체 리터럴
+        "const t = `\nline {\nline }\n`;\n",  # 여러 줄 템플릿
+        r"const r = /a\/b{/;" "\nfoo();\n",  # 정규식 안의 이스케이프된 슬래시
+        "function f(x, y) { return `${Math.round(x / y)}%`; }\n",  # ${} 안의 나눗셈
+        "const pct = `${a / b}%`;\n",
+        "const t = `\n  ${a / b}%\n`;\n",
+        "const t = `${s.replace(/[^0-9]/g, '')}`;\n",  # ${} 안의 정규식
+        "const t = `${`${a / b}`}`;\n",  # 3단 중첩
+        "const t = `${/[a-z]{2}/.test(s)}`;\n",  # ${} 첫 토큰이 정규식
+        r"const t = `${/\{/.test(s)}`;" "\n",  # ${} 첫 토큰이 홀중괄호 정규식
+        "const t = `${x}${/[0-9]{3}/.test(s)}`;\n",
+    ],
+)
 def test_the_literal_scanner_keeps_brace_balance(src):
     """유효한 JS 에서 깊이 카운터가 어긋나면 안 된다.
 
@@ -1334,24 +1361,30 @@ def test_a_sandwich_of_iifes_is_not_a_whole_file_wrapper():
     assert not _is_iife_module(sandwich)
 
     src = (_JS_DIR / "utils.js").read_text(encoding="utf-8")
-    wrapped = ("(function () { const _head = 1; })();\n" + src
-               + "\n__probeMarker__();\n(function () { const _tail = 1; })();\n")
+    wrapped = (
+        "(function () { const _head = 1; })();\n"
+        + src
+        + "\n__probeMarker__();\n(function () { const _tail = 1; })();\n"
+    )
     assert not _is_iife_module(wrapped)
     assert "__probeMarker__" in _top_level_calls(wrapped, "utils.js")
 
 
-@pytest.mark.parametrize("shape,tail", [
-    ("평문", "\n__probeMarker__();\n"),
-    ("if 블록", "\nif (window.x) {\n  __probeMarker__();\n}\n"),
-    ("else 블록", "\nif (window.x) {\n  noop();\n} else {\n  __probeMarker__();\n}\n"),
-    ("try 블록", "\ntry {\n  __probeMarker__();\n} catch (e) { noop(); }\n"),
-    ("catch 블록", "\ntry {\n  noop();\n} catch (e) {\n  __probeMarker__();\n}\n"),
-    ("for 블록", "\nfor (const x of []) {\n  __probeMarker__();\n}\n"),
-    ("화살표 뒤 즉시 호출", "\nconst h = { on: () => 1, init: __probeMarker__() };\n"),
-    ("class extends", "\nclass A extends __probeMarker__() {}\n"),
-    ("삼항", "\nconst v = cond ? __probeMarker__() : 0;\n"),
-    ("구조분해", "\nconst { a } = __probeMarker__();\n"),
-])
+@pytest.mark.parametrize(
+    "shape,tail",
+    [
+        ("평문", "\n__probeMarker__();\n"),
+        ("if 블록", "\nif (window.x) {\n  __probeMarker__();\n}\n"),
+        ("else 블록", "\nif (window.x) {\n  noop();\n} else {\n  __probeMarker__();\n}\n"),
+        ("try 블록", "\ntry {\n  __probeMarker__();\n} catch (e) { noop(); }\n"),
+        ("catch 블록", "\ntry {\n  noop();\n} catch (e) {\n  __probeMarker__();\n}\n"),
+        ("for 블록", "\nfor (const x of []) {\n  __probeMarker__();\n}\n"),
+        ("화살표 뒤 즉시 호출", "\nconst h = { on: () => 1, init: __probeMarker__() };\n"),
+        ("class extends", "\nclass A extends __probeMarker__() {}\n"),
+        ("삼항", "\nconst v = cond ? __probeMarker__() : 0;\n"),
+        ("구조분해", "\nconst { a } = __probeMarker__();\n"),
+    ],
+)
 def test_load_time_calls_are_seen_in_every_shape(shape, tail):
     """로드 시점에 실행되는 형태는 전부 게이트에 보여야 한다.
 
@@ -1362,13 +1395,16 @@ def test_load_time_calls_are_seen_in_every_shape(shape, tail):
     assert "__probeMarker__" in _top_level_calls(src, "utils.js"), shape
 
 
-@pytest.mark.parametrize("shape,tail", [
-    ("여러 줄 핸들러", "\ndocument.addEventListener('x', () => {\n  __probeMarker__();\n});\n"),
-    ("함수 선언 본문", "\nfunction later() {\n  __probeMarker__();\n}\n"),
-    ("함수 표현식 본문", "\nconst later = function () {\n  __probeMarker__();\n};\n"),
-    ("화살표 본문", "\nconst later = () => {\n  __probeMarker__();\n};\n"),
-    ("한 줄 화살표", "\nconst later = () => __probeMarker__();\n"),
-])
+@pytest.mark.parametrize(
+    "shape,tail",
+    [
+        ("여러 줄 핸들러", "\ndocument.addEventListener('x', () => {\n  __probeMarker__();\n});\n"),
+        ("함수 선언 본문", "\nfunction later() {\n  __probeMarker__();\n}\n"),
+        ("함수 표현식 본문", "\nconst later = function () {\n  __probeMarker__();\n};\n"),
+        ("화살표 본문", "\nconst later = () => {\n  __probeMarker__();\n};\n"),
+        ("한 줄 화살표", "\nconst later = () => __probeMarker__();\n"),
+    ],
+)
 def test_deferred_calls_stay_out_of_the_load_order_check(shape, tail):
     """나중에 실행되는 호출은 로드 순서와 무관하다 — 세면 거짓 빨강이 난다."""
     src = (_JS_DIR / "utils.js").read_text(encoding="utf-8") + tail
@@ -1429,14 +1465,18 @@ def test_leetcode_is_wired_into_every_platform_control(html, js):
 
     선택칸·토글은 서버 플랫폼 목록(APP_META.platforms)으로 채운다 — 그 목록과, 각 자리가 그 목록을 쓰는지를 본다."""
     import app_meta
+
     meta = app_meta.build_app_meta()
     assert "leetcode" in [p["id"] for p in meta["platforms"]], "서버 플랫폼 목록에 leetcode 가 없다"
     for attr in ("platform", "themes-platform", "report-platform"):
         assert f'data-platform-toggle="{attr}"' in html, f"{attr} 토글이 플랫폼 목록으로 그려지지 않는다"
     for select_id in ("problem-platform", "recommend-platform", "open-problem-platform"):
-        assert re.search(rf'id="{select_id}"[^>]*data-options="platforms"', html), \
+        assert re.search(rf'id="{select_id}"[^>]*data-options="platforms"', html), (
             f"#{select_id} 가 플랫폼 목록으로 채워지지 않는다"
-    assert 'data-options="platform-filter"' in js["import-history.js"], "가져온 기록 플랫폼 필터가 플랫폼 목록을 쓰지 않는다"
+        )
+    assert 'data-options="platform-filter"' in js["import-history.js"], (
+        "가져온 기록 플랫폼 필터가 플랫폼 목록을 쓰지 않는다"
+    )
     mysql = next(lang for lang in meta["review_languages"] if lang["value"] == "MySQL")
     assert mysql["mode"] == "text/x-mysql", "리뷰 언어 목록에 SQL 언어가 없다"
     assert "mode/sql/sql.min.js" in html, "CodeMirror sql 모드를 로드하지 않는다"
@@ -1453,12 +1493,15 @@ def test_open_problem_card_goes_through_lookup_and_the_shared_modal_opener(html,
     """
     src = js["problem-open.js"]
     assert re.search(r"fetchJsonOk\(\s*[`'\"]/api/problem/lookup", src), "lookup 라우트를 거치지 않는다"
-    assert re.search(r"openProblemModal\(\s*info\.platform,\s*info\.problem_ref,\s*info\.title,\s*info\.tier_name\s*\)",
-                     src), "서버가 준 정규 ref 가 아니라 다른 값으로 뷰어를 연다"
+    assert re.search(
+        r"openProblemModal\(\s*info\.platform,\s*info\.problem_ref,\s*info\.title,\s*info\.tier_name\s*\)", src
+    ), "서버가 준 정규 ref 가 아니라 다른 값으로 뷰어를 연다"
     assert re.search(r"platformSpec\(", src) and "placeholder" in src, "플랫폼 표의 입력 규약을 쓰지 않는다"
     import app_meta
-    assert re.search(r'id="open-problem-platform"[^>]*data-options="platforms"', html), \
+
+    assert re.search(r'id="open-problem-platform"[^>]*data-options="platforms"', html), (
         "직접 열기 select 가 서버 플랫폼 목록으로 채워지지 않는다"
+    )
     assert {p["id"] for p in app_meta.build_app_meta()["platforms"]} == {"boj", "codeforces", "leetcode"}
     order = re.findall(r"js/([a-z0-9-]+\.js)\?v=__V__", html)
     assert order.index("problem-modal.js") < order.index("problem-open.js"), "소비자가 정의 파일보다 먼저 실린다"
@@ -1482,7 +1525,7 @@ def test_theme_list_is_loaded_per_platform(js):
     src = js["themes.js"]
     assert re.search(r"/api/themes\?platform=", src)
     assert re.search(r"themes:list:v2:\$\{platform\}", src), "localStorage 키에 플랫폼이 없다"
-    toggle = src[src.index("data-themes-platform]').forEach"):]
+    toggle = src[src.index("data-themes-platform]').forEach") :]
     assert "loadThemes()" in toggle, "플랫폼을 바꿔도 칩을 다시 그리지 않는다"
 
 
@@ -1492,6 +1535,7 @@ def test_theme_range_options_come_from_the_server(js):
     import app_meta
     import problem_pool
     import themes
+
     meta = app_meta.build_app_meta()
     for platform, (lo, hi) in problem_pool.LEVEL_LIMITS.items():
         values = [level["value"] for level in meta["levels"][platform]]
@@ -1526,12 +1570,13 @@ def test_every_platform_opens_the_in_app_viewer(js):
     분기가 되살아나면 백준 문제를 뷰어에서 풀 수 없다.
     """
     utils = js["utils.js"]
-    table = utils[utils.index("const PLATFORMS = {"):utils.index("function platformSpec")]
+    table = utils[utils.index("const PLATFORMS = {") : utils.index("function platformSpec")]
     for platform in ("boj", "codeforces", "leetcode"):
-        spec = table[table.index(f"  {platform}: {{"):]
-        spec = spec[:spec.index("\n  },")]
-        assert "viewerUrl:" in spec and "viewerBadgeClass:" in spec and "sqlViewer:" in spec, \
+        spec = table[table.index(f"  {platform}: {{") :]
+        spec = spec[: spec.index("\n  },")]
+        assert "viewerUrl:" in spec and "viewerBadgeClass:" in spec and "sqlViewer:" in spec, (
             f"{platform} 플랫폼 표에 뷰어 항목이 없다"
+        )
     assert re.search(r"viewerUrl:\s*ref\s*=>\s*`/api/problem/boj/\$\{encodeURIComponent\(ref\)\}`", table)
     row = _js_function_body(utils, "function problemRowHtml")
     assert 'class="problem-row is-clickable"' in row, "문제 행이 뷰어를 열지 않는다"

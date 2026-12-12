@@ -1,4 +1,5 @@
 """solved.ac 태그 목록(`/tags`) → key·표시 이름 캐시의 규약."""
+
 from unittest.mock import MagicMock, patch
 
 from clients import solved_ac

@@ -1,4 +1,5 @@
 """db.solved 파사드의 현행 동작 고정."""
+
 import db
 
 
@@ -36,8 +37,16 @@ def test_has_code_flag_reflects_stored_code():
 
 
 def test_cached_problem_info_prefers_reviews_over_solved():
-    db.save_review(problem_id=7, title="리뷰본", tier=15, tags=["graph"],
-                   code="x", feedback="f", efficiency="good", problem_ref="7")
+    db.save_review(
+        problem_id=7,
+        title="리뷰본",
+        tier=15,
+        tags=["graph"],
+        code="x",
+        feedback="f",
+        efficiency="good",
+        problem_ref="7",
+    )
     mk_solved(problem_id=7, problem_ref="7", title="풀이본", tier=99)
     info = db.get_cached_problem_info(7)
     # reviews 가 우선(제목·tier 모두 리뷰본 기준).
@@ -65,11 +74,17 @@ def test_restore_after_claim_preserves_imported_at_and_order():
     claimed = db.claim_solved_problem("boj", "1000")
     # _restore() (routes/solved.py) 와 같은 인자로 재저장한다.
     db.save_solved_problem(
-        claimed["problem_id"], claimed.get("title", ""), claimed.get("tier", 0),
-        claimed.get("tags", []), code=claimed.get("code", ""),
-        language=claimed.get("language", ""), platform="boj",
-        problem_ref="1000", tier_name=claimed.get("tier_name", ""),
-        imported_at=claimed.get("imported_at", ""))
+        claimed["problem_id"],
+        claimed.get("title", ""),
+        claimed.get("tier", 0),
+        claimed.get("tags", []),
+        code=claimed.get("code", ""),
+        language=claimed.get("language", ""),
+        platform="boj",
+        problem_ref="1000",
+        tier_name=claimed.get("tier_name", ""),
+        imported_at=claimed.get("imported_at", ""),
+    )
 
     history = db.get_solved_history()["problems"]
     refs = [p["problem_ref"] for p in history]

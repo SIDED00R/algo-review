@@ -4,6 +4,7 @@ import re
 from urllib.parse import quote
 
 import requests
+
 from clients.utils import _ext_to_language
 
 logger = logging.getLogger("uvicorn.error")
@@ -123,15 +124,12 @@ def push_files_to_github(repo: str, token: str, files: list[dict], commit_messag
         commit_resp.raise_for_status()
         base_tree_sha = commit_resp.json()["tree"]["sha"]
 
-        tree_items = [
-            {"path": f["path"], "mode": "100644", "type": "blob",
-             "content": f["content"]}
-            for f in files
-        ]
+        tree_items = [{"path": f["path"], "mode": "100644", "type": "blob", "content": f["content"]} for f in files]
         tree_resp = requests.post(
             f"{base}/git/trees",
             json={"base_tree": base_tree_sha, "tree": tree_items},
-            headers=headers, timeout=15,
+            headers=headers,
+            timeout=15,
         )
         tree_resp.raise_for_status()
         new_tree_sha = tree_resp.json()["sha"]
@@ -139,7 +137,8 @@ def push_files_to_github(repo: str, token: str, files: list[dict], commit_messag
         new_commit_resp = requests.post(
             f"{base}/git/commits",
             json={"message": commit_message, "tree": new_tree_sha, "parents": [head_sha]},
-            headers=headers, timeout=15,
+            headers=headers,
+            timeout=15,
         )
         new_commit_resp.raise_for_status()
         new_commit_sha = new_commit_resp.json()["sha"]
@@ -147,13 +146,13 @@ def push_files_to_github(repo: str, token: str, files: list[dict], commit_messag
         update_resp = requests.patch(
             f"{base}/git/refs/heads/{branch}",
             json={"sha": new_commit_sha},
-            headers=headers, timeout=10,
+            headers=headers,
+            timeout=10,
         )
         update_resp.raise_for_status()
         return True
     except Exception as e:
-        logger.warning("GitHub 번들 push 실패 (repo=%s, files=%s): %s",
-                       repo, [f["path"] for f in files], e)
+        logger.warning("GitHub 번들 push 실패 (repo=%s, files=%s): %s", repo, [f["path"] for f in files], e)
         return False
 
 
@@ -177,7 +176,8 @@ def fetch_repo_tree(repo: str, token: str | None = None) -> list[dict]:
     if payload.get("truncated"):
         raise ValueError(
             f"저장소 트리가 잘렸습니다({len(tree)}개까지만 받음) — GitHub 재귀 조회 한도를 "
-            "넘는 저장소입니다. 결과가 일부만 나오므로 중단합니다.")
+            "넘는 저장소입니다. 결과가 일부만 나오므로 중단합니다."
+        )
     return tree
 
 

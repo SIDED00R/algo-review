@@ -6,6 +6,7 @@
 가리키고 뒤에 올라간 것이 앞을 덮어쓴다 — 그런데 GitHub 는 양쪽 모두 2xx 를 주기 때문에
 호출부는 성공으로 집계하고 로그도 남지 않는다.
 """
+
 from unittest.mock import MagicMock, patch
 
 import pytest

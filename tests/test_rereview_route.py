@@ -3,6 +3,7 @@
 test_routes_smoke.py 와 같은 이유로 대상 라우터만 얹은 최소 앱을 쓴다(server.py lifespan 회피).
 GitHub 설정 테이블이 비어 있으므로 push 는 항상 pushed=false 로 떨어진다.
 """
+
 import pytest
 
 import db
@@ -17,9 +18,15 @@ def minimal_client(minimal_app):
 
 def _save(efficiency, **kw):
     args = {
-        "problem_id": 1000, "title": "A+B", "tier": 1, "tags": ["구현"],
-        "code": "print(1)", "feedback": "", "efficiency": efficiency,
-        "problem_ref": "1000", "language": "Python 3",
+        "problem_id": 1000,
+        "title": "A+B",
+        "tier": 1,
+        "tags": ["구현"],
+        "code": "print(1)",
+        "feedback": "",
+        "efficiency": efficiency,
+        "problem_ref": "1000",
+        "language": "Python 3",
     }
     args.update(kw)
     db.save_review(**args)
@@ -35,8 +42,9 @@ def test_missing_record_returns_404(minimal_client):
 
 def test_reviewed_row_skips_llm_and_reports_push_failure(minimal_client, monkeypatch):
     _save("good", feedback="f")
-    monkeypatch.setattr(rereview.analyzer, "analyze_code",
-                        lambda *a, **k: pytest.fail("이미 리뷰된 행에서 LLM 을 호출하면 안 된다"))
+    monkeypatch.setattr(
+        rereview.analyzer, "analyze_code", lambda *a, **k: pytest.fail("이미 리뷰된 행에서 LLM 을 호출하면 안 된다")
+    )
 
     body = minimal_client.post("/api/rereview/boj/1000").json()
     assert body["reviewed"] is False
@@ -48,10 +56,18 @@ def test_pending_row_is_filled_by_review(minimal_client, monkeypatch):
     _save(db.PENDING_EFFICIENCY)
     monkeypatch.setattr(settings, "openai_api_key", "test-key")
     monkeypatch.setattr(rereview, "resolve_statement", lambda *a, **k: "문제 본문")
-    monkeypatch.setattr(rereview.analyzer, "analyze_code", lambda *a, **k: {
-        "efficiency": "ok", "complexity": "O(N)", "better_algorithm": None,
-        "feedback": "피드백", "strengths": [], "weaknesses": [],
-    })
+    monkeypatch.setattr(
+        rereview.analyzer,
+        "analyze_code",
+        lambda *a, **k: {
+            "efficiency": "ok",
+            "complexity": "O(N)",
+            "better_algorithm": None,
+            "feedback": "피드백",
+            "strengths": [],
+            "weaknesses": [],
+        },
+    )
 
     body = minimal_client.post("/api/rereview/boj/1000").json()
     assert body["reviewed"] is True
@@ -82,14 +98,23 @@ def test_stored_statement_reaches_the_llm(minimal_client, monkeypatch):
     stored = "【문제】 두 정수 A와 B를 입력받아 A+B를 출력한다."
     _save(db.PENDING_EFFICIENCY, problem_statement=stored)
     monkeypatch.setattr(settings, "openai_api_key", "test-key")
-    monkeypatch.setattr(problem_resolve.api_client, "get_problem_statement",
-                        lambda pid: pytest.fail("저장된 본문이 있으면 스크래핑하면 안 된다"))
+    monkeypatch.setattr(
+        problem_resolve.api_client,
+        "get_problem_statement",
+        lambda pid: pytest.fail("저장된 본문이 있으면 스크래핑하면 안 된다"),
+    )
     seen = {}
 
     def fake_analyze(info, statement, code, language=""):
         seen["statement"] = statement
-        return {"efficiency": "ok", "complexity": "O(N)", "better_algorithm": None,
-                "feedback": "피드백", "strengths": [], "weaknesses": []}
+        return {
+            "efficiency": "ok",
+            "complexity": "O(N)",
+            "better_algorithm": None,
+            "feedback": "피드백",
+            "strengths": [],
+            "weaknesses": [],
+        }
 
     monkeypatch.setattr(rereview.analyzer, "analyze_code", fake_analyze)
 
@@ -161,8 +186,14 @@ def test_llm_result_lands_on_the_round_that_was_reviewed(minimal_client, monkeyp
         # LLM 호출 중에 사용자가 같은 문제를 다시 대기 등록한다.
         at_time("2026-01-02T00:00:00")
         _save(db.PENDING_EFFICIENCY, code="코드 B")
-        return {"efficiency": "poor", "complexity": "O(N^2)", "better_algorithm": "",
-                "feedback": f"리뷰 대상: {code}", "strengths": [], "weaknesses": []}
+        return {
+            "efficiency": "poor",
+            "complexity": "O(N^2)",
+            "better_algorithm": "",
+            "feedback": f"리뷰 대상: {code}",
+            "strengths": [],
+            "weaknesses": [],
+        }
 
     def _fake_push(platform, problem_ref, review):
         pushed_code["code"] = review["code"]
@@ -192,12 +223,27 @@ def test_a_round_filled_meanwhile_is_reported_as_conflict(minimal_client, monkey
     monkeypatch.setattr(rereview, "resolve_statement", lambda *a, **k: "문제 본문")
 
     def _fake_analyze(problem_info, statement, code, language=""):
-        db.update_pending_review("boj", "1000", {
-            "efficiency": "good", "complexity": "O(N)", "better_algorithm": "",
-            "feedback": "먼저 도착한 리뷰", "strengths": [], "weaknesses": [],
-        }, review_id=target)
-        return {"efficiency": "poor", "complexity": "", "better_algorithm": "",
-                "feedback": "뒤늦게 도착한 리뷰", "strengths": [], "weaknesses": []}
+        db.update_pending_review(
+            "boj",
+            "1000",
+            {
+                "efficiency": "good",
+                "complexity": "O(N)",
+                "better_algorithm": "",
+                "feedback": "먼저 도착한 리뷰",
+                "strengths": [],
+                "weaknesses": [],
+            },
+            review_id=target,
+        )
+        return {
+            "efficiency": "poor",
+            "complexity": "",
+            "better_algorithm": "",
+            "feedback": "뒤늦게 도착한 리뷰",
+            "strengths": [],
+            "weaknesses": [],
+        }
 
     monkeypatch.setattr(rereview.analyzer, "analyze_code", _fake_analyze)
 

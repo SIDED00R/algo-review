@@ -1,17 +1,20 @@
+from fastapi import APIRouter, HTTPException, Query
+
 import problem_pool
 import recommender
 from clients import ProblemSearchError
-from fastapi import APIRouter, HTTPException, Query
-
 from routes.helpers import average_difficulty, require_platform, unsupported_platform_400
 
 router = APIRouter()
 
 
 @router.get("/api/recommend")
-def get_recommendations(platform: str = Query("codeforces"), exclude: str = Query(""),
-                        min_level: int | None = Query(None, alias="min"),
-                        max_level: int | None = Query(None, alias="max")):
+def get_recommendations(
+    platform: str = Query("codeforces"),
+    exclude: str = Query(""),
+    min_level: int | None = Query(None, alias="min"),
+    max_level: int | None = Query(None, alias="max"),
+):
     """min·max 를 생략하면 평균 난이도로 범위를 자동으로 정한다."""
     # 기본값이 codeforces 라 빈 값만 먼저 채우고 검증은 공용 헬퍼에 맡긴다 —
     # 검증 진입점이 갈리면 케이스 정규화·오류 문구가 라우터마다 달라진다.
@@ -57,10 +60,17 @@ def get_recommendations(platform: str = Query("codeforces"), exclude: str = Quer
     # 나중에 키 하나를 지워도 아무 데서도 드러나지 않는다.
     # empty_reason: 추천이 빈 이유 — no_history(태그 달린 기록 없음) / no_match(범위 안에 안 푼 문제 없음).
     # 검색 실패는 error 에 싣는다(themes 응답과 같은 계약).
-    resp = {"avg_tier": display_avg_tier, "tier_name": tier_name,
-            "tier_range": recommender.range_description(platform, band),
-            "range": {"min": band[0], "max": band[3]},
-            "weak_tags": [], "recommendations": [], "platform": platform, "error": "", "empty_reason": ""}
+    resp = {
+        "avg_tier": display_avg_tier,
+        "tier_name": tier_name,
+        "tier_range": recommender.range_description(platform, band),
+        "range": {"min": band[0], "max": band[3]},
+        "weak_tags": [],
+        "recommendations": [],
+        "platform": platform,
+        "error": "",
+        "empty_reason": "",
+    }
 
     candidates = recommender.weak_core_tags(platform, avg)
     if not candidates:
@@ -69,7 +79,7 @@ def get_recommendations(platform: str = Query("codeforces"), exclude: str = Quer
     try:
         recs = recommender.get_recommendations(candidates, platform, band, extra_exclude, avg=avg)
     except ProblemSearchError as e:
-        resp["weak_tags"] = [c["tag"] for c in candidates[:recommender.WANT_TAGS]]
+        resp["weak_tags"] = [c["tag"] for c in candidates[: recommender.WANT_TAGS]]
         resp["error"] = str(e)
         return resp
     resp["recommendations"] = recs

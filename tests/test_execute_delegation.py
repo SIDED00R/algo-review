@@ -4,6 +4,7 @@
 확인하면 무엇이 어디로 나갔는지 알 수 없으므로, 전송 인자(URL·본문·Authorization)를 직접
 확인해 배선을 태운다.
 """
+
 import pytest
 import requests
 
@@ -51,8 +52,7 @@ def test_request_goes_to_the_executor_with_an_identity_token(monkeypatch, delega
     assert sent["url"] == f"{_URL}/run"
     # 토큰의 audience 는 실행 서비스 URL 이어야 한다 — 다른 값이면 실행 서비스가 401 을 준다.
     assert sent["headers"]["Authorization"] == f"Bearer tok:{_URL}"
-    assert sent["json"] == {"code": "print(1)", "language": "Python 3",
-                            "stdin": "", "timeout_sec": 5}
+    assert sent["json"] == {"code": "print(1)", "language": "Python 3", "stdin": "", "timeout_sec": 5}
 
 
 def test_trailing_slash_in_the_configured_url_does_not_double_up(monkeypatch, delegating, client):
@@ -70,8 +70,9 @@ def test_trailing_slash_in_the_configured_url_does_not_double_up(monkeypatch, de
 
 
 def test_unsupported_language_stays_a_400(monkeypatch, delegating, client):
-    monkeypatch.setattr(execute_route.requests, "post",
-                        lambda *a, **k: _Response(400, {"detail": "지원하지 않는 언어: Rust"}))
+    monkeypatch.setattr(
+        execute_route.requests, "post", lambda *a, **k: _Response(400, {"detail": "지원하지 않는 언어: Rust"})
+    )
 
     resp = client.post("/api/execute", json={**_REQ, "language": "Rust"})
 
@@ -80,8 +81,7 @@ def test_unsupported_language_stays_a_400(monkeypatch, delegating, client):
 
 
 def test_executor_failure_becomes_502(monkeypatch, delegating, client):
-    monkeypatch.setattr(execute_route.requests, "post",
-                        lambda *a, **k: _Response(500, text="boom"))
+    monkeypatch.setattr(execute_route.requests, "post", lambda *a, **k: _Response(500, text="boom"))
 
     resp = client.post("/api/execute", json=_REQ)
 
@@ -106,9 +106,11 @@ def test_unreachable_executor_becomes_502(monkeypatch, delegating, client):
 
 def test_repeated_calls_from_one_ip_are_throttled(monkeypatch, delegating, client):
     """인증이 없는 엔드포인트라 한 IP 가 실행 서비스를 독점하지 못하게 막는다."""
-    monkeypatch.setattr(execute_route.requests, "post",
-                        lambda *a, **k: _Response(200, {"stdout": "", "stderr": "",
-                                                        "exit_code": 0, "time_ms": 1}))
+    monkeypatch.setattr(
+        execute_route.requests,
+        "post",
+        lambda *a, **k: _Response(200, {"stdout": "", "stderr": "", "exit_code": 0, "time_ms": 1}),
+    )
 
     for _ in range(execute_route._RATE_LIMIT_PER_MINUTE):
         assert client.post("/api/execute", json=_REQ).status_code == 200
@@ -118,9 +120,11 @@ def test_repeated_calls_from_one_ip_are_throttled(monkeypatch, delegating, clien
 
 def test_throttling_counts_the_forwarded_client_not_the_proxy(monkeypatch, delegating, client):
     """Cloud Run 뒤에서는 request.client 가 GFE 다 — 그걸 세면 전 사용자가 한 버킷이 된다."""
-    monkeypatch.setattr(execute_route.requests, "post",
-                        lambda *a, **k: _Response(200, {"stdout": "", "stderr": "",
-                                                        "exit_code": 0, "time_ms": 1}))
+    monkeypatch.setattr(
+        execute_route.requests,
+        "post",
+        lambda *a, **k: _Response(200, {"stdout": "", "stderr": "", "exit_code": 0, "time_ms": 1}),
+    )
     noisy = {"x-forwarded-for": "203.0.113.7, 130.211.0.1"}
 
     for _ in range(execute_route._RATE_LIMIT_PER_MINUTE):
@@ -134,9 +138,11 @@ def test_throttling_counts_the_forwarded_client_not_the_proxy(monkeypatch, deleg
 
 def test_global_limit_holds_even_when_the_forwarded_ip_rotates_every_request(monkeypatch, delegating, client):
     """XFF 를 매번 새 값으로 바꿔도(위조) 전역 상한은 토폴로지와 무관하게 걸린다."""
-    monkeypatch.setattr(execute_route.requests, "post",
-                        lambda *a, **k: _Response(200, {"stdout": "", "stderr": "",
-                                                        "exit_code": 0, "time_ms": 1}))
+    monkeypatch.setattr(
+        execute_route.requests,
+        "post",
+        lambda *a, **k: _Response(200, {"stdout": "", "stderr": "", "exit_code": 0, "time_ms": 1}),
+    )
 
     for i in range(execute_route._GLOBAL_LIMIT):
         headers = {"x-forwarded-for": f"5.5.5.{i}"}
@@ -154,7 +160,7 @@ def test_recent_calls_stays_capped_even_with_unbounded_forged_keys(monkeypatch):
     monkeypatch.setattr(execute_route, "_recent_calls", {})
     monkeypatch.setattr(execute_route, "_global_calls", [])
     # 이 테스트는 버킷 수 상한만 본다 — 전역 상한은 다른 테스트가 이미 검증했다.
-    monkeypatch.setattr(execute_route, "_GLOBAL_LIMIT", 10 ** 9)
+    monkeypatch.setattr(execute_route, "_GLOBAL_LIMIT", 10**9)
 
     for i in range(execute_route._MAX_BUCKETS + 500):
         execute_route._enforce_rate_limit(f"forged-{i}")

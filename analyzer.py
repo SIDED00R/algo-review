@@ -16,8 +16,16 @@ _MAX_TOKENS_REPORT = settings.openai_report_max_tokens
 # 언어 select 값과 LeetCode 언어명(mysql·mssql·postgresql·oraclesql) 모두 "sql" 을 포함한다.
 _SQL_LANG_RE = re.compile(r"sql", re.I)
 # 코드 펜스의 언어 힌트. 모르는 언어는 힌트 없이 보낸다.
-_FENCE_HINTS = (("sql", "sql"), ("python", "python"), ("pypy", "python"),
-                ("c++", "cpp"), ("java", "java"), ("kotlin", "kotlin"), ("rust", "rust"), ("go", "go"))
+_FENCE_HINTS = (
+    ("sql", "sql"),
+    ("python", "python"),
+    ("pypy", "python"),
+    ("c++", "cpp"),
+    ("java", "java"),
+    ("kotlin", "kotlin"),
+    ("rust", "rust"),
+    ("go", "go"),
+)
 
 
 def is_sql_language(language: str) -> bool:
@@ -96,8 +104,7 @@ def _escape_stray_backslashes(raw: str) -> str:
     LLM 이 문자열 값에 LaTeX 를 적으면 `$O(N \log N)$` 처럼 이스케이프되지 않은
     백슬래시가 들어간다 — JSON 에서 `\l` 은 유효한 이스케이프가 아니다.
     """
-    return _ESCAPE_OR_STRAY_BACKSLASH.sub(
-        lambda m: m.group(0) if len(m.group(0)) > 1 else "\\\\", raw)
+    return _ESCAPE_OR_STRAY_BACKSLASH.sub(lambda m: m.group(0) if len(m.group(0)) > 1 else "\\\\", raw)
 
 
 def parse_review_json(raw: str) -> dict:
@@ -115,8 +122,7 @@ def parse_review_json(raw: str) -> dict:
     except json.JSONDecodeError as e:
         # JSONDecodeError 는 ValueError 의 서브클래스다. 라우터의 '사용자용 안내'
         # 분기는 ValueError 메시지를 그대로 노출한다.
-        raise ValueError("AI 응답을 JSON 으로 해석하지 못했습니다. "
-                         "모델 설정(OPENAI_MODEL)을 확인해주세요.") from e
+        raise ValueError("AI 응답을 JSON 으로 해석하지 못했습니다. 모델 설정(OPENAI_MODEL)을 확인해주세요.") from e
 
 
 _STRING_FIELDS = ("complexity", "space_complexity", "better_algorithm", "feedback")
@@ -142,8 +148,7 @@ def normalize_review_result(result: dict) -> dict:
     return result
 
 
-def build_review_prompts(problem_info: dict, problem_statement: str, code: str,
-                         language: str = "") -> tuple[str, str]:
+def build_review_prompts(problem_info: dict, problem_statement: str, code: str, language: str = "") -> tuple[str, str]:
     """(system, user) 프롬프트. SQL 언어면 쿼리 리뷰 판을, 아니면 알고리즘 판을 쓴다 — JSON 키는 같다."""
     tags_str = ", ".join(problem_info["tags"]) if problem_info["tags"] else "태그 없음"
     platform = (problem_info.get("platform") or "boj").lower()
@@ -159,10 +164,10 @@ def build_review_prompts(problem_info: dict, problem_statement: str, code: str,
 ## 문제 정보
 - 플랫폼: {platform_label}
 - 문제 식별자: {problem_label}
-- 제목: {problem_info['title']}
-- 난이도: {problem_info['tier_name']} (티어 {problem_info['tier']})
+- 제목: {problem_info["title"]}
+- 난이도: {problem_info["tier_name"]} (티어 {problem_info["tier"]})
 - 알고리즘 태그: {tags_str}
-- 제출 언어: {language or '미상'}
+- 제출 언어: {language or "미상"}
 
 ## 문제 설명
 {problem_statement[:2000]}
@@ -204,10 +209,7 @@ def analyze_code(problem_info: dict, problem_statement: str, code: str, language
     require_choice(response)
     if response.choices[0].finish_reason == "length":
         # max_tokens 에 걸려 JSON 이 중간에 잘렸다. 사람이 읽을 수 있는 에러로 분기한다.
-        raise ValueError(
-            f"AI 응답이 최대 토큰({_MAX_TOKENS_REVIEW})을 초과해 잘렸습니다. "
-            "코드가 너무 길 수 있습니다."
-        )
+        raise ValueError(f"AI 응답이 최대 토큰({_MAX_TOKENS_REVIEW})을 초과해 잘렸습니다. 코드가 너무 길 수 있습니다.")
 
     raw = choice_text(response)
     if not raw:
@@ -262,8 +264,7 @@ def get_cumulative_analysis(tag_stats: list[dict], review_history: list[dict]) -
     if response.choices[0].finish_reason == "length":
         # max_tokens 에 걸려 리포트가 중간에서 잘렸다. 사람이 읽을 수 있는 에러로 분기한다.
         raise ValueError(
-            f"AI 응답이 최대 토큰({_MAX_TOKENS_REPORT})을 초과해 잘렸습니다. "
-            "데이터가 너무 많을 수 있습니다."
+            f"AI 응답이 최대 토큰({_MAX_TOKENS_REPORT})을 초과해 잘렸습니다. 데이터가 너무 많을 수 있습니다."
         )
 
     text = choice_text(response)

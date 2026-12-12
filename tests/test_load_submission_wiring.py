@@ -4,7 +4,9 @@
 이 스위트가 그 유일한 자동 방어선이다 — 자산이 실제로 서빙되는지, 서로를 참조하는지,
 그리고 조용한 오답으로 이어지는 두 지점을 문자열 수준에서 고정한다.
 """
+
 import re
+
 
 def _asset(client, path):
     res = client.get(path)
@@ -15,8 +17,9 @@ def _asset(client, path):
 def test_new_scripts_are_served_and_referenced(client):
     html = client.get("/").text
     for name in ("load-submission", "command-palette"):
-        assert re.search(rf'src="/static/js/{name}\.js\?v=[^"]+"', html), \
+        assert re.search(rf'src="/static/js/{name}\.js\?v=[^"]+"', html), (
             f"{name}.js 참조가 index.html 에 없다(또는 ?v= 가 빠졌다)"
+        )
         _asset(client, f"/static/js/{name}.js")
 
 
@@ -45,15 +48,17 @@ def test_loader_always_assigns_problem_statement(client):
     js = _asset(client, "/static/js/load-submission.js")
     # 공백·따옴표에 흔들리지 않게 정규식으로 본다 — 정확 문자열 검사는 포매팅 한 번에
     # 조용히 통과한다(이 파일이 막으려는 것은 배선 끊김이지 서식이 아니다).
-    assert re.search(r"statement\s*\.\s*value\s*=\s*review\s*\.\s*problem_statement\s*\|\|", js), \
+    assert re.search(r"statement\s*\.\s*value\s*=\s*review\s*\.\s*problem_statement\s*\|\|", js), (
         "problem_statement 를 무조건 대입하는 코드가 사라졌다"
+    )
 
 
 def test_language_select_guards_unknown_values(client):
     """DB language 는 자유 문자열이다 — select 에 없는 값을 넣으면 빈 select 가 된다."""
     js = _asset(client, "/static/js/load-submission.js")
-    assert "sel.options" in js and "detectLanguage" in js, \
+    assert "sel.options" in js and "detectLanguage" in js, (
         "select 에 있는 값인지 확인하고 없으면 detectLanguage 로 폴백하는 가드가 사라졌다"
+    )
 
 
 def test_tab_switching_lives_only_in_tabs_js(client):
@@ -71,5 +76,6 @@ def test_tab_switching_lives_only_in_tabs_js(client):
     for path in others:
         js = _asset(client, path)
         # 따옴표 종류에 흔들리지 않게 정규식으로 본다.
-        assert not re.search(r"""querySelectorAll\s*\(\s*['"]\.tab-content['"]\s*\)""", js), \
+        assert not re.search(r"""querySelectorAll\s*\(\s*['"]\.tab-content['"]\s*\)""", js), (
             f"{path} 가 탭 전환을 자체 구현한다 — activateTab 을 쓰게 고쳐야 한다"
+        )

@@ -2,10 +2,12 @@
 
 Cloud Run 은 UTC, 개발 기계는 KST 다.
 """
-from datetime import datetime, timedelta, timezone
+
+from datetime import UTC, datetime, timedelta, timezone
+
+import pytest
 
 import db
-import pytest
 from routes.helpers import _submitted_at_str
 from timestamps import parse_stored, utc_now_iso
 
@@ -17,9 +19,16 @@ EARLY_MORNING_KST = "2026-08-21T23:00:00"
 
 def mk_review(**kw):
     args = {
-        "problem_id": 1000, "title": "새벽에 푼 문제", "tier": 10, "tags": ["dp"],
-        "code": "print(1)", "feedback": "f", "efficiency": "good",
-        "platform": "boj", "problem_ref": "1000", "tier_name": "",
+        "problem_id": 1000,
+        "title": "새벽에 푼 문제",
+        "tier": 10,
+        "tags": ["dp"],
+        "code": "print(1)",
+        "feedback": "f",
+        "efficiency": "good",
+        "platform": "boj",
+        "problem_ref": "1000",
+        "tier_name": "",
     }
     args.update(kw)
     db.save_review(**args)
@@ -28,8 +37,7 @@ def mk_review(**kw):
 def test_saved_timestamps_carry_an_offset():
     """오프셋이 없으면 그 값이 가리키는 순간이 하나로 정해지지 않는다."""
     mk_review()
-    db.save_solved_problem(problem_id=2000, title="가져온 문제", tier=10, tags=["dp"],
-                           problem_ref="2000", code="x")
+    db.save_solved_problem(problem_id=2000, title="가져온 문제", tier=10, tags=["dp"], problem_ref="2000", code="x")
 
     created = db.get_reviews_by_problem("boj", "1000")[0]["created_at"]
     imported = db.get_solved_history()["problems"][0]["imported_at"]
@@ -69,14 +77,14 @@ def test_grouped_and_chart_timestamps_are_parseable_too(at_time):
 
 # ── parse_stored 의 규칙 ────────────────────────────────────────────────
 
+
 def test_parse_stored_reads_a_bare_timestamp_as_utc():
     """오프셋 없이 저장된 옛 행은 전부 Cloud Run(UTC)이 쓴 것이다."""
-    assert parse_stored("2026-08-21T23:00:00") == datetime(2026, 8, 21, 23, tzinfo=timezone.utc)
+    assert parse_stored("2026-08-21T23:00:00") == datetime(2026, 8, 21, 23, tzinfo=UTC)
 
 
 def test_parse_stored_keeps_an_explicit_offset():
-    assert parse_stored("2026-08-22T08:00:00+09:00").astimezone(timezone.utc) \
-        == datetime(2026, 8, 21, 23, tzinfo=timezone.utc)
+    assert parse_stored("2026-08-22T08:00:00+09:00").astimezone(UTC) == datetime(2026, 8, 21, 23, tzinfo=UTC)
 
 
 def test_utc_now_iso_is_aware_and_sorts_lexicographically():
@@ -89,6 +97,7 @@ def test_utc_now_iso_is_aware_and_sorts_lexicographically():
 
 # ── 추천 점수의 최신성 ──────────────────────────────────────────────────
 
+
 def test_recency_survives_the_offset_format(monkeypatch):
     """days_since 계산이 형식 변화에 삼켜지면 최신성 점수가 통째로 평탄해진다.
 
@@ -96,8 +105,9 @@ def test_recency_survives_the_offset_format(monkeypatch):
     365 가 된다 — 점수는 계속 나오는데 최신성 항이 죽는다(조용한 오답).
     """
     import recommender
-    recent = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
-    old = (datetime.now(timezone.utc) - timedelta(days=200)).isoformat()
+
+    recent = (datetime.now(UTC) - timedelta(days=2)).isoformat()
+    old = (datetime.now(UTC) - timedelta(days=200)).isoformat()
     data = [
         {"tag": "recent", "solve_count": 1, "poor_ratio": 0.0, "last_solved_at": recent},
         {"tag": "old", "solve_count": 1, "poor_ratio": 0.0, "last_solved_at": old},
@@ -110,7 +120,8 @@ def test_recency_survives_the_offset_format(monkeypatch):
 def test_recency_does_not_flip_sign_on_a_future_timestamp():
     """미래 시각이 섞이면 max_days 가 0 이하가 되어 recency 점수의 부호가 뒤집힌다."""
     import recommender
-    future = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()
+
+    future = (datetime.now(UTC) + timedelta(days=3)).isoformat()
     data = [{"tag": "t", "solve_count": 1, "poor_ratio": 0.0, "last_solved_at": future}]
     scored = recommender._score_tags(data)
     assert scored[0]["weakness_score"] >= 0
@@ -119,5 +130,6 @@ def test_recency_does_not_flip_sign_on_a_future_timestamp():
 @pytest.mark.parametrize("bad", ["", "not-a-date", None])
 def test_recency_falls_back_when_the_value_is_unusable(bad):
     import recommender
+
     data = [{"tag": "t", "solve_count": 1, "poor_ratio": 0.0, "last_solved_at": bad}]
     assert recommender._score_tags(data)[0]["days_since"] == 365

@@ -4,6 +4,7 @@
   앱 기동을 막지 않는다.
 - pool_pre_ping 으로 Cloud SQL 온디맨드 재시작 후의 stale 커넥션을 자동 복구한다.
 """
+
 import threading
 from contextlib import contextmanager
 

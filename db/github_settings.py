@@ -18,12 +18,14 @@ def save_github_settings(access_token: str, github_username: str, target_repo: s
     with session_scope(commit=True) as session:
         obj = session.get(GithubSetting, 1)
         if obj is None:
-            session.add(GithubSetting(
-                id=1,
-                access_token=access_token,
-                github_username=github_username,
-                target_repo=target_repo,
-            ))
+            session.add(
+                GithubSetting(
+                    id=1,
+                    access_token=access_token,
+                    github_username=github_username,
+                    target_repo=target_repo,
+                )
+            )
             return
         obj.access_token = access_token
         obj.github_username = github_username

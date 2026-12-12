@@ -8,6 +8,7 @@ solved.ac 가 Cloud Run 을 403 으로 막으면 /api/recommend?platform=boj 는
 검색기가 전면 실패를 빈 목록으로 돌려주면 호출부가 "조건에 맞는 문제 없음" 과 구분할 수
 없다. themes 응답이 이미 쓰던 error 필드 계약을 recommend 에도 준다.
 """
+
 import pytest
 import requests
 
@@ -18,9 +19,18 @@ from clients import ProblemSearchError, solved_ac
 from constants import TIER_NAMES
 from routes import recommend
 
-_BOJ = dict(problem_id=1000, title="A+B", tier=8, tags=["math"],
-            code="print(1)", feedback="f", efficiency="poor",
-            platform="boj", problem_ref="1000", tier_name="Silver III")
+_BOJ = dict(
+    problem_id=1000,
+    title="A+B",
+    tier=8,
+    tags=["math"],
+    code="print(1)",
+    feedback="f",
+    efficiency="poor",
+    platform="boj",
+    problem_ref="1000",
+    tier_name="Silver III",
+)
 
 
 @pytest.fixture
@@ -30,6 +40,7 @@ def minimal_client(minimal_app):
 
 class _Blocked:
     """solved.ac 가 Cloud Run 을 막을 때의 실제 응답(403)."""
+
     status_code = 403
     ok = False
 
@@ -148,7 +159,7 @@ def test_one_tag_failure_does_not_discard_the_others(minimal_client, monkeypatch
     failing = {}
 
     def _pool(platform, tag, lo, hi):
-        failing.setdefault("tag", tag)   # 첫 후보 태그의 풀만 못 가져온다
+        failing.setdefault("tag", tag)  # 첫 후보 태그의 풀만 못 가져온다
         return None if tag == failing["tag"] else [{"id": f"{tag}-{lo}", "title": "T", "tier": lo}]
 
     _record_pool_ranges(monkeypatch, _pool)

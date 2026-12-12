@@ -5,6 +5,7 @@
 `analyzer.analyze_code` 는 문제 본문만 자르고 **코드는 자르지 않으므로**, 막지 않으면
 큰 소스가 그대로 프롬프트가 되어 과금·타임아웃으로 간다.
 """
+
 import pytest
 from fastapi import HTTPException
 
@@ -36,6 +37,7 @@ def test_both_stored_code_review_paths_use_the_guard():
     한쪽만 걸면 다른 쪽으로 같은 코드가 그대로 프롬프트에 들어간다.
     """
     import pathlib
+
     root = pathlib.Path(__file__).resolve().parent.parent
     for name in ("routes/solved.py", "routes/rereview.py"):
         src = (root / name).read_text(encoding="utf-8")

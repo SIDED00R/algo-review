@@ -1,4 +1,5 @@
 import logging
+
 import requests
 
 # TIER_NAMES 의 정본은 constants.py 다 — 여기 두면 DB 레이어가 이 모듈을 import 하게 된다.
@@ -69,7 +70,7 @@ def get_problems_bulk(problem_ids: list[int]) -> dict[int, dict]:
     v4 엔 묶음 조회가 없어 검색으로 8개씩 묻는다. 검색 1회는 호출 한도 3 단위, 번호별 조회는 1 단위다."""
     result = {}
     for i in range(0, len(problem_ids), _IDS_PER_SEARCH):
-        batch = problem_ids[i:i + _IDS_PER_SEARCH]
+        batch = problem_ids[i : i + _IDS_PER_SEARCH]
         try:
             resp = requests.get(
                 f"{SOLVED_AC_BASE}/problems",
@@ -79,8 +80,11 @@ def get_problems_bulk(problem_ids: list[int]) -> dict[int, dict]:
             )
             resp.raise_for_status()
             # 메타 조립도 try 안에 둔다 — 태그 목록 조회 실패가 import 전체를 죽이지 않게.
-            metas = [_problem_meta(data, data["problemId"])
-                     for data in resp.json().get("problems", []) if data.get("problemId")]
+            metas = [
+                _problem_meta(data, data["problemId"])
+                for data in resp.json().get("problems", [])
+                if data.get("problemId")
+            ]
         except Exception as e:
             logger.warning("solved.ac 문제 묶음 조회 실패 — 이 묶음은 건너뛴다: %s", e)
             continue
@@ -155,8 +159,9 @@ def get_boj_problem_sections(problem_id: int) -> dict | None:
     }
 
 
-def search_problems_by_tag(tag_key: str, min_tier: int, max_tier: int,
-                           exclude_ids: set[int], min_solved: int = 1000) -> list[dict]:
+def search_problems_by_tag(
+    tag_key: str, min_tier: int, max_tier: int, exclude_ids: set[int], min_solved: int = 1000
+) -> list[dict]:
     """min_solved 명 이상이 푼 문제를 풀이 수 내림차순으로 한 페이지(최대 50개) 가져온다."""
     tier_code_by_level = _build_tier_key_map()
     # 직접 인덱싱한다 — 맵이 1~30 을 다 채우고 호출처가 그 범위로 클램프한다.
@@ -191,12 +196,14 @@ def search_problems_by_tag(tag_key: str, min_tier: int, max_tier: int,
         if pid in exclude_ids:
             continue
         tier = item.get("level", 0)
-        results.append({
-            "id": pid,
-            "title": _title(item, pid),
-            "tier": tier,
-            "tier_name": TIER_NAMES.get(tier, "Unknown"),
-        })
+        results.append(
+            {
+                "id": pid,
+                "title": _title(item, pid),
+                "tier": tier,
+                "tier_name": TIER_NAMES.get(tier, "Unknown"),
+            }
+        )
 
     return results
 
@@ -225,11 +232,35 @@ def _fetch_tag_catalog() -> None:
 
 def _build_tier_key_map() -> dict[int, str]:
     codes = [
-        "b5","b4","b3","b2","b1",
-        "s5","s4","s3","s2","s1",
-        "g5","g4","g3","g2","g1",
-        "p5","p4","p3","p2","p1",
-        "d5","d4","d3","d2","d1",
-        "r5","r4","r3","r2","r1",
+        "b5",
+        "b4",
+        "b3",
+        "b2",
+        "b1",
+        "s5",
+        "s4",
+        "s3",
+        "s2",
+        "s1",
+        "g5",
+        "g4",
+        "g3",
+        "g2",
+        "g1",
+        "p5",
+        "p4",
+        "p3",
+        "p2",
+        "p1",
+        "d5",
+        "d4",
+        "d3",
+        "d2",
+        "d1",
+        "r5",
+        "r4",
+        "r3",
+        "r2",
+        "r1",
     ]
     return {i + 1: codes[i] for i in range(len(codes))}

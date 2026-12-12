@@ -1,4 +1,5 @@
 """문제 뷰어 질문 — 프롬프트 조립, Claude 우선·OpenAI 호환 폴백, 라우트 검증."""
+
 import pytest
 
 import problem_tutor
@@ -29,8 +30,14 @@ def _openai_must_not_run():
 
 def test_prompt_carries_the_problem_code_history_and_question():
     prompt = problem_tutor.build_user_prompt(
-        "codeforces", "4A", "Watermelon", "### 문제\n수박을 나눈다", "힌트만 주세요",
-        code="print(1)", history=[{"question": "입력 범위는?", "answer": "1 이상 100 이하"}])
+        "codeforces",
+        "4A",
+        "Watermelon",
+        "### 문제\n수박을 나눈다",
+        "힌트만 주세요",
+        code="print(1)",
+        history=[{"question": "입력 범위는?", "answer": "1 이상 100 이하"}],
+    )
     assert "- 플랫폼: Codeforces" in prompt
     assert "- 문제 식별자: 4A" in prompt
     assert "수박을 나눈다" in prompt
@@ -78,9 +85,15 @@ def test_fallback_empty_answer_is_a_readable_error(monkeypatch):
         problem_tutor.answer_question("boj", "1000", "A+B", "", "질문")
 
 
-_BODY = {"platform": "codeforces", "problem_ref": "4A", "title": "Watermelon",
-         "statement": "본문", "question": "  힌트만 주세요  ", "code": "print(1)",
-         "history": [{"question": "q1", "answer": "a1"}]}
+_BODY = {
+    "platform": "codeforces",
+    "problem_ref": "4A",
+    "title": "Watermelon",
+    "statement": "본문",
+    "question": "  힌트만 주세요  ",
+    "code": "print(1)",
+    "history": [{"question": "q1", "answer": "a1"}],
+}
 
 
 @pytest.fixture
@@ -91,24 +104,32 @@ def ask_client(minimal_app, monkeypatch):
 
 def test_route_passes_the_request_through_and_returns_the_model(ask_client, monkeypatch):
     seen = []
-    monkeypatch.setattr(problem_ask.problem_tutor, "answer_question",
-                        lambda *args: seen.append(args) or ("답", "Claude"))
+    monkeypatch.setattr(
+        problem_ask.problem_tutor, "answer_question", lambda *args: seen.append(args) or ("답", "Claude")
+    )
     r = ask_client.post("/api/problem/ask", json=_BODY)
     assert r.status_code == 200, r.text
     assert r.json() == {"answer": "답", "model": "Claude"}
-    assert seen == [("codeforces", "4A", "Watermelon", "본문", "힌트만 주세요", "print(1)",
-                     [{"question": "q1", "answer": "a1"}])]
+    assert seen == [
+        ("codeforces", "4A", "Watermelon", "본문", "힌트만 주세요", "print(1)", [{"question": "q1", "answer": "a1"}])
+    ]
 
 
-@pytest.mark.parametrize("override", [
-    {"question": "   "},
-    {"platform": "atcoder"},
-    {"history": [{"question": "q", "answer": "a"}] * 6},
-    {"problem_ref": ""},
-])
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"question": "   "},
+        {"platform": "atcoder"},
+        {"history": [{"question": "q", "answer": "a"}] * 6},
+        {"problem_ref": ""},
+    ],
+)
 def test_route_rejects_invalid_requests_before_the_llm(ask_client, monkeypatch, override):
-    monkeypatch.setattr(problem_ask.problem_tutor, "answer_question",
-                        lambda *args: (_ for _ in ()).throw(AssertionError("LLM 을 부르면 안 된다")))
+    monkeypatch.setattr(
+        problem_ask.problem_tutor,
+        "answer_question",
+        lambda *args: (_ for _ in ()).throw(AssertionError("LLM 을 부르면 안 된다")),
+    )
     r = ask_client.post("/api/problem/ask", json={**_BODY, **override})
     assert r.status_code == 422
 

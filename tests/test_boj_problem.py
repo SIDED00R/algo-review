@@ -1,4 +1,5 @@
 """백준 문제 페이지 추출 — 실제 페이지 구조(2026-11-20 acmicpc.net)를 옮긴 조각으로 본다(네트워크 불필요)."""
+
 from unittest.mock import MagicMock, patch
 
 import pytest

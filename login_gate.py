@@ -10,6 +10,7 @@
 Cloud Run(K_SERVICE) 위에서는 로그인에 필요한 설정이 빠지거나 APP_URL 이 https 주소가 아니면
 열리는 대신 503 으로 막는다(APP_URL 은 콜백 주소와 쿠키 Secure 판정의 기준).
 """
+
 import base64
 import binascii
 import hashlib
@@ -39,9 +40,14 @@ def login_configured() -> bool:
 
 def missing_login_settings() -> list[str]:
     """로그인을 돌리는 데 빠진 설정 이름. 비어 있으면 로그인할 수 있다."""
-    missing = [name for name, value in (("GOOGLE_CLIENT_ID", settings.google_client_id),
-                                        ("GOOGLE_CLIENT_SECRET", settings.google_client_secret))
-               if not value]
+    missing = [
+        name
+        for name, value in (
+            ("GOOGLE_CLIENT_ID", settings.google_client_id),
+            ("GOOGLE_CLIENT_SECRET", settings.google_client_secret),
+        )
+        if not value
+    ]
     if not allowed_emails():
         missing.append("AUTH_ALLOWED_EMAILS")
     # 기본값(http://localhost:8080)이 남으면 구글이 콜백을 localhost 로 보내 아무도 로그인하지 못한다.
@@ -104,8 +110,9 @@ class LoginGateMiddleware:
             return
         missing = missing_login_settings()
         if missing:
-            response = JSONResponse(status_code=503, content={
-                "detail": f"로그인 설정({'·'.join(missing)})이 없어 막았습니다."})
+            response = JSONResponse(
+                status_code=503, content={"detail": f"로그인 설정({'·'.join(missing)})이 없어 막았습니다."}
+            )
         elif session_email(HTTPConnection(scope).cookies.get(SESSION_COOKIE, "")):
             await self.app(scope, receive, send)
             return
@@ -114,6 +121,7 @@ class LoginGateMiddleware:
             # 그 호스트에 심기고, APP_URL 로 오는 콜백에는 실리지 않는다.
             response = RedirectResponse(f"{settings.app_url}/auth/google")
         else:
-            response = JSONResponse(status_code=401, content={
-                "detail": "로그인이 필요합니다. 페이지를 새로고침해 다시 로그인해주세요."})
+            response = JSONResponse(
+                status_code=401, content={"detail": "로그인이 필요합니다. 페이지를 새로고침해 다시 로그인해주세요."}
+            )
         await response(scope, receive, send)

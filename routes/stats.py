@@ -1,5 +1,6 @@
-import db
 from fastapi import APIRouter
+
+import db
 from routes.helpers import average_difficulty, require_platform, unsupported_platform_400
 
 router = APIRouter()

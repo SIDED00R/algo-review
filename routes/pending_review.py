@@ -3,8 +3,10 @@
 토큰이 없어 /api/review 가 실패할 때 쓰는 경로다. 나중에 /api/rereview 가 이 기록을 채우고
 저장소 문서를 갱신한다.
 """
-import db
+
 from fastapi import APIRouter, HTTPException
+
+import db
 from routes.helpers import push_review_bundle, require_github_target, require_language
 from routes.models import ReviewRequest
 from routes.problem_resolve import resolve_problem_info
@@ -25,21 +27,36 @@ def push_without_review(req: ReviewRequest):
     # 문제 본문은 넘기지 않고 push_review_bundle 의 스크래핑에 맡긴다 — 재리뷰 push 도
     # 같은 방식이라, 붙여 넣은 본문을 실었다가 나중에 조용히 덮어쓰는 일이 없다.
     folder = push_review_bundle(
-        github_repo, github_token,
-        platform=info["platform"], problem_ref=info["problem_ref"], title=info["title"],
-        tier_name=info["tier_name"], tags=info["tags"], language=language,
-        code=req.code, url=info.get("url", ""), review=_PENDING_REVIEW,
+        github_repo,
+        github_token,
+        platform=info["platform"],
+        problem_ref=info["problem_ref"],
+        title=info["title"],
+        tier_name=info["tier_name"],
+        tags=info["tags"],
+        language=language,
+        code=req.code,
+        url=info.get("url", ""),
+        review=_PENDING_REVIEW,
         # 아직 저장소에 문서가 없는 최초 등록 경로 — 스크래핑이 실패해도 본문 없이 등록을 진행한다.
         require_sections=False,
     )
 
     # push 성공 후에만 기록한다 — 저장소에 없는 유령 기록이 남지 않는다.
     db.save_review(
-        problem_id=info["id"], title=info["title"], tier=info["tier"],
-        tier_name=info["tier_name"], tags=info["tags"], code=req.code,
-        feedback="", efficiency=db.PENDING_EFFICIENCY,
-        strengths=[], weaknesses=[], platform=info["platform"],
-        problem_ref=info["problem_ref"], language=language,
+        problem_id=info["id"],
+        title=info["title"],
+        tier=info["tier"],
+        tier_name=info["tier_name"],
+        tags=info["tags"],
+        code=req.code,
+        feedback="",
+        efficiency=db.PENDING_EFFICIENCY,
+        strengths=[],
+        weaknesses=[],
+        platform=info["platform"],
+        problem_ref=info["problem_ref"],
+        language=language,
         problem_statement=req.problem_statement or "",
     )
     return {"pushed": True, "repo": github_repo, "path": folder}

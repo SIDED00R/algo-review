@@ -1,4 +1,5 @@
 """LeetCode 추천 — 3단계 난이도 밴드와 slug 제외가 배선되는지."""
+
 import db
 import problem_pool
 import recommender
@@ -7,9 +8,18 @@ from routes import recommend as recommend_route
 
 def _lc_review(problem_id, slug, tier, tags, efficiency="good"):
     label = {1: "Easy", 2: "Medium", 3: "Hard"}[tier]
-    db.save_review(problem_id=problem_id, title=slug, tier=tier, tier_name=f"LeetCode {label}",
-                   tags=tags, code="c", feedback="", efficiency=efficiency,
-                   platform="leetcode", problem_ref=slug)
+    db.save_review(
+        problem_id=problem_id,
+        title=slug,
+        tier=tier,
+        tier_name=f"LeetCode {label}",
+        tags=tags,
+        code="c",
+        feedback="",
+        efficiency=efficiency,
+        platform="leetcode",
+        problem_ref=slug,
+    )
 
 
 def test_lc_bands_follow_the_three_difficulties():
@@ -29,9 +39,11 @@ def test_leetcode_recommendations_search_same_and_harder_bands_and_dedupe(monkey
 
     def _pool(platform, tag, lo, hi):
         calls.append((platform, tag, lo, hi))
-        return [{"id": f"{tag}-{lo}{hi}-a", "problem_id": 1, "title": "t", "tier": lo, "tier_name": "Easy"},
-                {"id": f"{tag}-{lo}{hi}-b", "problem_id": 2, "title": "t", "tier": hi, "tier_name": "Hard"},
-                {"id": "two-sum", "problem_id": 3, "title": "t", "tier": lo, "tier_name": "Easy"}]
+        return [
+            {"id": f"{tag}-{lo}{hi}-a", "problem_id": 1, "title": "t", "tier": lo, "tier_name": "Easy"},
+            {"id": f"{tag}-{lo}{hi}-b", "problem_id": 2, "title": "t", "tier": hi, "tier_name": "Hard"},
+            {"id": "two-sum", "problem_id": 3, "title": "t", "tier": lo, "tier_name": "Easy"},
+        ]
 
     monkeypatch.setattr(problem_pool, "get_pool", _pool)
     _lc_review(1, "two-sum", 1, ["Array"])
@@ -56,10 +68,17 @@ def test_recommend_route_reports_leetcode_difficulty_and_lowercases_excludes(min
         return []
 
     monkeypatch.setattr(recommend_route.recommender, "get_recommendations", _recs)
-    body = minimal_app(recommend_route.router).get(
-        "/api/recommend", params={"platform": "leetcode", "exclude": "Edit-Distance,Two-Sum"}).json()
-    assert (body["platform"], body["avg_tier"], body["tier_name"], body["tier_range"]) == \
-        ("leetcode", 1.5, "LeetCode Medium", "Medium ~ Hard")
+    body = (
+        minimal_app(recommend_route.router)
+        .get("/api/recommend", params={"platform": "leetcode", "exclude": "Edit-Distance,Two-Sum"})
+        .json()
+    )
+    assert (body["platform"], body["avg_tier"], body["tier_name"], body["tier_range"]) == (
+        "leetcode",
+        1.5,
+        "LeetCode Medium",
+        "Medium ~ Hard",
+    )
     assert seen == {"platform": "leetcode", "extra_exclude": {"edit-distance", "two-sum"}, "avg": 1.5}
 
 

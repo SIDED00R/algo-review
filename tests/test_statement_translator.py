@@ -1,4 +1,5 @@
 """번역 전후 수식 이미지 마커 마스킹 (API 호출 없음) + 출처·HTML 규칙이 프롬프트에 실리는지."""
+
 import statement_translator
 from statement_translator import _mask_image_markers, _unmask_image_markers
 
@@ -27,9 +28,7 @@ def test_unmask_restores_after_translation_reorders_text():
 
 def test_unmask_drops_index_the_model_made_up():
     _, urls = _mask_image_markers(f"x ⟦img:{_URL_A}⟧")
-    assert _unmask_image_markers("있는 것 ⟦img:0⟧ 없는 것 ⟦img:7⟧", urls) == (
-        f"있는 것 ⟦img:{_URL_A}⟧ 없는 것 "
-    )
+    assert _unmask_image_markers("있는 것 ⟦img:0⟧ 없는 것 ⟦img:7⟧", urls) == (f"있는 것 ⟦img:{_URL_A}⟧ 없는 것 ")
 
 
 def test_mask_leaves_text_without_markers_untouched():
@@ -57,9 +56,13 @@ class _FakeCompletions:
 
     def create(self, **kwargs):
         self.calls.append(kwargs)
-        return type("_FakeResponse", (), {
-            "choices": [_FakeChoice(self._content, self._finish_reason)],
-        })()
+        return type(
+            "_FakeResponse",
+            (),
+            {
+                "choices": [_FakeChoice(self._content, self._finish_reason)],
+            },
+        )()
 
 
 class _FakeOpenAI:
@@ -73,7 +76,8 @@ def test_translate_returns_partial_content_when_truncated(monkeypatch):
     # 유료 호출이 반복된다 — 잘린 번역이라도 성공으로 간주해 영구 캐시되도록,
     # 예외 대신 부분 번역문 + 안내 문구를 반환해야 한다.
     monkeypatch.setattr(
-        statement_translator, "get_client",
+        statement_translator,
+        "get_client",
         lambda: _FakeOpenAI("잘린 번역문...", "length"),
     )
     result = statement_translator.translate_statement("원문", "제목", source="Codeforces")
@@ -83,7 +87,8 @@ def test_translate_returns_partial_content_when_truncated(monkeypatch):
 
 def test_translate_returns_content_when_not_truncated(monkeypatch):
     monkeypatch.setattr(
-        statement_translator, "get_client",
+        statement_translator,
+        "get_client",
         lambda: _FakeOpenAI("완전한 번역문", "stop"),
     )
     assert statement_translator.translate_statement("원문", "제목", source="Codeforces") == "완전한 번역문"

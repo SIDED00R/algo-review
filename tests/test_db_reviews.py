@@ -1,4 +1,5 @@
 """db.reviews 파사드의 현행 동작을 고정한다."""
+
 from datetime import datetime, timedelta
 
 import db
@@ -46,8 +47,7 @@ def test_tag_stats_not_incremented_on_resubmission():
 
 
 def test_tag_stats_untouched_for_codeforces():
-    mk_review(problem_id=5, platform="codeforces", problem_ref="1A",
-              tags=["math"], tier_name="Codeforces 800")
+    mk_review(problem_id=5, platform="codeforces", problem_ref="1A", tags=["math"], tier_name="Codeforces 800")
     assert db.get_tag_stats() == []
 
 
@@ -79,8 +79,7 @@ def test_average_tier_excludes_codeforces_rows():
     """평균 티어의 모집단은 platform='boj' 다 — tier 값이 아니라 플랫폼으로 거른다."""
     mk_review(problem_id=1, problem_ref="1", tier=10)
     # CF 행에 실제 티어가 붙는 미래를 흉내낸다.
-    mk_review(problem_id=0, platform="codeforces", problem_ref="4A", tier=30,
-              tier_name="Codeforces 2400")
+    mk_review(problem_id=0, platform="codeforces", problem_ref="4A", tier=30, tier_name="Codeforces 2400")
     assert db.get_average_tier() == 10.0
 
 
@@ -89,10 +88,8 @@ def test_average_cf_rating_empty_returns_default():
 
 
 def test_average_cf_rating_parses_and_averages_latest():
-    mk_review(problem_id=1, platform="codeforces", problem_ref="1A",
-              tags=["math"], tier_name="Codeforces 1200")
-    mk_review(problem_id=2, platform="codeforces", problem_ref="2B",
-              tags=["math"], tier_name="Codeforces 1600")
+    mk_review(problem_id=1, platform="codeforces", problem_ref="1A", tags=["math"], tier_name="Codeforces 1200")
+    mk_review(problem_id=2, platform="codeforces", problem_ref="2B", tags=["math"], tier_name="Codeforces 1600")
     assert db.get_average_cf_rating() == 1400.0
 
 
@@ -118,12 +115,26 @@ def test_pending_review_skips_tag_stats():
 
 
 def test_update_pending_review_fills_row_without_new_submission():
-    mk_review(problem_id=1, problem_ref="1", tags=["dp"], efficiency=db.PENDING_EFFICIENCY,
-              feedback="", language="Python 3")
-    assert db.update_pending_review("boj", "1", {
-        "efficiency": "good", "complexity": "O(N)", "space_complexity": "O(1)", "better_algorithm": None,
-        "feedback": "좋은 풀이", "strengths": ["명확함"], "weaknesses": [],
-    }, review_id=_latest_id("1")) is True
+    mk_review(
+        problem_id=1, problem_ref="1", tags=["dp"], efficiency=db.PENDING_EFFICIENCY, feedback="", language="Python 3"
+    )
+    assert (
+        db.update_pending_review(
+            "boj",
+            "1",
+            {
+                "efficiency": "good",
+                "complexity": "O(N)",
+                "space_complexity": "O(1)",
+                "better_algorithm": None,
+                "feedback": "좋은 풀이",
+                "strengths": ["명확함"],
+                "weaknesses": [],
+            },
+            review_id=_latest_id("1"),
+        )
+        is True
+    )
 
     rows = db.get_reviews_by_problem("boj", "1")
     assert len(rows) == 1  # 행을 새로 쌓지 않아 제출 회차가 늘지 않는다
@@ -154,8 +165,7 @@ def test_normal_review_after_pending_still_counts_tags(at_time):
 
 def test_update_pending_review_without_pending_row():
     mk_review(problem_id=1, problem_ref="1", efficiency="good")
-    assert db.update_pending_review("boj", "1", {"efficiency": "ok"},
-                                    review_id=_latest_id("1")) is False
+    assert db.update_pending_review("boj", "1", {"efficiency": "ok"}, review_id=_latest_id("1")) is False
 
 
 def test_update_pending_review_does_not_recount_reviewed_problem(at_time):
@@ -171,18 +181,36 @@ def test_update_pending_review_does_not_recount_reviewed_problem(at_time):
 
 
 def test_pending_excluded_from_cf_tag_stats():
-    mk_review(problem_id=1, platform="codeforces", problem_ref="1A", tags=["math"],
-              efficiency=db.PENDING_EFFICIENCY, tier_name="Codeforces 800")
+    mk_review(
+        problem_id=1,
+        platform="codeforces",
+        problem_ref="1A",
+        tags=["math"],
+        efficiency=db.PENDING_EFFICIENCY,
+        tier_name="Codeforces 800",
+    )
     assert db.get_platform_tag_stats("codeforces") == []
 
 
 def test_pending_counts_as_solved_but_not_in_poor_ratio():
-    mk_review(problem_id=1, platform="codeforces", problem_ref="1A", tags=["math"],
-              efficiency="good", tier_name="Codeforces 800")
-    mk_review(problem_id=2, platform="codeforces", problem_ref="2B", tags=["math"],
-              efficiency=db.PENDING_EFFICIENCY, tier_name="Codeforces 900")
+    mk_review(
+        problem_id=1,
+        platform="codeforces",
+        problem_ref="1A",
+        tags=["math"],
+        efficiency="good",
+        tier_name="Codeforces 800",
+    )
+    mk_review(
+        problem_id=2,
+        platform="codeforces",
+        problem_ref="2B",
+        tags=["math"],
+        efficiency=db.PENDING_EFFICIENCY,
+        tier_name="Codeforces 900",
+    )
     data = {d["tag"]: d for d in db.get_tag_weakness_data("codeforces")}
-    assert data["math"]["solve_count"] == 2   # 푼 문제 수에는 포함된다
+    assert data["math"]["solve_count"] == 2  # 푼 문제 수에는 포함된다
     assert data["math"]["poor_ratio"] == 0.0  # 판정 비율에는 섞이지 않는다
 
 
@@ -215,15 +243,28 @@ def test_problem_statement_defaults_to_empty():
 # 저장 경로가 둘이라(save_review / update_pending_review) 양쪽 다 본다.
 
 _NULL_RESULT = {
-    "efficiency": "ok", "complexity": None, "space_complexity": None, "better_algorithm": None,
-    "feedback": None, "strengths": None, "weaknesses": None,
+    "efficiency": "ok",
+    "complexity": None,
+    "space_complexity": None,
+    "better_algorithm": None,
+    "feedback": None,
+    "strengths": None,
+    "weaknesses": None,
 }
 
 
 def test_update_pending_review_survives_null_string_fields():
-    db.save_review(problem_id=1000, title="A+B", tier=1, tags=["math"],
-                   code="print(1)", feedback="", efficiency=db.PENDING_EFFICIENCY,
-                   problem_ref="1000", language="Python 3")
+    db.save_review(
+        problem_id=1000,
+        title="A+B",
+        tier=1,
+        tags=["math"],
+        code="print(1)",
+        feedback="",
+        efficiency=db.PENDING_EFFICIENCY,
+        problem_ref="1000",
+        language="Python 3",
+    )
 
     db.update_pending_review("boj", "1000", _NULL_RESULT, review_id=_latest_id("1000"))
 
@@ -233,13 +274,24 @@ def test_update_pending_review_survives_null_string_fields():
     assert row["feedback"] == ""
     assert row["better_algorithm"] == ""
     assert row["efficiency"] == "ok"
-    assert len(db.get_reviews_by_problem("boj", "1000")) == 1   # 회차가 늘지 않는다
+    assert len(db.get_reviews_by_problem("boj", "1000")) == 1  # 회차가 늘지 않는다
 
 
 def test_save_review_survives_null_string_fields():
-    db.save_review(problem_id=2000, title="B", tier=1, tags=["math"],
-                   code="x", efficiency="good", problem_ref="2000", language="Python 3",
-                   complexity=None, space_complexity=None, better_algorithm=None, feedback=None)
+    db.save_review(
+        problem_id=2000,
+        title="B",
+        tier=1,
+        tags=["math"],
+        code="x",
+        efficiency="good",
+        problem_ref="2000",
+        language="Python 3",
+        complexity=None,
+        space_complexity=None,
+        better_algorithm=None,
+        feedback=None,
+    )
 
     row = db.get_reviews_by_problem("boj", "2000")[0]
     assert row["complexity"] == ""
@@ -251,8 +303,7 @@ def test_analyzer_normalizes_null_string_fields():
     """생산자에서 끝낸다 — 소비처마다 막으면 한쪽이 빠진다."""
     import analyzer
 
-    result = {"efficiency": "good", "complexity": None, "feedback": None,
-              "better_algorithm": None}
+    result = {"efficiency": "good", "complexity": None, "feedback": None, "better_algorithm": None}
     normalized = analyzer.normalize_review_result(result)
 
     assert normalized["complexity"] == ""
@@ -297,7 +348,7 @@ def test_a_new_review_after_rebuild_does_not_collapse_the_numbers(at_time):
 def test_rebuild_counts_first_submissions_only():
     """복원 기준이 _bump_tag_stats 와 달라지면 두 경로가 뒤집힐 때 숫자가 튄다."""
     mk_review(problem_id=1, problem_ref="1", tags=["dp"], efficiency="good")
-    mk_review(problem_id=1, problem_ref="1", tags=["dp"], efficiency="poor")   # 재제출
+    mk_review(problem_id=1, problem_ref="1", tags=["dp"], efficiency="poor")  # 재제출
     with session_scope(commit=True) as session:
         session.query(db.models.TagStat).delete()
 
@@ -308,8 +359,14 @@ def test_rebuild_counts_first_submissions_only():
 
 def test_tag_stats_fallback_ignores_codeforces_and_pending_rows():
     mk_review(problem_id=1, problem_ref="1", tags=["dp"], efficiency="good")
-    mk_review(problem_id=0, platform="codeforces", problem_ref="4A",
-              tags=["dp"], efficiency="poor", tier_name="Codeforces 800")
+    mk_review(
+        problem_id=0,
+        platform="codeforces",
+        problem_ref="4A",
+        tags=["dp"],
+        efficiency="poor",
+        tier_name="Codeforces 800",
+    )
     mk_review(problem_id=3, problem_ref="3", tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
     with session_scope(commit=True) as session:
         session.query(db.models.TagStat).delete()
@@ -332,14 +389,12 @@ def test_rebuild_matches_the_incremental_basis_when_the_first_row_is_pending(at_
     at_time("2024-01-03T00:00:00")
     mk_review(problem_id=2, problem_ref="2", tags=["dp"], efficiency="poor")
 
-    incremental = {s["tag"]: (s["total_count"], s["good_count"], s["poor_count"])
-                   for s in db.get_tag_stats()}
+    incremental = {s["tag"]: (s["total_count"], s["good_count"], s["poor_count"]) for s in db.get_tag_stats()}
 
     with session_scope(commit=True) as session:
         session.query(db.models.TagStat).delete()
-    db.reset_tag_stats_rebuild_flag()   # 재계산 쿨다운이 지난 상태를 만든다
-    restored = {s["tag"]: (s["total_count"], s["good_count"], s["poor_count"])
-                for s in db.get_tag_stats()}
+    db.reset_tag_stats_rebuild_flag()  # 재계산 쿨다운이 지난 상태를 만든다
+    restored = {s["tag"]: (s["total_count"], s["good_count"], s["poor_count"]) for s in db.get_tag_stats()}
 
     assert restored == incremental, f"증분 {incremental} vs 복원 {restored}"
 
@@ -351,15 +406,24 @@ def test_rebuild_handles_two_pending_rows_for_one_problem(at_time):
     mk_review(problem_id=5, problem_ref="5", tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
     at_time("2024-01-02T00:00:00")
     mk_review(problem_id=5, problem_ref="5", tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
-    assert db.update_pending_review("boj", "5", {"efficiency": "good", "complexity": "",
-                                                 "better_algorithm": "", "feedback": "",
-                                                 "strengths": [], "weaknesses": []},
-                                    review_id=_latest_id("5"))
+    assert db.update_pending_review(
+        "boj",
+        "5",
+        {
+            "efficiency": "good",
+            "complexity": "",
+            "better_algorithm": "",
+            "feedback": "",
+            "strengths": [],
+            "weaknesses": [],
+        },
+        review_id=_latest_id("5"),
+    )
 
     incremental = {s["tag"]: s["total_count"] for s in db.get_tag_stats()}
     with session_scope(commit=True) as session:
         session.query(db.models.TagStat).delete()
-    db.reset_tag_stats_rebuild_flag()   # 재계산 쿨다운이 지난 상태를 만든다
+    db.reset_tag_stats_rebuild_flag()  # 재계산 쿨다운이 지난 상태를 만든다
     restored = {s["tag"]: s["total_count"] for s in db.get_tag_stats()}
 
     assert restored == incremental, f"증분 {incremental} vs 복원 {restored}"
@@ -375,11 +439,25 @@ def test_codeforces_weakness_does_not_borrow_boj_verdicts(at_time):
     at_time("2024-01-01T00:00:00")
     mk_review(problem_id=1, problem_ref="1", tags=["math"], efficiency="poor")
     at_time("2024-01-02T00:00:00")
-    mk_review(problem_id=0, problem_ref="4A", platform="codeforces", tags=["math"],
-              efficiency="good", tier=0, tier_name="Codeforces 800")
+    mk_review(
+        problem_id=0,
+        problem_ref="4A",
+        platform="codeforces",
+        tags=["math"],
+        efficiency="good",
+        tier=0,
+        tier_name="Codeforces 800",
+    )
     at_time("2024-01-03T00:00:00")
-    mk_review(problem_id=0, problem_ref="5A", platform="codeforces", tags=["math"],
-              efficiency="good", tier=0, tier_name="Codeforces 800")
+    mk_review(
+        problem_id=0,
+        problem_ref="5A",
+        platform="codeforces",
+        tags=["math"],
+        efficiency="good",
+        tier=0,
+        tier_name="Codeforces 800",
+    )
 
     cf = {row["tag"]: row for row in db.get_tag_weakness_data("codeforces")}
     assert cf["math"]["poor_ratio"] == 0.0, "BOJ 의 poor 판정이 CF 취약 점수로 샜다"
@@ -394,11 +472,25 @@ def test_codeforces_weakness_matches_the_codeforces_stats_page(at_time):
     모집단이 갈리면 같은 데이터로 통계 화면과 추천의 poor 비율이 달라진다.
     """
     at_time("2024-01-01T00:00:00")
-    mk_review(problem_id=0, problem_ref="4A", platform="codeforces", tags=["dp"],
-              efficiency="poor", tier=0, tier_name="Codeforces 800")
+    mk_review(
+        problem_id=0,
+        problem_ref="4A",
+        platform="codeforces",
+        tags=["dp"],
+        efficiency="poor",
+        tier=0,
+        tier_name="Codeforces 800",
+    )
     at_time("2024-01-02T00:00:00")
-    mk_review(problem_id=0, problem_ref="4A", platform="codeforces", tags=["dp"],
-              efficiency="good", tier=0, tier_name="Codeforces 800")
+    mk_review(
+        problem_id=0,
+        problem_ref="4A",
+        platform="codeforces",
+        tags=["dp"],
+        efficiency="good",
+        tier=0,
+        tier_name="Codeforces 800",
+    )
 
     stats = {s["tag"]: s for s in db.get_platform_tag_stats("codeforces")}
     weakness = {row["tag"]: row for row in db.get_tag_weakness_data("codeforces")}
@@ -413,17 +505,30 @@ def test_backfilled_reviews_are_reconciled_into_tag_stats(at_time):
     들어오면 표가 그 1건짜리로 굳고, 표가 비어 있지 않으므로 다시 복원되지 않는다.
     """
     at_time("2024-01-01T00:00:00")
-    db.get_tag_stats()                       # 빈 DB 에서 한 번 조회 — 표는 계속 비어 있다
-    for i in range(3):                       # 증분 갱신을 타지 않는 경로를 흉내낸다
+    db.get_tag_stats()  # 빈 DB 에서 한 번 조회 — 표는 계속 비어 있다
+    for i in range(3):  # 증분 갱신을 타지 않는 경로를 흉내낸다
         with session_scope(commit=True) as session:
-            session.add(db.models.Review(
-                platform="boj", problem_ref=str(2000 + i), problem_id=2000 + i,
-                title="t", tier=1, tier_name="Bronze V", tags='["math"]',
-                language="Python 3", code="x", feedback="", efficiency="poor",
-                complexity="", strengths="[]", weaknesses="[]",
-                created_at=f"2024-01-0{i + 2}T00:00:00"))
+            session.add(
+                db.models.Review(
+                    platform="boj",
+                    problem_ref=str(2000 + i),
+                    problem_id=2000 + i,
+                    title="t",
+                    tier=1,
+                    tier_name="Bronze V",
+                    tags='["math"]',
+                    language="Python 3",
+                    code="x",
+                    feedback="",
+                    efficiency="poor",
+                    complexity="",
+                    strengths="[]",
+                    weaknesses="[]",
+                    created_at=f"2024-01-0{i + 2}T00:00:00",
+                )
+            )
 
-    db.reset_tag_stats_rebuild_flag()        # 재계산 쿨다운이 지난 상태
+    db.reset_tag_stats_rebuild_flag()  # 재계산 쿨다운이 지난 상태
     assert {s["tag"]: s["total_count"] for s in db.get_tag_stats()} == {"math": 3}
 
     at_time("2024-02-01T00:00:00")
@@ -453,14 +558,27 @@ def test_boj_weakness_matches_the_boj_stats_page_without_a_reconcile(at_time):
     행(백필)이 반영되지 않은 값을 인스턴스 수명 내내 쓴다.
     """
     at_time("2024-01-01T00:00:00")
-    for i in range(10):                      # 증분 경로를 타지 않는 백필
+    for i in range(10):  # 증분 경로를 타지 않는 백필
         with session_scope(commit=True) as session:
-            session.add(db.models.Review(
-                platform="boj", problem_ref=str(4000 + i), problem_id=4000 + i,
-                title="t", tier=1, tier_name="Bronze V", tags='["math"]',
-                language="Python 3", code="x", feedback="", efficiency="poor",
-                complexity="", strengths="[]", weaknesses="[]",
-                created_at=f"2024-01-{i + 1:02d}T00:00:00"))
+            session.add(
+                db.models.Review(
+                    platform="boj",
+                    problem_ref=str(4000 + i),
+                    problem_id=4000 + i,
+                    title="t",
+                    tier=1,
+                    tier_name="Bronze V",
+                    tags='["math"]',
+                    language="Python 3",
+                    code="x",
+                    feedback="",
+                    efficiency="poor",
+                    complexity="",
+                    strengths="[]",
+                    weaknesses="[]",
+                    created_at=f"2024-01-{i + 1:02d}T00:00:00",
+                )
+            )
     at_time("2024-02-01T00:00:00")
     mk_review(problem_id=5000, problem_ref="5000", tags=["math"], efficiency="good")
 
@@ -469,15 +587,13 @@ def test_boj_weakness_matches_the_boj_stats_page_without_a_reconcile(at_time):
 
     stats = {s["tag"]: s for s in db.get_tag_stats()}
     expected = stats["math"]["poor_count"] / stats["math"]["total_count"]
-    assert weakness["math"] == expected, (
-        f"추천 {weakness['math']} vs 통계 화면 {expected} — 재계산 없이 표를 읽었다")
+    assert weakness["math"] == expected, f"추천 {weakness['math']} vs 통계 화면 {expected} — 재계산 없이 표를 읽었다"
 
 
 def test_weakness_counts_pending_rows_the_same_way_the_stats_table_does(at_time):
     """대기 행은 판정이 없어 poor 비율 모집단에서 빠진다 — 두 경로가 같아야 한다."""
     at_time("2024-01-01T00:00:00")
-    mk_review(problem_id=6000, problem_ref="6000", tags=["dp"],
-              efficiency=db.PENDING_EFFICIENCY)
+    mk_review(problem_id=6000, problem_ref="6000", tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
     at_time("2024-01-02T00:00:00")
     mk_review(problem_id=6000, problem_ref="6000", tags=["dp"], efficiency="poor")
     at_time("2024-01-03T00:00:00")
@@ -513,7 +629,7 @@ def test_solve_count_counts_problems_not_submissions(at_time):
     가장 많이 고쳐 쓴, 즉 가장 어려워한 태그가 추천에서 밀리는 방향이다.
     """
     at_time("2024-01-01T00:00:00")
-    for i in range(5):                        # 같은 문제를 5회 재제출
+    for i in range(5):  # 같은 문제를 5회 재제출
         at_time(f"2024-01-0{i + 1}T00:00:00")
         mk_review(problem_id=8000, problem_ref="8000", tags=["dp"], efficiency="poor")
     at_time("2024-02-01T00:00:00")
@@ -527,8 +643,9 @@ def test_solve_count_merges_reviews_and_imported_history(at_time):
     """리뷰 기록과 가져온 기록에 같은 문제가 있어도 한 번만 센다."""
     at_time("2024-01-01T00:00:00")
     mk_review(problem_id=9000, problem_ref="9000", tags=["dp"], efficiency="poor")
-    db.save_solved_problem(9000, "t", 1, ["dp"], code="x", language="Python 3",
-                           platform="boj", problem_ref="9000", tier_name="Bronze V")
+    db.save_solved_problem(
+        9000, "t", 1, ["dp"], code="x", language="Python 3", platform="boj", problem_ref="9000", tier_name="Bronze V"
+    )
     at_time("2024-01-02T00:00:00")
     mk_review(problem_id=9001, problem_ref="9001", tags=["dp"], efficiency="good")
 

@@ -9,6 +9,7 @@ raise_for_status() 뿐 아니라 `requests.get` 자체가 던지는 ConnectTimeo
 도 URL 전문을 메시지에 싣는다(urllib3 MaxRetryError 를 감싸며
 "Max retries exceeded with url: /api/user.status?...&apiKey=..." 를 남긴다).
 """
+
 import pytest
 import requests
 from fastapi import FastAPI
@@ -25,20 +26,23 @@ def _raiser(exc):
     def _get(*args, **kwargs):
         # requests 가 실제로 만드는 메시지 형태를 그대로 흉내낸다 — URL 전문이 들어간다.
         url = kwargs.get("params", {})
-        raise exc(f"HTTPSConnectionPool(host='codeforces.com', port=443): "
-                  f"Max retries exceeded with url: /api/user.status?"
-                  f"apiKey={url.get('apiKey')}&apiSig={url.get('apiSig')}")
+        raise exc(
+            f"HTTPSConnectionPool(host='codeforces.com', port=443): "
+            f"Max retries exceeded with url: /api/user.status?"
+            f"apiKey={url.get('apiKey')}&apiSig={url.get('apiSig')}"
+        )
+
     return _get
 
 
-@pytest.mark.parametrize("exc", [requests.ConnectTimeout, requests.ConnectionError,
-                                 requests.ReadTimeout, requests.TooManyRedirects])
+@pytest.mark.parametrize(
+    "exc", [requests.ConnectTimeout, requests.ConnectionError, requests.ReadTimeout, requests.TooManyRedirects]
+)
 def test_transport_errors_never_carry_the_query_string(monkeypatch, exc):
     monkeypatch.setattr(codeforces.requests, "get", _raiser(exc))
 
     with pytest.raises(ValueError) as caught:
-        codeforces._codeforces_api_request(
-            "user.status", {"handle": "x"}, api_key=_KEY, api_secret=_SIG_SECRET)
+        codeforces._codeforces_api_request("user.status", {"handle": "x"}, api_key=_KEY, api_secret=_SIG_SECRET)
 
     message = str(caught.value)
     assert _KEY not in message
@@ -57,8 +61,7 @@ def test_signed_request_actually_puts_the_key_in_the_query(monkeypatch):
 
     monkeypatch.setattr(codeforces.requests, "get", _get)
     with pytest.raises(ValueError):
-        codeforces._codeforces_api_request(
-            "user.status", {"handle": "x"}, api_key=_KEY, api_secret=_SIG_SECRET)
+        codeforces._codeforces_api_request("user.status", {"handle": "x"}, api_key=_KEY, api_secret=_SIG_SECRET)
 
     assert seen["apiKey"] == _KEY
     # apiSig = rand(6자리) + sha512 hex(128자)
@@ -71,6 +74,7 @@ def test_route_does_not_echo_unknown_exception_text(monkeypatch):
     상태코드는 502 다 — try 블록이 감싸는 것이 전부 CF API 호출이라 요청자가 입력을
     고쳐도 달라지지 않는다. 형제 라우터의 `upstream_failure` 와 같은 분류다.
     """
+
     def _boom(*a, **k):
         raise RuntimeError(f"apiKey={_KEY} leaked through an unexpected path")
 
@@ -78,8 +82,7 @@ def test_route_does_not_echo_unknown_exception_text(monkeypatch):
 
     app = FastAPI()
     app.include_router(import_codeforces.router)
-    r = TestClient(app, raise_server_exceptions=False).post(
-        "/api/import-codeforces", json={"handle": "tourist"})
+    r = TestClient(app, raise_server_exceptions=False).post("/api/import-codeforces", json={"handle": "tourist"})
 
     assert r.status_code == 502
     assert _KEY not in r.text

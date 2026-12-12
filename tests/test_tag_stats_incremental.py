@@ -3,24 +3,35 @@
 `db.get_tag_stats()` 는 표를 주기적으로 전면 재계산한다. 재계산에는 60초 쿨다운이 있어
 그 사이 사용자가 보는 값은 증분 결과다. 재계산을 거치지 않는 읽기로 증분만 본다.
 """
+
+from sqlalchemy import select
+
 import db
 from db.connection import session_scope
 from db.models import TagStat
-from sqlalchemy import select
 
 
 def raw_tag_stats() -> dict:
     """tag_stats 표를 그대로 읽는다 — 재계산을 타지 않는다."""
     with session_scope() as session:
-        return {r.tag: {"good": r.good_count, "poor": r.poor_count, "total": r.total_count}
-                for r in session.scalars(select(TagStat)).all()}
+        return {
+            r.tag: {"good": r.good_count, "poor": r.poor_count, "total": r.total_count}
+            for r in session.scalars(select(TagStat)).all()
+        }
 
 
 def mk_review(**kw):
     args = {
-        "problem_id": 1, "title": "문제", "tier": 10, "tags": ["dp"],
-        "code": "print(1)", "feedback": "f", "efficiency": "good",
-        "platform": "boj", "problem_ref": "1", "tier_name": "",
+        "problem_id": 1,
+        "title": "문제",
+        "tier": 10,
+        "tags": ["dp"],
+        "code": "print(1)",
+        "feedback": "f",
+        "efficiency": "good",
+        "platform": "boj",
+        "problem_ref": "1",
+        "tier_name": "",
     }
     args.update(kw)
     db.save_review(**args)
@@ -69,8 +80,7 @@ def test_pending_does_not_increment():
 
 def test_codeforces_does_not_increment():
     """tag_stats 는 BOJ 전용이다 — CF 태그는 별도 경로로 센다."""
-    mk_review(platform="codeforces", problem_ref="4A", tags=["math"],
-              tier=0, tier_name="Codeforces 800")
+    mk_review(platform="codeforces", problem_ref="4A", tags=["math"], tier=0, tier_name="Codeforces 800")
     assert raw_tag_stats() == {}
 
 

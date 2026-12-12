@@ -4,12 +4,23 @@
 화면만 옛 값으로 남는다. 서버가 검증하는 값(가져오기 개수 상한·페이지 크기·난이도 범위)은
 검증하는 쪽의 상수를 그대로 읽는다.
 """
+
 import json
 
 import problem_pool
 import themes
-from constants import (CF_RANKS, DEFAULT_REVIEW_LANGUAGE, EFFICIENCY_LABELS, LC_DIFFICULTY_NAMES, PLATFORM_LABELS,
-                       REVIEW_LANGUAGES, RUN_LANGUAGES, TIER_GROUPS, TIER_NAMES, TIER_STEPS)
+from constants import (
+    CF_RANKS,
+    DEFAULT_REVIEW_LANGUAGE,
+    EFFICIENCY_LABELS,
+    LC_DIFFICULTY_NAMES,
+    PLATFORM_LABELS,
+    REVIEW_LANGUAGES,
+    RUN_LANGUAGES,
+    TIER_GROUPS,
+    TIER_NAMES,
+    TIER_STEPS,
+)
 from db import PENDING_EFFICIENCY
 from db.paging import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
 from routes.models import CF_IMPORT_COUNTS, CF_IMPORT_DEFAULT, LC_IMPORT_COUNTS, LC_IMPORT_DEFAULT
@@ -24,16 +35,26 @@ DEFAULT_STATS_PLATFORM = "boj"
 CF_RATING_STEP = 100
 
 # 서버가 받는 정렬 키와 그 이름. 첫 항목이 기본 정렬이다(db.reviews.get_problems_grouped·db.solved.get_solved_history).
-REVIEW_SORTS = (("recent", "최근순"), ("tier_desc", "난이도 높은순"), ("tier_asc", "난이도 낮은순"),
-                ("pid_asc", "문제 번호순"))
-IMPORT_SORTS = (("date-desc", "최근 가져온 순"), ("id-asc", "번호 오름차순"), ("id-desc", "번호 내림차순"),
-                ("tier-desc", "난이도 높은 순"), ("tier-asc", "난이도 낮은 순"))
+REVIEW_SORTS = (
+    ("recent", "최근순"),
+    ("tier_desc", "난이도 높은순"),
+    ("tier_asc", "난이도 낮은순"),
+    ("pid_asc", "문제 번호순"),
+)
+IMPORT_SORTS = (
+    ("date-desc", "최근 가져온 순"),
+    ("id-asc", "번호 오름차순"),
+    ("id-desc", "번호 내림차순"),
+    ("tier-desc", "난이도 높은 순"),
+    ("tier-asc", "난이도 낮은 순"),
+)
 
 # 효율 판정(analyzer.py 가 고르는 good/ok/poor + 리뷰 없이 등록한 행) — (키, 이름, 표시 기호).
 # 이름은 README 와 같은 표(EFFICIENCY_LABELS)에서 읽고, 화면 전용인 기호와 대기 행만 여기서 붙인다.
 _EFFICIENCY_MARKS = {"good": "●", "ok": "◐", "poor": "●"}
 EFFICIENCIES = tuple((key, label, _EFFICIENCY_MARKS[key]) for key, label in EFFICIENCY_LABELS.items()) + (
-    (PENDING_EFFICIENCY, "리뷰 대기", "◌"),)
+    (PENDING_EFFICIENCY, "리뷰 대기", "◌"),
+)
 
 
 # 난이도 배지 폭(tokens.css --w-badge-*)과 그 폭에 들어가는 약칭 글자 수. 플랫폼은 가장 긴 약칭이 들어가는
@@ -54,8 +75,15 @@ def _boj_levels() -> tuple[list[dict], list[dict]]:
         groups.append({"key": key, "name": name, "label": label, "lo": lo, "hi": lo + steps - 1})
         for s, step in enumerate(TIER_STEPS):
             tier = lo + s
-            levels.append({"value": tier, "name": TIER_NAMES[tier], "label": f"{label} {step}",
-                           "short": f"{letter}{steps - s}", "group": key})
+            levels.append(
+                {
+                    "value": tier,
+                    "name": TIER_NAMES[tier],
+                    "label": f"{label} {step}",
+                    "short": f"{letter}{steps - s}",
+                    "group": key,
+                }
+            )
     return groups, levels
 
 
@@ -69,8 +97,10 @@ def _cf_levels() -> tuple[list[dict], list[dict]]:
     def group_of(rating):
         return next(g["key"] for g in reversed(groups) if rating >= g["lo"])
 
-    levels = [{"value": r, "name": str(r), "label": str(r), "short": str(r), "group": group_of(r)}
-              for r in range(lo_limit, hi_limit + 1, CF_RATING_STEP)]
+    levels = [
+        {"value": r, "name": str(r), "label": str(r), "short": str(r), "group": group_of(r)}
+        for r in range(lo_limit, hi_limit + 1, CF_RATING_STEP)
+    ]
     return groups, levels
 
 
@@ -98,8 +128,10 @@ def build_app_meta() -> dict:
         "default_range": {p: list(r) for p, r in themes.DEFAULT_RANGE.items()},
         "review_languages": [{"value": v, "label": label, "mode": mode} for v, label, mode in REVIEW_LANGUAGES],
         "default_review_language": DEFAULT_REVIEW_LANGUAGE,
-        "run_languages": [{"value": v, "label": label, "mode": mode, "review_language": review, "sql_only": sql}
-                          for v, label, mode, review, sql in RUN_LANGUAGES],
+        "run_languages": [
+            {"value": v, "label": label, "mode": mode, "review_language": review, "sql_only": sql}
+            for v, label, mode, review, sql in RUN_LANGUAGES
+        ],
         "import_counts": {
             "codeforces": {"options": list(CF_IMPORT_COUNTS), "default": CF_IMPORT_DEFAULT},
             "leetcode": {"options": list(LC_IMPORT_COUNTS), "default": LC_IMPORT_DEFAULT},

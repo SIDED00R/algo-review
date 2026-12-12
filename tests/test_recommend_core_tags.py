@@ -3,6 +3,7 @@
 운영에서 백준 추천이 비던 원인(2026-12): 거의 안 푼 희귀 태그(런타임 전의 전처리 등)가 취약 1~3위가 되고,
 그 태그엔 1000명 이상 푼 문제가 없어 세 태그 모두 0건이었다.
 """
+
 import pytest
 
 import db
@@ -33,11 +34,14 @@ def _boj(pid, tier):
 
 # ── 후보 ──
 
+
 def test_a_rare_tag_is_never_a_candidate_but_unsolved_core_tags_are():
     _boj_solved(1, 10, ["런타임 전의 전처리", "다이나믹 프로그래밍"])
     candidates = recommender.weak_core_tags("boj", 10.0)
     keys = [c["search_tag"] for c in candidates]
-    assert set(keys) == {key for key, _ in recommender.CORE_TAGS["boj"]}, "희귀 태그는 빠지고 안 푼 핵심 태그는 들어간다"
+    assert set(keys) == {key for key, _ in recommender.CORE_TAGS["boj"]}, (
+        "희귀 태그는 빠지고 안 푼 핵심 태그는 들어간다"
+    )
     dp = next(c for c in candidates if c["search_tag"] == "dp")
     assert (dp["tag"], dp["solve_count"]) == ("다이나믹 프로그래밍", 1)
 
@@ -81,13 +85,21 @@ def test_no_history_means_no_candidates():
 
 
 def test_codeforces_and_leetcode_match_core_tags_by_name():
-    db.save_solved_problem(problem_id=0, title="t", tier=0, tags=["dp", "2-sat"], platform="codeforces",
-                           problem_ref="1A")
-    db.save_solved_problem(problem_id=1, title="t", tier=1, tags=["Union-Find"], platform="leetcode",
-                           problem_ref="two-sum")
+    db.save_solved_problem(
+        problem_id=0, title="t", tier=0, tags=["dp", "2-sat"], platform="codeforces", problem_ref="1A"
+    )
+    db.save_solved_problem(
+        problem_id=1, title="t", tier=1, tags=["Union-Find"], platform="leetcode", problem_ref="two-sum"
+    )
     # 이름이 바뀌기 전 기록(Graph → Graph Theory, Union Find → Union-Find)도 같은 태그로 센다.
-    db.save_solved_problem(problem_id=2, title="t", tier=2, tags=["Graph", "Union Find"], platform="leetcode",
-                           problem_ref="add-two-numbers")
+    db.save_solved_problem(
+        problem_id=2,
+        title="t",
+        tier=2,
+        tags=["Graph", "Union Find"],
+        platform="leetcode",
+        problem_ref="add-two-numbers",
+    )
     cf = {c["search_tag"]: c for c in recommender.weak_core_tags("codeforces", 1200)}
     lc = {c["search_tag"]: c for c in recommender.weak_core_tags("leetcode", 1.0)}
     assert cf["dp"]["solve_count"] == 1 and "2-sat" not in cf
@@ -97,15 +109,32 @@ def test_codeforces_and_leetcode_match_core_tags_by_name():
 
 # ── 고르기 ──
 
+
 def _candidates(*keys):
-    return [{"tag": key, "search_tag": key, "solve_count": 0, "last_solved_at": "", "poor_ratio": 0.0,
-             "days_since": 365, "weakness_score": 1.0} for key in keys]
+    return [
+        {
+            "tag": key,
+            "search_tag": key,
+            "solve_count": 0,
+            "last_solved_at": "",
+            "poor_ratio": 0.0,
+            "days_since": 365,
+            "weakness_score": 1.0,
+        }
+        for key in keys
+    ]
 
 
 def test_tags_without_unsolved_problems_are_skipped_until_three_are_filled(monkeypatch):
-    calls = _pool_by_tag(monkeypatch, {
-        "b": [_boj(20, 10), _boj(21, 14)], "d": [_boj(40, 9)], "e": [_boj(50, 13)], "f": [_boj(60, 9)],
-    })
+    calls = _pool_by_tag(
+        monkeypatch,
+        {
+            "b": [_boj(20, 10), _boj(21, 14)],
+            "d": [_boj(40, 9)],
+            "e": [_boj(50, 13)],
+            "f": [_boj(60, 9)],
+        },
+    )
     recs = recommender.get_recommendations(_candidates("a", "b", "c", "d", "e", "f"), "boj", (9, 12, 13, 15), avg=10)
     assert [rec["tag"] for rec in recs] == ["b", "d", "e"]
     assert "f" not in {tag for tag, *_ in calls}, "세 태그를 채웠으면 더 시도하지 않는다"
@@ -145,11 +174,22 @@ def test_a_problem_cached_in_two_tier_groups_is_picked_once(monkeypatch):
 def test_old_and_new_names_of_one_tag_are_counted_as_one():
     """LC 태그 이름이 바뀌어(Graph → Graph Theory) 기록에 둘 다 있다. 이름별로 따로 세고 합치면 같은 문제가 두 번 세지고,
     비효율 비율도 한쪽 이름의 값(100%)이 된다."""
-    def review(slug, tags, efficiency):
-        db.save_review(problem_id=0, title=slug, tier=2, tags=tags, code="c", feedback="", efficiency=efficiency,
-                       platform="leetcode", problem_ref=slug, tier_name="LeetCode Medium")
 
-    review("p0", ["Graph", "Graph Theory"], "poor")    # 한 행에 두 이름 — 판정 1건이다
+    def review(slug, tags, efficiency):
+        db.save_review(
+            problem_id=0,
+            title=slug,
+            tier=2,
+            tags=tags,
+            code="c",
+            feedback="",
+            efficiency=efficiency,
+            platform="leetcode",
+            problem_ref=slug,
+            tier_name="LeetCode Medium",
+        )
+
+    review("p0", ["Graph", "Graph Theory"], "poor")  # 한 행에 두 이름 — 판정 1건이다
     for i in range(1, 10):
         review(f"p{i}", ["Graph Theory"], "good")
     db.save_solved_problem(problem_id=0, title="p1", tier=2, tags=["Graph"], platform="leetcode", problem_ref="p1")
@@ -160,13 +200,15 @@ def test_old_and_new_names_of_one_tag_are_counted_as_one():
 
 
 def test_codeforces_cards_get_a_rating_label(monkeypatch):
-    monkeypatch.setattr(problem_pool, "get_pool",
-                        lambda platform, tag, lo, hi: [{"id": "1A", "title": "t", "rating": lo}])
+    monkeypatch.setattr(
+        problem_pool, "get_pool", lambda platform, tag, lo, hi: [{"id": "1A", "title": "t", "rating": lo}]
+    )
     recs = recommender.get_recommendations(_candidates("dp"), "codeforces", (1100, 1300, 1301, 1700), avg=1200)
     assert recs[0]["problems"][0] == {"id": "1A", "title": "t", "rating": 1100, "tier": 0, "tier_name": "CF 1100"}
 
 
 # ── 범위 ──
+
 
 def test_auto_band_challenges_up_to_five_tiers_above():
     assert recommender.bands("boj", 10.0) == (9, 12, 13, 15)
@@ -183,22 +225,26 @@ def test_a_chosen_range_is_split_into_easier_and_harder_halves():
 def test_one_chosen_end_keeps_the_other_end_automatic_but_at_least_as_wide():
     """자동 범위는 평균 10 에서 9~15(폭 6). 다른 끝은 자동 끝이되, 범위가 폭 6 보다 좁아지면 넓힌다.
     넓히지 않으면 자동 끝 바로 근처를 고를 때 범위가 한 티어로 줄어든다(최소 15 → 15~15)."""
-    assert recommender.bands("boj", 10.0, 7, None) == (7, 11, 12, 15)       # 최대는 자동(15)
-    assert recommender.bands("boj", 10.0, 11, None) == (11, 14, 15, 17)     # 자동(15)이면 폭 4 → 6 으로
+    assert recommender.bands("boj", 10.0, 7, None) == (7, 11, 12, 15)  # 최대는 자동(15)
+    assert recommender.bands("boj", 10.0, 11, None) == (11, 14, 15, 17)  # 자동(15)이면 폭 4 → 6 으로
     assert recommender.bands("boj", 10.0, 15, None) == (15, 18, 19, 21)
-    assert recommender.bands("boj", 10.0, 21, None) == (21, 24, 25, 27)     # 다이아 V ~ 루비 IV
-    assert recommender.bands("boj", 10.0, 28, None) == (28, 29, 30, 30)     # 루비 I 에서 멈춘다
-    assert recommender.bands("boj", 10.0, None, 9) == (3, 6, 7, 9)          # 아래로도 같다
-    assert recommender.bands("boj", 10.0, None, 5) == (1, 3, 4, 5)          # 브론즈 V 에서 멈춘다
-    assert recommender.bands("boj", 20.0, 1, None) == (1, 13, 14, 25)       # 넓으면 자동 끝 그대로
+    assert recommender.bands("boj", 10.0, 21, None) == (21, 24, 25, 27)  # 다이아 V ~ 루비 IV
+    assert recommender.bands("boj", 10.0, 28, None) == (28, 29, 30, 30)  # 루비 I 에서 멈춘다
+    assert recommender.bands("boj", 10.0, None, 9) == (3, 6, 7, 9)  # 아래로도 같다
+    assert recommender.bands("boj", 10.0, None, 5) == (1, 3, 4, 5)  # 브론즈 V 에서 멈춘다
+    assert recommender.bands("boj", 20.0, 1, None) == (1, 13, 14, 25)  # 넓으면 자동 끝 그대로
     assert recommender.bands("codeforces", 1200, 2400, None) == (2400, 2700, 2701, 3000)
 
 
 # ── 이유 ──
 
+
 def test_reason_tells_what_was_counted():
     candidate = {"solve_count": 2, "last_solved_at": "2026-10-28T00:00:00+00:00", "days_since": 45, "poor_ratio": 0.5}
-    assert recommender.reason_text("boj", candidate, 10.0) == "Silver IV 이상에서 2문제 · 마지막 기록 45일 전 · 비효율 판정 50%"
+    assert (
+        recommender.reason_text("boj", candidate, 10.0)
+        == "Silver IV 이상에서 2문제 · 마지막 기록 45일 전 · 비효율 판정 50%"
+    )
     unseen = {"solve_count": 0, "last_solved_at": "", "days_since": 365, "poor_ratio": 0.0}
     assert recommender.reason_text("boj", unseen, 10.0) == "Silver IV 이상에서 푼 문제 없음"
     assert recommender.reason_text("codeforces", unseen, 1200) == "푼 문제 없음"
@@ -206,17 +252,21 @@ def test_reason_tells_what_was_counted():
 
 # ── 엔드포인트 ──
 
+
 @pytest.fixture
 def recommend_client(minimal_app):
     return minimal_app(recommend.router)
 
 
-@pytest.mark.parametrize("query, detail", [
-    ("platform=boj&min=0", "난이도는 1~30 사이여야 합니다."),
-    ("platform=boj&max=31", "난이도는 1~30 사이여야 합니다."),
-    ("platform=codeforces&min=700", "난이도는 800~3500 사이여야 합니다."),
-    ("platform=boj&min=20&max=11", "최소 난이도가 최대 난이도보다 큽니다."),
-])
+@pytest.mark.parametrize(
+    "query, detail",
+    [
+        ("platform=boj&min=0", "난이도는 1~30 사이여야 합니다."),
+        ("platform=boj&max=31", "난이도는 1~30 사이여야 합니다."),
+        ("platform=codeforces&min=700", "난이도는 800~3500 사이여야 합니다."),
+        ("platform=boj&min=20&max=11", "최소 난이도가 최대 난이도보다 큽니다."),
+    ],
+)
 def test_out_of_range_requests_are_400(recommend_client, query, detail):
     resp = recommend_client.get(f"/api/recommend?{query}")
     assert resp.status_code == 400 and resp.json()["detail"] == detail

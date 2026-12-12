@@ -4,6 +4,7 @@
 본문은 한국어 원문이라 번역하지 않는다. 섹션 HTML 은 프런트가 DOMPurify 로 정화해 그리고,
 수식(`$…$`·`\\(…\\)`)은 KaTeX 가 렌더한다.
 """
+
 import copy
 from urllib.parse import urljoin
 
@@ -60,8 +61,7 @@ def _section_html(soup: BeautifulSoup, element_id: str) -> str:
     return html if (el.get_text(strip=True) or el.find("img")) else ""
 
 
-_BLOCK_TAGS = ["p", "div", "li", "tr", "pre", "table", "ul", "ol", "blockquote",
-               "h1", "h2", "h3", "h4", "h5", "h6"]
+_BLOCK_TAGS = ["p", "div", "li", "tr", "pre", "table", "ul", "ol", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"]
 
 
 def _script(operator: str, text: str) -> str:
@@ -75,7 +75,7 @@ def _section_text(soup: BeautifulSoup, element_id: str) -> str:
     el = soup.find(id=element_id)
     if el is None:
         return ""
-    el = copy.copy(el)   # 화면용 HTML 은 원본 트리에서 뽑는다
+    el = copy.copy(el)  # 화면용 HTML 은 원본 트리에서 뽑는다
     # 안쪽 첨자부터 접는다 — 바깥을 먼저 바꾸면 안쪽 노드가 트리에서 떨어져 replace_with 가 실패한다.
     for node in reversed(el.find_all(["sup", "sub"])):
         node.replace_with(_script("^" if node.name == "sup" else "_", node.get_text(strip=True)))
@@ -109,10 +109,12 @@ def _samples(soup: BeautifulSoup) -> list[dict]:
         if inp is None:
             return samples
         out = soup.find(id=f"sample-output-{number}")
-        samples.append({
-            "input": inp.get_text().replace("\r\n", "\n").rstrip(),
-            "output": out.get_text().replace("\r\n", "\n").rstrip() if out is not None else "",
-        })
+        samples.append(
+            {
+                "input": inp.get_text().replace("\r\n", "\n").rstrip(),
+                "output": out.get_text().replace("\r\n", "\n").rstrip() if out is not None else "",
+            }
+        )
         number += 1
 
 

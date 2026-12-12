@@ -1,4 +1,5 @@
 """/api/problem/lc — 본문 HTML 번역·유료 문제·오류 매핑·캐시 공유."""
+
 import pytest
 
 import clients as api_client
@@ -7,8 +8,14 @@ from routes import problem_cache
 from routes import problem_leetcode as lc_route
 
 _RAW = {
-    "title": "Two Sum", "problem_id": 1, "difficulty": "Easy", "tier": 1, "category": "Algorithms",
-    "is_paid_only": False, "content_html": "<p>hi</p>", "tags": ["Array"],
+    "title": "Two Sum",
+    "problem_id": 1,
+    "difficulty": "Easy",
+    "tier": 1,
+    "category": "Algorithms",
+    "is_paid_only": False,
+    "content_html": "<p>hi</p>",
+    "tags": ["Array"],
     "url": "https://leetcode.com/problems/two-sum/",
 }
 
@@ -46,8 +53,11 @@ def test_viewer_translates_html_and_caches_by_normalized_slug(minimal_app, monke
 
 
 def test_samples_are_example_inputs_split_per_case(minimal_app, monkeypatch):
-    raw = dict(_RAW, example_testcases="[2,7,11,15]\n9\n[3,3]\n6",
-               meta_data='{"name":"twoSum","params":[{"name":"nums"},{"name":"target"}]}')
+    raw = dict(
+        _RAW,
+        example_testcases="[2,7,11,15]\n9\n[3,3]\n6",
+        meta_data='{"name":"twoSum","params":[{"name":"nums"},{"name":"target"}]}',
+    )
     monkeypatch.setattr(api_client, "scrape_lc_problem", lambda slug: raw)
     monkeypatch.setattr(lc_route, "translate_statement", lambda text, title, **kw: text)
     body = minimal_app(lc_route.router).get("/api/problem/lc/two-sum").json()
@@ -57,14 +67,24 @@ def test_samples_are_example_inputs_split_per_case(minimal_app, monkeypatch):
 
 
 def test_code_snippets_are_limited_to_viewer_languages(minimal_app, monkeypatch):
-    raw = dict(_RAW, code_snippets={"python3": "class Solution:\n    pass", "cpp": "class Solution {};",
-                                    "mysql": "# Write your MySQL query statement below", "java": "class Solution {}"})
+    raw = dict(
+        _RAW,
+        code_snippets={
+            "python3": "class Solution:\n    pass",
+            "cpp": "class Solution {};",
+            "mysql": "# Write your MySQL query statement below",
+            "java": "class Solution {}",
+        },
+    )
     monkeypatch.setattr(api_client, "scrape_lc_problem", lambda slug: raw)
     monkeypatch.setattr(lc_route, "translate_statement", lambda text, title, **kw: text)
     body = minimal_app(lc_route.router).get("/api/problem/lc/two-sum").json()
     # 뷰어 언어 select 에 있는 언어만 싣는다.
-    assert body["code_snippets"] == {"python3": "class Solution:\n    pass", "cpp": "class Solution {};",
-                                     "mysql": "# Write your MySQL query statement below"}
+    assert body["code_snippets"] == {
+        "python3": "class Solution:\n    pass",
+        "cpp": "class Solution {};",
+        "mysql": "# Write your MySQL query statement below",
+    }
 
 
 def test_missing_code_snippets_yield_an_empty_dict(minimal_app, monkeypatch):
@@ -97,7 +117,10 @@ def test_error_mapping(minimal_app, monkeypatch):
     monkeypatch.setattr(api_client, "scrape_lc_problem", lambda slug: (_ for _ in ()).throw(ProblemNotFound("없음")))
     assert client.get("/api/problem/lc/nope").status_code == 404
 
-    monkeypatch.setattr(api_client, "scrape_lc_problem",
-                        lambda slug: (_ for _ in ()).throw(UpstreamUnavailable("LeetCode API 오류 (HTTP 500)")))
+    monkeypatch.setattr(
+        api_client,
+        "scrape_lc_problem",
+        lambda slug: (_ for _ in ()).throw(UpstreamUnavailable("LeetCode API 오류 (HTTP 500)")),
+    )
     assert client.get("/api/problem/lc/nope2").status_code == 502
     assert problem_cache._IN_FLIGHT == {}

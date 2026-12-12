@@ -8,19 +8,28 @@
 **두 플랫폼을 모두 돌린다.** 한 플랫폼만 덮으면 다른 쪽 수집 함수가 실패를 빈 섹션으로
 표현할 때 가드가 무효인 채로 통과한다. 실패 표현이 None 이든 빈 섹션이든 결과가 같아야 한다.
 """
+
 import pytest
 from fastapi import HTTPException
 
 from routes import helpers
 
 _CF_KW = dict(
-    platform="codeforces", problem_ref="4A", title="Watermelon",
-    tier_name="Codeforces 800", tags=["math"], language="Python 3",
+    platform="codeforces",
+    problem_ref="4A",
+    title="Watermelon",
+    tier_name="Codeforces 800",
+    tags=["math"],
+    language="Python 3",
     code="print(1)",
 )
 _BOJ_KW = dict(
-    platform="boj", problem_ref="1000", title="A+B",
-    tier_name="Bronze V", tags=["arithmetic"], language="Python 3",
+    platform="boj",
+    problem_ref="1000",
+    title="A+B",
+    tier_name="Bronze V",
+    tags=["arithmetic"],
+    language="Python 3",
     code="print(1)",
 )
 
@@ -29,10 +38,20 @@ _CASES = [
     ("cf-none", _CF_KW, "get_cf_problem_sections", None, "Codeforces/4A. Watermelon"),
     ("boj-none", _BOJ_KW, "get_boj_problem_sections", None, "백준/Bronze/1000번. A+B"),
     # 수집기가 실패를 빈 섹션으로 표현해도 같은 결과여야 한다.
-    ("boj-empty", _BOJ_KW, "get_boj_problem_sections",
-     {"description": "", "input": "", "output": ""}, "백준/Bronze/1000번. A+B"),
-    ("cf-empty", _CF_KW, "get_cf_problem_sections",
-     {"description": "", "input": "", "output": ""}, "Codeforces/4A. Watermelon"),
+    (
+        "boj-empty",
+        _BOJ_KW,
+        "get_boj_problem_sections",
+        {"description": "", "input": "", "output": ""},
+        "백준/Bronze/1000번. A+B",
+    ),
+    (
+        "cf-empty",
+        _CF_KW,
+        "get_cf_problem_sections",
+        {"description": "", "input": "", "output": ""},
+        "Codeforces/4A. Watermelon",
+    ),
 ]
 _IDS = [c[0] for c in _CASES]
 
@@ -46,11 +65,11 @@ def _patch(monkeypatch, fetcher, failure_value, readme_exists=True):
     `_readme_exists` 호출을 빼도(=최초 등록을 이유 없이 차단) 통과한다.
     """
     monkeypatch.setattr(helpers.api_client, fetcher, lambda *a, **k: failure_value)
-    monkeypatch.setattr(helpers.api_client, "get_github_file_sha",
-                        lambda repo, path, token: "sha123" if readme_exists else None)
+    monkeypatch.setattr(
+        helpers.api_client, "get_github_file_sha", lambda repo, path, token: "sha123" if readme_exists else None
+    )
     calls = []
-    monkeypatch.setattr(helpers.api_client, "push_files_to_github",
-                        lambda *a, **k: calls.append((a, k)) or True)
+    monkeypatch.setattr(helpers.api_client, "push_files_to_github", lambda *a, **k: calls.append((a, k)) or True)
     return calls
 
 
@@ -66,8 +85,7 @@ def test_scrape_failure_blocks_update_path(monkeypatch, _label, kw, fetcher, fai
 
 
 @pytest.mark.parametrize("_label,kw,fetcher,failure_value,folder", _CASES, ids=_IDS)
-def test_scrape_failure_allows_first_time_registration(monkeypatch, _label, kw, fetcher,
-                                                       failure_value, folder):
+def test_scrape_failure_allows_first_time_registration(monkeypatch, _label, kw, fetcher, failure_value, folder):
     calls = _patch(monkeypatch, fetcher, failure_value, readme_exists=False)
 
     result = helpers.push_review_bundle("owner/repo", "token", require_sections=False, **kw)
@@ -79,13 +97,13 @@ def test_scrape_failure_allows_first_time_registration(monkeypatch, _label, kw, 
 @pytest.mark.parametrize("_label,kw,fetcher,_failure,_folder", _CASES, ids=_IDS)
 def test_stored_description_skips_scraping(monkeypatch, _label, kw, fetcher, _failure, _folder):
     """호출자가 본문을 주면 수집을 아예 타지 않는다 — 저장된 problem_statement 로 재푸시하는 경로."""
+
     def _fail(*a, **k):
         pytest.fail(f"{fetcher} 가 호출되면 안 된다 — 호출자가 본문을 넘겼다")
 
     monkeypatch.setattr(helpers.api_client, fetcher, _fail)
     calls = []
-    monkeypatch.setattr(helpers.api_client, "push_files_to_github",
-                        lambda *a, **k: calls.append((a, k)) or True)
+    monkeypatch.setattr(helpers.api_client, "push_files_to_github", lambda *a, **k: calls.append((a, k)) or True)
 
     helpers.push_review_bundle("owner/repo", "token", description="【문제】저장된 본문", **kw)
 
@@ -99,22 +117,22 @@ def test_stored_description_skips_scraping(monkeypatch, _label, kw, fetcher, _fa
 # "수집 실패면 무조건 502" 로 두면 최초 등록이 이유 없이 차단된다. pending 경로
 # (require_sections=False)와도 결과가 어긋난다.
 
+
 def _patch_missing_sections(monkeypatch, fetcher, readme_exists):
     monkeypatch.setattr(helpers.api_client, fetcher, lambda *a, **k: None)
-    monkeypatch.setattr(helpers.api_client, "get_github_file_sha",
-                        lambda repo, path, token: "sha123" if readme_exists else None)
+    monkeypatch.setattr(
+        helpers.api_client, "get_github_file_sha", lambda repo, path, token: "sha123" if readme_exists else None
+    )
     calls = []
-    monkeypatch.setattr(helpers.api_client, "push_files_to_github",
-                        lambda *a, **k: calls.append((a, k)) or True)
+    monkeypatch.setattr(helpers.api_client, "push_files_to_github", lambda *a, **k: calls.append((a, k)) or True)
     return calls
 
 
 @pytest.mark.parametrize("_label,kw,fetcher,_failure,folder", _CASES, ids=_IDS)
-def test_first_time_push_proceeds_when_no_readme_exists(monkeypatch, _label, kw, fetcher,
-                                                        _failure, folder):
+def test_first_time_push_proceeds_when_no_readme_exists(monkeypatch, _label, kw, fetcher, _failure, folder):
     calls = _patch_missing_sections(monkeypatch, fetcher, readme_exists=False)
 
-    result = helpers.push_review_bundle("owner/repo", "token", **kw)   # 기본값 True
+    result = helpers.push_review_bundle("owner/repo", "token", **kw)  # 기본값 True
 
     assert result == folder
     assert len(calls) == 1, "지킬 문서가 없으면 본문 없이도 push 해야 한다"
@@ -134,8 +152,7 @@ def test_existing_readme_is_still_protected(monkeypatch, _label, kw, fetcher, _f
 
 
 @pytest.mark.parametrize("_label,kw,fetcher,_failure,folder", _CASES, ids=_IDS)
-def test_readme_check_failure_is_treated_as_existing(monkeypatch, _label, kw, fetcher,
-                                                     _failure, folder):
+def test_readme_check_failure_is_treated_as_existing(monkeypatch, _label, kw, fetcher, _failure, folder):
     """확인 자체가 실패하면 '있다'로 본다 — 불확실할 때 덮어쓰면 지켜야 할 문서를 지운다."""
     monkeypatch.setattr(helpers.api_client, fetcher, lambda *a, **k: None)
 
@@ -143,8 +160,9 @@ def test_readme_check_failure_is_treated_as_existing(monkeypatch, _label, kw, fe
         raise RuntimeError("network")
 
     monkeypatch.setattr(helpers.api_client, "get_github_file_sha", _boom)
-    monkeypatch.setattr(helpers.api_client, "push_files_to_github",
-                        lambda *a, **k: pytest.fail("확인 실패 시 push 하면 안 된다"))
+    monkeypatch.setattr(
+        helpers.api_client, "push_files_to_github", lambda *a, **k: pytest.fail("확인 실패 시 push 하면 안 된다")
+    )
 
     with pytest.raises(HTTPException) as exc_info:
         helpers.push_review_bundle("owner/repo", "token", **kw)
@@ -152,18 +170,19 @@ def test_readme_check_failure_is_treated_as_existing(monkeypatch, _label, kw, fe
 
 
 @pytest.mark.parametrize("_label,kw,fetcher,_failure,_folder", _CASES, ids=_IDS)
-def test_require_sections_false_skips_the_existence_check(monkeypatch, _label, kw, fetcher,
-                                                          _failure, _folder):
+def test_require_sections_false_skips_the_existence_check(monkeypatch, _label, kw, fetcher, _failure, _folder):
     """이미 문서가 없음이 확실한 경로는 확인조차 하지 않는다(요청 1회 절약)."""
     monkeypatch.setattr(helpers.api_client, fetcher, lambda *a, **k: None)
-    monkeypatch.setattr(helpers.api_client, "get_github_file_sha",
-                        lambda repo, path, token: pytest.fail("확인할 필요가 없다"))
+    monkeypatch.setattr(
+        helpers.api_client, "get_github_file_sha", lambda repo, path, token: pytest.fail("확인할 필요가 없다")
+    )
     monkeypatch.setattr(helpers.api_client, "push_files_to_github", lambda *a, **k: True)
 
     helpers.push_review_bundle("owner/repo", "token", require_sections=False, **kw)
 
 
 # ── 저장된 본문의 세 섹션 구조를 유지한다 ──
+
 
 def test_stored_statement_markers_restore_three_readme_sections(monkeypatch):
     """재푸시는 problem_statement 하나만 갖고 있어서, 쪼개지 않으면 ## 입력·## 출력 이 사라진다.
@@ -172,10 +191,10 @@ def test_stored_statement_markers_restore_three_readme_sections(monkeypatch):
     """
     stored = "【문제】\n두 정수 A와 B.\n\n【입력】\n첫 줄에 A와 B.\n\n【출력】\nA+B."
     calls = []
-    monkeypatch.setattr(helpers.api_client, "push_files_to_github",
-                        lambda *a, **k: calls.append(a) or True)
-    monkeypatch.setattr(helpers.api_client, "get_boj_problem_sections",
-                        lambda pid: pytest.fail("본문을 줬으면 수집하면 안 된다"))
+    monkeypatch.setattr(helpers.api_client, "push_files_to_github", lambda *a, **k: calls.append(a) or True)
+    monkeypatch.setattr(
+        helpers.api_client, "get_boj_problem_sections", lambda pid: pytest.fail("본문을 줬으면 수집하면 안 된다")
+    )
 
     helpers.push_review_bundle("owner/repo", "token", description=stored, **_BOJ_KW)
 
@@ -188,11 +207,11 @@ def test_stored_statement_markers_restore_three_readme_sections(monkeypatch):
 def test_caller_supplied_sections_are_not_resplit(monkeypatch):
     """호출자가 입력/출력을 직접 주면 그 값을 그대로 쓴다."""
     calls = []
-    monkeypatch.setattr(helpers.api_client, "push_files_to_github",
-                        lambda *a, **k: calls.append(a) or True)
+    monkeypatch.setattr(helpers.api_client, "push_files_to_github", lambda *a, **k: calls.append(a) or True)
 
-    helpers.push_review_bundle("owner/repo", "token", description="본문",
-                              input_desc="입력부", output_desc="출력부", **_CF_KW)
+    helpers.push_review_bundle(
+        "owner/repo", "token", description="본문", input_desc="입력부", output_desc="출력부", **_CF_KW
+    )
 
     readme = next(f["content"] for f in calls[0][2] if f["path"].endswith("README.md"))
     assert "입력부" in readme and "출력부" in readme

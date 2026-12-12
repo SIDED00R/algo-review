@@ -6,6 +6,7 @@ GFM 은 `~한 개~` 쌍도 취소선으로 그린다 — AI 리뷰의 범위 표
 줄 단위로 판정하므로 4칸 들여쓴 코드 블록과 줄을 넘는 인라인 코드 안의 `~` 는 이스케이프된다.
 앱 화면은 static/js/utils.js 의 renderMarkdown 이 같은 규칙(한 개짜리는 물결표 그대로)으로 그린다.
 """
+
 import re
 
 # 코드 펜스: 들여쓰기·목록 표지(`-`·`1.`)·인용 표지(`>`) 뒤에 같은 글자 3개 이상.
@@ -16,7 +17,8 @@ _FENCE = re.compile(r"^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+|>[ \t]*)*(`{3,}|~{3,
 _PROTECTED = re.compile(
     r"(?<!`)(?P<ticks>`+)(?!`).*?(?<!`)(?P=ticks)(?!`)"
     r"|<[A-Za-z][A-Za-z0-9+.\-]{1,31}:[^\s<>]*>"
-    r"|(?:https?://|www\.)[^\s<]+")
+    r"|(?:https?://|www\.)[^\s<]+"
+)
 # `~~` 의 일부이거나 이미 `\~` 인 물결표는 제외한다.
 _SINGLE_TILDE = re.compile(r"(?<![~\\])~(?!~)")
 
@@ -35,8 +37,12 @@ def escape_single_tildes(text: str) -> str:
                 lines.append(_escape_outside_protected(line))
             continue
         # 닫는 펜스: 여는 펜스와 같은 글자, 같거나 긴 길이, 뒤에는 공백만.
-        if (fence_match and fence_match.group(1)[0] == fence[0]
-                and len(fence_match.group(1)) >= len(fence) and not fence_match.group(2).strip()):
+        if (
+            fence_match
+            and fence_match.group(1)[0] == fence[0]
+            and len(fence_match.group(1)) >= len(fence)
+            and not fence_match.group(2).strip()
+        ):
             fence = None
         lines.append(line)
     return "\n".join(lines)
@@ -46,7 +52,7 @@ def _escape_outside_protected(line: str) -> str:
     pieces = []
     position = 0
     for span in _PROTECTED.finditer(line):
-        pieces.append(_SINGLE_TILDE.sub(r"\\~", line[position:span.start()]))
+        pieces.append(_SINGLE_TILDE.sub(r"\\~", line[position : span.start()]))
         pieces.append(span.group())
         position = span.end()
     pieces.append(_SINGLE_TILDE.sub(r"\\~", line[position:]))

@@ -27,7 +27,7 @@ async def warm_theme_caches():
                     # 첫 항목의 OperationalError 가 이 코루틴을 통째로 끝낸다. 그 태스크는
                     # fire-and-forget 이라 "never retrieved" 경고조차 뜨지 않아 무흔적이다.
                     if await asyncio.to_thread(problem_pool.group_is_fresh, platform, tag, group):
-                        continue   # 외부 호출이 없다 — 예절 간격도 필요 없다
+                        continue  # 외부 호출이 없다 — 예절 간격도 필요 없다
                     await asyncio.to_thread(problem_pool.get_group, platform, tag, group)
                 except Exception as e:
                     logger.warning("테마 캐시 예열 실패 %s/%s/%s: %s", platform, theme["id"], group, e)

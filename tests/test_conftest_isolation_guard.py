@@ -4,13 +4,13 @@
 통과시키는 것과 막는 것을 여기서 못박는다 — 가드에 구멍이 있어도 다른 어떤 테스트도
 빨강이 되지 않기 때문이다.
 """
+
 import pathlib
 import tempfile
 
 import pytest
-from sqlalchemy import make_url
-
 from conftest import _assert_disposable_target
+from sqlalchemy import make_url
 
 _TMP = pathlib.Path(tempfile.gettempdir()).resolve()
 _REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -20,8 +20,7 @@ def _sqlite(path) -> str:
     return f"sqlite:///{pathlib.Path(path).as_posix()}"
 
 
-@pytest.mark.parametrize("name", ["latest.db", "contest.db", "protest.db", "greatest.db",
-                                  "my-tests.db", "testdata.db"])
+@pytest.mark.parametrize("name", ["latest.db", "contest.db", "protest.db", "greatest.db", "my-tests.db", "testdata.db"])
 def test_names_that_merely_contain_test_are_rejected(name):
     """`"test" in basename` 부분일치로 판정하면 통과하는 이름들.
 
@@ -64,6 +63,7 @@ def test_the_sqlite_fixture_actually_points_at_the_temp_file(tmp_path):
     무시된 채 그 DB 에 붙는다.
     """
     from conftest import IS_POSTGRES, _resolved_url
+
     if IS_POSTGRES:
         pytest.skip("postgres 다리에서는 tmp 파일을 쓰지 않는다")
     url = _resolved_url()

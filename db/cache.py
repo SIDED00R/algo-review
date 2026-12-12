@@ -1,6 +1,6 @@
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy.exc import IntegrityError
 
@@ -29,7 +29,7 @@ def cache_get(key: str, max_age_sec: int):
     payload, updated_at = row
     # updated_at 은 오프셋 붙은 ISO 다. 파싱 불가한 값은 만료로 본다.
     try:
-        age = (datetime.now(timezone.utc) - datetime.fromisoformat(updated_at)).total_seconds()
+        age = (datetime.now(UTC) - datetime.fromisoformat(updated_at)).total_seconds()
     except (TypeError, ValueError):
         return None
     if age > max_age_sec:
@@ -59,7 +59,7 @@ def cache_set(key: str, payload) -> None:
     한쪽이 IntegrityError 를 받는다. 캐시 쓰기는 부수 효과다.
     """
     data = json.dumps(payload, ensure_ascii=False)
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     try:
         with session_scope(commit=True) as session:
             session.merge(ApiCache(cache_key=key, payload=data, updated_at=now))

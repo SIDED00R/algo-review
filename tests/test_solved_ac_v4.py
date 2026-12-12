@@ -6,24 +6,33 @@ v3(2026-11-30 종료, 410)와 달라진 점을 고정한다:
   - 묶음 조회가 없어 검색으로 묻는데, 사용자 토큰 없는 검색은 8항까지다(넘으면 401).
   - 다른 OJ(정올 등) 문제가 섞여 나오므로 추천 검색은 `oj:boj` 로 거른다.
 """
+
 import pytest
 import requests
 
 from clients import solved_ac
 
-_TAGS = {"tags": [
-    {"key": "math", "names": {"ko": "수학", "en": "mathematics"}},
-    {"key": "impl", "names": {"ko": "구현", "en": "implementation"}},
-]}
+_TAGS = {
+    "tags": [
+        {"key": "math", "names": {"ko": "수학", "en": "mathematics"}},
+        {"key": "impl", "names": {"ko": "구현", "en": "implementation"}},
+    ]
+}
 
 
 def _problem(pid, level=1, titles=None, tags=("math",), judges=("boj",)):
     if titles is None:
-        titles = [{"language": "en", "title": "A+B", "isOriginal": True},
-                  {"language": "ko", "title": "에이 더하기 비", "isOriginal": False}]
-    return {"problemId": pid, "level": level, "titles": titles,
-            "judgeIds": [{"ojId": oj, "problemId": str(pid), "subId": "", "solverCount": None} for oj in judges],
-            "tags": [{"key": key, "isMeta": False} for key in tags]}
+        titles = [
+            {"language": "en", "title": "A+B", "isOriginal": True},
+            {"language": "ko", "title": "에이 더하기 비", "isOriginal": False},
+        ]
+    return {
+        "problemId": pid,
+        "level": level,
+        "titles": titles,
+        "judgeIds": [{"ojId": oj, "problemId": str(pid), "subId": "", "solverCount": None} for oj in judges],
+        "tags": [{"key": key, "isMeta": False} for key in tags],
+    }
 
 
 class _Resp:
@@ -50,8 +59,7 @@ def fake_api(monkeypatch):
         if url.endswith("/tags"):
             return _Resp(_TAGS, state["tags_status"])
         if url.endswith("/problems"):
-            ids = [int(term.removeprefix("id:")) for term in params["q"].split("|")
-                   if term.startswith("id:")]
+            ids = [int(term.removeprefix("id:")) for term in params["q"].split("|") if term.startswith("id:")]
             if state["failing_ids"] & set(ids):
                 return _Resp({}, 500)
             return _Resp({"problems": [_problem(pid) for pid in ids]})
@@ -79,39 +87,59 @@ def test_problem_info_uses_the_korean_title_and_korean_tag_names(fake_api):
     info = solved_ac.get_problem_info(1000)
 
     assert fake_api["calls"][0]["url"].endswith("/api/v4/problems/1000")
-    assert info == {"id": 1000, "title": "에이 더하기 비", "tier": 1,
-                    "tier_name": solved_ac.TIER_NAMES[1], "tags": ["수학"]}
+    assert info == {
+        "id": 1000,
+        "title": "에이 더하기 비",
+        "tier": 1,
+        "tier_name": solved_ac.TIER_NAMES[1],
+        "tags": ["수학"],
+    }
 
 
 def test_the_boj_title_wins_over_another_judges_korean_title():
     """2884 실측 순서: 백준 영어 원문 → 정올 한국어 원문 → 백준 한국어 번역. 백준 제목은 `알람 시계`."""
-    data = _problem(2884, judges=("boj", "jungol"), titles=[
-        {"ojId": "boj", "language": "en", "title": "SPAVANAC", "isOriginal": True},
-        {"ojId": "jungol", "language": "ko", "title": "시계", "isOriginal": True},
-        {"ojId": "boj", "language": "ko", "title": "알람 시계", "isOriginal": False},
-    ])
+    data = _problem(
+        2884,
+        judges=("boj", "jungol"),
+        titles=[
+            {"ojId": "boj", "language": "en", "title": "SPAVANAC", "isOriginal": True},
+            {"ojId": "jungol", "language": "ko", "title": "시계", "isOriginal": True},
+            {"ojId": "boj", "language": "ko", "title": "알람 시계", "isOriginal": False},
+        ],
+    )
     assert solved_ac._title(data, 2884) == "알람 시계"
 
 
 def test_a_number_only_on_another_judge_is_not_a_boj_problem(fake_api, monkeypatch):
     """v4 는 정올·doj 문제(번호 100022~)도 200 으로 준다 — 백준 문제로 받으면 그 메타가 리뷰에 저장된다."""
-    monkeypatch.setattr(solved_ac.requests, "get", lambda url, **k: (
-        _Resp(_TAGS) if url.endswith("/tags") else _Resp(_problem(101001, judges=("doj",)))))
+    monkeypatch.setattr(
+        solved_ac.requests,
+        "get",
+        lambda url, **k: _Resp(_TAGS) if url.endswith("/tags") else _Resp(_problem(101001, judges=("doj",))),
+    )
 
     with pytest.raises(solved_ac.ProblemNotFound):
         solved_ac.get_problem_info(101001)
 
 
 def test_title_falls_back_to_the_original_when_there_is_no_korean_one():
-    data = _problem(1000, titles=[{"language": "ja", "title": "訳", "isOriginal": False},
-                                  {"language": "en", "title": "Original", "isOriginal": True}])
+    data = _problem(
+        1000,
+        titles=[
+            {"language": "ja", "title": "訳", "isOriginal": False},
+            {"language": "en", "title": "Original", "isOriginal": True},
+        ],
+    )
     assert solved_ac._title(data, 1000) == "Original"
     assert solved_ac._title({"titles": []}, 1000) == "문제 1000"
 
 
 def test_a_tag_missing_from_the_public_list_keeps_its_key(fake_api, monkeypatch):
-    monkeypatch.setattr(solved_ac.requests, "get", lambda url, **k: (
-        _Resp(_TAGS) if url.endswith("/tags") else _Resp(_problem(1000, tags=("math", "hidden_tag")))))
+    monkeypatch.setattr(
+        solved_ac.requests,
+        "get",
+        lambda url, **k: _Resp(_TAGS) if url.endswith("/tags") else _Resp(_problem(1000, tags=("math", "hidden_tag"))),
+    )
 
     assert solved_ac.get_problem_info(1000)["tags"] == ["수학", "hidden_tag"]
 
@@ -144,7 +172,7 @@ def test_the_tag_list_is_fetched_once_and_reused(fake_api):
 
 
 def test_bulk_lookup_asks_at_most_eight_ids_per_search(fake_api):
-    ids = list(range(1000, 1019))   # 19개 → 8 + 8 + 3
+    ids = list(range(1000, 1019))  # 19개 → 8 + 8 + 3
 
     result = solved_ac.get_problems_bulk(ids)
 
@@ -185,8 +213,7 @@ def test_tag_search_asks_only_for_boj_problems(fake_api, monkeypatch):
     assert seen["url"].endswith("/api/v4/problems")
     assert seen["params"]["q"] == "tag:math tier:s2..g3 solved:1000.. oj:boj"
     assert seen["params"]["sort"] == "solved" and seen["params"]["direction"] == "desc"
-    assert found == [{"id": 1541, "title": "에이 더하기 비", "tier": 9,
-                      "tier_name": solved_ac.TIER_NAMES[9]}]
+    assert found == [{"id": 1541, "title": "에이 더하기 비", "tier": 9, "tier_name": solved_ac.TIER_NAMES[9]}]
 
 
 def test_tag_search_uses_the_given_solved_floor(fake_api):

@@ -3,8 +3,8 @@
 리뷰 기록과 가져온 기록이 같은 규약을 쓴다 — 두 벌로 만들면 같은 검색어가 탭마다 다른
 결과를 주고, 한쪽에만 상한이 빠진다.
 """
-from sqlalchemy import func, or_
 
+from sqlalchemy import func, or_
 
 # 목록 페이지 크기 상한. 프론트가 per_page 를 보내지만 서버가 마지막 말을 한다 —
 # 상한이 없으면 `?per_page=999999` 하나로 전 행 응답이 되살아난다.

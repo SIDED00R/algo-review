@@ -1,8 +1,8 @@
-import db
 from fastapi import APIRouter
+
+import db
+from routes.helpers import push_review_bundle, require_github_target, require_language, require_problem_ref
 from routes.models import PushReviewRequest
-from routes.helpers import (push_review_bundle, require_github_target, require_language,
-                            require_problem_ref)
 
 router = APIRouter()
 
@@ -22,10 +22,19 @@ def push_review_to_github(req: PushReviewRequest):
     # 기존 문제 설명을 지우지 않도록. 회차 중 본문이 있는 가장 최근 것을 쓴다.
     description = req.description or db.get_stored_problem_statement(req.platform, problem_ref)
     folder = push_review_bundle(
-        github_repo, github_token,
-        platform=req.platform, problem_ref=problem_ref, title=req.title,
-        tier_name=req.tier_name, tags=req.tags, language=language, code=req.code,
-        url=req.url, review=latest,
-        description=description, input_desc=req.input_desc, output_desc=req.output_desc,
+        github_repo,
+        github_token,
+        platform=req.platform,
+        problem_ref=problem_ref,
+        title=req.title,
+        tier_name=req.tier_name,
+        tags=req.tags,
+        language=language,
+        code=req.code,
+        url=req.url,
+        review=latest,
+        description=description,
+        input_desc=req.input_desc,
+        output_desc=req.output_desc,
     )
     return {"pushed": True, "repo": github_repo, "path": folder}

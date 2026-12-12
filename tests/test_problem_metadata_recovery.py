@@ -9,6 +9,7 @@
 빠뜨리고, /api/report 는 400 "아직 저장된 기록이 없습니다" 를 낸다. 리뷰 삭제 라우트도
 메타 재조회 라우트도 없어 사용자가 복구할 방법이 없다.
 """
+
 from unittest.mock import patch
 
 import pytest
@@ -16,14 +17,31 @@ import pytest
 import db
 import routes.problem_resolve as pr
 
-_REAL = {"id": 1000, "platform": "boj", "problem_ref": "1000", "title": "A+B",
-         "tier": 1, "tier_name": "Bronze V", "tags": ["구현", "사칙연산"]}
+_REAL = {
+    "id": 1000,
+    "platform": "boj",
+    "problem_ref": "1000",
+    "title": "A+B",
+    "tier": 1,
+    "tier_name": "Bronze V",
+    "tags": ["구현", "사칙연산"],
+}
 
 
 def _save(info, efficiency="poor"):
-    db.save_review(info["id"], info["title"], info["tier"], info["tags"], "print(1)", "fb",
-                   efficiency, platform="boj", problem_ref=info["problem_ref"],
-                   tier_name=info["tier_name"], language="Python 3")
+    db.save_review(
+        info["id"],
+        info["title"],
+        info["tier"],
+        info["tags"],
+        "print(1)",
+        "fb",
+        efficiency,
+        platform="boj",
+        problem_ref=info["problem_ref"],
+        tier_name=info["tier_name"],
+        language="Python 3",
+    )
 
 
 def _resolve(side_effect=None, return_value=None):
@@ -50,7 +68,7 @@ def test_rows_saved_during_the_outage_are_repaired():
     _save(_resolve(side_effect=RuntimeError("503")))
     assert db.get_tag_stats() == []
 
-    _resolve(return_value=_REAL)          # 복구 — 과거 행을 되살린다
+    _resolve(return_value=_REAL)  # 복구 — 과거 행을 되살린다
     db.reset_tag_stats_rebuild_flag()
     stats = {s["tag"]: s for s in db.get_tag_stats()}
     assert set(stats) == {"구현", "사칙연산"}
@@ -60,8 +78,15 @@ def test_rows_saved_during_the_outage_are_repaired():
 
 def test_a_real_unrated_problem_is_not_treated_as_a_placeholder():
     """solved.ac 에 실제로 Unrated 로 등록된 문제까지 자리표시로 보면 리뷰마다 재조회한다."""
-    unrated = {"id": 1000, "platform": "boj", "problem_ref": "1000",
-               "title": "출력만 하기", "tier": 0, "tier_name": "Unrated", "tags": []}
+    unrated = {
+        "id": 1000,
+        "platform": "boj",
+        "problem_ref": "1000",
+        "title": "출력만 하기",
+        "tier": 0,
+        "tier_name": "Unrated",
+        "tags": [],
+    }
     _save(_resolve(return_value=unrated))
 
     with patch.object(pr.api_client, "get_problem_info", side_effect=AssertionError("재조회했다")) as spy:
@@ -90,12 +115,15 @@ def test_repair_touches_only_the_problem_metadata():
     assert rows[0]["code"] == "print(1)", "제출 코드가 바뀌었다"
 
 
-@pytest.mark.parametrize("title,tier,tags,expected", [
-    ("문제 1000", 0, [], True),
-    ("A+B", 0, [], False),          # 실제 Unrated 문제
-    ("문제 1000", 1, [], False),     # 티어가 붙었다
-    ("문제 999", 0, [], False),      # 다른 문제의 자리표시
-])
+@pytest.mark.parametrize(
+    "title,tier,tags,expected",
+    [
+        ("문제 1000", 0, [], True),
+        ("A+B", 0, [], False),  # 실제 Unrated 문제
+        ("문제 1000", 1, [], False),  # 티어가 붙었다
+        ("문제 999", 0, [], False),  # 다른 문제의 자리표시
+    ],
+)
 def test_placeholder_detection_boundaries(title, tier, tags, expected):
     info = {"title": title, "tier": tier, "tags": tags}
     assert pr.is_unresolved_problem_info(info, 1000) is expected

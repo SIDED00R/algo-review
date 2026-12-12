@@ -3,6 +3,7 @@
 분기가 2갈래 else 로 남으면 새 플랫폼 문자열이 BOJ 나 CF 경로로 조용히 처리된다 —
 URL 이 boj.kr 이 되거나 폴더가 Codeforces/ 가 되는 식이다. 각 함수를 실제로 호출한다.
 """
+
 import pytest
 from fastapi import HTTPException
 
@@ -116,8 +117,10 @@ def test_theme_response_rejects():
 # 라우터의 else 분기. require_platform 이 입구에서 막으므로 그것을 통과시킨 뒤에도
 # BOJ 응답이 아니라 400 이 나와야 한다.
 
+
 def test_stats_route_does_not_fall_back_to_boj(minimal_app, monkeypatch):
     from routes import stats as stats_route
+
     monkeypatch.setattr(stats_route, "require_platform", lambda v: v)
     r = minimal_app(stats_route.router).get("/api/stats", params={"platform": _UNKNOWN})
     assert r.status_code == 400
@@ -126,6 +129,7 @@ def test_stats_route_does_not_fall_back_to_boj(minimal_app, monkeypatch):
 
 def test_report_route_does_not_fall_back_to_codeforces(minimal_app, monkeypatch):
     from routes import report as report_route
+
     monkeypatch.setattr(report_route, "require_platform", lambda v: v)
     monkeypatch.setattr(report_route, "require_openai_key", lambda: None)
     r = minimal_app(report_route.router).get("/api/report", params={"platform": _UNKNOWN})
@@ -135,6 +139,7 @@ def test_report_route_does_not_fall_back_to_codeforces(minimal_app, monkeypatch)
 
 def test_recommend_route_does_not_fall_back_to_boj(minimal_app, monkeypatch):
     from routes import recommend as recommend_route
+
     monkeypatch.setattr(recommend_route, "require_platform", lambda v: v)
     r = minimal_app(recommend_route.router).get("/api/recommend", params={"platform": _UNKNOWN})
     assert r.status_code == 400

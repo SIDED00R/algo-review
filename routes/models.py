@@ -4,7 +4,6 @@ from pydantic import BaseModel, Field, field_validator
 
 from constants import is_supported_platform, normalize_platform, unsupported_platform
 
-
 MAX_CODE_LENGTH = 50_000
 MAX_STATEMENT_LENGTH = 100_000
 # 저장소 경로 세그먼트·커밋 메시지·README 헤더로 나가는 값들. GitHub 경로 상한(255바이트/
@@ -243,6 +242,7 @@ class ExecuteRequest(BaseModel):
 
 class LeetcodeRunRequest(BaseModel):
     """뷰어 '예제 실행'(LeetCode 채점기). cases 는 케이스별 입력 문자열(인자 한 줄씩)이다."""
+
     problem_ref: str
     language: str = "python3"
     code: str
@@ -263,6 +263,7 @@ class LeetcodeRunRequest(BaseModel):
 
 class LeetcodeSubmitRequest(BaseModel):
     """뷰어 'LeetCode 에 제출'. 계정의 제출 목록에 기록이 남는다."""
+
     problem_ref: str
     language: str = "python3"
     code: str
@@ -275,6 +276,7 @@ class LeetcodeSubmitRequest(BaseModel):
 
 class DraftSaveRequest(BaseModel):
     """에디터 임시 저장 요청. 코드가 비면 저장 대신 그 임시 저장본을 지운다(db.save_draft)."""
+
     code: str
     # 복원할 때 되돌릴 언어 선택 값이다 — select 의 option value 라 짧다.
     language: str = Field(default="", max_length=50)
@@ -292,12 +294,14 @@ MAX_ASK_TURNS = 5
 
 class ProblemAskTurn(BaseModel):
     """앞선 질문 한 번과 그 답. 서버는 대화를 저장하지 않아 뷰어가 매번 보낸다."""
+
     question: str = Field(max_length=MAX_QUESTION_LENGTH)
     answer: str = Field(max_length=MAX_ANSWER_LENGTH)
 
 
 class ProblemAskRequest(BaseModel):
     """문제 뷰어의 질문. 본문은 뷰어가 이미 받아 그린 번역본이다 — 서버가 다시 긁지 않는다."""
+
     platform: str
     problem_ref: str = Field(min_length=1, max_length=100)
     title: str = Field(default="", max_length=MAX_TITLE_LENGTH)

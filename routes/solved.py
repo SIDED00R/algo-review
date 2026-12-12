@@ -1,8 +1,14 @@
-import db
-import analyzer
 from fastapi import APIRouter, HTTPException, Query
-from routes.helpers import (require_openai_key, require_platform, require_reviewable_code, run_llm,
-                            unsupported_platform_400)
+
+import analyzer
+import db
+from routes.helpers import (
+    require_openai_key,
+    require_platform,
+    require_reviewable_code,
+    run_llm,
+    unsupported_platform_400,
+)
 from routes.problem_resolve import resolve_problem_info, resolve_statement
 from routes.review_response import save_and_build_response
 
@@ -23,11 +29,17 @@ def review_imported(platform: str, problem_ref: str):
     def _restore():
         """선점한 행을 되돌린다 — 리뷰가 실패하면 목록에서 사라지면 안 된다."""
         db.save_solved_problem(
-            problem["problem_id"], problem.get("title", ""), problem.get("tier", 0),
-            problem.get("tags", []), code=problem.get("code", ""),
-            language=problem.get("language", ""), platform=platform,
-            problem_ref=problem_ref, tier_name=problem.get("tier_name", ""),
-            imported_at=problem.get("imported_at", ""))
+            problem["problem_id"],
+            problem.get("title", ""),
+            problem.get("tier", 0),
+            problem.get("tags", []),
+            code=problem.get("code", ""),
+            language=problem.get("language", ""),
+            platform=platform,
+            problem_ref=problem_ref,
+            tier_name=problem.get("tier_name", ""),
+            imported_at=problem.get("imported_at", ""),
+        )
 
     try:
         if not problem.get("code"):
@@ -45,7 +57,7 @@ def review_imported(platform: str, problem_ref: str):
                 "problem_ref": str(problem_id),
                 "title": problem["title"],
                 "tier": problem["tier"],
-                "tier_name": problem["tier_name"],   # normalize_common_row 가 항상 채운다
+                "tier_name": problem["tier_name"],  # normalize_common_row 가 항상 채운다
                 "tags": problem["tags"],
             }
         else:
@@ -55,9 +67,14 @@ def review_imported(platform: str, problem_ref: str):
         # 실패를 빈 본문으로 바꾼다.
         statement = resolve_statement(platform, problem_info)
 
-        result = run_llm("코드 분석 실패", analyzer.analyze_code,
-                         problem_info, statement, problem["code"],
-                         language=problem.get("language", ""))
+        result = run_llm(
+            "코드 분석 실패",
+            analyzer.analyze_code,
+            problem_info,
+            statement,
+            problem["code"],
+            language=problem.get("language", ""),
+        )
 
         # solved 기록의 제목·태그·식별자를 쓰되 빈 값으로 덮지 않는다 — CF 는 문제 조회에서
         # 받아오므로 solved 행이 비어 있으면 그걸 살려야 한다.
@@ -70,8 +87,7 @@ def review_imported(platform: str, problem_ref: str):
 
         # 행은 이미 선점 시점에 지웠다 — 여기서 또 지우면 그 사이 사용자가 다시 가져온
         # 같은 문제까지 지운다.
-        return save_and_build_response(problem_info, problem["code"], result,
-                                       problem.get("language", ""))
+        return save_and_build_response(problem_info, problem["code"], result, problem.get("language", ""))
     except Exception:
         _restore()
         raise
@@ -102,5 +118,6 @@ def get_solved_history(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1),
 ):
-    return db.get_solved_history(q=q, platform=platform, tier_min=tier_min,
-                                 tier_max=tier_max, sort=sort, page=page, per_page=per_page)
+    return db.get_solved_history(
+        q=q, platform=platform, tier_min=tier_min, tier_max=tier_max, sort=sort, page=page, per_page=per_page
+    )

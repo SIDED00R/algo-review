@@ -3,6 +3,7 @@
 timeout 은 **거부가 아니라 clamp** 다 — 999 를 보내면 조용히 10 이 된다. 조용한 동작일수록
 고정해 두지 않으면 바뀌어도 드러나지 않는다.
 """
+
 import pytest
 from pydantic import ValidationError
 
@@ -31,11 +32,19 @@ def test_stdin_over_the_limit_is_rejected():
         ExecuteRequest(**{**_BASE, "stdin": "y" * 10_001})
 
 
-@pytest.mark.parametrize("given,expected", [
-    (1, 1), (5, 5), (10, 10),
-    # 범위를 벗어나면 거부가 아니라 clamp 다 — 사용자가 999 를 보내도 10 초로 돈다.
-    (0, 1), (-5, 1), (11, 10), (999, 10),
-])
+@pytest.mark.parametrize(
+    "given,expected",
+    [
+        (1, 1),
+        (5, 5),
+        (10, 10),
+        # 범위를 벗어나면 거부가 아니라 clamp 다 — 사용자가 999 를 보내도 10 초로 돈다.
+        (0, 1),
+        (-5, 1),
+        (11, 10),
+        (999, 10),
+    ],
+)
 def test_timeout_is_clamped_not_rejected(given, expected):
     assert ExecuteRequest(**{**_BASE, "timeout_sec": given}).timeout_sec == expected
 

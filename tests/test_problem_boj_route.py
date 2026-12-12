@@ -1,4 +1,5 @@
 """/api/problem/boj — 응답 모양·오류 매핑·캐시 공유. 수집은 clients 대역으로 끊는다."""
+
 import pytest
 import requests
 
@@ -8,9 +9,17 @@ from routes import problem_boj as boj_route
 from routes import problem_cache
 
 _RAW = {
-    "problem_id": 1000, "title": "A+B", "time_limit": "2 초", "memory_limit": "128 MB",
-    "sections_html": {"statement": "<p>두 정수 A와 B</p>", "input": "<p>A B</p>", "output": "<p>A+B</p>",
-                      "limit": "", "hint": ""},
+    "problem_id": 1000,
+    "title": "A+B",
+    "time_limit": "2 초",
+    "memory_limit": "128 MB",
+    "sections_html": {
+        "statement": "<p>두 정수 A와 B</p>",
+        "input": "<p>A B</p>",
+        "output": "<p>A+B</p>",
+        "limit": "",
+        "hint": "",
+    },
     "sections_text": {"statement": "두 정수 A와 B", "input": "A B", "output": "A+B", "limit": "", "hint": ""},
     "samples": [{"input": "1 2", "output": "3"}],
     "url": "https://www.acmicpc.net/problem/1000",
@@ -38,7 +47,10 @@ def test_viewer_response_has_html_and_text_sections_and_is_cached_by_number(clie
     first = client.get("/api/problem/boj/1000").json()
 
     assert first == {
-        "problem_id": 1000, "title": "A+B", "time_limit": "2 초", "memory_limit": "128 MB",
+        "problem_id": 1000,
+        "title": "A+B",
+        "time_limit": "2 초",
+        "memory_limit": "128 MB",
         "statement_sections_html": _RAW["sections_html"],
         "statement_sections_ko": _RAW["sections_text"],
         "samples": [{"input": "1 2", "output": "3"}],

@@ -1,4 +1,5 @@
 """LeetCode 리뷰 경로 — 요청이 저장 행까지 배선되고, SQL 언어면 SQL 프롬프트를 쓴다."""
+
 import json
 
 import analyzer
@@ -6,14 +7,25 @@ import db
 from routes import problem_resolve, review
 
 _INFO = {
-    "id": 175, "platform": "leetcode", "problem_ref": "combine-two-tables", "title": "Combine Two Tables",
-    "tier": 1, "tier_name": "LeetCode Easy", "tags": ["Database"],
+    "id": 175,
+    "platform": "leetcode",
+    "problem_ref": "combine-two-tables",
+    "title": "Combine Two Tables",
+    "tier": 1,
+    "tier_name": "LeetCode Easy",
+    "tags": ["Database"],
     "url": "https://leetcode.com/problems/combine-two-tables/",
 }
-_RESULT = {"efficiency": "ok", "complexity": "Person 전체 스캔 1회", "space_complexity": "조인 해시 테이블",
-           "better_algorithm": None, "feedback": "f", "strengths": [], "weaknesses": []}
-_JSON_KEYS = ("efficiency", "complexity", "space_complexity", "better_algorithm", "feedback", "strengths",
-              "weaknesses")
+_RESULT = {
+    "efficiency": "ok",
+    "complexity": "Person 전체 스캔 1회",
+    "space_complexity": "조인 해시 테이블",
+    "better_algorithm": None,
+    "feedback": "f",
+    "strengths": [],
+    "weaknesses": [],
+}
+_JSON_KEYS = ("efficiency", "complexity", "space_complexity", "better_algorithm", "feedback", "strengths", "weaknesses")
 
 
 def test_leetcode_review_resolves_by_number_and_saves_the_slug(minimal_app, monkeypatch):
@@ -33,12 +45,19 @@ def test_leetcode_review_resolves_by_number_and_saves_the_slug(minimal_app, monk
     monkeypatch.setattr(review, "resolve_statement", lambda *a, **k: "본문")
     monkeypatch.setattr(review.analyzer, "analyze_code", _analyze)
 
-    r = minimal_app(review.router).post("/api/review", json={
-        "platform": "leetcode", "problem_ref": "175", "code": "SELECT 1 FROM t", "language": "MySQL"})
+    r = minimal_app(review.router).post(
+        "/api/review",
+        json={"platform": "leetcode", "problem_ref": "175", "code": "SELECT 1 FROM t", "language": "MySQL"},
+    )
     assert r.status_code == 200, r.text
     body = r.json()
-    assert (body["platform"], body["problem_ref"], body["problem_id"], body["tier"], body["tier_name"]) == \
-        ("leetcode", "combine-two-tables", 175, 1, "LeetCode Easy")
+    assert (body["platform"], body["problem_ref"], body["problem_id"], body["tier"], body["tier_name"]) == (
+        "leetcode",
+        "combine-two-tables",
+        175,
+        1,
+        "LeetCode Easy",
+    )
     assert body["problem_url"] == "https://leetcode.com/problems/combine-two-tables/"
     assert body["space_complexity"] == "조인 해시 테이블"
     assert seen == {"ref": "175", "language": "MySQL", "platform": "leetcode"}
@@ -51,10 +70,14 @@ def test_leetcode_review_resolves_by_number_and_saves_the_slug(minimal_app, monk
 
 def test_missing_ref_is_400_before_any_lookup(minimal_app, monkeypatch):
     monkeypatch.setattr(review, "require_openai_key", lambda *a, **k: None)
-    monkeypatch.setattr(problem_resolve.api_client, "get_leetcode_problem_info",
-                        lambda ref: (_ for _ in ()).throw(AssertionError("조회하면 안 된다")))
-    r = minimal_app(review.router).post("/api/review", json={
-        "platform": "leetcode", "code": "x", "language": "Python 3"})
+    monkeypatch.setattr(
+        problem_resolve.api_client,
+        "get_leetcode_problem_info",
+        lambda ref: (_ for _ in ()).throw(AssertionError("조회하면 안 된다")),
+    )
+    r = minimal_app(review.router).post(
+        "/api/review", json={"platform": "leetcode", "code": "x", "language": "Python 3"}
+    )
     assert r.status_code == 400
     assert "LeetCode" in r.json()["detail"]
 
@@ -91,7 +114,7 @@ def test_analyze_code_sends_the_sql_prompt_for_sql_language(monkeypatch):
 
     result = analyzer.analyze_code(_INFO, "본문", "SELECT 1", language="MySQL")
     assert "SQL 쿼리 리뷰" in captured["messages"][0]["content"]
-    assert result["better_algorithm"] == ""   # null 은 저장 가능한 빈 문자열로
+    assert result["better_algorithm"] == ""  # null 은 저장 가능한 빈 문자열로
 
     analyzer.analyze_code(_INFO, "본문", "print(1)", language="Python 3")
     assert "알고리즘 코드 리뷰" in captured["messages"][0]["content"]

@@ -1,4 +1,5 @@
 """테마별 문제 — 그룹 단위 문제 풀(problem_pool), 테마 합집합·범위(themes), 엔드포인트, 예열."""
+
 import pytest
 
 import db
@@ -23,6 +24,7 @@ def _record_boj_search(monkeypatch, result=lambda lo, hi: []):
 
 
 # ── problem_pool ──
+
 
 def test_pool_searches_only_the_groups_the_range_touches(monkeypatch):
     calls = _record_boj_search(monkeypatch)
@@ -53,8 +55,11 @@ def test_every_selectable_level_has_a_group():
 
 def test_single_level_range_still_finds_its_group(monkeypatch):
     """최소 = 최대(LeetCode Easy 만 등)도 그 난이도를 담은 그룹을 가져온다 — 못 찾으면 '불러오지 못했습니다'가 뜬다."""
-    monkeypatch.setattr(problem_pool, "search_lc_problems_by_tag",
-                        lambda tag, lo, hi, exclude: [{"id": "a", "title": "t", "tier": 1, "tier_name": "Easy"}])
+    monkeypatch.setattr(
+        problem_pool,
+        "search_lc_problems_by_tag",
+        lambda tag, lo, hi, exclude: [{"id": "a", "title": "t", "tier": 1, "tier_name": "Easy"}],
+    )
     pool = problem_pool.get_pool("leetcode", "database", 1, 1)
     assert pool is not None and [p["id"] for p in pool] == ["a"]
 
@@ -89,7 +94,7 @@ def test_failed_search_falls_back_to_stale_cache_without_saving(monkeypatch):
 
     writes = []
     monkeypatch.setattr(problem_pool, "search_problems_by_tag", _fail)
-    monkeypatch.setattr(db, "cache_get", lambda k, max_age_sec: None)   # 신선한 캐시가 만료됐다고 친다
+    monkeypatch.setattr(db, "cache_get", lambda k, max_age_sec: None)  # 신선한 캐시가 만료됐다고 친다
     monkeypatch.setattr(db, "cache_set", lambda k, v: writes.append(k))
     assert problem_pool.get_group("boj", "dp", (6, 10)) == [_boj(7, 6)]
     assert writes == []
@@ -137,9 +142,9 @@ def test_cf_pool_keeps_other_ratings_beyond_a_crowded_top(monkeypatch):
 
 # ── themes: 합집합·상한·범위 ──
 
+
 def test_union_lists_a_shared_problem_once_with_both_themes():
-    pools = [("dp", [_boj(1, 11), _boj(2, 11), _boj(3, 12)]),
-             ("greedy", [_boj(2, 11), _boj(4, 11)])]
+    pools = [("dp", [_boj(1, 11), _boj(2, 11), _boj(3, 12)]), ("greedy", [_boj(2, 11), _boj(4, 11)])]
     merged = themes.merge_theme_problems("boj", pools, solved=set())
     assert [p["id"] for p in merged] == [1, 2, 4, 3]
     assert next(p for p in merged if p["id"] == 2)["themes"] == ["dp", "greedy"]
@@ -154,8 +159,12 @@ def test_each_theme_gets_a_seat_at_a_level_before_the_first_theme_fills_it():
 
 def test_a_problem_shared_with_a_later_theme_does_not_cost_that_theme_its_seat():
     """앞 테마의 2순위가 뒤 테마의 1순위와 같아도, 뒤 테마는 1바퀴에서 자기 몫을 받는다."""
-    pools = [("a", [_boj(1, 11), _boj(2, 11)]), ("b", [_boj(3, 11), _boj(4, 11)]),
-             ("c", [_boj(4, 11), _boj(5, 11)]), ("d", [_boj(6, 11), _boj(7, 11)])]
+    pools = [
+        ("a", [_boj(1, 11), _boj(2, 11)]),
+        ("b", [_boj(3, 11), _boj(4, 11)]),
+        ("c", [_boj(4, 11), _boj(5, 11)]),
+        ("d", [_boj(6, 11), _boj(7, 11)]),
+    ]
     merged = themes.merge_theme_problems("boj", pools, solved=set())
     assert [(p["id"], p["themes"]) for p in merged] == [(1, ["a"]), (3, ["b"]), (4, ["b", "c"]), (6, ["d"])]
 
@@ -185,8 +194,10 @@ def test_a_problem_repeated_inside_one_pool_is_counted_once():
 def test_more_themes_than_seats_rotate_who_is_left_out():
     """난이도마다 첫 테마를 돌리므로, 테마가 상한(4)보다 많아도 다섯째 테마가 어딘가에는 나온다."""
     names = ["dp", "greedy", "graphs", "brute-force", "math"]
-    pools = [(name, [_boj(1000 * (i + 1) + tier * 10 + k, tier) for tier in range(3, 21) for k in range(3)])
-             for i, name in enumerate(names)]
+    pools = [
+        (name, [_boj(1000 * (i + 1) + tier * 10 + k, tier) for tier in range(3, 21) for k in range(3)])
+        for i, name in enumerate(names)
+    ]
     merged = themes.merge_theme_problems("boj", pools, solved=set())
     shown = {name: sum(name in p["themes"] for p in merged) for name in names}
     assert all(count > 0 for count in shown.values()), shown
@@ -215,8 +226,7 @@ def test_level_survives_a_user_who_solved_the_most_popular(monkeypatch):
 
 def test_response_errors_only_when_no_theme_pool_loaded(monkeypatch):
     monkeypatch.setattr(themes, "_solved_set", lambda platform: set())
-    monkeypatch.setattr(problem_pool, "get_pool",
-                        lambda platform, tag, lo, hi: None if tag == "dp" else [_boj(5, 12)])
+    monkeypatch.setattr(problem_pool, "get_pool", lambda platform, tag, lo, hi: None if tag == "dp" else [_boj(5, 12)])
     dp, greedy = themes.find_theme("dp"), themes.find_theme("greedy")
     assert "error" in themes.build_theme_response("boj", [dp], 11, 15)
     resp = themes.build_theme_response("boj", [dp, greedy], 11, 15)
@@ -244,19 +254,23 @@ def test_theme_list_is_per_platform():
 
 # ── 엔드포인트 ──
 
+
 @pytest.fixture
 def themes_client(minimal_app):
     from routes import themes as themes_route
+
     return minimal_app(themes_route.router)
 
 
 def test_problems_endpoint_merges_themes_within_the_range(themes_client, monkeypatch):
     seen = []
     monkeypatch.setattr(themes, "_solved_set", lambda platform: set())
-    monkeypatch.setattr(problem_pool, "get_pool",
-                        lambda platform, tag, lo, hi: seen.append((tag, lo, hi)) or [_boj(len(seen), 17)])
-    resp = themes_client.get("/api/themes/problems",
-                             params={"platform": "boj", "themes": "dp,greedy,dp", "min": 16, "max": 25})
+    monkeypatch.setattr(
+        problem_pool, "get_pool", lambda platform, tag, lo, hi: seen.append((tag, lo, hi)) or [_boj(len(seen), 17)]
+    )
+    resp = themes_client.get(
+        "/api/themes/problems", params={"platform": "boj", "themes": "dp,greedy,dp", "min": 16, "max": 25}
+    )
     assert resp.status_code == 200
     body = resp.json()
     assert seen == [("dp", 16, 25), ("greedy", 16, 25)], "중복 테마를 두 번 조회했거나 범위를 안 넘겼다"
@@ -264,14 +278,17 @@ def test_problems_endpoint_merges_themes_within_the_range(themes_client, monkeyp
     assert [(p["id"], p["themes"]) for p in body["problems"]] == [(1, ["dp"]), (2, ["greedy"])]
 
 
-@pytest.mark.parametrize("params, status", [
-    ({"platform": "boj"}, 400),                                        # 테마 없음
-    ({"platform": "boj", "themes": "dp", "min": 20, "max": 11}, 400),  # 최소 > 최대
-    ({"platform": "boj", "themes": "dp", "min": 0}, 400),              # 범위 밖
-    ({"platform": "boj", "themes": "dp,nope"}, 404),                   # 없는 테마
-    ({"platform": "boj", "themes": "sql"}, 404),                       # SQL 은 LeetCode 뿐
-    ({"platform": "atcoder", "themes": "dp"}, 400),
-])
+@pytest.mark.parametrize(
+    "params, status",
+    [
+        ({"platform": "boj"}, 400),  # 테마 없음
+        ({"platform": "boj", "themes": "dp", "min": 20, "max": 11}, 400),  # 최소 > 최대
+        ({"platform": "boj", "themes": "dp", "min": 0}, 400),  # 범위 밖
+        ({"platform": "boj", "themes": "dp,nope"}, 404),  # 없는 테마
+        ({"platform": "boj", "themes": "sql"}, 404),  # SQL 은 LeetCode 뿐
+        ({"platform": "atcoder", "themes": "dp"}, 400),
+    ],
+)
 def test_problems_endpoint_rejects_bad_requests(themes_client, params, status):
     assert themes_client.get("/api/themes/problems", params=params).status_code == status
 
@@ -279,6 +296,7 @@ def test_problems_endpoint_rejects_bad_requests(themes_client, params, status):
 def test_theme_list_endpoint(themes_client):
     def ids(platform):
         return [t["id"] for t in themes_client.get("/api/themes", params={"platform": platform}).json()["themes"]]
+
     assert ids("leetcode")[-1] == "sql"
     assert "sql" not in ids("boj")
     assert themes_client.get("/api/themes", params={"platform": "atcoder"}).status_code == 400
@@ -286,13 +304,17 @@ def test_theme_list_endpoint(themes_client):
 
 # ── 예열 ──
 
+
 def test_warmup_fills_only_the_default_range_groups(monkeypatch):
     import asyncio
+
     import warmup
+
     seen = []
     monkeypatch.setattr(warmup, "WARMUP_DELAY_SEC", 0)
-    monkeypatch.setattr(problem_pool, "group_is_fresh",
-                        lambda platform, tag, group: seen.append((platform, tag, group)) or True)
+    monkeypatch.setattr(
+        problem_pool, "group_is_fresh", lambda platform, tag, group: seen.append((platform, tag, group)) or True
+    )
     asyncio.run(warmup.warm_theme_caches())
     boj_dp = [group for platform, tag, group in seen if (platform, tag) == ("boj", "dp")]
     assert boj_dp == [(1, 5), (6, 10), (11, 15), (16, 20)], "다이아·루비는 첫 요청이 채운다"

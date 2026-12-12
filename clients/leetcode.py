@@ -4,6 +4,7 @@
 문제 목록 스냅샷은 questionList 를 100개씩 넘겨 받아(상한이 100 이다) 구 REST 의 풀이 수와 합친다 —
 42 요청이라 프로세스 캐시 외에 api_cache 에 하루 동안 저장한다(db 는 지연 import).
 """
+
 import logging
 import re
 import threading
@@ -12,8 +13,7 @@ import time
 import requests
 from bs4 import BeautifulSoup
 
-from clients.utils import (BROWSER_USER_AGENT, ProblemNotFound, ProblemSearchError,
-                           UpstreamUnavailable)
+from clients.utils import BROWSER_USER_AGENT, ProblemNotFound, ProblemSearchError, UpstreamUnavailable
 from constants import lc_difficulty_label
 
 logger = logging.getLogger("uvicorn.error")
@@ -26,7 +26,7 @@ LEETCODE_HEADERS = {
     "Referer": "https://leetcode.com",
 }
 _TIMEOUT = 30
-_PAGE_SIZE = 100          # questionList 가 한 번에 주는 최대 개수
+_PAGE_SIZE = 100  # questionList 가 한 번에 주는 최대 개수
 _REQUEST_DELAY_SEC = 0.3  # 연속 호출 사이 예절 간격
 
 _DIFFICULTY_TIER = {"Easy": 1, "Medium": 2, "Hard": 3}
@@ -52,10 +52,23 @@ _URL_RE = re.compile(r"^https?://(?:www\.)?leetcode\.(?:com|cn)/problems/([^/?#]
 
 # LeetCode langSlug → 앱의 언어 select 값. 없는 슬러그는 원문 그대로 둔다(확장자는 get_file_extension 이 정한다).
 _LC_LANG_NAMES = {
-    "cpp": "GNU C++17", "python3": "Python 3", "python": "Python 3", "java": "Java",
-    "kotlin": "Kotlin", "c": "C", "csharp": "C#", "rust": "Rust", "golang": "Go",
-    "javascript": "JavaScript", "typescript": "TypeScript", "swift": "Swift", "ruby": "Ruby",
-    "mysql": "MySQL", "mssql": "MS SQL Server", "postgresql": "PostgreSQL", "oraclesql": "Oracle SQL",
+    "cpp": "GNU C++17",
+    "python3": "Python 3",
+    "python": "Python 3",
+    "java": "Java",
+    "kotlin": "Kotlin",
+    "c": "C",
+    "csharp": "C#",
+    "rust": "Rust",
+    "golang": "Go",
+    "javascript": "JavaScript",
+    "typescript": "TypeScript",
+    "swift": "Swift",
+    "ruby": "Ruby",
+    "mysql": "MySQL",
+    "mssql": "MS SQL Server",
+    "postgresql": "PostgreSQL",
+    "oraclesql": "Oracle SQL",
 }
 
 _Q_LIST = (
@@ -70,8 +83,7 @@ _Q_QUESTION = (
     "exampleTestcases metaData codeSnippets{langSlug code} topicTags{name slug}}}"
 )
 _Q_RECENT_AC = (
-    "query($u:String!,$n:Int!){recentAcSubmissionList(username:$u,limit:$n){"
-    "id title titleSlug timestamp lang}}"
+    "query($u:String!,$n:Int!){recentAcSubmissionList(username:$u,limit:$n){id title titleSlug timestamp lang}}"
 )
 _Q_STATUS = "query{userStatus{isSignedIn username}}"
 _Q_SUBMISSIONS = (
@@ -168,8 +180,10 @@ def _fetch_lc_problemset() -> list[dict]:
     try:
         resp = requests.get(LEETCODE_PROBLEMS_ALL, headers=LEETCODE_HEADERS, timeout=60)
         resp.raise_for_status()
-        acs = {p["stat"]["question__title_slug"]: int(p["stat"].get("total_acs") or 0)
-               for p in resp.json().get("stat_status_pairs", [])}
+        acs = {
+            p["stat"]["question__title_slug"]: int(p["stat"].get("total_acs") or 0)
+            for p in resp.json().get("stat_status_pairs", [])
+        }
     except Exception as e:
         logger.warning("LeetCode 풀이 수 목록 조회 실패 — 인기순 정렬 없이 진행한다: %s", e)
         acs = {}
@@ -189,6 +203,7 @@ def _install_snapshot(items: list[dict]) -> None:
 def _load_snapshot_items() -> list[dict]:
     """api_cache(하루) → 원격 → 만료 캐시 순. 전부 실패하면 raise."""
     import db  # 지연 import(스냅샷 42 요청을 인스턴스마다 반복하지 않으려고 api_cache 를 쓴다).
+
     cached = db.cache_get(SNAPSHOT_CACHE_KEY, SNAPSHOT_TTL_SEC)
     if cached:
         return cached
@@ -230,6 +245,7 @@ def _try_refresh_snapshot() -> bool:
             logger.warning("LeetCode 스냅샷 갱신 실패 — 기존 스냅샷을 유지한다: %s", e)
             return False
         import db
+
         db.cache_set(SNAPSHOT_CACHE_KEY, fresh)
         _install_snapshot(fresh)
         return True
@@ -247,6 +263,7 @@ def _lookup(ref: str) -> dict | None:
 
 def _problem_info(item: dict) -> dict:
     from clients.utils import get_problem_url
+
     return {
         "id": item["id"],
         "platform": "leetcode",
@@ -284,8 +301,24 @@ def _fetch_lc_question(slug: str) -> dict | None:
 
 
 # 줄을 바꾸는 태그. 인라인 태그(code·em·sup)는 앞뒤 글자와 붙어야 "10^9"·"nums," 가 깨지지 않는다.
-_BLOCK_TAGS = ("p", "div", "pre", "li", "ul", "ol", "br", "h1", "h2", "h3", "h4", "h5", "h6",
-               "tr", "table", "blockquote")
+_BLOCK_TAGS = (
+    "p",
+    "div",
+    "pre",
+    "li",
+    "ul",
+    "ol",
+    "br",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "tr",
+    "table",
+    "blockquote",
+)
 
 
 def lc_html_to_text(html: str) -> str:
@@ -333,6 +366,7 @@ def scrape_lc_problem(problem_ref: str) -> dict:
     인자 한 줄씩, meta_data 는 함수 시그니처 JSON — clients.leetcode_judge.split_example_cases 가 쓴다.
     code_snippets 는 LeetCode langSlug → 공식 코드 스텁(에디터 초기 코드)이다."""
     from clients.utils import get_problem_url
+
     slug = normalize_leetcode_problem_ref(problem_ref)
     question = _fetch_lc_question(slug)
     if question is None:
@@ -349,15 +383,17 @@ def scrape_lc_problem(problem_ref: str) -> dict:
         "content_html": question.get("content") or "",
         "example_testcases": question.get("exampleTestcases") or "",
         "meta_data": question.get("metaData") or "",
-        "code_snippets": {s["langSlug"]: s["code"]
-                          for s in (question.get("codeSnippets") or []) if s.get("langSlug") and s.get("code")},
+        "code_snippets": {
+            s["langSlug"]: s["code"]
+            for s in (question.get("codeSnippets") or [])
+            if s.get("langSlug") and s.get("code")
+        },
         "tags": [t.get("name", "") for t in (question.get("topicTags") or []) if t.get("name")],
         "url": get_problem_url("leetcode", slug),
     }
 
 
-def search_lc_problems_by_tag(tag: str, min_tier: int, max_tier: int,
-                              exclude_refs: set) -> list[dict]:
+def search_lc_problems_by_tag(tag: str, min_tier: int, max_tier: int, exclude_refs: set) -> list[dict]:
     """스냅샷 로컬 필터. tag 는 이름("Dynamic Programming")과 slug("dynamic-programming") 모두 받는다.
     유료 문제는 빼고 풀이 수 내림차순. 실패는 ProblemSearchError."""
     try:
@@ -367,6 +403,7 @@ def search_lc_problems_by_tag(tag: str, min_tier: int, max_tier: int,
         raise ProblemSearchError("LeetCode 문제 검색에 실패했습니다.") from e
 
     from clients.utils import get_problem_url
+
     key = (tag or "").strip().lower()
     results = []
     for item in items:
@@ -374,15 +411,17 @@ def search_lc_problems_by_tag(tag: str, min_tier: int, max_tier: int,
             continue
         if key not in item["tag_slugs"] and key not in [name.lower() for name in item["tags"]]:
             continue
-        results.append({
-            "id": item["slug"],
-            "problem_id": item["id"],
-            "title": item["title"],
-            "tier": item["tier"],
-            # 배지 표시 전용 짧은 라벨. 저장 경로에는 lc_difficulty_label 을 쓴다.
-            "tier_name": item["difficulty"],
-            "url": get_problem_url("leetcode", item["slug"]),
-        })
+        results.append(
+            {
+                "id": item["slug"],
+                "problem_id": item["id"],
+                "title": item["title"],
+                "tier": item["tier"],
+                # 배지 표시 전용 짧은 라벨. 저장 경로에는 lc_difficulty_label 을 쓴다.
+                "tier_name": item["difficulty"],
+                "url": get_problem_url("leetcode", item["slug"]),
+            }
+        )
     results.sort(key=lambda p: _by_slug[p["id"]]["total_acs"], reverse=True)
     return results
 
@@ -398,16 +437,16 @@ def _submission_meta(slug: str) -> dict:
     return {"problem_id": item["id"], "title": item["title"], "tier": item["tier"], "tags": list(item["tags"])}
 
 
-def get_leetcode_user_submissions(username: str, count: int = 20,
-                                  session: str | None = None) -> list[dict]:
+def get_leetcode_user_submissions(username: str, count: int = 20, session: str | None = None) -> list[dict]:
     """AC 제출을 문제당 최신 1건씩. 세션이 없으면 공개 API 의 최근 AC 목록(최대 20, 코드 없음)."""
     from clients.utils import get_problem_url
+
     username = (username or "").strip()
     if not username:
         raise ValueError("LeetCode 사용자 이름을 입력해주세요.")
     _get_lc_snapshot()
 
-    latest: dict[str, dict] = {}   # slug → 제출(최신 순으로 처음 본 것)
+    latest: dict[str, dict] = {}  # slug → 제출(최신 순으로 처음 본 것)
     if not session:
         data = _lc_graphql(_Q_RECENT_AC, {"u": username, "n": min(max(count, 1), 20)})
         rows = data.get("recentAcSubmissionList")
@@ -417,15 +456,16 @@ def get_leetcode_user_submissions(username: str, count: int = 20,
             latest.setdefault(row["titleSlug"], {**row, "code": ""})
     else:
         cookies = {"LEETCODE_SESSION": session}
-        status = (_lc_graphql(_Q_STATUS, cookies=cookies).get("userStatus") or {})
+        status = _lc_graphql(_Q_STATUS, cookies=cookies).get("userStatus") or {}
         if not status.get("isSignedIn"):
             raise ValueError("LEETCODE_SESSION 이 만료됐거나 잘못됐습니다. 브라우저 쿠키를 다시 넣어주세요.")
         if status.get("username", "").lower() != username.lower():
             raise ValueError(f"세션의 계정({status.get('username')})과 입력한 사용자 이름이 다릅니다.")
         offset, last_key = 0, None
         while len(latest) < count:
-            data = _lc_graphql(_Q_SUBMISSIONS, {"offset": offset, "limit": 20, "lastKey": last_key, "slug": ""},
-                               cookies=cookies)
+            data = _lc_graphql(
+                _Q_SUBMISSIONS, {"offset": offset, "limit": 20, "lastKey": last_key, "slug": ""}, cookies=cookies
+            )
             page = data.get("submissionList") or {}
             rows = page.get("submissions") or []
             for row in rows:
@@ -445,15 +485,17 @@ def get_leetcode_user_submissions(username: str, count: int = 20,
     for slug, row in list(latest.items())[:count]:
         meta = _submission_meta(slug)
         lang_slug = row.get("lang") or ""
-        submissions.append({
-            "problem_ref": slug,
-            "problem_id": meta["problem_id"],
-            "title": meta["title"] or row.get("title") or slug,
-            "tier": meta["tier"],
-            "tier_name": lc_difficulty_label(meta["tier"]),
-            "tags": meta["tags"],
-            "language": _LC_LANG_NAMES.get(lang_slug, lang_slug),
-            "code": row.get("code") or "",
-            "problem_url": get_problem_url("leetcode", slug),
-        })
+        submissions.append(
+            {
+                "problem_ref": slug,
+                "problem_id": meta["problem_id"],
+                "title": meta["title"] or row.get("title") or slug,
+                "tier": meta["tier"],
+                "tier_name": lc_difficulty_label(meta["tier"]),
+                "tags": meta["tags"],
+                "language": _LC_LANG_NAMES.get(lang_slug, lang_slug),
+                "code": row.get("code") or "",
+                "problem_url": get_problem_url("leetcode", slug),
+            }
+        )
     return submissions

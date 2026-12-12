@@ -1,4 +1,5 @@
 """Claude 구독 원샷 호출 — SDK 가 돌려준 메시지를 답 또는 ClaudeUnavailable 로 가른다(CLI 를 띄우지 않는다)."""
+
 import threading
 
 import anyio
@@ -11,9 +12,17 @@ from claude_client import ClaudeUnavailable
 
 
 def _result(text="답", *, is_error=False, stop_reason="end_turn", status=None):
-    return ResultMessage(subtype="success", duration_ms=1, duration_api_ms=1, is_error=is_error,
-                         num_turns=1, session_id="s", stop_reason=stop_reason, result=text,
-                         api_error_status=status)
+    return ResultMessage(
+        subtype="success",
+        duration_ms=1,
+        duration_api_ms=1,
+        is_error=is_error,
+        num_turns=1,
+        session_id="s",
+        stop_reason=stop_reason,
+        result=text,
+        api_error_status=status,
+    )
 
 
 def _fake_query(messages, calls=None, delay=0.0):
@@ -24,6 +33,7 @@ def _fake_query(messages, calls=None, delay=0.0):
             await anyio.sleep(delay)
         for message in messages:
             yield message
+
     return _query
 
 
@@ -49,7 +59,7 @@ def test_options_give_the_cli_no_tools_settings_or_mcp(monkeypatch):
     assert prompt == "질문"
     assert options.system_prompt == "시스템"
     assert options.tools == []
-    assert options.verbatim_prompts is True   # 없으면 본문 속 `@<경로>` 가 파일 내용으로 펼쳐진다
+    assert options.verbatim_prompts is True  # 없으면 본문 속 `@<경로>` 가 파일 내용으로 펼쳐진다
     assert options.setting_sources == []
     assert options.strict_mcp_config is True
     assert options.max_turns == 1
@@ -67,13 +77,16 @@ def test_sdk_turns_the_options_into_an_empty_tool_list_flag():
     assert "--no-session-persistence" in cmd
 
 
-@pytest.mark.parametrize("messages, reason", [
-    ([AssistantMessage(content=[], model="m", error="rate_limit"), _result()], "rate_limit"),
-    ([_result(is_error=True, status=429)], "status=429"),
-    ([_result(stop_reason="max_tokens")], "잘림"),
-    ([_result("   ")], "빈 답"),
-    ([], "결과 메시지 없음"),
-])
+@pytest.mark.parametrize(
+    "messages, reason",
+    [
+        ([AssistantMessage(content=[], model="m", error="rate_limit"), _result()], "rate_limit"),
+        ([_result(is_error=True, status=429)], "status=429"),
+        ([_result(stop_reason="max_tokens")], "잘림"),
+        ([_result("   ")], "빈 답"),
+        ([], "결과 메시지 없음"),
+    ],
+)
 def test_unusable_answers_raise_claude_unavailable(monkeypatch, messages, reason):
     monkeypatch.setattr(claude_client, "query", _fake_query(messages))
     with pytest.raises(ClaudeUnavailable, match=reason):

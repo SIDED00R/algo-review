@@ -12,7 +12,7 @@ _TEMPERATURE = settings.openai_temperature
 # CF 본문 한 섹션이 이 길이를 넘는 경우는 거의 없다.
 MAX_TRANSLATE_LENGTH = 20_000
 
-_INDEX_MARKER_RE = re.compile(r'⟦img:(\d+)⟧')
+_INDEX_MARKER_RE = re.compile(r"⟦img:(\d+)⟧")
 
 # 수식 규칙은 입력 형식에 따라 다르다. CF 텍스트는 프런트가 KaTeX 로 그리므로 $…$ 로 감싸고,
 # HTML(LeetCode)은 KaTeX 를 돌리지 않으므로 LaTeX 로 바꾸면 `$1 \le n \le 10^5$` 가 그대로 보인다.
@@ -53,6 +53,7 @@ def _mask_image_markers(text: str) -> tuple[str, list[str]]:
 
 def _unmask_image_markers(text: str, urls: list[str]) -> str:
     """번호 마커를 원래 URL 로 되돌린다. 없는 번호(LLM 이 지어낸 것)는 버린다."""
+
     def _to_url(match: re.Match) -> str:
         index = int(match.group(1))
         return f"⟦img:{urls[index]}⟧" if index < len(urls) else ""
@@ -66,8 +67,8 @@ def _system_prompt(source: str, html: bool) -> str:
         f"Translate the given text segment from a {source} problem into natural Korean. "
         "IMPORTANT RULES: "
         "1. Always return the full translated text. Never return empty output. "
-        + (_MATH_RULE_HTML if html else _MATH_RULE_TEXT) +
-        "3. Do NOT add any section headers or labels (e.g., do not write '문제:', '입력:', '출력:'). "
+        + (_MATH_RULE_HTML if html else _MATH_RULE_TEXT)
+        + "3. Do NOT add any section headers or labels (e.g., do not write '문제:', '입력:', '출력:'). "
         "4. Translate all English prose naturally to Korean. "
         "5. If the text is already in Korean or has nothing to translate, return it as-is. "
         "6. Keep every ⟦img:N⟧ marker (N is a digit) exactly as-is, in place — "
@@ -109,8 +110,7 @@ def translate_statement(text: str, title: str, *, source: str, html: bool = Fals
         # 응답이 max_tokens 에 걸려 문장 중간에서 잘렸다. 잘린 번역을 성공으로 간주해
         # 캐시하고, 잘렸다는 사실만 사용자에게 알린다.
         partial = choice_text(resp) or text
-        return _unmask_image_markers(partial, image_urls) + \
-            "\n\n_(⚠️ 문제가 너무 길어 번역이 일부 생략되었습니다.)_"
+        return _unmask_image_markers(partial, image_urls) + "\n\n_(⚠️ 문제가 너무 길어 번역이 일부 생략되었습니다.)_"
 
     # text 는 이 시점에 마스킹된 상태다. 폴백이든 번역문이든 똑같이 되돌린다.
     result = choice_text(resp) or text

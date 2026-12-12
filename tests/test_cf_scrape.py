@@ -1,4 +1,5 @@
 """CF 문제 본문 추출 — 수식 구분자 정규화와 수식 이미지 마커 (네트워크 불필요)."""
+
 from lxml import etree
 
 from clients.codeforces import cf_xpath_text, normalize_cf_math, tex_markers_to_markdown
@@ -43,7 +44,7 @@ def test_xpath_text_replaces_tex_image_with_marker():
     tree = _parse(
         '<div id="d"><p>probability is '
         '<img class="tex-formula" src="https://espresso.codeforces.com/a7487d.png"/>'
-        ' for SmallR</p></div>'
+        " for SmallR</p></div>"
     )
     out = cf_xpath_text(tree, '//div[@id="d"]')
     assert "⟦img:https://espresso.codeforces.com/a7487d.png⟧" in out
@@ -53,9 +54,7 @@ def test_xpath_text_replaces_tex_image_with_marker():
 
 def test_xpath_text_keeps_image_marker_at_element_start():
     tree = _parse(
-        '<div id="d"><p>'
-        '<img class="tex-formula" src="https://espresso.codeforces.com/b1.png"/> is the answer'
-        '</p></div>'
+        '<div id="d"><p><img class="tex-formula" src="https://espresso.codeforces.com/b1.png"/> is the answer</p></div>'
     )
     out = cf_xpath_text(tree, '//div[@id="d"]')
     assert "⟦img:https://espresso.codeforces.com/b1.png⟧" in out
@@ -75,7 +74,7 @@ def test_xpath_text_keeps_order_with_preceding_sibling_and_consecutive_images():
         '<div id="d"><p>앞 <b>굵게</b>'
         '<img class="tex-formula" src="https://espresso.codeforces.com/1.png"/>사이'
         '<img class="tex-formula" src="https://espresso.codeforces.com/2.png"/>뒤'
-        '</p></div>'
+        "</p></div>"
     )
     out = cf_xpath_text(tree, '//div[@id="d"]')
     first = out.index("⟦img:https://espresso.codeforces.com/1.png⟧")
@@ -92,8 +91,7 @@ def test_xpath_text_drops_section_title_and_script():
     # note 추출이 cf_xpath_text 를 타면서 새로 적용된 동작 — 프론트가 '노트' 라벨을
     # 따로 붙이므로 본문에 "Note" 가 섞이면 중복이다.
     tree = _parse(
-        '<div class="note"><div class="section-title">Note</div>'
-        '<script>var mathjax = 1;</script>본문이다</div>'
+        '<div class="note"><div class="section-title">Note</div><script>var mathjax = 1;</script>본문이다</div>'
     )
     out = cf_xpath_text(tree, '//div[contains(@class,"note")]')
     assert out == "본문이다"
@@ -101,16 +99,12 @@ def test_xpath_text_drops_section_title_and_script():
 
 def test_tex_span_superscript_becomes_latex():
     # 구형 문제의 범위 표기: 마커를 잃으면 "10  - 6" 처럼 읽혀 의미가 뒤바뀐다.
-    tree = _parse(
-        '<div id="d"><span class="tex-span">10<sup class="upper-index"> - 6</sup></span></div>'
-    )
+    tree = _parse('<div id="d"><span class="tex-span">10<sup class="upper-index"> - 6</sup></span></div>')
     assert cf_xpath_text(tree, '//div[@id="d"]') == "$10^{- 6}$"
 
 
 def test_tex_span_subscript_becomes_latex():
-    tree = _parse(
-        '<div id="d"><span class="tex-span"><i>t</i><sub class="lower-index">i</sub></span></div>'
-    )
+    tree = _parse('<div id="d"><span class="tex-span"><i>t</i><sub class="lower-index">i</sub></span></div>')
     assert cf_xpath_text(tree, '//div[@id="d"]') == "$t_{i}$"
 
 
@@ -135,17 +129,13 @@ def test_tex_span_with_existing_dollar_is_not_wrapped():
 
 
 def test_tex_span_keeps_surrounding_prose():
-    tree = _parse(
-        '<div id="d"><p>weight <span class="tex-span"><i>w</i></span> kilos</p></div>'
-    )
+    tree = _parse('<div id="d"><p>weight <span class="tex-span"><i>w</i></span> kilos</p></div>')
     assert cf_xpath_text(tree, '//div[@id="d"]') == "weight $w$ kilos"
 
 
 def test_tex_markers_to_markdown():
     text = "확률은 ⟦img:https://espresso.codeforces.com/a.png⟧ 이다"
-    assert tex_markers_to_markdown(text) == (
-        "확률은 ![수식](https://espresso.codeforces.com/a.png) 이다"
-    )
+    assert tex_markers_to_markdown(text) == ("확률은 ![수식](https://espresso.codeforces.com/a.png) 이다")
 
 
 def test_tex_markers_to_markdown_leaves_plain_text_untouched():
@@ -223,7 +213,6 @@ def test_sections_and_full_scrape_read_the_same_page(monkeypatch):
     full = codeforces.scrape_cf_problem("4A")
 
     assert urls == ["https://codeforces.com/problemset/problem/4/A"] * 2
-    assert sections == {"description": full["statement"],
-                        "input": full["input"], "output": full["output"]}
+    assert sections == {"description": full["statement"], "input": full["input"], "output": full["output"]}
     assert full["title"] == "A. Watermelon"
     assert full["url"] == urls[0]

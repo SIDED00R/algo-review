@@ -1,9 +1,10 @@
 import asyncio
+
 import requests
+from fastapi import APIRouter, HTTPException
 
 import clients as api_client
 from clients.codeforces import normalize_codeforces_problem_ref
-from fastapi import APIRouter, HTTPException
 from routes import problem_cache
 from routes.helpers import upstream_failure
 from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
@@ -21,7 +22,8 @@ async def get_cf_problem(problem_ref: str):
         raise HTTPException(status_code=400, detail="잘못된 문제 번호 형식 (예: 4A, 1234B)") from None
     cache_key = f"cf:{ref_key}"
     return await problem_cache.run_deduplicated(
-        cache_key, lambda: _scrape_and_translate(cache_key, ref_key, problem_ref))
+        cache_key, lambda: _scrape_and_translate(cache_key, ref_key, problem_ref)
+    )
 
 
 async def _scrape_and_translate(cache_key: str, ref_key: str, problem_ref: str) -> dict:
@@ -53,13 +55,11 @@ async def _scrape_and_translate(cache_key: str, ref_key: str, problem_ref: str) 
         except Exception:
             return text, False
 
-    (statement_ko, s_ok), (input_ko, i_ok), (output_ko, o_ok), (note_ko, n_ok) = (
-        await asyncio.gather(
-            _translate_async(raw["statement"]),
-            _translate_async(raw["input"]),
-            _translate_async(raw["output"]),
-            _translate_async(raw["note"]),
-        )
+    (statement_ko, s_ok), (input_ko, i_ok), (output_ko, o_ok), (note_ko, n_ok) = await asyncio.gather(
+        _translate_async(raw["statement"]),
+        _translate_async(raw["input"]),
+        _translate_async(raw["output"]),
+        _translate_async(raw["note"]),
     )
 
     result = {
@@ -68,9 +68,9 @@ async def _scrape_and_translate(cache_key: str, ref_key: str, problem_ref: str) 
         "memory_limit": raw["memory_limit"],
         "statement_sections_ko": {
             "statement": statement_ko,
-            "input":     input_ko,
-            "output":    output_ko,
-            "note":      note_ko,
+            "input": input_ko,
+            "output": output_ko,
+            "note": note_ko,
         },
         "samples": raw["samples"],
         "url": raw["url"],

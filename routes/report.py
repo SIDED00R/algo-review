@@ -1,6 +1,7 @@
-import db
-import analyzer
 from fastapi import APIRouter, HTTPException
+
+import analyzer
+import db
 from routes.helpers import require_openai_key, require_platform, run_llm, unsupported_platform_400
 
 router = APIRouter()
@@ -26,8 +27,7 @@ def get_report(platform: str = "boj"):
         raise HTTPException(status_code=400, detail="아직 저장된 기록이 없습니다.")
 
     # 대기 행은 판정이 없어 프롬프트에 '→ pending' 으로 새어 나간다 — 리포트에서는 제외한다.
-    history = [r for r in db.get_review_history(20, platform=platform)
-               if r["efficiency"] != db.PENDING_EFFICIENCY][:10]
+    history = [r for r in db.get_review_history(20, platform=platform) if r["efficiency"] != db.PENDING_EFFICIENCY][:10]
 
     report = run_llm("리포트 생성 실패", analyzer.get_cumulative_analysis, tag_stats, history)
 

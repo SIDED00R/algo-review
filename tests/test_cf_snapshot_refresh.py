@@ -8,6 +8,7 @@ problemset 전체는 수 MB · timeout 30s 다. 갱신은 두 가지를 지켜�
 2. **동시 miss 를 하나로 합친다.** `lru_cache` 는 사용자 함수 실행 중 락을 잡지 않아
    스레드풀의 요청들이 각자 수 MB 를 내려받는다.
 """
+
 import threading
 
 import pytest
@@ -16,8 +17,7 @@ from clients import codeforces
 
 
 def _problem(contest_id, index, rating=800):
-    return {"contestId": contest_id, "index": index, "name": f"{contest_id}{index}",
-            "rating": rating, "tags": ["math"]}
+    return {"contestId": contest_id, "index": index, "name": f"{contest_id}{index}", "rating": rating, "tags": ["math"]}
 
 
 @pytest.fixture(autouse=True)
@@ -128,7 +128,7 @@ def test_lookup_is_never_visible_before_it_is_built(monkeypatch):
 
     def _slow_build(problems):
         entered.set()
-        threading.Event().wait(0.15)   # lookup 구축이 느린 상황
+        threading.Event().wait(0.15)  # lookup 구축이 느린 상황
         return real_build(problems)
 
     monkeypatch.setattr(codeforces, "_fetch_cf_problemset", lambda: ([_problem(4, "A")], {}))
@@ -137,7 +137,7 @@ def test_lookup_is_never_visible_before_it_is_built(monkeypatch):
     seen = []
 
     def _reader():
-        entered.wait(2)               # 다운로드가 끝나고 lookup 구축이 시작된 직후
+        entered.wait(2)  # 다운로드가 끝나고 lookup 구축이 시작된 직후
         seen.append(codeforces._get_codeforces_problem_lookup())
 
     writer = threading.Thread(target=codeforces._get_cf_problemset_snapshot)

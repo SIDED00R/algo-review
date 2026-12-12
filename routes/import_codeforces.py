@@ -1,12 +1,14 @@
 import logging
 import time
-import db
-import clients as api_client
+
 from fastapi import APIRouter, HTTPException
-from config import settings
+
+import clients as api_client
+import db
 from clients import UpstreamUnavailable
+from config import settings
+from routes.helpers import build_readme, build_solution_target, merged_github_target, push_solution
 from routes.models import CodeforcesImportRequest
-from routes.helpers import build_readme, push_solution, build_solution_target, merged_github_target
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
@@ -43,8 +45,7 @@ def import_codeforces_history(req: CodeforcesImportRequest):
         # 서명 호출 경로다 — 예외 원문에 apiKey·apiSig 가 실린 URL 이 들어올 수 있으므로
         # 타입명만 노출한다. 세부 내용은 서버 로그에서만 본다.
         logger.exception("Codeforces 기록 조회 실패")
-        raise HTTPException(status_code=502,
-                            detail=f"Codeforces 기록 조회 실패 ({type(e).__name__})") from None
+        raise HTTPException(status_code=502, detail=f"Codeforces 기록 조회 실패 ({type(e).__name__})") from None
 
     existing_keys = db.get_solved_problem_keys()
     new_subs = [s for s in submissions if ("codeforces", s["problem_ref"]) not in existing_keys]
@@ -71,10 +72,8 @@ def import_codeforces_history(req: CodeforcesImportRequest):
             ext = api_client.get_file_extension(sub["language"])
             ref = sub["problem_ref"]
             folder, msg = build_solution_target("codeforces", ref, sub["title"])
-            readme = build_readme(ref, sub["title"], sub["tier_name"], sub["tags"],
-                                  sub["language"], sub["problem_url"])
-            if push_solution(github_repo, github_token, folder,
-                             ref, ext, sub["code"], readme, msg):
+            readme = build_readme(ref, sub["title"], sub["tier_name"], sub["tags"], sub["language"], sub["problem_url"])
+            if push_solution(github_repo, github_token, folder, ref, ext, sub["code"], readme, msg):
                 github_pushed += 1
 
     return {

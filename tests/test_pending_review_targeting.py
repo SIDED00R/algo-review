@@ -5,31 +5,45 @@
 아닌 다른 코드**의 회차에 결과를 붙인다. 화면에는 코드 B 와 코드 A 의 리뷰가 나란히 놓이고,
 그 상태로 GitHub README 까지 올라간다. 실패도 오류도 없이 조용히 틀린다.
 """
-import db
+
 import pytest
+
+import db
 
 
 def mk_pending(code, at_time, when, **kw):
     at_time(when)
     args = {
-        "problem_id": 1000, "title": "문제", "tier": 10, "tags": ["dp"],
-        "code": code, "feedback": "", "efficiency": db.PENDING_EFFICIENCY,
-        "platform": "boj", "problem_ref": "1000", "tier_name": "", "language": "Python 3",
+        "problem_id": 1000,
+        "title": "문제",
+        "tier": 10,
+        "tags": ["dp"],
+        "code": code,
+        "feedback": "",
+        "efficiency": db.PENDING_EFFICIENCY,
+        "platform": "boj",
+        "problem_ref": "1000",
+        "tier_name": "",
+        "language": "Python 3",
     }
     args.update(kw)
     db.save_review(**args)
 
 
 RESULT_FOR_A = {
-    "efficiency": "poor", "complexity": "O(n^2)", "better_algorithm": "정렬 후 투 포인터",
-    "feedback": "코드 A 에 대한 리뷰", "strengths": ["A 의 장점"], "weaknesses": ["A 의 단점"],
+    "efficiency": "poor",
+    "complexity": "O(n^2)",
+    "better_algorithm": "정렬 후 투 포인터",
+    "feedback": "코드 A 에 대한 리뷰",
+    "strengths": ["A 의 장점"],
+    "weaknesses": ["A 의 단점"],
 }
 
 
 def test_review_lands_on_the_round_that_was_reviewed(at_time):
     """리뷰 중에 대기 회차가 하나 더 생겨도 결과는 리뷰한 회차에 붙어야 한다."""
     mk_pending("코드 A", at_time, "2026-01-01T00:00:00")
-    reviewed = db.get_reviews_by_problem("boj", "1000")[0]      # 재리뷰가 집어 든 회차
+    reviewed = db.get_reviews_by_problem("boj", "1000")[0]  # 재리뷰가 집어 든 회차
     assert reviewed["code"] == "코드 A"
 
     # --- LLM 이 도는 10~20초 사이에 사용자가 같은 문제를 다시 올린다 ---
@@ -76,8 +90,7 @@ def test_tag_stats_count_once_even_when_two_pending_rounds_exist(at_time):
     second = db.get_reviews_by_problem("boj", "1000")[0]
 
     db.update_pending_review("boj", "1000", RESULT_FOR_A, review_id=first["id"])
-    db.update_pending_review("boj", "1000", dict(RESULT_FOR_A, efficiency="good"),
-                             review_id=second["id"])
+    db.update_pending_review("boj", "1000", dict(RESULT_FOR_A, efficiency="good"), review_id=second["id"])
 
     stats = {s["tag"]: s for s in db.get_tag_stats()}
     assert stats["dp"]["total_count"] == 1

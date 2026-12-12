@@ -3,15 +3,15 @@
 외부 검색 결과(푼 문제를 빼기 전 원본)를 그룹마다 DB 캐시에 하루 담는다. 원본이라 사용자 상태와
 무관하게 캐시가 안정적이다.
 """
+
 import time
 
 import db
-from clients import (ProblemSearchError, search_cf_problems_by_tag, search_lc_problems_by_tag,
-                     search_problems_by_tag)
+from clients import ProblemSearchError, search_cf_problems_by_tag, search_lc_problems_by_tag, search_problems_by_tag
 from constants import unsupported_platform
 
 CACHE_TTL_SEC = 24 * 3600  # 대표 문제 목록은 하루면 충분
-POOL_PER_DIFFICULTY = 20   # 같은 난이도에서 담는 수 — 많이 푼 사용자가 상위를 다 풀었어도 남을 여유분
+POOL_PER_DIFFICULTY = 20  # 같은 난이도에서 담는 수 — 많이 푼 사용자가 상위를 다 풀었어도 남을 여유분
 
 # 문제 dict 에서 난이도를 담은 키. 플랫폼마다 다르다.
 DIFF_FIELD = {"boj": "tier", "codeforces": "rating", "leetcode": "tier"}
@@ -89,8 +89,10 @@ def _fetch(platform: str, tag: str, group: tuple[int, int]) -> list[dict]:
     if platform == "boj":
         found = search_problems_by_tag(tag, lo, hi, exclude_ids=set(), min_solved=_BOJ_MIN_SOLVED[group])
     elif platform == "codeforces":
-        found = [{"id": p["id"], "title": p["title"], "rating": p["rating"]}
-                 for p in search_cf_problems_by_tag(tag, lo, hi, exclude_refs=set())]
+        found = [
+            {"id": p["id"], "title": p["title"], "rating": p["rating"]}
+            for p in search_cf_problems_by_tag(tag, lo, hi, exclude_refs=set())
+        ]
     elif platform == "leetcode":
         found = search_lc_problems_by_tag(tag, lo, hi, set())
     else:

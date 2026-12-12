@@ -1,4 +1,5 @@
 """중앙 설정 — 환경변수를 읽어 SQLAlchemy 접속 URL 을 조립한다."""
+
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -12,14 +13,14 @@ class Settings(BaseSettings):
     # DATABASE_URL 을 직접 주면 최우선으로 사용한다(그 외 DB_* 는 무시).
     database_url: str | None = None
 
-    db_type: str = "sqlite"          # "postgres" 면 PostgreSQL, 그 외는 SQLite
-    db_socket: str | None = None     # Cloud SQL unix 소켓 경로(/cloudsql/<proj>:<region>:<inst>)
+    db_type: str = "sqlite"  # "postgres" 면 PostgreSQL, 그 외는 SQLite
+    db_socket: str | None = None  # Cloud SQL unix 소켓 경로(/cloudsql/<proj>:<region>:<inst>)
     db_name: str = "boj_review"
     db_user: str = "boj_user"
     db_password: str = ""
     db_host: str = "localhost"
     db_port: int = 5432
-    db_path: str | None = None       # SQLite 파일 경로(미지정 시 리포 루트 coding_recommend.db)
+    db_path: str | None = None  # SQLite 파일 경로(미지정 시 리포 루트 coding_recommend.db)
 
     # --- OpenAI (또는 OpenAI 호환 엔드포인트) ---
     openai_api_key: str = ""

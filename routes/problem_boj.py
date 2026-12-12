@@ -4,10 +4,12 @@
 `statement_sections_ko` 는 같은 섹션의 텍스트판이다(질문 칸 문맥·GitHub README 본문). 예제는 이 앱의
 실행기(stdin/stdout)로 채점한다.
 """
+
 import asyncio
 
-import clients as api_client
 from fastapi import APIRouter, HTTPException
+
+import clients as api_client
 from routes import problem_cache
 from routes.helpers import require_problem_ref, upstream_failure
 

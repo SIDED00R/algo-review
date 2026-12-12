@@ -1,4 +1,5 @@
 """로그인 게이트 — 세션 쿠키 서명·만료·허용 목록, 미로그인 요청 차단, 예외 경로, 설정 누락."""
+
 import pytest
 
 import login_gate
@@ -92,7 +93,7 @@ def test_cloud_run_needs_an_https_app_url(client, login_on, monkeypatch):
     r = c.get("/")
     assert r.status_code == 503 and "APP_URL" in r.json()["detail"]
     c.cookies.set(SESSION_COOKIE, make_session(_EMAIL))
-    assert c.get("/api/stats?platform=boj").status_code == 503   # 세션이 있어도 막힌다
+    assert c.get("/api/stats?platform=boj").status_code == 503  # 세션이 있어도 막힌다
     assert c.get("/health").status_code == 200
 
 
