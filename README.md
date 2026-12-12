@@ -272,6 +272,7 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 ├── login_gate.py           # 운영 구글 로그인 게이트 (세션 쿠키 검증 미들웨어)
 ├── problem_tutor.py        # 문제 뷰어 질문 답변 (본문·질문·앞선 문답 → 답)
 ├── timestamps.py           # 저장 시각 규약
+├── markdown_escape.py      # README 리뷰 텍스트의 물결표 한 개 이스케이프 (취소선 방지)
 ├── backfill_statements.py  # 문제 설명 백필 CLI
 ├── ARCHITECTURE.md         # 레이어 다이어그램 & 호출관계 문서
 ├── requirements.txt        # Python 의존성
