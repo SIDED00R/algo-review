@@ -53,7 +53,7 @@ def _review(problem_id: int, tags: list, platform: str = "boj") -> None:
         )
 
 
-def test_old_boj_tag_names_become_v4_names_and_other_rows_stay():
+def test_rename_boj_tags_migration_v3_names_become_v4_names():
     _alembic("downgrade", _BEFORE)
     _review(1000, ["그래프 이론", "수학", "그리디 알고리즘"])
     _review(1001, ["브루트포스 알고리즘", "브루트포싱"])  # 새 이름이 이미 있으면 옛 이름만 사라진다

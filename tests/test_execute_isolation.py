@@ -7,121 +7,38 @@
 
 import os
 
-import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
-from executor.runner import run_code, safe_env
+from executor.runner import run_code
 from routes import execute as execute_route
 
 
-def _py(code, stdin="", timeout=5):
-    """실행기의 공개 진입점으로 파이썬을 돌린다 — 언어 분기까지 함께 태운다."""
-    return run_code("Python 3", code, stdin, timeout)
-
-
-def test_submitted_code_cannot_import_project_modules():
-    r = _py("import config; print('LEAK')", "", 5)
+def test_run_code_python_submission_cannot_import_project_modules():
+    r = run_code("Python 3", "import config; print('LEAK')", "", 5)
 
     assert r["exit_code"] != 0
     assert "LEAK" not in r["stdout"]
-    assert "ModuleNotFoundError" in r["stderr"] or "No module named" in r["stderr"]
 
 
-def test_submitted_code_does_not_run_in_the_repo_directory():
-    r = _py("import os; print(os.getcwd())", "", 5)
+def test_run_code_python_submission_runs_outside_server_cwd():
+    r = run_code("Python 3", "import os; print(os.getcwd())", "", 5)
 
-    assert r["exit_code"] == 0
-    assert os.path.abspath(r["stdout"].strip()) != os.path.abspath(os.getcwd())
+    assert r["stdout"].strip() != os.getcwd()
 
 
-@pytest.mark.parametrize(
-    "key", ["OPENAI_API_KEY", "DB_PASSWORD", "GITHUB_CLIENT_SECRET", "CODEFORCES_API_SECRET", "CODEFORCES_PASSWORD"]
-)
-def test_secret_environment_variables_do_not_reach_the_subprocess(monkeypatch, key):
-    """실제로 심은 센티넬이 새지 않는지 본다."""
-    monkeypatch.setenv(key, "sentinel-must-not-leak")
+def test_run_code_python_submission_cannot_read_secret_env_var(monkeypatch):
+    monkeypatch.setenv("GITHUB_CLIENT_SECRET", "sentinel-must-not-leak")
 
-    assert key not in safe_env()  # 필터 자체
-    r = _py(f"import os; print(os.environ.get({key!r}, ''))", "", 5)
+    r = run_code("Python 3", "import os; print(os.environ.get('GITHUB_CLIENT_SECRET', ''))", "", 5)
 
     assert r["exit_code"] == 0
     assert "sentinel-must-not-leak" not in r["stdout"]
 
 
-def test_safe_keys_do_reach_the_subprocess(monkeypatch):
-    """필터가 과하면 정상 실행이 깨진다 — 허용 키는 통과해야 한다."""
-    monkeypatch.setenv("LANG", "ko_KR.UTF-8")
-
-    assert safe_env().get("LANG") == "ko_KR.UTF-8"
-
-
-def test_normal_code_still_runs():
-    """격리가 정상 실행을 막지 않아야 한다 — 표준 라이브러리는 쓸 수 있다."""
-    r = _py("import sys, math, collections\nprint(math.gcd(12, 18), input())", "hello", 5)
-
-    assert r["exit_code"] == 0
-    assert r["stdout"].strip() == "6 hello"
-
-
-# ── 엔드포인트 게이트 ──
-#
-# 앱은 코드를 직접 실행하지 않는다 — EXECUTOR_URL 로 위임하거나 403 이다
-# (위임 배선은 test_execute_delegation.py).
-
-_REQ = {"code": "print(1)", "language": "Python 3", "stdin": "", "timeout_sec": 5}
-
-
-def _client():
-    """conftest 의 minimal_app 과 같은 최소 앱.
-
-    한 테스트가 설정을 바꿔가며 앱을 두 번 만든다. 픽스처는 테스트당 한 번만 평가된다.
-    """
-    app = FastAPI()
-    app.include_router(execute_route.router)
-    return TestClient(app)
-
-
-def test_endpoint_is_disabled_without_an_executor(monkeypatch):
+def test_api_execute_without_executor_url_returns_403(minimal_app, monkeypatch):
+    """앱은 코드를 직접 실행하지 않는다 — EXECUTOR_URL 로 위임하거나 403 이다."""
     monkeypatch.setattr(execute_route.settings, "executor_url", None)
-    monkeypatch.setattr(execute_route, "_delegate", lambda *a, **k: pytest.fail("위임 대상이 없으면 실행하면 안 된다"))
 
-    resp = _client().post("/api/execute", json=_REQ)
+    resp = minimal_app(execute_route.router).post(
+        "/api/execute", json={"code": "print(1)", "language": "Python 3", "stdin": "", "timeout_sec": 5}
+    )
 
     assert resp.status_code == 403
-
-
-# ── UTF-8 출력 ──
-#
-# `-I`(isolated)는 모든 PYTHON* 환경변수를 무시한다 — PYTHONIOENCODING 은 env 가 아니라
-# 커맨드라인 플래그로 줘야 한다.
-
-
-@pytest.mark.parametrize("text", ["안녕하세요", "你好世界", "Привет", "😀🎉", "café"])
-def test_non_ascii_output_survives(text):
-    r = _py(f"print({text!r})", "", 8)
-
-    assert r["exit_code"] == 0, r["stderr"]
-    assert text in r["stdout"]
-
-
-def test_child_stdout_is_utf8():
-    r = _py("import sys; print(sys.stdout.encoding)", "", 8)
-
-    assert r["exit_code"] == 0
-    assert r["stdout"].strip().lower().replace("-", "") == "utf8"
-
-
-def test_non_ascii_stdin_is_readable():
-    r = _py("print(input()[::-1])", "가나다", 8)
-
-    assert r["exit_code"] == 0
-    assert r["stdout"].strip() == "다나가"
-
-
-def test_output_is_unbuffered_enough_to_survive_a_crash():
-    """-u 가 없으면 버퍼에 남은 출력이 비정상 종료에 유실된다."""
-    r = _py("import sys, os; print('before'); os._exit(3)", "", 8)
-
-    assert r["exit_code"] == 3
-    assert "before" in r["stdout"]

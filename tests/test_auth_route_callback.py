@@ -14,7 +14,7 @@ def minimal_client(minimal_app):
     return minimal_app(auth.router)
 
 
-def test_non_ascii_state_signature_redirects_instead_of_500(minimal_client):
+def test_github_callback_non_ascii_state_signature_redirects_with_error(minimal_client):
     nonce = "abc123"
     state = f"{nonce}.9999999999.시그니처"
 

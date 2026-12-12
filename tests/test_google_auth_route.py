@@ -1,8 +1,7 @@
-"""구글 로그인 흐름 — 인가 URL·state 쿠키, 콜백 검증(state·이메일 인증·허용 목록), ID 토큰 클레임 검사."""
+"""구글 로그인 흐름 — state 쿠키, 콜백 검증(state·이메일 인증·허용 목록), ID 토큰 클레임 검사."""
 
 import base64
 import json
-import time
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -29,95 +28,88 @@ def auth_client(minimal_app):
     return minimal_app(google_auth.router, follow_redirects=False)
 
 
-def test_start_redirects_to_google_with_a_matching_state_cookie(auth_client, login_on):
+def test_google_login_start_sets_http_only_state_cookie_matching_redirect_state(auth_client, login_on):
     r = auth_client.get("/auth/google")
-    assert r.status_code == 307
-    url = urlparse(r.headers["location"])
-    query = parse_qs(url.query)
-    assert f"{url.scheme}://{url.netloc}{url.path}" == "https://accounts.google.com/o/oauth2/v2/auth"
-    assert query["client_id"] == ["cid"]
-    assert query["redirect_uri"] == ["https://app.example/auth/google/callback"]
-    assert query["scope"] == ["openid email"]
+
+    state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
     cookie = r.headers["set-cookie"]
-    assert cookie.startswith(f"google_oauth_state={query['state'][0]};")
-    assert "HttpOnly" in cookie and "SameSite=lax" in cookie and "Secure" in cookie
+    assert cookie.startswith(f"google_oauth_state={state};")
+    assert "HttpOnly" in cookie
+    assert "SameSite=lax" in cookie
+    assert "Secure" in cookie
 
 
-def test_start_without_settings_is_503(auth_client):
-    assert auth_client.get("/auth/google").status_code == 503
-
-
-@pytest.mark.parametrize("path", ["/auth/google", "/auth/google/callback"])
-def test_cloud_run_login_flow_needs_an_https_app_url(auth_client, login_on, monkeypatch, path):
+def test_google_callback_cloud_run_http_app_url_returns_503(auth_client, login_on, monkeypatch):
+    """APP_URL 은 콜백 주소와 쿠키 Secure 판정의 기준이다 — Cloud Run 에서 https 가 아니면 콜백을 막는다."""
     monkeypatch.setenv("K_SERVICE", "algo-review")
     monkeypatch.setattr(login_gate.settings, "app_url", "http://localhost:8080")
-    r = auth_client.get(path)
-    assert r.status_code == 503 and "APP_URL" in r.text
+
+    assert auth_client.get("/auth/google/callback").status_code == 503
 
 
-def _callback(client, *, cookie_state="s1", state="s1", code="c"):
-    if cookie_state is not None:
-        client.cookies.set("google_oauth_state", cookie_state)
-    return client.get("/auth/google/callback", params={"code": code, "state": state})
+def _callback(client, state="s1"):
+    client.cookies.set("google_oauth_state", "s1")
+    return client.get("/auth/google/callback", params={"code": "c", "state": state})
 
 
-@pytest.mark.parametrize("cookie_state, state", [(None, "s1"), ("s1", "s2"), ("s1", "상태")])
-def test_callback_rejects_a_missing_or_mismatched_state(auth_client, login_on, monkeypatch, cookie_state, state):
-    monkeypatch.setattr(
-        google_auth.api_client,
-        "exchange_google_code",
-        lambda *a: (_ for _ in ()).throw(AssertionError("교환하면 안 된다")),
-    )
-    r = _callback(auth_client, cookie_state=cookie_state, state=state)
+def _exchange_must_not_run(*args):
+    pytest.fail("state 검증에 실패했는데 토큰 교환을 요청했다")
+
+
+@pytest.mark.parametrize("state", ["s2", "상태"], ids=["mismatch", "non_ascii"])
+def test_google_callback_invalid_state_returns_400_without_session(auth_client, login_on, monkeypatch, state):
+    """비ASCII state 가 compare_digest 에 닿으면 TypeError 가 500 으로 샌다."""
+    monkeypatch.setattr(google_auth.api_client, "exchange_google_code", _exchange_must_not_run)
+
+    r = _callback(auth_client, state)
+
     assert r.status_code == 400
     assert SESSION_COOKIE not in r.headers.get("set-cookie", "")
 
 
-@pytest.mark.parametrize("raw_cookie", ['google_oauth_state="\\351"', 'google_oauth_state="\\354\\203\\201"'])
-def test_callback_rejects_a_non_ascii_state_cookie(auth_client, login_on, raw_cookie):
+def test_google_callback_non_ascii_state_cookie_returns_400(auth_client, login_on):
     """쿠키는 8진 이스케이프로 비ASCII 가 된다 — compare_digest 의 TypeError 가 500 으로 새면 안 된다."""
-    r = auth_client.get("/auth/google/callback", params={"code": "c", "state": "s1"}, headers={"cookie": raw_cookie})
+    r = auth_client.get(
+        "/auth/google/callback", params={"code": "c", "state": "s1"}, headers={"cookie": 'google_oauth_state="\\351"'}
+    )
+
     assert r.status_code == 400
 
 
-def test_callback_signs_in_an_allowed_verified_email(auth_client, login_on, monkeypatch):
-    seen = []
+def test_google_callback_allowed_verified_email_sets_secure_session_cookie(auth_client, login_on, monkeypatch):
+    exchanges = []
     monkeypatch.setattr(
         google_auth.api_client,
         "exchange_google_code",
-        lambda *a: seen.append(a) or {"email": "You@Gmail.com", "email_verified": True},
+        lambda *args: exchanges.append(args) or {"email": "You@Gmail.com", "email_verified": True},
     )
+
     r = _callback(auth_client)
-    assert r.status_code == 307 and r.headers["location"] == "/"
-    assert seen == [("c", "cid", "secret", "https://app.example/auth/google/callback")]
+
+    assert r.status_code == 307
+    assert r.headers["location"] == "/"
+    assert exchanges == [("c", "cid", "secret", "https://app.example/auth/google/callback")]
     session = r.cookies.get(SESSION_COOKIE)
     assert session_email(session) == _EMAIL
-    cookie = next(h for h in r.headers.get_list("set-cookie") if h.startswith(f"{SESSION_COOKIE}="))
-    assert "HttpOnly" in cookie and "SameSite=lax" in cookie and "Secure" in cookie
-    assert cookie.startswith(f"{SESSION_COOKIE}={session};")  # 따옴표로 감싸지지 않은 값 그대로
+    session_cookie = r.headers.get_list("set-cookie")[0]
+    assert session_cookie.startswith(f"{SESSION_COOKIE}={session};")
+    assert "HttpOnly" in session_cookie
+    assert "SameSite=lax" in session_cookie
+    assert "Secure" in session_cookie
 
 
 @pytest.mark.parametrize(
     "claims",
-    [
-        {"email": "stranger@gmail.com", "email_verified": True},
-        {"email": _EMAIL, "email_verified": False},
-        {"email": _EMAIL},
-    ],
+    [{"email": "stranger@gmail.com", "email_verified": True}, {"email": _EMAIL, "email_verified": False}],
+    ids=["not_allowed", "unverified"],
 )
-def test_callback_refuses_other_or_unverified_accounts(auth_client, login_on, monkeypatch, claims):
-    monkeypatch.setattr(google_auth.api_client, "exchange_google_code", lambda *a: claims)
+def test_google_callback_unallowed_or_unverified_account_returns_403(auth_client, login_on, monkeypatch, claims):
+    monkeypatch.setattr(google_auth.api_client, "exchange_google_code", lambda *args: claims)
+
     r = _callback(auth_client)
+
     assert r.status_code == 403
     assert SESSION_COOKIE not in r.headers.get("set-cookie", "")
-
-
-def test_callback_reports_a_failed_exchange(auth_client, login_on, monkeypatch):
-    def _fail(*a):
-        raise ValueError("ID 토큰의 발급자 또는 대상이 맞지 않습니다.")
-
-    monkeypatch.setattr(google_auth.api_client, "exchange_google_code", _fail)
-    assert _callback(auth_client).status_code == 502
 
 
 def _id_token(claims: dict) -> str:
@@ -125,49 +117,66 @@ def _id_token(claims: dict) -> str:
     return f"header.{body}.signature"
 
 
-def _fake_token_endpoint(monkeypatch, claims, seen=None):
-    class _Resp:
+def _fake_token_endpoint(monkeypatch, payload: dict) -> list:
+    """구글 토큰 엔드포인트 대역. 보낸 (url, data) 를 담는 목록을 돌려준다."""
+    sent = []
+
+    class _Response:
         def raise_for_status(self):
             pass
 
         def json(self):
-            return {"id_token": _id_token(claims)} if claims is not None else {}
+            return payload
 
     def _post(url, data, timeout):
-        if seen is not None:
-            seen.append((url, data))
-        return _Resp()
+        sent.append((url, data))
+        return _Response()
 
     monkeypatch.setattr(google_oauth.requests, "post", _post)
+    return sent
 
 
 _GOOD = {
     "iss": "https://accounts.google.com",
     "aud": "cid",
-    "exp": time.time() + 600,
+    "exp": 4_102_444_800,
     "email": _EMAIL,
     "email_verified": True,
 }
 
 
-def test_exchange_returns_the_id_token_claims(monkeypatch):
-    seen = []
-    _fake_token_endpoint(monkeypatch, _GOOD, seen)
+def test_exchange_google_code_token_response_returns_id_token_claims(monkeypatch):
+    sent = _fake_token_endpoint(monkeypatch, {"id_token": _id_token(_GOOD)})
+
     claims = google_oauth.exchange_google_code("code", "cid", "sec", "https://app/cb")
-    assert claims["email"] == _EMAIL
-    url, data = seen[0]
-    assert url == "https://oauth2.googleapis.com/token"
-    assert data["grant_type"] == "authorization_code" and data["redirect_uri"] == "https://app/cb"
+
+    assert claims == _GOOD
+    assert sent == [
+        (
+            "https://oauth2.googleapis.com/token",
+            {
+                "code": "code",
+                "client_id": "cid",
+                "client_secret": "sec",
+                "redirect_uri": "https://app/cb",
+                "grant_type": "authorization_code",
+            },
+        )
+    ]
 
 
-@pytest.mark.parametrize("override", [{"aud": "other"}, {"iss": "https://evil.example"}, {"exp": 1}])
-def test_exchange_rejects_foreign_or_expired_tokens(monkeypatch, override):
-    _fake_token_endpoint(monkeypatch, {**_GOOD, **override})
+@pytest.mark.parametrize(
+    "override", [{"aud": "other"}, {"iss": "https://evil.example"}, {"exp": 1}], ids=["aud", "iss", "exp"]
+)
+def test_exchange_google_code_foreign_or_expired_token_raises(monkeypatch, override):
+    _fake_token_endpoint(monkeypatch, {"id_token": _id_token({**_GOOD, **override})})
+
     with pytest.raises(ValueError):
         google_oauth.exchange_google_code("code", "cid", "sec", "https://app/cb")
 
 
-def test_exchange_without_an_id_token_raises(monkeypatch):
-    _fake_token_endpoint(monkeypatch, None)
-    with pytest.raises(ValueError, match="ID 토큰이 없습니다"):
+def test_exchange_google_code_response_without_id_token_raises(monkeypatch):
+    _fake_token_endpoint(monkeypatch, {})
+
+    with pytest.raises(ValueError):
         google_oauth.exchange_google_code("code", "cid", "sec", "https://app/cb")

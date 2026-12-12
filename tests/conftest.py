@@ -72,7 +72,7 @@ def no_login_gate(monkeypatch):
     monkeypatch.delenv("K_SERVICE", raising=False)
 
 
-def _assert_disposable_target(url):
+def assert_disposable_target(url):
     """이 DB 를 마이그레이션하고 지워도 되는지 확인한다.
 
     스위트는 DROP TABLE·전 테이블 DELETE 를 수행한다. 격리가 어긋나면 실DB 가 대상이
@@ -133,7 +133,7 @@ def clean_process_caches():
 @pytest.fixture(autouse=True)
 def fresh_db(tmp_path, monkeypatch):
     if IS_POSTGRES:
-        _assert_disposable_target(_resolved_url())
+        assert_disposable_target(_resolved_url())
         dispose_engine()
         db.run_migrations()
         _truncate_all()
@@ -146,7 +146,7 @@ def fresh_db(tmp_path, monkeypatch):
         monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
         monkeypatch.setenv("DB_TYPE", "sqlite")
         monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
-        _assert_disposable_target(_resolved_url())
+        assert_disposable_target(_resolved_url())
         dispose_engine()
         db.run_migrations()
         yield
