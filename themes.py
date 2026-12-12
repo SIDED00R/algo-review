@@ -35,9 +35,8 @@ THEMES = [
 
 _TAG_FIELD = {"boj": "boj_tag", "codeforces": "cf_tag", "leetcode": "lc_tag"}
 
-# 고를 수 있는 난이도 끝값(백준 티어 1~30 / CF 레이팅 / LC Easy~Hard)과, 범위를 안 보낸 요청의 기본값.
+# 범위를 안 보낸 요청의 기본값(고를 수 있는 끝값은 problem_pool.LEVEL_LIMITS).
 # DEFAULT_RANGE 는 static/js/utils.js 플랫폼 표의 defaultRange 와 같아야 한다.
-LEVEL_LIMITS = {"boj": (1, 30), "codeforces": (800, 3500), "leetcode": (1, 3)}
 DEFAULT_RANGE = {"boj": (3, 20), "codeforces": (800, 2400), "leetcode": (1, 3)}
 
 # 응답 상한 — 같은 난이도에서 테마마다 새 문제 PER_THEME_CAP 개, 테마를 합친 뒤 PER_LEVEL_CAP 개.
@@ -68,16 +67,12 @@ def find_theme(theme_id: str) -> dict | None:
 
 def resolve_range(platform: str, lo: int | None, hi: int | None) -> tuple[int, int]:
     """빈 끝은 기본값으로 채운다. 플랫폼 한계를 벗어나거나 최소가 최대보다 크면 ValueError."""
-    if platform not in LEVEL_LIMITS:
+    if platform not in DEFAULT_RANGE:
         raise unsupported_platform(platform)
     default_lo, default_hi = DEFAULT_RANGE[platform]
     lo = default_lo if lo is None else lo
     hi = default_hi if hi is None else hi
-    limit_lo, limit_hi = LEVEL_LIMITS[platform]
-    if not (limit_lo <= lo <= limit_hi and limit_lo <= hi <= limit_hi):
-        raise ValueError(f"난이도는 {limit_lo}~{limit_hi} 사이여야 합니다.")
-    if lo > hi:
-        raise ValueError("최소 난이도가 최대 난이도보다 큽니다.")
+    problem_pool.check_level_range(platform, lo, hi)
     return lo, hi
 
 

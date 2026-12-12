@@ -7,14 +7,6 @@ import themes
 from clients import ProblemSearchError
 
 
-@pytest.fixture(autouse=True)
-def _forget_search_failures():
-    """검색 실패 메모는 프로세스 전역이다 — 앞 테스트의 실패가 뒤 테스트의 검색을 막지 않게 비운다."""
-    problem_pool._failed_at.clear()
-    yield
-    problem_pool._failed_at.clear()
-
-
 def _boj(pid, tier):
     return {"id": pid, "title": f"p{pid}", "tier": tier, "tier_name": "x"}
 
@@ -52,8 +44,8 @@ def test_groups_touching_a_boundary_are_both_included():
 
 
 def test_every_selectable_level_has_a_group():
-    """고를 수 있는 난이도(themes.LEVEL_LIMITS)와 그룹 표는 따로 정의돼 있다 — 빈틈이 생기면 그 난이도는 늘 실패로 보인다."""
-    for platform, (lo, hi) in themes.LEVEL_LIMITS.items():
+    """고를 수 있는 난이도(LEVEL_LIMITS)와 그룹 표는 따로 정의돼 있다 — 빈틈이 생기면 그 난이도는 늘 실패로 보인다."""
+    for platform, (lo, hi) in problem_pool.LEVEL_LIMITS.items():
         step = 100 if platform == "codeforces" else 1
         for level in range(lo, hi + 1, step):
             assert problem_pool.groups_in_range(platform, level, level), (platform, level)

@@ -26,6 +26,9 @@ _BOJ_MIN_SOLVED = {(lo, hi): min_solved for lo, hi, min_solved in BOJ_GROUPS}
 CF_GROUP = (800, 3500)
 LC_GROUP = (1, 3)
 
+# 요청으로 고를 수 있는 난이도 끝값(백준 티어 1~30 / CF 레이팅 / LC Easy~Hard). 테마·추천 범위 검증이 함께 쓴다.
+LEVEL_LIMITS = {"boj": (1, 30), "codeforces": (800, 3500), "leetcode": (1, 3)}
+
 # 외부 검색이 실패하면 이 시간 동안 그 플랫폼은 검색하지 않고 만료 캐시로 답한다. 실패가 타임아웃이면
 # 그룹마다 기다려(solved.ac 10초·CF 30초) 테마 여러 개 요청이 수 분 걸린다. 프로세스 메모라 DB 에 남지 않는다.
 FAILURE_BACKOFF_SEC = 60
@@ -40,6 +43,18 @@ def groups(platform: str) -> list[tuple[int, int]]:
     if platform == "leetcode":
         return [LC_GROUP]
     raise unsupported_platform(platform)
+
+
+def check_level_range(platform: str, lo: int | None, hi: int | None) -> None:
+    """주어진 끝값이 플랫폼 한계 안인지, 둘 다 주어졌으면 최소 ≤ 최대인지. 아니면 ValueError(사용자 문구)."""
+    if platform not in LEVEL_LIMITS:
+        raise unsupported_platform(platform)
+    limit_lo, limit_hi = LEVEL_LIMITS[platform]
+    for level in (lo, hi):
+        if level is not None and not limit_lo <= level <= limit_hi:
+            raise ValueError(f"난이도는 {limit_lo}~{limit_hi} 사이여야 합니다.")
+    if lo is not None and hi is not None and lo > hi:
+        raise ValueError("최소 난이도가 최대 난이도보다 큽니다.")
 
 
 def groups_in_range(platform: str, lo: int, hi: int) -> list[tuple[int, int]]:

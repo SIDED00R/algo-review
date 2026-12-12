@@ -132,9 +132,11 @@ def clean_process_caches():
     DB 는 테스트마다 갈아끼우는데 이 값들은 모듈 전역이라 남는다 — 앞 테스트가 심은
     상태가 뒤 테스트의 판정을 바꾼다.
     """
+    import problem_pool
     from clients import codeforces, leetcode, solved_ac
 
     db.reset_tag_stats_rebuild_flag()
+    problem_pool._failed_at.clear()
     solved_ac._TAG_KEY_CACHE.clear()
     solved_ac._TAG_KEY_FALLBACK.clear()
     solved_ac._TAG_NAME_BY_KEY.clear()

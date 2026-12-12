@@ -224,6 +224,12 @@
             <option value="leetcode">LeetCode</option>
           </select>
         </div>
+        <div class="range-filter">
+          <span>난이도</span>
+          <select id="recommend-min" class="select" aria-label="추천 최소 난이도"></select>
+          <span aria-hidden="true">~</span>
+          <select id="recommend-max" class="select" aria-label="추천 최대 난이도"></select>
+        </div>
         <button id="recommend-btn" class="btn-primary">추천받기</button>
       </div>
       <div id="recommend-result" aria-live="polite"></div>
