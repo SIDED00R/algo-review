@@ -1422,6 +1422,26 @@ def test_theme_list_is_loaded_per_platform(js):
     assert "loadThemes()" in toggle, "플랫폼을 바꿔도 칩을 다시 그리지 않는다"
 
 
+def test_theme_range_table_matches_the_server(js):
+    """드롭다운 기본값·끝값이 서버(themes.DEFAULT_RANGE·LEVEL_LIMITS)와 다르면 첫 화면과 '범위 기본값' 요청이 어긋나고,
+    끝값을 넘는 선택지는 400 을 받는다."""
+    import themes
+    utils = js["utils.js"]
+    table = utils[utils.index("const PLATFORMS = {"):utils.index("function platformSpec")]
+    expected_options = {"boj": r"length:\s*30\b.*i \+ 1", "codeforces": r"length:\s*28\b.*800 \+ i \* 100",
+                        "leetcode": r"\[1, 'Easy'\], \[2, 'Medium'\], \[3, 'Hard'\]"}
+    for platform, (lo, hi) in themes.DEFAULT_RANGE.items():
+        spec = table[table.index(f"  {platform}: {{"):]
+        spec = spec[:spec.index("\n  },")]
+        assert re.search(rf"defaultRange:\s*\[{lo},\s*{hi}\]", spec), f"{platform} 기본 범위가 서버와 다르다"
+        assert re.search(rf"levelOptions:.*{expected_options[platform]}", spec), f"{platform} 선택지가 바뀌었다"
+    # 위 선택지 식이 만드는 끝값 — CF 800 + 27*100 = 3500.
+    assert themes.LEVEL_LIMITS == {"boj": (1, 30), "codeforces": (800, 3500), "leetcode": (1, 3)}
+    src = js["themes.js"]
+    assert "/api/themes/problems?" in src
+    assert "/problems?platform=" not in src, "없어진 단일 테마 엔드포인트를 부른다"
+
+
 def test_every_platform_opens_the_in_app_viewer(js):
     """백준도 뷰어로 연다 — 플랫폼 표에 뷰어 주소가 없으면 추천·테마 카드 클릭이 throw 로 죽는다.
 

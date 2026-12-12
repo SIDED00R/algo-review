@@ -233,7 +233,8 @@
     <section id="tab-themes" class="tab-content hidden measure-list" role="tabpanel" aria-labelledby="tabbtn-themes">
       <div class="list-head">
         <h2>테마별 문제</h2>
-        <p class="desc">알고리즘 분야별 대표 문제를 사이트별 난이도로 보여줍니다. 이미 푼 문제는 제외됩니다.
+        <p class="desc">알고리즘 분야별 대표 문제를 사이트별 난이도로 보여줍니다. 테마를 여러 개 켜면 합쳐서 보여주고,
+          난이도 범위를 고를 수 있습니다. 이미 푼 문제는 제외됩니다.
           문제를 클릭하면 인앱 뷰어로 열립니다. SQL 테마는 LeetCode 에 있습니다.</p>
       </div>
       <div class="toolbar">
@@ -243,7 +244,13 @@
           <button class="btn-toggle" data-themes-platform="leetcode" aria-pressed="false">LeetCode</button>
         </div>
       </div>
-      <div id="themes-chips" class="theme-chips"></div>
+      <div id="themes-chips" class="theme-chips" role="group" aria-label="테마 (여러 개 선택)"></div>
+      <div class="range-filter">
+        <span>난이도</span>
+        <select id="themes-min" class="select" aria-label="최소 난이도"></select>
+        <span aria-hidden="true">~</span>
+        <select id="themes-max" class="select" aria-label="최대 난이도"></select>
+      </div>
       <div id="themes-result" aria-live="polite"></div>
     </section>
 

@@ -57,6 +57,7 @@
   - BOJ / Codeforces / LeetCode 각각 지원 (LeetCode 는 Easy/Medium/Hard 밴드, SQL 문제는 `Database` 태그로 묶임)
 - **테마별 문제**
   - 사용자 데이터와 무관하게 알고리즘 분야별(DP·그리디·그래프 등 10개) 대표 문제를 플랫폼(Codeforces/백준/LeetCode) 토글 + 테마 칩으로 둘러봅니다. `SQL (Database)` 테마는 LeetCode 에만 있습니다.
+  - 테마 칩은 여러 개 켤 수 있고, 켠 테마의 문제를 합쳐서(중복은 한 번) 보여줍니다. 난이도는 최소~최대 드롭다운으로 고릅니다(백준 Bronze V~Ruby I, CF 800~3500, LeetCode Easy~Hard). 목록은 티어 계열별로 나뉩니다.
   - 난이도는 사이트 네이티브 그대로 표시합니다 (CF: 레이팅 + 공식 색상 배지, 백준: solved.ac 실제 티어 배지, LeetCode: Easy/Medium/Hard 배지). 이미 푼 문제는 목록에서 제외됩니다.
   - 같은 난이도(CF 레이팅 / 백준 티어)는 최대 2개까지만 담아 난이도가 고르게 퍼지게 합니다. LeetCode 는 난이도가 3단계라 난이도당 8개까지입니다.
   - 카드를 클릭하면 인앱 뷰어 모달로 열립니다.
@@ -260,11 +261,12 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 ├── server.py               # FastAPI 앱 초기화, 미들웨어·라우터 등록
 ├── analyzer.py             # OpenAI GPT 코드 분석
 ├── recommender.py          # 취약 태그 기반 문제 추천 알고리즘
-├── themes.py               # 테마별 대표 문제 풀 조회 (플랫폼별 네이티브 난이도) + DB 캐시
+├── themes.py               # 테마 목록 + 고른 테마들의 범위 내 문제 합집합 응답
+├── problem_pool.py         # 플랫폼×태그×난이도 그룹 문제 풀 조회 + DB 캐시
 ├── statement_translator.py # OpenAI를 이용한 문제 본문 한국어 번역 (뷰어)
 ├── demo_mode.py            # 데모 모드 플래그 및 mock 데이터
 ├── demo_seed.py            # 데모용 SQLite 샘플 데이터 시딩
-├── warmup.py               # 기동 직후 테마 캐시 백그라운드 예열
+├── warmup.py               # 기동 직후 테마 문제 풀(기본 범위) 백그라운드 예열
 ├── constants.py            # 플랫폼·티어 상수
 ├── llm_client.py           # OpenAI 클라이언트 싱글턴·응답 가드
 ├── claude_client.py        # Claude 구독 원샷 호출 (Claude Agent SDK, 도구 없음)

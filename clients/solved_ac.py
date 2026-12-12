@@ -157,7 +157,8 @@ def get_boj_problem_sections(problem_id: int) -> dict | None:
 
 
 def search_problems_by_tag(tag_key: str, min_tier: int, max_tier: int,
-                           exclude_ids: set[int]) -> list[dict]:
+                           exclude_ids: set[int], min_solved: int = 1000) -> list[dict]:
+    """min_solved 명 이상이 푼 문제를 풀이 수 내림차순으로 한 페이지(최대 50개) 가져온다."""
     tier_code_by_level = _build_tier_key_map()
     # 직접 인덱싱한다 — 맵이 1~30 을 다 채우고 호출처가 그 범위로 클램프한다.
     # .get 으로 삼키면 범위 밖 tier 가 조용히 엉뚱한 검색이 된다.
@@ -166,7 +167,7 @@ def search_problems_by_tag(tag_key: str, min_tier: int, max_tier: int,
 
     # oj:boj — v4 는 정올 등 다른 OJ 문제도 돌려준다. 백준에 없는 번호가 추천되면 링크가 깨진다.
     # 모르는 필터는 오류 없이 무시되므로 필터 이름을 바꿀 땐 /search/analyze 로 확인한다.
-    query = f"tag:{tag_key} tier:{min_key}..{max_key} solved:1000.. oj:boj"
+    query = f"tag:{tag_key} tier:{min_key}..{max_key} solved:{min_solved}.. oj:boj"
     url = f"{SOLVED_AC_BASE}/problems"
     params = {
         "q": query,

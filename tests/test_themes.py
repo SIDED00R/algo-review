@@ -1,95 +1,147 @@
-"""테마 문제 풀 캐싱 — 밴드별 부분 실패가 기존에 캐시된 좋은 밴드를 지우지 않는지."""
+"""테마별 문제 — 그룹 단위 문제 풀(problem_pool), 테마 합집합·범위(themes), 엔드포인트, 예열."""
+import pytest
+
 import db
+import problem_pool
 import themes
+from clients import ProblemSearchError
 
 
-def test_partial_band_failure_preserves_previously_cached_bands(monkeypatch):
-    theme = themes.find_theme("dp")
-    key = themes._pool_cache_key("boj", theme)
-
-    full = [[{"id": 1}], [{"id": 2}], [{"id": 3}]]
-    monkeypatch.setattr(themes, "_fetch_boj_pool", lambda tag: full)
-    # 매 호출마다 재조회를 유도한다(신선 캐시가 있으면 아예 fetch를 안 타 테스트가 무의미해진다).
-    monkeypatch.setattr(db, "cache_get", lambda k, max_age_sec: None)
-
-    assert themes.get_theme_problem_pool("boj", theme) == full
-    assert db.cache_get_stale(key) == full  # 방금 값이 stale 캐시에도 남았다
-
-    # 밴드 0·2 만 레이트리밋 등으로 일시 실패([[], [...], []]) — 밴드 1 만 성공했다.
-    partial = [[], [{"id": 99}], []]
-    monkeypatch.setattr(themes, "_fetch_boj_pool", lambda tag: partial)
-
-    merged = themes.get_theme_problem_pool("boj", theme)
-    # 실패한 밴드(0, 2)는 이전 캐시로 채워지고, 성공한 밴드(1)만 새 값으로 갱신된다.
-    assert merged == [[{"id": 1}], [{"id": 99}], [{"id": 3}]]
+def _boj(pid, tier):
+    return {"id": pid, "title": f"p{pid}", "tier": tier, "tier_name": "x"}
 
 
-def test_total_failure_does_not_refresh_cache_timestamp(monkeypatch):
-    """전면 실패까지 저장하면 updated_at 이 갱신돼 TTL 내내 재시도가 멈춘다."""
-    theme = themes.find_theme("graphs")
-    full = [[{"id": 1}], [{"id": 2}], [{"id": 3}]]
-    monkeypatch.setattr(themes, "_fetch_boj_pool", lambda tag: full)
-    monkeypatch.setattr(db, "cache_get", lambda k, max_age_sec: None)
-    themes.get_theme_problem_pool("boj", theme)
+def _record_boj_search(monkeypatch, result=lambda lo, hi: []):
+    calls = []
+
+    def _search(tag, lo, hi, exclude_ids, min_solved=1000):
+        calls.append((tag, lo, hi, min_solved))
+        return result(lo, hi)
+
+    monkeypatch.setattr(problem_pool, "search_problems_by_tag", _search)
+    return calls
+
+
+# ── problem_pool ──
+
+def test_pool_searches_only_the_groups_the_range_touches(monkeypatch):
+    calls = _record_boj_search(monkeypatch)
+    problem_pool.get_pool("boj", "dp", 12, 17)
+    assert [(lo, hi) for _, lo, hi, _ in calls] == [(11, 15), (16, 20)]
+
+
+def test_high_tier_groups_search_with_a_lower_solved_floor(monkeypatch):
+    """1000명 하한이면 플래 이상은 후보가 몇 개뿐이다 — 그룹마다 하한을 낮춘다."""
+    calls = _record_boj_search(monkeypatch)
+    problem_pool.get_pool("boj", "greedy", 1, 30)
+    assert [min_solved for *_, min_solved in calls] == [1000, 1000, 1000, 200, 100, 30]
+
+
+def test_pool_keeps_only_the_requested_levels(monkeypatch):
+    _record_boj_search(monkeypatch, lambda lo, hi: [_boj(100 + t, t) for t in range(lo, hi + 1)])
+    assert [p["tier"] for p in problem_pool.get_pool("boj", "dp", 12, 13)] == [12, 13]
+
+
+def test_cached_group_is_not_searched_again(monkeypatch):
+    calls = _record_boj_search(monkeypatch, lambda lo, hi: [_boj(1, lo)])
+    problem_pool.get_pool("boj", "dp", 1, 5)
+    problem_pool.get_pool("boj", "dp", 1, 5)
+    assert len(calls) == 1
+
+
+def test_empty_search_result_is_cached_as_a_real_answer(monkeypatch):
+    """검색이 성공해 0개면 '이 그룹엔 문제가 없다'는 결과다 — 실패로 보고 매번 다시 검색하면 안 된다."""
+    calls = _record_boj_search(monkeypatch)
+    assert problem_pool.get_group("boj", "euler", (26, 30)) == []
+    assert problem_pool.get_group("boj", "euler", (26, 30)) == []
+    assert len(calls) == 1
+
+
+def test_failed_search_falls_back_to_stale_cache_without_saving(monkeypatch):
+    """실패까지 저장하면 updated_at 이 갱신돼 TTL 내내 재시도가 멈춘다."""
+    _record_boj_search(monkeypatch, lambda lo, hi: [_boj(7, lo)])
+    problem_pool.get_group("boj", "dp", (6, 10))
+
+    def _fail(*a, **k):
+        raise ProblemSearchError("down")
 
     writes = []
-    monkeypatch.setattr(db, "cache_set", lambda k, v: writes.append((k, v)))
-    monkeypatch.setattr(themes, "_fetch_boj_pool", lambda tag: [[], [], []])   # 전면 실패
-
-    assert themes.get_theme_problem_pool("boj", theme) == full, "폴백으로 이전 값은 돌려줘야 한다"
-    assert writes == [], "전면 실패인데 캐시를 다시 써서 재시도를 24시간 막았다"
-
-
-def test_band_count_change_skips_merge(monkeypatch):
-    """밴드 수가 바뀌면 zip 이 짧은 쪽으로 잘라 잘린 결과를 캐시에 못박는다 — 병합하지 않아야 한다."""
-    theme = themes.find_theme("strings")
-    monkeypatch.setattr(db, "cache_get", lambda k, max_age_sec: None)
-    monkeypatch.setattr(themes, "_fetch_boj_pool", lambda tag: [[{"id": 1}], [{"id": 2}], [{"id": 3}]])
-    themes.get_theme_problem_pool("boj", theme)
-
-    four = [[{"id": 9}], [{"id": 8}], [{"id": 7}], [{"id": 6}]]   # 밴드 4개로 늘어난 배포
-    monkeypatch.setattr(themes, "_fetch_boj_pool", lambda tag: four)
-    assert themes.get_theme_problem_pool("boj", theme) == four, "밴드가 3개로 잘렸다"
+    monkeypatch.setattr(problem_pool, "search_problems_by_tag", _fail)
+    monkeypatch.setattr(db, "cache_get", lambda k, max_age_sec: None)   # 신선한 캐시가 만료됐다고 친다
+    monkeypatch.setattr(db, "cache_set", lambda k, v: writes.append(k))
+    assert problem_pool.get_group("boj", "dp", (6, 10)) == [_boj(7, 6)]
+    assert writes == []
 
 
-def test_response_caps_same_difficulty_at_two(monkeypatch):
-    """밴드 안에서 풀이 수 상위가 한 난이도에 몰려도 같은 난이도는 2개까지만 담는다."""
-    theme = themes.find_theme("dp")
-    band = [{"id": f"{i}A", "title": "t", "rating": 800} for i in range(5)] + [
-        {"id": "9B", "title": "t", "rating": 900},
-        {"id": "9C", "title": "t", "rating": 1000},
-    ]
-    monkeypatch.setattr(themes, "get_theme_problem_pool", lambda platform, t: [band, [], []])
-    monkeypatch.setattr(themes, "_solved_set", lambda platform: {"0A"})
+def test_pool_is_none_only_when_every_group_failed(monkeypatch):
+    def _search(tag, lo, hi, exclude_ids, min_solved=1000):
+        if lo == 16:
+            raise ProblemSearchError("down")
+        return [_boj(lo, lo)]
 
-    ids = [p["id"] for p in themes.build_theme_response("codeforces", theme)["problems"]]
-    # 푼 0A 를 뺀 뒤 800 은 앞에서부터 2개(1A·2A)만 남는다.
-    assert ids == ["1A", "2A", "9B", "9C"]
+    monkeypatch.setattr(problem_pool, "search_problems_by_tag", _search)
+    assert [p["id"] for p in problem_pool.get_pool("boj", "dp", 11, 20)] == [11]
+    assert problem_pool.get_pool("boj", "dp", 16, 20) is None
 
 
-def test_cf_pool_keeps_other_difficulties_beyond_crowded_top(monkeypatch):
-    """풀은 난이도별 상한으로 담는다 — 한 난이도가 풀이 수 상위를 채워도 다른 난이도가 풀에 남는다."""
-    cap = themes.POOL_PER_DIFFICULTY
+def test_cf_pool_keeps_other_ratings_beyond_a_crowded_top(monkeypatch):
+    """풀은 레이팅별 상한으로 담는다 — 한 레이팅이 풀이 수 상위를 채워도 다른 레이팅이 남는다."""
+    cap = problem_pool.POOL_PER_DIFFICULTY
     crowded = [{"id": f"{i}A", "title": "t", "rating": 800} for i in range(cap + 10)]
-    other = [{"id": "99B", "title": "t", "rating": 1100}]
-    monkeypatch.setattr(themes, "search_cf_problems_by_tag", lambda *a, **k: crowded + other)
+    other = [{"id": "99B", "title": "t", "rating": 3400}]
+    monkeypatch.setattr(problem_pool, "search_cf_problems_by_tag", lambda *a, **k: crowded + other)
+    pool = problem_pool.get_pool("codeforces", "dp", 800, 3500)
+    assert [p["id"] for p in pool] == [f"{i}A" for i in range(cap)] + ["99B"]
 
-    easy = themes._fetch_cf_pool("dp")[0]
-    assert [p["id"] for p in easy] == [f"{i}A" for i in range(cap)] + ["99B"]
+
+# ── themes: 합집합·상한·범위 ──
+
+def test_union_lists_a_shared_problem_once_with_both_themes():
+    pools = [("dp", [_boj(1, 11), _boj(2, 11), _boj(3, 12)]),
+             ("greedy", [_boj(2, 11), _boj(4, 11)])]
+    merged = themes.merge_theme_problems("boj", pools, solved=set())
+    assert [p["id"] for p in merged] == [1, 2, 4, 3]
+    assert next(p for p in merged if p["id"] == 2)["themes"] == ["dp", "greedy"]
 
 
-def test_boj_pool_survives_a_user_who_solved_the_most_popular(monkeypatch):
-    """많이 푼 사용자는 난이도별 풀이 수 상위를 이미 풀었다 — 풀이 그보다 깊어야 그 난이도가 남는다."""
-    theme = themes.find_theme("math")
-    band = [{"id": 1000 + i, "title": "t", "tier": 3} for i in range(30)]
-    monkeypatch.setattr(themes, "search_problems_by_tag", lambda *a, **k: band)
-    pool = themes._fetch_boj_pool(theme["boj_tag"])
+def test_each_theme_gets_a_seat_at_a_level_before_the_first_theme_fills_it():
+    """같은 난이도 상한(4)을 첫 테마가 다 차지하지 않는다 — 테마마다 첫 번째 문제부터 담는다."""
+    pools = [(name, [_boj(base + i, 11) for i in range(2)]) for name, base in (("a", 10), ("b", 20), ("c", 30))]
+    merged = themes.merge_theme_problems("boj", pools, solved=set())
+    assert [p["id"] for p in merged] == [10, 20, 30, 11]
 
-    monkeypatch.setattr(themes, "get_theme_problem_pool", lambda platform, t: pool)
-    monkeypatch.setattr(themes, "_solved_set", lambda platform: {1000 + i for i in range(10)})
 
-    ids = [p["id"] for p in themes.build_theme_response("boj", theme)["problems"]]
-    assert ids[:2] == [1010, 1011]
+def test_solved_problems_are_dropped_before_the_cap():
+    pools = [("dp", [_boj(1, 11), _boj(2, 11), _boj(3, 11)])]
+    assert [p["id"] for p in themes.merge_theme_problems("boj", pools, solved={1})] == [2, 3]
+
+
+def test_leetcode_shows_up_to_eight_per_difficulty_for_one_theme():
+    pool = [{"id": f"p{i}", "title": "t", "tier": 1 + i % 3, "tier_name": "x"} for i in range(60)]
+    merged = themes.merge_theme_problems("leetcode", [("sql", pool)], solved=set())
+    assert sorted(p["tier"] for p in merged) == [1] * 8 + [2] * 8 + [3] * 8
+
+
+def test_response_errors_only_when_no_theme_pool_loaded(monkeypatch):
+    monkeypatch.setattr(themes, "_solved_set", lambda platform: set())
+    monkeypatch.setattr(problem_pool, "get_pool",
+                        lambda platform, tag, lo, hi: None if tag == "dp" else [_boj(5, 12)])
+    dp, greedy = themes.find_theme("dp"), themes.find_theme("greedy")
+    assert "error" in themes.build_theme_response("boj", [dp], 11, 15)
+    resp = themes.build_theme_response("boj", [dp, greedy], 11, 15)
+    assert "error" not in resp and [p["id"] for p in resp["problems"]] == [5]
+    assert resp["range"] == {"min": 11, "max": 15}
+
+
+def test_range_defaults_limits_and_order():
+    assert themes.resolve_range("boj", None, None) == themes.DEFAULT_RANGE["boj"]
+    assert themes.resolve_range("boj", 16, None) == (16, themes.DEFAULT_RANGE["boj"][1])
+    assert themes.resolve_range("boj", 21, 30) == (21, 30)
+    for lo, hi in ((0, 5), (1, 31), (20, 11)):
+        with pytest.raises(ValueError):
+            themes.resolve_range("boj", lo, hi)
+    with pytest.raises(ValueError):
+        themes.resolve_range("codeforces", 700, 1200)
 
 
 def test_theme_list_is_per_platform():
@@ -99,37 +151,72 @@ def test_theme_list_is_per_platform():
     assert ids["boj"] == ids["codeforces"]
 
 
-def test_lc_pool_buckets_three_difficulties_and_the_response_caps_at_band_size(monkeypatch):
-    pool = [{"id": f"p{i}", "problem_id": i, "title": "t", "tier": 1 + i % 3, "tier_name": "x", "url": "u"}
-            for i in range(60)]
-    monkeypatch.setattr(themes, "search_lc_problems_by_tag", lambda *a, **k: pool)
-    bands = themes._fetch_lc_pool("database")
-    assert [len(b) for b in bands] == [20, 20, 20]
+# ── 엔드포인트 ──
 
-    monkeypatch.setattr(themes, "get_theme_problem_pool", lambda platform, t: bands)
-    monkeypatch.setattr(themes, "_solved_set", lambda platform: {"p0"})
-    resp = themes.build_theme_response("leetcode", themes.find_theme("sql"))
-    # LeetCode 는 밴드 하나가 난이도 하나라 같은 난이도 상한이 밴드 크기(8)다.
-    assert sorted(p["tier"] for p in resp["problems"]) == [1] * 8 + [2] * 8 + [3] * 8
-    assert "p0" not in [p["id"] for p in resp["problems"]]
-
-
-def test_sql_theme_exists_only_where_the_platform_has_it(minimal_app):
+@pytest.fixture
+def themes_client(minimal_app):
     from routes import themes as themes_route
-    client = minimal_app(themes_route.router)
-    assert client.get("/api/themes/sql/problems", params={"platform": "boj"}).status_code == 404
-    assert [t["id"] for t in client.get("/api/themes", params={"platform": "leetcode"}).json()["themes"]][-1] == "sql"
-    assert "sql" not in [t["id"] for t in client.get("/api/themes", params={"platform": "boj"}).json()["themes"]]
-    assert client.get("/api/themes", params={"platform": "atcoder"}).status_code == 400
+    return minimal_app(themes_route.router)
 
 
-def test_warmup_skips_themes_the_platform_does_not_have(monkeypatch):
+def test_problems_endpoint_merges_themes_within_the_range(themes_client, monkeypatch):
+    seen = []
+    monkeypatch.setattr(themes, "_solved_set", lambda platform: set())
+    monkeypatch.setattr(problem_pool, "get_pool",
+                        lambda platform, tag, lo, hi: seen.append((tag, lo, hi)) or [_boj(len(seen), 17)])
+    resp = themes_client.get("/api/themes/problems",
+                             params={"platform": "boj", "themes": "dp,greedy,dp", "min": 16, "max": 25})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert seen == [("dp", 16, 25), ("greedy", 16, 25)], "중복 테마를 두 번 조회했거나 범위를 안 넘겼다"
+    assert [t["id"] for t in body["themes"]] == ["dp", "greedy"]
+    assert [(p["id"], p["themes"]) for p in body["problems"]] == [(1, ["dp"]), (2, ["greedy"])]
+
+
+@pytest.mark.parametrize("params, status", [
+    ({"platform": "boj"}, 400),                                        # 테마 없음
+    ({"platform": "boj", "themes": "dp", "min": 20, "max": 11}, 400),  # 최소 > 최대
+    ({"platform": "boj", "themes": "dp", "min": 0}, 400),              # 범위 밖
+    ({"platform": "boj", "themes": "dp,nope"}, 404),                   # 없는 테마
+    ({"platform": "boj", "themes": "sql"}, 404),                       # SQL 은 LeetCode 뿐
+    ({"platform": "atcoder", "themes": "dp"}, 400),
+])
+def test_problems_endpoint_rejects_bad_requests(themes_client, params, status):
+    assert themes_client.get("/api/themes/problems", params=params).status_code == status
+
+
+def test_theme_list_endpoint(themes_client):
+    def ids(platform):
+        return [t["id"] for t in themes_client.get("/api/themes", params={"platform": platform}).json()["themes"]]
+    assert ids("leetcode")[-1] == "sql"
+    assert "sql" not in ids("boj")
+    assert themes_client.get("/api/themes", params={"platform": "atcoder"}).status_code == 400
+
+
+def test_demo_endpoint_unions_demo_data_within_the_range(themes_client, monkeypatch):
+    from routes import themes as themes_route
+    monkeypatch.setattr(themes_route, "IS_DEMO", True)
+    full = themes_client.get("/api/themes/problems",
+                             params={"platform": "boj", "themes": "dp,greedy", "min": 1, "max": 30}).json()
+    # 설탕 배달(2839)은 두 테마에 다 있다 — 한 번만, 두 테마로.
+    assert [p["id"] for p in full["problems"]] == [2839, 1149, 1931, 1202, 2098]
+    assert full["problems"][0]["themes"] == ["dp", "greedy"]
+    gold = themes_client.get("/api/themes/problems",
+                             params={"platform": "boj", "themes": "dp,greedy", "min": 11, "max": 15}).json()
+    assert [p["id"] for p in gold["problems"]] == [1931, 1202, 2098]
+
+
+# ── 예열 ──
+
+def test_warmup_fills_only_the_default_range_groups(monkeypatch):
     import asyncio
     import warmup
     seen = []
     monkeypatch.setattr(warmup, "WARMUP_DELAY_SEC", 0)
-    monkeypatch.setattr(themes, "theme_pool_is_fresh",
-                        lambda platform, theme: seen.append((platform, theme["id"])) or True)
+    monkeypatch.setattr(problem_pool, "group_is_fresh",
+                        lambda platform, tag, group: seen.append((platform, tag, group)) or True)
     asyncio.run(warmup.warm_theme_caches())
-    assert ("leetcode", "sql") in seen
-    assert ("boj", "sql") not in seen and ("codeforces", "sql") not in seen
+    boj_dp = [group for platform, tag, group in seen if (platform, tag) == ("boj", "dp")]
+    assert boj_dp == [(1, 5), (6, 10), (11, 15), (16, 20)], "다이아·루비는 첫 요청이 채운다"
+    assert ("leetcode", "database", (1, 3)) in seen
+    assert not [s for s in seen if s[:2] in (("boj", "database"), ("codeforces", "database"))]

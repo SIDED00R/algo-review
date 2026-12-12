@@ -37,6 +37,20 @@ function cfRatingClass(rating) {
   return 'cf-grandmaster';
 }
 
+// cfRatingClass 의 계열 → 테마 목록의 그룹 제목
+const CF_RANK_LABELS = {
+  'cf-newbie': 'Newbie · 800–1199', 'cf-pupil': 'Pupil · 1200–1399',
+  'cf-specialist': 'Specialist · 1400–1599', 'cf-expert': 'Expert · 1600–1899',
+  'cf-candidate-master': 'Candidate Master · 1900–2099', 'cf-master': 'Master · 2100–2399',
+  'cf-grandmaster': 'Grandmaster · 2400+',
+};
+
+// 백준 티어(1~30) → "Gold IV". 서버 constants.TIER_NAMES 와 같은 표기다.
+const _TIER_ROMANS = ['V', 'IV', 'III', 'II', 'I'];
+function bojTierName(tier) {
+  return `${TIER_GROUP_LABELS[tierClass(tier).slice('tier-'.length)]} ${_TIER_ROMANS[(tier - 1) % 5]}`;
+}
+
 function tierBadgeHtml(cls, name) {
   return `<span class="tier-badge ${cls}">${name}</span>`;
 }
@@ -72,6 +86,10 @@ const PLATFORMS = {
       return group !== 'unrated' && group in TIER_GROUPS ? `tier-${group}` : '';
     },
     sqlViewer: false,
+    // 테마 탭 난이도 범위 — [값, 라벨] 목록, 기본 범위(서버 themes.DEFAULT_RANGE 와 같다), 목록의 그룹 제목.
+    levelOptions: () => Array.from({ length: 30 }, (_, i) => [i + 1, bojTierName(i + 1)]),
+    defaultRange: [3, 20],
+    levelGroup: p => TIER_GROUP_LABELS[tierClass(p.tier).slice('tier-'.length)],
   },
   codeforces: {
     label: 'Codeforces',
@@ -89,6 +107,9 @@ const PLATFORMS = {
     viewerUrl: ref => `/api/problem/cf/${ref}`,
     viewerBadgeClass: tierName => cfRatingClass(Number(String(tierName).replace(/[^0-9]/g, ''))),
     sqlViewer: false,
+    levelOptions: () => Array.from({ length: 28 }, (_, i) => [800 + i * 100, String(800 + i * 100)]),
+    defaultRange: [800, 2400],
+    levelGroup: p => CF_RANK_LABELS[cfRatingClass(p.rating)],
   },
   leetcode: {
     label: 'LeetCode',
@@ -108,6 +129,9 @@ const PLATFORMS = {
     viewerBadgeClass: tierName =>
       lcDifficultyClass(LC_TIER_BY_NAME[String(tierName).replace(/^LeetCode\s+/i, '').toLowerCase()]),
     sqlViewer: true,
+    levelOptions: () => [[1, 'Easy'], [2, 'Medium'], [3, 'Hard']],
+    defaultRange: [1, 3],
+    levelGroup: p => p.tier_name,
   },
 };
 
