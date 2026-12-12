@@ -1,5 +1,5 @@
 // 테마별 문제 탭 — 플랫폼 토글 + 테마 여러 개 선택(합집합) + 난이도 범위 + 3계층 캐시(메모리/localStorage/서버).
-let themesPlatform = 'codeforces';
+let themesPlatform = APP_META.default_platform;
 const _themeLists = {};                   // platform → [{id, label}] — 테마 목록은 플랫폼마다 다르다(SQL 은 LeetCode 뿐)
 const _themeState = {};                   // platform → {selected: Set|null, min, max}
 const _themeProblemsCache = new Map();    // 쿼리 키 → 테마 문제 응답
@@ -40,15 +40,15 @@ async function ensureThemeList() {
 // 플랫폼마다 마지막으로 고른 테마·범위를 기억한다. 저장된 범위가 선택지에 없으면(표가 바뀐 배포) 기본값으로 둔다.
 function _themeStateFor(platform) {
   if (_themeState[platform]) return _themeState[platform];
-  const spec = platformSpec(platform);
-  const values = spec.levelOptions().map(([v]) => v);
+  const values = levelsOf(platform).map(level => level.value);
   const saved = _lsGet(`themes:prefs:v1:${platform}`, Infinity);
   const valid = saved && values.includes(saved.min) && values.includes(saved.max) && saved.min <= saved.max;
+  const [defaultMin, defaultMax] = APP_META.default_range[platform];
   _themeState[platform] = {
     // null = 저장된 선택이 없다 — 목록을 받은 뒤 첫 테마를 켠다.
     selected: Array.isArray(saved?.themes) ? new Set(saved.themes) : null,
-    min: valid ? saved.min : spec.defaultRange[0],
-    max: valid ? saved.max : spec.defaultRange[1],
+    min: valid ? saved.min : defaultMin,
+    max: valid ? saved.max : defaultMax,
   };
   return _themeState[platform];
 }
@@ -117,12 +117,9 @@ function toggleTheme(btn) {
 
 function renderThemeRange() {
   const st = _themeStateFor(themesPlatform);
-  const options = platformSpec(themesPlatform).levelOptions()
-    .map(([v, label]) => `<option value="${v}">${escapeHtml(label)}</option>`).join('');
   for (const [id, value] of [['themes-min', st.min], ['themes-max', st.max]]) {
     const select = document.getElementById(id);
-    select.innerHTML = options;
-    select.value = String(value);
+    fillSelect(select, levelItems(themesPlatform), value);
     select.disabled = false;
   }
 }
@@ -227,7 +224,7 @@ function renderThemeProblems(container, data) {
     const spec = platformSpec(data.platform);
     const groups = [];
     for (const p of problems) {
-      const name = spec.levelGroup(p);
+      const name = levelGroupTitle(data.platform, spec.levelValue(p));
       const last = groups[groups.length - 1];
       if (last && last.name === name) last.items.push(p); else groups.push({ name, items: [p] });
     }

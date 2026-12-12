@@ -120,11 +120,19 @@ def test_unknown_code_returns_empty(table):
     assert _detect(table, "") == ""
 
 
+def _review_language_values() -> set[str]:
+    """`#code-language` 의 선택지 — 서버 리뷰 언어 목록(constants.REVIEW_LANGUAGES)으로 채운다."""
+    from constants import REVIEW_LANGUAGES
+    html = (_STATIC / "index.html").read_text(encoding="utf-8")
+    assert re.search(r'id="code-language"[^>]*data-options="review-languages"', html), \
+        "#code-language 가 서버 리뷰 언어 목록으로 채워지지 않는다"
+    return {value for value, _, _ in REVIEW_LANGUAGES}
+
+
 def test_every_detected_language_is_a_dropdown_option(table):
     """감지 결과가 `#code-language` 의 option value 와 같아야 한다.
     도메인이 어긋나면 `select.value = <감지값>` 이 조용히 실패해 빈 select 가 된다."""
-    html = (_STATIC / "index.html").read_text(encoding="utf-8")
-    options = set(re.findall(r'<option value="([^"]*)"', html))
+    options = _review_language_values()
     detected = {language for language, _ in table}
     assert detected <= options, f"드롭다운에 없는 값: {detected - options}"
 
@@ -135,10 +143,7 @@ def test_dropdown_options_without_a_pattern_are_listed(table):
     여기 없는 옵션이 새로 생기면 이 테스트가 빨강이 나고, 패턴을 넣을지 목록에 넣을지
     결정하게 된다.
     """
-    html = (_STATIC / "index.html").read_text(encoding="utf-8")
-    lang_select = html[html.index('id="code-language"'):]
-    lang_select = lang_select[:lang_select.index("</select>")]
-    options = {v for v in re.findall(r'<option value="([^"]*)"', lang_select) if v}
+    options = _review_language_values()
     detected = {language for language, _ in table}
     assert options - detected == {"PyPy3"}, \
         f"패턴 없는 옵션이 바뀌었다: {sorted(options - detected)}"

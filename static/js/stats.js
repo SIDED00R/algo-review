@@ -1,4 +1,4 @@
-let selectedStatsPlatform = 'boj';
+let selectedStatsPlatform = APP_META.default_stats_platform;
 
 const statsBtn = document.getElementById('stats-btn');
 statsBtn.dataset.label = '통계 불러오기';

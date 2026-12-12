@@ -360,6 +360,35 @@ def test_accent_is_limited_to_actions_selection_and_focus(css):
                 assert allowed.search(part), f"{name}: {part[:70]} 가 강조색을 쓴다"
 
 
+def test_lengths_and_durations_live_only_in_tokens(css):
+    """크기·간격·시간 숫자는 tokens.css 에만 둔다 — 다른 파일은 토큰을 불러 쓴다.
+
+    한 파일에 숫자를 직접 쓰기 시작하면 같은 값이 여러 곳에 퍼져 크기 체계를 바꿀 때 일부만 남는다.
+    미디어쿼리 조건은 CSS 변수를 쓸 수 없어(사양) 예외다.
+    """
+    # 음수(-2px)도 잡는다. 이름 안의 -숫자(--dur-2s 같은 토큰 이름)는 길이가 아니다.
+    length = re.compile(r"(?<![\w.-])-?\d*\.?\d+(?:px|rem|vh|vw|ms|s)\b")
+    for name, src in css.items():
+        if name == "tokens.css":
+            continue
+        for line in src.splitlines():
+            # 미디어쿼리는 조건만 뺀다 — 한 줄로 쓴 규칙은 같은 줄의 본문도 검사해야 한다.
+            body = line.partition("{")[2] if line.lstrip().startswith("@media") else line
+            # 모션 줄이기의 .001ms 는 '사실상 0' 관용구이고 100vw·100vh 는 뷰포트 전체다.
+            found = [m for m in length.findall(body) if m not in (".001ms", "100vw", "100vh")]
+            assert not found, f"{name}: {found} 를 토큰으로 옮겨라 — {line.strip()[:80]}"
+
+
+def test_select_options_are_not_written_in_markup(html, js):
+    """선택칸의 선택지는 서버 표(APP_META)나 서버 응답으로 채운다 — 마크업에 option 을 적지 않는다.
+
+    마크업에 적은 목록은 서버의 범위·이름·상한이 바뀌어도 그대로 남는다(두 벌).
+    """
+    assert "<option" not in html, "index.html 에 선택지가 직접 적혀 있다"
+    for name, src in js.items():
+        assert "<option" not in src, f"{name} 에 선택지가 직접 적혀 있다 — fillSelect 로 채운다"
+
+
 def test_javascript_does_not_consume_verdict_tokens(js):
     """CSS 만 훑으면 소비처의 절반을 못 본다 — 통계 바와 티어 차트 색은 JS 가 읽는다.
 
@@ -483,13 +512,12 @@ def test_hints_are_linked_to_their_controls(html):
         assert f'aria-describedby="{hint}"' in block, control
 
 
-def test_toggles_expose_pressed_state(html):
-    """개수 하한(>= 4)만 세면 하나를 지워도 통과한다 — 토글 그룹마다 짝을 확인한다."""
-    for attr in ("data-platform", "data-themes-platform", "data-report-platform"):
-        buttons = re.findall(rf"<button[^>]*\b{attr}=[^>]*>", html)
-        assert len(buttons) >= 2, f"{attr} 토글이 2개 미만이다"
-        for b in buttons:
-            assert "aria-pressed" in b, f"aria-pressed 가 없다: {b[:80]}"
+def test_toggles_expose_pressed_state(html, js):
+    """플랫폼 토글 버튼은 서버 플랫폼 목록(APP_META)으로 그린다 — 그룹마다 자리가 있고, 그리는 함수가 aria-pressed 를 단다."""
+    for attr in ("platform", "themes-platform", "report-platform"):
+        assert f'data-platform-toggle="{attr}"' in html, f"{attr} 토글 자리가 없다"
+    render = js["app-meta.js"].split("function renderPlatformToggle")[1].split("\n}\n")[0]
+    assert "aria-pressed" in render and "APP_META.platforms" in render
 
 
 def test_modals_live_outside_the_tab_sections(html):
@@ -684,8 +712,9 @@ def test_editor_pane_has_a_fixed_height_and_results_scroll_independently(css):
     top = re.search(r"^\.pm-pane-top\s*\{([^}]*)\}", src, re.M).group(1)
     assert "var(--pm-editor-h" in top and "clamp(" in top
     bottom = re.search(r"^\.pm-pane-bottom\s*\{([^}]*)\}", src, re.M).group(1)
-    assert "overflow-y: auto" in bottom and re.search(r"min-height:\s*140px", bottom), \
+    assert "overflow-y: auto" in bottom and re.search(r"min-height:\s*var\(--pm-bottom-min\)", bottom), \
         "결과 패널에 최소 높이가 없다 — 낮은 창에서 0 으로 눌린다"
+    assert re.search(r"--pm-bottom-min:\s*[1-9]\d*px", css["tokens.css"]), "결과 패널 최소 높이 토큰이 0 이다"
     right = re.search(r"^\.pm-right\s*\{([^}]*)\}", src, re.M).group(1)
     assert re.search(r"overflow-y:\s*auto", right), "두 패널 최소 합보다 낮은 창에서 결과 패널에 닿을 수 없다"
     assert re.search(r"^\.pm-code \.CodeMirror\s*\{[^}]*height:\s*100%", src, re.M)
@@ -830,12 +859,13 @@ def test_timestamps_are_rendered_in_the_viewers_timezone(js):
 def test_tier_filter_is_boj_only(js):
     """난이도 그룹 경계는 solved.ac 티어 1~30 체계다. CF 행은 tier 가 항상 0 이라
     플랫폼을 보지 않으면 'Unrated' 선택에 CF 문제가 전량 딸려 온다."""
-    # 그룹 경계의 정의는 utils.js 한 곳에만 둔다 — 서버가 같은 표를 또 가지면 두 벌이 갈린다.
+    # 그룹 경계는 서버 표(APP_META) 한 곳에서 읽는다 — 화면이 같은 표를 또 가지면 두 벌이 갈린다.
     assert re.search(r"function tierGroupParams\(key\)", js["utils.js"])
     body = _js_function_body(js["utils.js"], "function tierGroupParams")
     assert re.search(r"platform:\s*['\"]boj['\"]", body), \
         "난이도 그룹을 고르면 platform 을 boj 로 고정해야 한다"
-    assert "TIER_GROUPS[key]" in body, "경계는 TIER_GROUPS 한 곳에서만 읽는다"
+    assert "tierFilterGroups()" in body, "경계는 서버 표(tierFilterGroups)에서만 읽는다"
+    assert "levelGroupsOf('boj')" in _js_function_body(js["app-meta.js"], "function tierFilterGroups")
     for name in ("history.js", "import-history.js"):
         assert "tierGroupParams(" in js[name], f"{name} 이 그룹을 서버 질의로 풀지 않는다"
 
@@ -1387,20 +1417,24 @@ def test_no_unterminated_string_literals(path):
 
 
 def test_leetcode_is_wired_into_every_platform_control(html, js):
-    """플랫폼을 고르는 곳 전부에 LeetCode 가 있어야 한다 — 한 곳이라도 빠지면 그 탭만 LeetCode 를 모른다."""
-    for attr in ("data-platform", "data-themes-platform", "data-report-platform"):
-        assert re.search(rf'{attr}="leetcode"[^>]*aria-pressed=', html), f"{attr} 토글에 leetcode 버튼이 없다"
+    """플랫폼을 고르는 곳 전부에 LeetCode 가 있어야 한다 — 한 곳이라도 빠지면 그 탭만 LeetCode 를 모른다.
+
+    선택칸·토글은 서버 플랫폼 목록(APP_META.platforms)으로 채운다 — 그 목록과, 각 자리가 그 목록을 쓰는지를 본다."""
+    import app_meta
+    meta = app_meta.build_app_meta()
+    assert "leetcode" in [p["id"] for p in meta["platforms"]], "서버 플랫폼 목록에 leetcode 가 없다"
+    for attr in ("platform", "themes-platform", "report-platform"):
+        assert f'data-platform-toggle="{attr}"' in html, f"{attr} 토글이 플랫폼 목록으로 그려지지 않는다"
     for select_id in ("problem-platform", "recommend-platform", "open-problem-platform"):
-        block = html[html.index(f'id="{select_id}"'):]
-        block = block[:block.index("</select>")]
-        assert 'value="leetcode"' in block, f"#{select_id} 에 leetcode 가 없다"
-    assert '<option value="MySQL">' in html, "#code-language 에 SQL 언어가 없다"
+        assert re.search(rf'id="{select_id}"[^>]*data-options="platforms"', html), \
+            f"#{select_id} 가 플랫폼 목록으로 채워지지 않는다"
+    assert 'data-options="platform-filter"' in js["import-history.js"], "가져온 기록 플랫폼 필터가 플랫폼 목록을 쓰지 않는다"
+    mysql = next(lang for lang in meta["review_languages"] if lang["value"] == "MySQL")
+    assert mysql["mode"] == "text/x-mysql", "리뷰 언어 목록에 SQL 언어가 없다"
     assert "mode/sql/sql.min.js" in html, "CodeMirror sql 모드를 로드하지 않는다"
     assert re.search(r"\bleetcode:\s*\{", js["utils.js"]), "플랫폼 표에 leetcode 가 없다"
-    assert "'MySQL': 'text/x-mysql'" in js["editor.js"]
     assert "import-leetcode.js?v=__V__" in html
     assert "fetchJsonOk('/api/import-leetcode'" in js["import-leetcode.js"]
-    assert 'value="leetcode"' in js["import-history.js"], "가져온 기록 플랫폼 필터에 leetcode 가 없다"
 
 
 def test_open_problem_card_goes_through_lookup_and_the_shared_modal_opener(html, js):
@@ -1414,10 +1448,10 @@ def test_open_problem_card_goes_through_lookup_and_the_shared_modal_opener(html,
     assert re.search(r"openProblemModal\(\s*info\.platform,\s*info\.problem_ref,\s*info\.title,\s*info\.tier_name\s*\)",
                      src), "서버가 준 정규 ref 가 아니라 다른 값으로 뷰어를 연다"
     assert re.search(r"platformSpec\(", src) and "placeholder" in src, "플랫폼 표의 입력 규약을 쓰지 않는다"
-    block = html[html.index('id="open-problem-platform"'):]
-    block = block[:block.index("</select>")]
-    for platform in ("boj", "codeforces", "leetcode"):
-        assert f'value="{platform}"' in block, f"직접 열기 select 에 {platform} 이 없다"
+    import app_meta
+    assert re.search(r'id="open-problem-platform"[^>]*data-options="platforms"', html), \
+        "직접 열기 select 가 서버 플랫폼 목록으로 채워지지 않는다"
+    assert {p["id"] for p in app_meta.build_app_meta()["platforms"]} == {"boj", "codeforces", "leetcode"}
     order = re.findall(r"js/([a-z0-9-]+\.js)\?v=__V__", html)
     assert order.index("problem-modal.js") < order.index("problem-open.js"), "소비자가 정의 파일보다 먼저 실린다"
     assert order.index("utils.js") < order.index("problem-open.js")
@@ -1444,22 +1478,21 @@ def test_theme_list_is_loaded_per_platform(js):
     assert "loadThemes()" in toggle, "플랫폼을 바꿔도 칩을 다시 그리지 않는다"
 
 
-def test_theme_range_table_matches_the_server(js):
+def test_theme_range_options_come_from_the_server(js):
     """드롭다운 기본값·끝값이 서버(themes.DEFAULT_RANGE·problem_pool.LEVEL_LIMITS)와 다르면 첫 화면과 '범위 기본값'
-    요청이 어긋나고, 끝값을 넘는 선택지는 400 을 받는다."""
+    요청이 어긋나고, 끝값을 넘는 선택지는 400 을 받는다 — 화면은 서버가 실어 보낸 표(APP_META)만 읽는다."""
+    import app_meta
     import problem_pool
     import themes
-    utils = js["utils.js"]
-    table = utils[utils.index("const PLATFORMS = {"):utils.index("function platformSpec")]
-    expected_options = {"boj": r"length:\s*30\b.*i \+ 1", "codeforces": r"length:\s*28\b.*800 \+ i \* 100",
-                        "leetcode": r"\[1, 'Easy'\], \[2, 'Medium'\], \[3, 'Hard'\]"}
-    for platform, (lo, hi) in themes.DEFAULT_RANGE.items():
-        spec = table[table.index(f"  {platform}: {{"):]
-        spec = spec[:spec.index("\n  },")]
-        assert re.search(rf"defaultRange:\s*\[{lo},\s*{hi}\]", spec), f"{platform} 기본 범위가 서버와 다르다"
-        assert re.search(rf"levelOptions:.*{expected_options[platform]}", spec), f"{platform} 선택지가 바뀌었다"
-    # 위 선택지 식이 만드는 끝값 — CF 800 + 27*100 = 3500.
-    assert problem_pool.LEVEL_LIMITS == {"boj": (1, 30), "codeforces": (800, 3500), "leetcode": (1, 3)}
+    meta = app_meta.build_app_meta()
+    for platform, (lo, hi) in problem_pool.LEVEL_LIMITS.items():
+        values = [level["value"] for level in meta["levels"][platform]]
+        assert (values[0], values[-1]) == (lo, hi), f"{platform} 선택지 끝값이 서버 범위와 다르다"
+        assert meta["default_range"][platform] == list(themes.DEFAULT_RANGE[platform])
+        assert set(meta["default_range"][platform]) <= set(values), f"{platform} 기본 범위가 선택지에 없다"
+    themes_src = js["themes.js"]
+    assert "APP_META.default_range[platform]" in themes_src and "levelItems(themesPlatform)" in themes_src
+    assert "defaultRange" not in js["utils.js"] and "levelOptions" not in js["utils.js"], "화면에 범위 표가 다시 생겼다"
     src = js["themes.js"]
     assert "/api/themes/problems?" in src
     assert "/problems?platform=" not in src, "없어진 단일 테마 엔드포인트를 부른다"
@@ -1471,7 +1504,7 @@ def test_recommend_range_and_empty_reasons_are_wired(html, js):
     for select_id in ("recommend-min", "recommend-max"):
         assert f'id="{select_id}"' in html
     src = js["recommend.js"]
-    assert "'<option value=\"\">자동</option>'" in src
+    assert "[{ value: '', label: '자동' }].concat(levelItems(" in src
     body = _js_function_body(src, "async function fetchRecommend")
     assert re.search(r"if \(value\) params\.set\(end, value\)", body), "빈 값('자동')도 min·max 로 실린다"
     assert "data.empty_reason === 'no_match'" in src

@@ -1,74 +1,55 @@
-const TIER_GROUPS = {
-  bronze: [1, 5], silver: [6, 10], gold: [11, 15],
-  platinum: [16, 20], diamond: [21, 25], ruby: [26, 30], unrated: [0, 0],
-};
-
-const TIER_GROUP_LABELS = {
-  bronze: 'Bronze', silver: 'Silver', gold: 'Gold',
-  platinum: 'Platinum', diamond: 'Diamond', ruby: 'Ruby', unrated: 'Unrated',
-};
-
-/** 난이도 필터 <option> 목록. 리뷰 기록 탭과 가져온 기록 탭이 함께 쓴다. */
-function tierFilterOptionsHtml() {
-  // 라벨의 '(백준)' — 난이도 그룹은 BOJ 티어 체계라 CF 행은 어느 그룹에도 속하지 않는다.
-  return ['<option value="">전체 난이도</option>']
-    .concat(Object.keys(TIER_GROUPS).map(
-      key => `<option value="${key}">${TIER_GROUP_LABELS[key]} (백준)</option>`))
-    .join('');
-}
+// 티어 그룹·등급·난이도의 이름과 구간은 서버가 보낸 APP_META(app-meta.js)에서 읽는다.
+// 배지 색 클래스는 그룹 key 에 플랫폼 접두어를 붙인 것이다 — 클래스(.tier-*·.cf-*·.lc-*)는 components.css,
+// 색 변수(--tier-*·--cf-*·--lc-*)는 tokens.css 에 있어 새 그룹 key 는 두 파일에 다 넣는다.
 
 function tierClass(tier) {
-  if (tier === 0) return '';
-  // TIER_GROUPS 는 티어 오름차순이다 — 상한을 처음 넘지 않는 그룹이 그 티어의 그룹이다.
-  for (const [key, [, hi]] of Object.entries(TIER_GROUPS)) {
-    if (key !== 'unrated' && tier <= hi) return `tier-${key}`;
-  }
-  return 'tier-ruby';
+  if (!tier) return '';
+  const group = levelGroupOf('boj', tier);
+  return group ? `tier-${group.key}` : '';
 }
 
-// CF 레이팅 → 공식 색상 계열 클래스 (newbie ~ grandmaster)
+// CF 레이팅 → 등급 색 클래스. 등급 하한보다 낮은 값(레이팅 없음)은 첫 등급이다.
 function cfRatingClass(rating) {
-  if (!rating || rating < 1200) return 'cf-newbie';
-  if (rating < 1400) return 'cf-pupil';
-  if (rating < 1600) return 'cf-specialist';
-  if (rating < 1900) return 'cf-expert';
-  if (rating < 2100) return 'cf-candidate-master';
-  if (rating < 2400) return 'cf-master';
-  return 'cf-grandmaster';
-}
-
-// cfRatingClass 의 계열 → 테마 목록의 그룹 제목
-const CF_RANK_LABELS = {
-  'cf-newbie': 'Newbie · 800–1199', 'cf-pupil': 'Pupil · 1200–1399',
-  'cf-specialist': 'Specialist · 1400–1599', 'cf-expert': 'Expert · 1600–1899',
-  'cf-candidate-master': 'Candidate Master · 1900–2099', 'cf-master': 'Master · 2100–2399',
-  'cf-grandmaster': 'Grandmaster · 2400+',
-};
-
-// 백준 티어(1~30) → "Gold IV". 서버 constants.TIER_NAMES 와 같은 표기다.
-const _TIER_ROMANS = ['V', 'IV', 'III', 'II', 'I'];
-function bojTierName(tier) {
-  return `${TIER_GROUP_LABELS[tierClass(tier).slice('tier-'.length)]} ${_TIER_ROMANS[(tier - 1) % 5]}`;
+  const group = levelGroupOf('codeforces', rating) || levelGroupsOf('codeforces')[0];
+  return `cf-${group.key}`;
 }
 
 function tierBadgeHtml(cls, name) {
   return `<span class="tier-badge ${cls}">${name}</span>`;
 }
 
-// LeetCode 난이도(tier 1~3) → 배지 클래스
-const LC_DIFFICULTY_CLASSES = { 1: 'lc-easy', 2: 'lc-medium', 3: 'lc-hard' };
-const LC_TIER_BY_NAME = { easy: 1, medium: 2, hard: 3 };
-
 function lcDifficultyClass(tier) {
-  return LC_DIFFICULTY_CLASSES[tier] || '';
+  const level = levelInfo('leetcode', tier);
+  return level ? `lc-${level.group}` : '';
+}
+
+// 난이도 선택지 [{value, label}] — 테마·추천 탭의 범위 드롭다운이 쓴다.
+function levelItems(platform) {
+  return levelsOf(platform).map(level => ({ value: level.value, label: level.label }));
 }
 
 // 플랫폼 표 — 라벨·문제 번호 입력 규약·URL·난이도 배지·인앱 뷰어 주소를 한 곳에 둔다.
 // 렌더 지점은 `platform === 'codeforces'` 로 갈리지 않고 이 표를 읽는다. 없는 플랫폼은
 // throw 한다 — else 로 BOJ 에 떨어지면 새 플랫폼이 boj.kr 링크와 BOJ 티어 배지로 조용히 그려진다.
+// 이름·난이도 선택지·기본 범위·등급 구간은 서버 표(APP_META)에서 온다. 여기에는 화면 규약만 둔다.
+const platformLabel = id => APP_META.platforms.find(p => p.id === id)?.label || id;
+
+/** 문제 하나의 난이도 그룹 제목. CF 는 레이팅(rating), 나머지는 tier 로 묶는다. */
+function levelGroupTitle(platform, value) {
+  const group = levelGroupOf(platform, value);
+  if (!group) return '';
+  return platformSpec(platform).groupTitle(group);
+}
+
+/** 카드의 data-tier 이름("Silver IV"·"Gold"·"LeetCode Easy")이 가리키는 난이도 그룹. 대소문자는 가리지 않는다. */
+function levelGroupByName(platform, tierName) {
+  const name = String(tierName).replace(/^LeetCode\s+/i, '').split(' ')[0].toLowerCase();
+  return levelGroupsOf(platform).find(g => g.name.toLowerCase() === name) || null;
+}
+
 const PLATFORMS = {
   boj: {
-    label: 'BOJ',
+    label: platformLabel('boj'),
     refField: 'problem_id',
     placeholder: '예) 1000',
     help: '백준: 숫자만 입력하세요. 예) 1000',
@@ -82,17 +63,15 @@ const PLATFORMS = {
     viewerUrl: ref => `/api/problem/boj/${encodeURIComponent(ref)}`,
     // 카드의 data-tier 는 "Silver IV" 같은 티어 이름이다. 배지 색은 그룹(첫 단어)으로 정해진다.
     viewerBadgeClass: tierName => {
-      const group = String(tierName).split(' ')[0].toLowerCase();
-      return group !== 'unrated' && group in TIER_GROUPS ? `tier-${group}` : '';
+      const group = levelGroupByName('boj', tierName);
+      return group ? `tier-${group.key}` : '';
     },
     sqlViewer: false,
-    // 테마 탭 난이도 범위 — [값, 라벨] 목록, 기본 범위(서버 themes.DEFAULT_RANGE 와 같다), 목록의 그룹 제목.
-    levelOptions: () => Array.from({ length: 30 }, (_, i) => [i + 1, bojTierName(i + 1)]),
-    defaultRange: [3, 20],
-    levelGroup: p => TIER_GROUP_LABELS[tierClass(p.tier).slice('tier-'.length)],
+    levelValue: p => p.tier,
+    groupTitle: group => group.label,
   },
   codeforces: {
-    label: 'Codeforces',
+    label: platformLabel('codeforces'),
     refField: 'problem_ref',
     placeholder: '예) 4A 또는 4/A',
     help: 'Codeforces: contestId + index 형식. 예) 4A, 4/A',
@@ -107,12 +86,12 @@ const PLATFORMS = {
     viewerUrl: ref => `/api/problem/cf/${ref}`,
     viewerBadgeClass: tierName => cfRatingClass(Number(String(tierName).replace(/[^0-9]/g, ''))),
     sqlViewer: false,
-    levelOptions: () => Array.from({ length: 28 }, (_, i) => [800 + i * 100, String(800 + i * 100)]),
-    defaultRange: [800, 2400],
-    levelGroup: p => CF_RANK_LABELS[cfRatingClass(p.rating)],
+    levelValue: p => p.rating,
+    // 등급 이름만으로는 구간이 안 보여 범위를 붙인다.
+    groupTitle: group => `${group.label} · ${group.lo}${group.hi === null ? '+' : `–${group.hi}`}`,
   },
   leetcode: {
-    label: 'LeetCode',
+    label: platformLabel('leetcode'),
     refField: 'problem_ref',
     placeholder: '예) 175, two-sum 또는 문제 URL',
     help: 'LeetCode: 번호, slug, 문제 URL 중 하나. 예) 175, two-sum',
@@ -126,12 +105,13 @@ const PLATFORMS = {
     difficultyClass: tier => lcDifficultyClass(tier),
     viewerUrl: slug => `/api/problem/lc/${encodeURIComponent(slug)}`,
     // 카드의 data-tier 는 "Easy" 또는 "LeetCode Easy" 다.
-    viewerBadgeClass: tierName =>
-      lcDifficultyClass(LC_TIER_BY_NAME[String(tierName).replace(/^LeetCode\s+/i, '').toLowerCase()]),
+    viewerBadgeClass: tierName => {
+      const group = levelGroupByName('leetcode', tierName);
+      return group ? `lc-${group.key}` : '';
+    },
     sqlViewer: true,
-    levelOptions: () => [[1, 'Easy'], [2, 'Medium'], [3, 'Hard']],
-    defaultRange: [1, 3],
-    levelGroup: p => p.tier_name,
+    levelValue: p => p.tier,
+    groupTitle: group => group.label,
   },
 };
 
@@ -145,15 +125,17 @@ function difficultyClass(platform, tier) {
   return platformSpec(platform).difficultyClass(tier);
 }
 
-// 백엔드 db.PENDING_EFFICIENCY 와 같은 값 — 리뷰 없이 등록한 행의 마커
-const EFF_PENDING = 'pending';
+// 효율 판정 키·이름은 서버 표(APP_META.efficiencies)에서 온다. EFF_PENDING 은 리뷰 없이 등록한 행의 마커다.
+const EFF_PENDING = APP_META.pending_efficiency;
+const _effInfo = e => APP_META.efficiencies.find(info => info.key === e);
 
 function effClass(e) {
-  return { good: 'eff-good', ok: 'eff-ok', poor: 'eff-poor', [EFF_PENDING]: 'eff-pending' }[e] || '';
+  return _effInfo(e) ? `eff-${e}` : '';
 }
 
 function effLabel(e) {
-  return { good: '● 효율적', ok: '◐ 보통', poor: '● 비효율적', [EFF_PENDING]: '◌ 리뷰 대기' }[e] || e;
+  const info = _effInfo(e);
+  return info ? `${info.mark} ${info.label}` : e;
 }
 
 function problemLabel(problem) {
@@ -191,6 +173,11 @@ function renderPager(pager, page, totalPages, onGo) {
   });
 }
 
+/** 요소에서 본 CSS 길이 토큰(px)을 숫자로. 토큰은 tokens.css 에 px 로 정의돼 있어야 한다. */
+function cssPx(el, name) {
+  return parseFloat(getComputedStyle(el).getPropertyValue(name)) || 0;
+}
+
 /** 입력이 멈춘 뒤 한 번만 실행한다. */
 function debounce(fn, ms = 250) {
   let timer = null;
@@ -200,12 +187,12 @@ function debounce(fn, ms = 250) {
   };
 }
 
-/** 난이도 그룹 키를 tier 범위로 푼다. 경계 정의는 TIER_GROUPS 한 곳뿐이다.
+/** 난이도 그룹 키를 tier 범위로 푼다. 경계는 서버 표(APP_META)의 백준 그룹이다.
  *  그룹은 solved.ac 티어 1~30 체계라 platform 을 boj 로 함께 고정한다. */
 function tierGroupParams(key) {
-  const r = TIER_GROUPS[key];
-  if (!r) return {};
-  return { tier_min: r[0], tier_max: r[1], platform: 'boj' };
+  const group = tierFilterGroups().find(g => g.key === key);
+  if (!group) return {};
+  return { tier_min: group.lo, tier_max: group.hi, platform: 'boj' };
 }
 
 /** 저장된 시각 문자열을 Date 로. 오프셋이 없으면 UTC 로 본다

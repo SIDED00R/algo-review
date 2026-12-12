@@ -48,16 +48,10 @@
     };
   }
 
-  const LANG_MAP = {
-    'GNU C++17': 'text/x-c++src', 'C': 'text/x-csrc', 'C#': 'text/x-csharp',
-    'Python 3': 'python', 'PyPy3': 'python',
-    'Java': 'text/x-java', 'Kotlin': 'text/x-kotlin',
-    'JavaScript': 'javascript', 'TypeScript': 'application/typescript',
-    'Rust': 'rust', 'Go': 'go', 'Swift': 'swift', 'Ruby': 'ruby',
-    'MySQL': 'text/x-mysql',
-    '': 'python',
-  };
-  const PM_LANG_MAP = { python3: 'python', cpp: 'text/x-c++src', mysql: 'text/x-mysql' };
+  // 언어 → CodeMirror 모드는 서버 언어 목록(APP_META)에 함께 온다. 없는 값('자동 감지')은 기본 언어의 모드다.
+  const DEFAULT_MODE = languageMode(APP_META.review_languages, APP_META.default_review_language);
+  const reviewMode = value => languageMode(APP_META.review_languages, value) || DEFAULT_MODE;
+  const runMode = value => languageMode(APP_META.run_languages, value) || DEFAULT_MODE;
 
   window.cmEditors = {};
 
@@ -87,7 +81,7 @@
 
     const cm = CodeMirror(container, {
       value: '',
-      mode: mode || 'python',
+      mode: mode || DEFAULT_MODE,
       theme: isDark() ? 'dracula' : 'default',
       lineNumbers: true,
       autoCloseBrackets: true,
@@ -112,7 +106,7 @@
     // aria-describedby 는 조상에서 상속되지 않는다 — 포커스를 받는 textarea 에 직접 건다.
     cm.getInputField().setAttribute('aria-describedby', `${id}-escape-help`);
 
-    cm._hintFn = makeHintFn(MODE_WORDS[mode || 'python'] || []);
+    cm._hintFn = makeHintFn(MODE_WORDS[mode || DEFAULT_MODE] || []);
 
     cm.on('beforeChange', (editor, change) => {
       if (change.origin === 'paste') {
@@ -144,19 +138,19 @@
     cm._hintFn = makeHintFn(MODE_WORDS[mode] || []);
   };
 
-  createEditor('code-input', 'python');
-  createEditor('pm-code', 'python');
-  createEditor('scratch-code', 'python');
+  createEditor('code-input', reviewMode(document.getElementById('code-language')?.value));
+  createEditor('pm-code', runMode(document.getElementById('pm-language')?.value));
+  createEditor('scratch-code', runMode(document.getElementById('scratch-language')?.value));
 
   document.getElementById('code-language')?.addEventListener('change', e => {
-    window.switchEditorLang('code-input', LANG_MAP[e.target.value] || 'python');
+    window.switchEditorLang('code-input', reviewMode(e.target.value));
   });
   document.getElementById('pm-language')?.addEventListener('change', e => {
-    window.switchEditorLang('pm-code', PM_LANG_MAP[e.target.value] || 'python');
+    window.switchEditorLang('pm-code', runMode(e.target.value));
   });
-  // 연습장 언어 값은 뷰어와 같은 실행기 값(python3·cpp)이다.
+  // 연습장 언어 값은 뷰어와 같은 실행기 값이다.
   document.getElementById('scratch-language')?.addEventListener('change', e => {
-    window.switchEditorLang('scratch-code', PM_LANG_MAP[e.target.value] || 'python');
+    window.switchEditorLang('scratch-code', runMode(e.target.value));
   });
 
   new MutationObserver(() => {

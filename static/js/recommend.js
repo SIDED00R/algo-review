@@ -11,7 +11,7 @@ const _shownIds = new Set();
 let _recommendToken = 0;
 
 function _recommendPlatform() {
-  return document.getElementById('recommend-platform')?.value || 'codeforces';
+  return document.getElementById('recommend-platform')?.value || APP_META.default_platform;
 }
 
 // 조건(플랫폼·범위)을 바꾸면 이전 결과를 지운다 — 고른 조건과 화면이 다른 걸 가리키면 안 된다.
@@ -28,10 +28,9 @@ function _invalidateRecommend(what) {
 
 // 범위 드롭다운 — 첫 선택지 '자동'(빈 값)은 평균 난이도로 서버가 정한다.
 function renderRecommendRange() {
-  const options = '<option value="">자동</option>' + platformSpec(_recommendPlatform()).levelOptions()
-    .map(([v, label]) => `<option value="${v}">${escapeHtml(label)}</option>`).join('');
+  const items = [{ value: '', label: '자동' }].concat(levelItems(_recommendPlatform()));
   for (const id of ['recommend-min', 'recommend-max']) {
-    document.getElementById(id).innerHTML = options;
+    fillSelect(document.getElementById(id), items);
   }
 }
 

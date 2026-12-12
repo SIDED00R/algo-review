@@ -14,7 +14,7 @@ from fastapi import HTTPException
 import db
 import clients as api_client
 from config import settings
-from constants import TIER_NAMES, lc_difficulty_label, unsupported_platform
+from constants import EFFICIENCY_LABELS, TIER_NAMES, lc_difficulty_label, unsupported_platform
 from markdown_escape import escape_single_tildes
 from routes.models import MAX_CODE_LENGTH, validate_platform
 
@@ -214,9 +214,6 @@ def merged_github_target(repo_override: str = "", token_override: str = "") -> t
     return gh_settings["target_repo"], gh_settings["access_token"]
 
 
-_EFFICIENCY_LABELS = {"good": "효율적", "ok": "보통", "poor": "비효율적"}
-
-
 def _review_section_lines(review: dict) -> list[str]:
     """README 의 '## 코드 리뷰' 섹션 줄 목록. 리뷰 대기 행이면 안내 한 줄만 넣는다."""
     lines = ["", "## 코드 리뷰", ""]
@@ -224,7 +221,7 @@ def _review_section_lines(review: dict) -> list[str]:
         return lines + ["⏳ AI 리뷰 대기 중 — 앱에서 리뷰를 실행하면 이 문서가 갱신됩니다."]
 
     # 리뷰 텍스트는 GitHub 가 GFM 으로 그린다 — `1~2, 3~4` 가 취소선이 되지 않게 이스케이프한다.
-    lines.append(f"- 효율성: {_EFFICIENCY_LABELS.get(review.get('efficiency'), '-')}")
+    lines.append(f"- 효율성: {EFFICIENCY_LABELS.get(review.get('efficiency'), '-')}")
     if review.get("complexity"):
         lines.append(f"- 시간복잡도: {escape_single_tildes(review['complexity'])}")
     if review.get("better_algorithm"):

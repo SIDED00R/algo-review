@@ -3,10 +3,10 @@
 
 /* 여는 버튼 — 상단 헤더와 문제 뷰어 헤더에 같은 모양으로 둔다. 글자가 식별 수단이라 회색 채움이다. */
 .scratch-open-btn {
-  display: inline-flex; align-items: center; height: 36px; flex-shrink: 0;
+  display: inline-flex; align-items: center; height: var(--h-sm); flex-shrink: 0;
   padding: 0 var(--s-3); white-space: nowrap; cursor: pointer;
-  font-family: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--fg-muted);
-  background: var(--surface-2); border: 1px solid transparent; border-radius: var(--r);
+  font-family: inherit; font-size: var(--fs-xs); font-weight: 600; color: var(--fg-muted);
+  background: var(--surface-2); border: var(--bw) solid transparent; border-radius: var(--r);
   transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 .scratch-open-btn:hover { color: var(--fg); background: var(--line); }
@@ -14,17 +14,17 @@
 .scratch-window {
   position: fixed;
   z-index: var(--z-overlay);
-  width: min(520px, calc(100vw - 32px));
-  height: min(640px, calc(100vh - 32px));
-  min-width: min(320px, 100vw);
-  min-height: min(360px, 100vh);
+  width: min(var(--w-scratch), calc(100vw - 2 * var(--s-4)));
+  height: min(var(--h-scratch), calc(100vh - 2 * var(--s-4)));
+  min-width: min(var(--w-scratch-min), 100vw);
+  min-height: min(var(--h-scratch-min), 100vh);
   max-width: 100vw;
   max-height: 100vh;
   resize: both;
   overflow: hidden;
   display: flex; flex-direction: column;
   background: var(--surface-1);
-  border: 1px solid var(--line-control);
+  border: var(--bw) solid var(--line-control);
   border-radius: var(--r);
 }
 
@@ -33,7 +33,7 @@
   flex: none;
   display: flex; align-items: center; gap: var(--s-2);
   padding: var(--s-2) var(--s-3);
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--bw) solid var(--line);
   cursor: move; touch-action: none; user-select: none;
 }
 .scratch-head h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-sm);
@@ -44,13 +44,13 @@
    최소 높이 합이 창보다 크면(낮은 창·늘린 입력칸) 본문이 스크롤한다. */
 .scratch-body { flex: 1; min-height: 0; display: flex; flex-direction: column;
   gap: var(--s-1); padding: var(--s-3); overflow-y: auto; }
-.scratch-code { flex: 1 1 0; min-height: 96px; display: flex; flex-direction: column; }
+.scratch-code { flex: 1 1 0; min-height: var(--h-scratch-code-min); display: flex; flex-direction: column; }
 .scratch-code .CodeMirror { height: 100%; flex: 1; min-height: 0; }
-.scratch-body textarea { flex: none; min-height: 48px; resize: vertical;
+.scratch-body textarea { flex: none; min-height: var(--h-scratch-input-min); resize: vertical;
   font-family: var(--font-mono); font-size: var(--fs-sm); }
 .scratch-body > .label { margin: var(--s-2) 0 0; }
 /* 결과는 자기 영역에서 스크롤한다 — .code-block 의 자체 높이 상한은 풀어 이중 스크롤을 없앤다. */
-.scratch-result { flex: 1 1 0; min-height: 72px; overflow-y: auto; margin-top: var(--s-2); }
+.scratch-result { flex: 1 1 0; min-height: var(--h-scratch-result-min); overflow-y: auto; margin-top: var(--s-2); }
 .scratch-result .code-block { max-height: none; margin-bottom: var(--s-2); }
 .scratch-result .test-case { margin-bottom: var(--s-1); }
 

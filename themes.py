@@ -36,7 +36,7 @@ THEMES = [
 _TAG_FIELD = {"boj": "boj_tag", "codeforces": "cf_tag", "leetcode": "lc_tag"}
 
 # 범위를 안 보낸 요청의 기본값(고를 수 있는 끝값은 problem_pool.LEVEL_LIMITS).
-# DEFAULT_RANGE 는 static/js/utils.js 플랫폼 표의 defaultRange 와 같아야 한다.
+# 화면의 기본 범위도 이 값이다(app_meta 가 페이지에 실어 보낸다).
 DEFAULT_RANGE = {"boj": (3, 20), "codeforces": (800, 2400), "leetcode": (1, 3)}
 
 # 응답 상한 — 같은 난이도에서 테마마다 새 문제 PER_THEME_CAP 개, 테마를 합친 뒤 PER_LEVEL_CAP 개.

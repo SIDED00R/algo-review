@@ -5,7 +5,7 @@ reportBtn.dataset.loadingLabel = '리포트 생성 중...';
 // 요청 세대 토큰 — 플랫폼을 바꿔 연속 생성하면 늦게 온 이전 플랫폼 응답이 새 결과를 덮는다.
 let _reportToken = 0;
 
-let selectedReportPlatform = 'boj';
+let selectedReportPlatform = APP_META.default_stats_platform;
 document.querySelectorAll('[data-report-platform]').forEach(btn => {
   btn.addEventListener('click', () => {
     if (btn.dataset.reportPlatform === selectedReportPlatform) return;

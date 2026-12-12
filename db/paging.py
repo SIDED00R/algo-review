@@ -10,6 +10,8 @@ from sqlalchemy import func, or_
 # 상한이 없으면 `?per_page=999999` 하나로 전 행 응답이 되살아난다.
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
+# 화면이 고를 수 있는 페이지 크기(모두 MAX_PAGE_SIZE 이하).
+PAGE_SIZE_OPTIONS = (10, 20, 50)
 
 
 def paging_bounds(page, per_page) -> tuple[int, int]:

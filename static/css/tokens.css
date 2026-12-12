@@ -36,22 +36,85 @@
   --accent-text: #6AA8FF;
   --accent-weak: #1B2A40;
 
-  /* 간격 — 4px 기반 8단. 1~2px 광학 보정과 단계 사이 여백(배지 3 · 컨트롤 6·10·14 ·
-     카드 28px 등)은 px 를 직접 쓴다 */
+  /* 간격 — 4px 기반 8단 + 배지·작은 줄 간격용 반 단계(--s-0) */
+  --s-0: 2px;
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px;
   --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px;
 
-  /* radius — 배지 8 · 컨트롤·칸·떠 있는 창(팔레트·드롭다운·연습장) 12 · 카드와 기록 모달 20 · 칩 pill.
-     작은 버튼·탭·세그먼트 칸 10, 세그먼트 틀 14, 마이크로 요소(kbd 3px·인라인 코드 6px·햄버거 2px·
-     스피너 50%)는 토큰 밖 값을 직접 쓴다 */
+  /* radius — kbd·인라인 코드 4 · 배지·작은 버튼·세그먼트 칸 8 · 컨트롤·칸·떠 있는 창 12 ·
+     카드와 기록 모달 20 · 칩·원(스피너) pill */
+  --r-xs: 4px;
   --r-sm: 8px;
   --r: 12px;
   --r-lg: 20px;
   --r-pill: 999px;
 
+  /* 선 — 경계선 1 · 포커스 링·스피너·현재 항목 표시 2. 작은 스피너와 햄버거 줄은 1.5 */
+  --bw: 1px;
+  --bw-2: 2px;
+  --bw-thin: 1.5px;
+  --ring-offset: 2px;
+  --underline-offset: 3px;
+
+  /* 컨트롤 높이 — 칩·세그먼트 칸·페이지 버튼·아이콘 버튼은 --h-sm, 추천·테마 문제 한 줄(.rec-problem-card)은 --h-row */
+  --h-xs: 26px;
+  --h-sm: 32px;
+  --h-row: 48px;
+  --h-header: 56px;
+
+  /* 아이콘·스피너 */
+  --icon-sm: 12px;
+  --icon-xs: 13px;
+  --icon: 16px;
+  --spinner: 14px;
+  --spinner-sm: 11px;
+
+  /* 컴포넌트 치수 — 화면 하나에서만 쓰는 폭·높이. 이름이 쓰는 곳이다 */
+  --w-filter: 160px;          /* 툴바 검색칸 최소 폭 */
+  --w-range-select: 130px;    /* 난이도 최소·최대 선택칸 */
+  --w-summary-min: 180px;     /* 리뷰 요약 칸 최소 폭 */
+  --w-stat-name: 140px;       /* 통계 태그 이름 열 */
+  --w-stat-name-sm: 88px;
+  --w-stat-count: 80px;
+  --w-popover: 260px;         /* GitHub 연결 팝오버 */
+  --w-modal: 860px;
+  --w-palette: 560px;         /* ⌘K 팔레트 */
+  --w-hint-min: 160px;        /* 에디터 자동완성 목록 */
+  --h-bar: 6px;               /* 통계 막대 */
+  --h-chart: 280px;
+  --h-code-max: 420px;
+  --h-hint-max: 220px;
+  --h-textarea-sm: 56px;      /* 커스텀 예제 입력 */
+  --h-editor: 380px;          /* 코드 리뷰 탭 에디터 최소 높이 */
+  --h-editor-mobile: 320px;   /* 좁은 화면의 뷰어 에디터 */
+  --w-ledger-seq: 3.5rem;     /* 제출 원장 열: 차수 · 날짜 */
+  --w-ledger-date: 6.5rem;
+  --w-ledger-seq-sm: 3rem;
+  --palette-top: 10vh;        /* ⌘K 팔레트 위 여백 · 최대 높이 */
+  --h-palette-max: 70vh;
+  --chart-point: 3px;         /* 성장 곡선 점 · 호버 점 반지름(tier-chart.js 가 읽는다) */
+  --chart-point-hover: 5px;
+
+  /* 문제 뷰어 분할 — 손잡이 폭과 패널 최소 크기. problem-modal.js 가 이 값을 읽어 끌기 범위로 넘긴다 */
+  --pm-split-w: 8px;
+  --pm-left-min: 280px;
+  --pm-right-min: 360px;
+  --pm-top-min: 260px;
+  --pm-bottom-min: 140px;
+
+  /* 코드 연습장 창 — 기본 크기와 최소 크기(뷰포트보다 크면 뷰포트로 줄어든다) */
+  --w-scratch: 520px;
+  --h-scratch: 640px;
+  --w-scratch-min: 320px;
+  --h-scratch-min: 360px;
+  --h-scratch-code-min: 96px;
+  --h-scratch-input-min: 48px;
+  --h-scratch-result-min: 72px;
+
   /* 모션 */
   --dur: 120ms;
   --dur-slow: 200ms;
+  --dur-spin: 600ms;          /* 스피너 한 바퀴 */
   --ease: cubic-bezier(.2, 0, .38, 1);
 
   /* z-index — 계층 넷. 리터럴·!important 를 쓰지 않는다 */
@@ -65,14 +128,14 @@
              'Malgun Gothic', sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
 
-  /* 타이포 스케일 — 본문 15px(--fs-md), 입력칸 16px(--fs-base). 화면 제목만 유동 */
-  --fs-label: 13px;
-  --fs-xs: 13px;
-  --fs-sm: 14px;
-  --fs-md: 15px;
+  /* 타이포 스케일 — 본문 14px(--fs-md), html 기준 16px(--fs-base). 화면 제목만 유동 */
+  --fs-label: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
   --fs-base: 16px;
-  --fs-lg: 20px;                               /* 카드·섹션 제목 */
-  --fs-xl: clamp(22px, 1.2vw + 16px, 26px);   /* 화면 제목 */
+  --fs-lg: 18px;                               /* 카드·섹션 제목 */
+  --fs-xl: clamp(20px, 1.2vw + 16px, 22px);   /* 화면 제목 */
 
   /* 컨테이너 폭 — 콘텐츠 성격별로 셋 */
   --w-work: 1000px;
