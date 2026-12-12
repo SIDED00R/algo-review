@@ -98,7 +98,7 @@
 
   // ── 끌어서 옮기기 ── 포인터 캡처라 커서가 창 밖으로 빨리 나가도 놓치지 않는다.
   head.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || e.target.closest('button, select')) return;
+    if (e.button !== 0 || e.target.closest('button, .dropdown')) return;
     const rect = win.getBoundingClientRect();
     dragOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     head.setPointerCapture(e.pointerId);

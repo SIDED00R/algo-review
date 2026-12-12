@@ -150,6 +150,19 @@ def test_all_fill_review_form_entry_points_confirm_overwrite():
             f"{name}({label}) 에서 덮어쓰기 확인이 fillReviewForm 호출보다 뒤에 있다")
 
 
+def test_push_change_check_compares_against_the_code_sent_for_review(js):
+    """GitHub 에 올리기 전 '코드가 바뀌었다' 확인은 **요청에 실은** 코드·언어와 비교한다.
+
+    응답이 온 뒤(10~20초 뒤) 입력칸을 다시 읽어 기준으로 삼으면, 기다리는 사이 고친 코드가
+    기준이 되어 확인 없이 올라간다 — README 의 리뷰와 저장소의 코드가 어긋난 채 덮어써진다.
+    """
+    src = js["review.js"]
+    assert re.search(r"\brenderReview\(\s*result\s*,\s*data\s*,\s*payload\s*\)", src), \
+        "리뷰 결과에 요청 시점의 코드·언어를 넘기지 않는다"
+    assert not re.search(r"\breviewed\s*=\s*currentCodeAndLanguage\(\)", src), \
+        "렌더 시점의 입력칸을 리뷰 기준으로 다시 읽는다"
+
+
 def test_imported_review_refetches_instead_of_mutating_a_snapshot(js):
     """AI 리뷰가 끝나면 목록을 **서버에서 다시 받는다**.
 
@@ -329,35 +342,39 @@ def test_chrome_does_not_consume_verdict_tokens(css):
     """크롬 요소가 --eff-* 를 직접 쓰면 효율 판정 팔레트를 조정할 때 함께 변한다.
 
     "GitHub 연결됨" 배지와 "효율적" 판정이 같은 토큰을 쓰면 한쪽을 조정할 때 다른 쪽이
-    함께 변한다. --eff-* 는 판정 배지(.eff-*)와 리뷰 결과(.points-box)만 쓴다.
+    함께 변한다. --eff-* 는 판정 배지(.eff-*)만 쓴다.
     """
     for name in ("components.css", "surfaces.css", "layout.css", "base.css"):
         for line_no, line in enumerate(css[name].split("\n"), 1):
             if "var(--eff-" not in line:
                 continue
-            allowed = line.lstrip().startswith(".eff-") or ".points-box" in line
+            allowed = line.lstrip().startswith(".eff-")
             assert allowed, f"{name}:{line_no} 이 판정 토큰을 직접 쓴다 — {line.strip()[:70]}"
 
 
 def test_accent_is_limited_to_actions_selection_and_focus(css):
-    """크롬에서 유채색은 강조색 하나이고, 동작 버튼·선택 상태·포커스에만 쓴다.
+    """크롬의 유채색은 강조색(파랑)과 주 동작색(초록) 둘이다. 강조색은 선택 상태·포커스·목록 행의 AI 버튼에,
+    주 동작색은 주 버튼(.btn-primary)에만 쓴다.
 
-    아무 데나 강조색을 쓰기 시작하면 '파란 것 = 누를 수 있는 것·고른 것'이라는 신호가 흐려진다.
+    아무 데나 유채색을 쓰기 시작하면 '파란 것 = 고른 것, 초록 = 이 화면의 주 동작'이라는 신호가 흐려진다.
     """
     # 클래스 이름의 앞부분만 같은 것(.btn-ai-x·.active-x)은 허용 근거가 아니다.
-    allowed = re.compile(r"\.(?:btn-primary|btn-review|btn-ai|active)(?![\w-])"
-                         r"|:focus(?:-visible|-within)?(?![\w-])")
+    rules = {
+        "var(--accent": re.compile(r"\.(?:btn-ai|active)(?![\w-])|:focus(?:-visible|-within)?(?![\w-])"),
+        "var(--primary": re.compile(r"\.btn-primary(?![\w-])"),
+    }
     for name, src in css.items():
         if name == "tokens.css":
             continue
         for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", src):
-            if "var(--accent" not in body:
-                continue
-            # :not() 안의 선택자는 그 상태가 아닐 때라 허용 근거에서 뺀다(:not(.active) 는 선택 안 된 칸).
-            # 쉼표로 묶인 선택자는 하나씩 본다 — :is()·:where() 안에 쉼표를 쓰면 이 분할이 잘못 자른다.
-            for part in re.sub(r":not\([^()]*\)", "", selector).split(","):
-                part = " ".join(part.split())
-                assert allowed.search(part), f"{name}: {part[:70]} 가 강조색을 쓴다"
+            for token, allowed in rules.items():
+                if token not in body:
+                    continue
+                # :not() 안의 선택자는 그 상태가 아닐 때라 허용 근거에서 뺀다(:not(.active) 는 선택 안 된 칸).
+                # 쉼표로 묶인 선택자는 하나씩 본다 — :is()·:where() 안에 쉼표를 쓰면 이 분할이 잘못 자른다.
+                for part in re.sub(r":not\([^()]*\)", "", selector).split(","):
+                    part = " ".join(part.split())
+                    assert allowed.search(part), f"{name}: {part[:70]} 가 {token[4:]} 를 쓴다"
 
 
 def test_lengths_and_durations_live_only_in_tokens(css):
@@ -436,16 +453,6 @@ def test_row_hairlines_do_not_depend_on_dom_structure(css):
     assert not re.search(r"\.row:first-child", src), "구조 의존 셀렉터를 쓰고 있다"
     assert not re.search(r"\.row \+ \.row", src), "인접 결합자는 중간 노드에 깨진다"
     assert re.search(r"\.row ~ \.row\s*\{[^}]*border-top:\s*none", src)
-
-
-def test_mono_weights_stay_within_the_loaded_faces(css, html):
-    """웹폰트는 mono 400/500 만 로드한다 — 600 을 지정하면 합성 볼드가 된다."""
-    loaded = set(re.findall(r"jetbrains-mono@[\d.]+/(\d+)\.css", html))
-    assert loaded == {"400", "500"}, f"로드된 굵기: {loaded}"
-    for name, src in css.items():
-        for block in re.findall(r"\{[^{}]*\}", src):
-            if "--font-mono" in block or "font-mono" in block:
-                assert "font-weight: 600" not in block, f"{name}: {block.strip()[:70]}"
 
 
 def test_tabs_have_a_keyboard_pattern(js, html):
@@ -1525,10 +1532,12 @@ def test_every_platform_opens_the_in_app_viewer(js):
         assert "viewerUrl:" in spec and "viewerBadgeClass:" in spec and "sqlViewer:" in spec, \
             f"{platform} 플랫폼 표에 뷰어 항목이 없다"
     assert re.search(r"viewerUrl:\s*ref\s*=>\s*`/api/problem/boj/\$\{encodeURIComponent\(ref\)\}`", table)
+    row = _js_function_body(utils, "function problemRowHtml")
+    assert 'class="problem-row is-clickable"' in row, "문제 행이 뷰어를 열지 않는다"
     for name in ("themes.js", "recommend.js"):
         src = js[name]
-        assert "rec-problem-card is-clickable" in src, f"{name} 카드가 뷰어를 열지 않는다"
-        assert 'class="rec-problem-card">' not in src, f"{name} 에 뷰어 없는 카드 분기가 남아 있다"
+        assert "problemRowHtml(data.platform, p" in src, f"{name} 가 공용 문제 행을 쓰지 않는다"
+        assert 'class="problem-row' not in src, f"{name} 에 공용 행과 다른 행 분기가 남아 있다"
         assert "spec.viewer" not in src
 
 

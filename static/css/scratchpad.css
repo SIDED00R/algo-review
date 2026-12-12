@@ -1,15 +1,16 @@
 /* ── 코드 연습장 — 화면 위에 떠 있는 창(scratchpad.js) ──
    위치(left/top)는 JS 가 인라인으로 쓴다. 크기는 오른쪽 아래 resize 손잡이로 바꾸고, 상한은 뷰포트다. */
 
-/* 여는 버튼 — 상단 헤더와 문제 뷰어 헤더에 같은 모양으로 둔다. 글자가 식별 수단이라 회색 채움이다. */
+/* 여는 버튼 — 상단 헤더와 문제 뷰어 헤더에 같은 모양으로 둔다. 기본 버튼(.btn-secondary)과 같은 회색 칸 +
+   경계선이다 — 헤더 바탕(--surface-2)과 칸 색이 같아도 경계선이 모양을 만든다. */
 .scratch-open-btn {
   display: inline-flex; align-items: center; height: var(--h-sm); flex-shrink: 0;
   padding: 0 var(--s-3); white-space: nowrap; cursor: pointer;
   font-family: inherit; font-size: var(--fs-xs); font-weight: 600; color: var(--fg-muted);
-  background: var(--surface-2); border: var(--bw) solid transparent; border-radius: var(--r);
+  background: var(--btn-bg); border: var(--bw) solid var(--line); border-radius: var(--r);
   transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
-.scratch-open-btn:hover { color: var(--fg); background: var(--line); }
+.scratch-open-btn:hover { color: var(--fg); background: var(--btn-hover); }
 
 .scratch-window {
   position: fixed;
@@ -28,7 +29,7 @@
   border-radius: var(--r);
 }
 
-/* 머리 줄이 끌기 손잡이다(버튼·select 위에서는 끌지 않는다). touch-action:none 은 터치 끌기를 스크롤로 넘기지 않는다. */
+/* 머리 줄이 끌기 손잡이다(버튼·드롭다운 위에서는 끌지 않는다). touch-action:none 은 터치 끌기를 스크롤로 넘기지 않는다. */
 .scratch-head {
   flex: none;
   display: flex; align-items: center; gap: var(--s-2);
@@ -38,7 +39,7 @@
 }
 .scratch-head h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-sm);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scratch-head select { width: auto; font-size: var(--fs-sm); padding: var(--s-1) var(--s-2); }
+.scratch-head .dropdown { width: auto; font-size: var(--fs-sm); }
 
 /* 에디터와 결과가 남는 높이를 반씩 나눈다. 입력칸은 자기 높이(사용자가 세로로 늘릴 수 있다)를 갖는다.
    최소 높이 합이 창보다 크면(낮은 창·늘린 입력칸) 본문이 스크롤한다. */
@@ -55,7 +56,7 @@
 .scratch-result .test-case { margin-bottom: var(--s-1); }
 
 /* 좁은 화면에서는 입력칸 글꼴을 16px 로 둔다 — components.css 의 모바일 규칙(iOS Safari 의 16px 미만 입력칸 자동 확대
-   방지)을 위 두 선택자가 특이도로 이기므로 여기서 되돌린다. */
+   방지)을 위 선택자가 특이도로 이기므로 여기서 되돌린다. */
 @media (max-width: 860px) {
-  .scratch-body textarea, .scratch-head select { font-size: var(--fs-base); }
+  .scratch-body textarea { font-size: var(--fs-base); }
 }

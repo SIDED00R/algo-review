@@ -2,63 +2,81 @@
    컨테이너 폭을 콘텐츠 성격별로 나누고, 작업 화면(코드 리뷰)과 조회 화면(기록·통계)에
    서로 다른 구조를 준다. */
 
-/* ═══ 헤더 ═══ */
+/* ═══ 헤더 ═══
+   두 줄이다(GitHub 저장소 화면) — 위 줄은 로고와 동작 버튼, 아래 줄은 밑줄 탭. 아래 경계선이 탭 줄의 바닥이다. */
 header {
-  background: var(--surface-1);
+  background: var(--surface-2);
   border-bottom: var(--bw) solid var(--line);
   position: sticky; top: 0;
   z-index: var(--z-header);
 }
 .header-inner {
   max-width: var(--w-list); margin: 0 auto;
-  display: flex; align-items: center; gap: var(--s-5);
+  display: flex; align-items: center; gap: var(--s-3);
   padding: 0 var(--s-5); height: var(--h-header);
 }
 
+/* 헤더 첫 줄이 모자라는 폭(작은 폰)에서는 로고 글자가 말줄임으로 줄어든다 — 동작 버튼과 햄버거가 화면 안에 남는다 */
 .logo {
-  font-size: var(--fs-lg);
-  font-weight: 800;
-  letter-spacing: -.02em;
+  display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
   white-space: nowrap;
   color: var(--fg);
 }
+.logo-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 로고 표지 — 아바타 자리의 원 */
+.logo-mark {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: var(--h-sm); height: var(--h-sm); border-radius: var(--r-pill);
+  border: var(--bw) solid var(--line); background: var(--surface-1);
+  font-size: var(--fs-xs); font-weight: 600;
+}
 
 #main-nav {
-  display: flex; gap: var(--s-1); flex: 1;
+  max-width: var(--w-list); margin: 0 auto; padding: 0 var(--s-5);
+  display: flex; align-items: center; gap: var(--s-2); height: var(--h-nav);
   overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
 }
 #main-nav::-webkit-scrollbar { display: none; }
 
-/* 활성 탭은 둥근 회색 칸과 굵기로 표시한다 */
+/* 밑줄 탭 — 호버는 둥근 칸, 현재 탭은 굵은 글자 + 탭 줄 바닥의 밑줄 */
 .tab-btn {
-  background: none; border: none; border-radius: var(--r-sm);
-  color: var(--fg-muted); font-family: inherit; font-weight: 500;
-  padding: var(--s-2) var(--s-3); cursor: pointer;
-  font-size: var(--fs-sm); white-space: nowrap; flex-shrink: 0;
-  transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
+  position: relative; display: inline-flex; align-items: center;
+  height: var(--h-sm); padding: 0 var(--s-2);
+  background: none; border: none; border-radius: var(--r);
+  color: var(--fg); font-family: inherit; font-size: var(--fs-md); font-weight: 400;
+  cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  transition: background var(--dur) var(--ease);
 }
-.tab-btn:hover { color: var(--fg); background: var(--surface-2); }
-.tab-btn.active { color: var(--fg); background: var(--surface-2); font-weight: 700; }
+.tab-btn:hover { background: var(--neutral-muted); }
+.tab-btn.active { font-weight: 600; }
+/* 탭(높이 --h-sm)은 탭 줄(높이 --h-nav) 가운데에 있다 — 밑줄을 그 차이의 절반만큼 내려 줄 바닥에 붙인다. */
+.tab-btn::after {
+  content: ''; position: absolute; left: 0; right: 0; height: var(--bw-2);
+  bottom: calc((var(--h-sm) - var(--h-nav)) / 2); border-radius: var(--r-pill);
+}
+.tab-btn.active::after { background: var(--accent-nav-line); }
 
 .header-actions { display: flex; align-items: center; gap: var(--s-2);
   flex-shrink: 0; margin-left: auto; }
 
 /* ⌘K 어피던스 — 팔레트가 있다는 걸 알려야 쓰인다. 좁은 화면에서는 감춘다
-   (⌘K 자체는 키보드가 있는 환경에서만 의미가 있다). */
+   (⌘K 자체는 키보드가 있는 환경에서만 의미가 있다). GitHub 헤더의 검색칸 모양이다. */
 .kbd-hint {
   display: none; align-items: center; gap: var(--s-2);
-  font-family: inherit; font-size: var(--fs-xs); color: var(--fg-muted);
-  background: var(--surface-2); border: var(--bw) solid transparent;
-  border-radius: var(--r); height: var(--h-sm); padding: 0 var(--s-3); cursor: pointer;
-  transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
+  font-family: inherit; font-size: var(--fs-sm); color: var(--fg-muted);
+  background: var(--surface-1); border: var(--bw) solid var(--line);
+  border-radius: var(--r); height: var(--h-sm); padding: 0 var(--s-2) 0 var(--s-3); cursor: pointer;
+  transition: border-color var(--dur) var(--ease);
 }
-.kbd-hint:hover { color: var(--fg); background: var(--line); }
+.kbd-hint:hover { border-color: var(--line-strong); }
 @media (min-width: 980px) { .kbd-hint { display: inline-flex; } }
 
 kbd {
   font-family: var(--font-mono); font-size: var(--fs-label);
-  color: var(--fg-muted); background: var(--surface-1);
-  border: var(--bw) solid var(--line); border-radius: var(--r-xs); padding: 0 var(--s-1);
+  color: var(--fg-muted); background: var(--surface-2);
+  border: var(--bw) solid var(--line); border-radius: var(--r); padding: 0 var(--s-1);
 }
 
 /* 햄버거 — 줄 셋을 줄 간격(gap)만큼 겹쳐 X 로 접는다 */
@@ -69,7 +87,7 @@ kbd {
   border-radius: var(--r); padding: var(--s-2); cursor: pointer;
   width: var(--h-sm); height: var(--h-sm); flex-shrink: 0;
 }
-.menu-btn:hover { background: var(--surface-2); }
+.menu-btn:hover { background: var(--neutral-muted); }
 .menu-btn span {
   display: block; height: var(--bw-thin); background: var(--fg-muted); border-radius: var(--r-pill);
   transition: transform var(--dur-slow) var(--ease), opacity var(--dur-slow) var(--ease);
@@ -79,7 +97,7 @@ kbd {
 .menu-btn.open span:nth-child(3) { transform: translateY(calc(-1 * var(--menu-step))) rotate(-45deg); }
 
 /* ═══ 본문 컨테이너 — 콘텐츠 성격별 3종 ═══ */
-main { padding: var(--s-6) var(--s-5) var(--s-8); }
+main { padding: var(--s-5) var(--s-5) var(--s-7); }
 .tab-content { display: none; margin: 0 auto; }
 .tab-content.active { display: block; }
 
@@ -95,7 +113,7 @@ main { padding: var(--s-6) var(--s-5) var(--s-8); }
 .work-head h2 { margin-bottom: var(--s-2); }
 
 /* 문제 설명은 선택 입력이고 대부분 비어 있다 — 접어 둔다 */
-.statement-toggle { background: var(--surface-2); border-radius: var(--r);
+.statement-toggle { background: var(--surface-2); border: var(--bw) solid var(--line); border-radius: var(--r);
   padding: var(--s-3) var(--s-4); margin-bottom: var(--s-4); }
 .statement-toggle > summary { font-size: var(--fs-sm); font-weight: 600; color: var(--fg-muted); }
 .statement-toggle[open] > summary { margin-bottom: var(--s-3); }
@@ -123,27 +141,22 @@ main { padding: var(--s-6) var(--s-5) var(--s-8); }
 }
 
 /* ═══ 헤더 접힘 ═══
-   탭 7개와 헤더 버튼이 한 줄에 들어가지 않는 폭부터 햄버거 메뉴로 접는다 — 탭 줄은 스크롤바를 숨기므로
-   넘치면 오른쪽 탭이 표시 없이 잘린다. */
-@media (max-width: 1180px) {
-  .header-inner {
-    flex-wrap: wrap; height: auto; min-height: var(--h-header);
-    padding: var(--s-2) var(--s-4); gap: var(--s-2);
-  }
-  .logo { flex: 1; }
-  .header-actions { margin-left: 0; }
+   탭 7개가 탭 줄 한 줄에 들어가지 않을 수 있는 폭부터 햄버거 메뉴로 접는다 — 한글 서체가 플랫폼마다 달라
+   탭 줄 폭에 여유를 둔다. 탭 줄은 스크롤바를 숨기므로 넘치면 오른쪽 탭이 표시 없이 잘린다. */
+@media (max-width: 760px) {
+  .header-inner { padding: 0 var(--s-4); }
   .menu-btn { display: flex; }
   #main-nav {
-    display: none; flex-direction: column; gap: 0;
-    width: 100%; order: 3; flex: none;
-    padding: var(--s-2) 0; border-top: var(--bw) solid var(--line);
+    display: none; flex-direction: column; align-items: stretch; gap: 0; height: auto;
+    padding: var(--s-2) var(--s-4); border-top: var(--bw) solid var(--line);
   }
   #main-nav.open { display: flex; }
-  .tab-btn { text-align: left; padding: var(--s-3); font-size: var(--fs-md); }
+  .tab-btn { height: auto; padding: var(--s-2) var(--s-3); text-align: left; }
+  .tab-btn.active { background: var(--neutral-muted); }
+  .tab-btn::after { display: none; }
 }
 
 /* ═══ 모바일 ═══ */
 @media (max-width: 860px) {
   main { padding: var(--s-4) var(--s-3) var(--s-7); }
-  .card, .result-card { padding: var(--s-5) var(--s-4); }
 }
