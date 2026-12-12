@@ -344,15 +344,20 @@ def test_accent_is_limited_to_actions_selection_and_focus(css):
 
     아무 데나 강조색을 쓰기 시작하면 '파란 것 = 누를 수 있는 것·고른 것'이라는 신호가 흐려진다.
     """
-    allowed = ("btn-primary", "btn-review", "btn-ai", ".active", "focus")
+    # 클래스 이름의 앞부분만 같은 것(.btn-ai-x·.active-x)은 허용 근거가 아니다.
+    allowed = re.compile(r"\.(?:btn-primary|btn-review|btn-ai|active)(?![\w-])"
+                         r"|:focus(?:-visible|-within)?(?![\w-])")
     for name, src in css.items():
         if name == "tokens.css":
             continue
         for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", src):
             if "var(--accent" not in body:
                 continue
-            selector = " ".join(selector.split())
-            assert any(key in selector for key in allowed), f"{name}: {selector[:70]} 가 강조색을 쓴다"
+            # :not() 안의 선택자는 그 상태가 아닐 때라 허용 근거에서 뺀다(:not(.active) 는 선택 안 된 칸).
+            # 쉼표로 묶인 선택자는 하나씩 본다 — :is()·:where() 안에 쉼표를 쓰면 이 분할이 잘못 자른다.
+            for part in re.sub(r":not\([^()]*\)", "", selector).split(","):
+                part = " ".join(part.split())
+                assert allowed.search(part), f"{name}: {part[:70]} 가 강조색을 쓴다"
 
 
 def test_javascript_does_not_consume_verdict_tokens(js):

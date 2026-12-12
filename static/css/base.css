@@ -19,7 +19,7 @@ h4 { font-size: var(--fs-md); }
 
 a { color: inherit; }
 
-/* 숫자를 모노 등폭으로 세우는 유틸. 코드 블록·배지·제출 원장은 components.css 에서
+/* 숫자를 모노 등폭으로 세우는 유틸. 코드 블록·제출 원장은 components.css 에서
    같은 서체를 직접 지정한다. */
 .mono {
   font-family: var(--font-mono);

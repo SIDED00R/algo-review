@@ -43,7 +43,7 @@
 /* 목록 행마다 반복되므로 강조색으로 채우지 않는다 — 옅은 강조색 칸으로만 무게를 준다 */
 .btn-ai { background: var(--accent-weak); color: var(--accent-text); font-weight: 600; }
 .btn-ai:hover:not(:disabled) { border-color: var(--accent-text); }
-.btn-review { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+.btn-review { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .btn-review:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
 
 /* 텍스트만 있는 조용한 버튼 — 화면당 primary 는 하나로 유지하고, 부수 동작은 여기로 */
@@ -154,7 +154,8 @@ input[type="text"]:focus, input[type="password"]:focus, textarea:focus, select:f
 select, .select { cursor: pointer; font-weight: 500; }
 /* textarea 는 코드·예제 입력이다. 모바일 폭에서는 아래 규칙이 16px 로 올린다. */
 textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-sm); }
-/* iOS Safari 는 16px 미만 입력에 포커스하면 페이지를 자동 확대한다 — 모바일 폭에서는 전부 base 로 둔다. */
+/* iOS Safari 는 16px 미만 입력에 포커스하면 페이지를 자동 확대한다 — 모바일 폭에서 입력칸 기본 규칙을 base 로 올린다.
+   특이도가 더 높은 개별 크기 지정은 덮지 못한다(모바일에서도 16px 미만으로 남는다). */
 @media (max-width: 860px) {
   input[type="text"], input[type="password"], textarea, select, .input, .select {
     font-size: var(--fs-base);
@@ -174,6 +175,7 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 .card .desc, .result-card .desc { margin-bottom: var(--s-5); }
 /* 아래 여백은 카드 패딩이 맡는다 — 마지막 요소의 margin 이 더해지면 카드마다 아래만 두꺼워진다. */
 .card > :last-child, .result-card > :last-child { margin-bottom: 0; }
+.card .alert:last-child { margin-bottom: 0; }
 
 /* 목록 행 — 개별 박스 대신 헤어라인 구분.
 
@@ -295,6 +297,7 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
   font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .pager { display: flex; gap: var(--s-1); justify-content: center;
   flex-wrap: wrap; margin-top: var(--s-3); }
+.pager:empty { display: none; }
 .code-inline-view { margin: 0 0 var(--s-2); }
 .btn-danger { border-color: var(--status-danger-line); color: var(--status-danger-fg); }
 .btn-danger:hover:not(:disabled) { border-color: var(--status-danger-fg);
@@ -313,6 +316,11 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 .alert-info  { color: var(--fg); }
 .alert-error { border-color: var(--status-danger-line); background: var(--status-danger-bg); color: var(--status-danger-fg); }
 .alert-ok    { border-color: var(--status-ok-line); background: var(--status-ok-bg); color: var(--status-ok-fg); }
+/* 카드 밖 결과 영역(탭 바로 아래)의 안내·버튼은 바탕 위에 놓인다 — 라이트에서는 회색 칸이 바탕과 같은
+   색이라 칸이 사라지므로, 그 요소의 --surface-2 만 카드색으로 바꾼다(호버·오류·성공 색은 그대로). */
+.tab-content > [aria-live] > .alert,
+.tab-content > [aria-live] > .btn-secondary,
+.tab-content > [aria-live] > .action-row .btn-secondary { --surface-2: var(--surface-1); }
 
 /* ═══ 스피너 ═══ */
 .spinner {
@@ -420,6 +428,9 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 .rec-problem-card a { text-decoration: none; font-weight: 600; font-size: var(--fs-base); }
 .rec-problem-card.is-clickable { cursor: pointer; transition: background var(--dur) var(--ease); }
 .rec-problem-card.is-clickable:hover { background: var(--surface-2); }
+/* 행·카드가 호버로 회색 칸이 되면 그 안의 회색 채움 칸이 묻힌다 — 안쪽 칸은 카드색으로 띄운다. */
+.row:hover .btn-code:not(:hover), .row:hover .btn-sm:disabled,
+.rec-problem-card.is-clickable:hover .theme-tag { background: var(--surface-1); }
 
 /* ═══ 테마 칩 목록 · 난이도 범위 · 문제 헤더 ═══ */
 .theme-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-2); }
