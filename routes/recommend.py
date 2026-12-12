@@ -63,7 +63,7 @@ def get_recommendations(platform: str = Query("codeforces"), exclude: str = Quer
 
     # 키 집합을 분기마다 같게 유지한다 — 다르면 프론트가 방어 코드로 메꾸게 되고,
     # 나중에 키 하나를 지워도 아무 데서도 드러나지 않는다.
-    # empty_reason: 추천이 빈 이유 — no_history(기록 없음) / no_match(범위 안에 안 푼 문제 없음).
+    # empty_reason: 추천이 빈 이유 — no_history(태그 달린 기록 없음) / no_match(범위 안에 안 푼 문제 없음).
     # 검색 실패는 error 에 싣는다(themes 응답과 같은 계약).
     resp = {"avg_tier": display_avg_tier, "tier_name": tier_name,
             "tier_range": recommender.range_description(platform, band),

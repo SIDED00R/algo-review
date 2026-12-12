@@ -17,11 +17,11 @@ def test_lc_bands_follow_the_three_difficulties():
     assert recommender._lc_bands(1.5) == (2, 2, 3, 3)
     # 2.5 는 half-up 으로 Hard — 프런트 Math.round(2.5)=3 과 같아야 배지·범위가 맞는다(round() 는 2 다).
     assert recommender._lc_bands(2.5) == (3, 3, 3, 3)
-    assert recommender.lc_difficulty_range_description(2.5) == "Hard ~ Hard"
+    assert recommender.range_description("leetcode", recommender.bands("leetcode", 2.5)) == "Hard ~ Hard"
     assert recommender._lc_bands(2.6) == (3, 3, 3, 3)
     assert recommender._lc_bands(10.0) == (3, 3, 3, 3), "BOJ 척도 기본값이 들어와도 Hard 로 클램프한다"
-    assert recommender.lc_difficulty_range_description(1.0) == "Easy ~ Hard"
-    assert recommender.lc_difficulty_range_description(3.0) == "Hard ~ Hard"
+    assert recommender.range_description("leetcode", recommender.bands("leetcode", 1.0)) == "Easy ~ Hard"
+    assert recommender.range_description("leetcode", recommender.bands("leetcode", 3.0)) == "Hard ~ Hard"
 
 
 def test_leetcode_recommendations_search_same_and_harder_bands_and_dedupe(monkeypatch):

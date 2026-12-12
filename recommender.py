@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 import db
 import problem_pool
-from clients import ProblemSearchError, get_tag_key_by_name
+from clients import ProblemSearchError
 from constants import LC_DIFFICULTY_NAMES, TIER_NAMES, unsupported_platform
 from timestamps import parse_stored
 
@@ -28,6 +28,7 @@ NEAR_LEVEL_BELOW = 3   # 백준: 평균 티어 - 3 이상에서 푼 문제만 '�
 # 희귀 태그(런타임 전의 전처리·3차원 기하학 등)는 인기 문제가 거의 없어, 취약 1~3위가 되면 추천이 통째로 빈다.
 # 순서는 대략 문제 수 순이다 — 한 번도 안 푼 태그끼리는 점수가 같아 이 순서로 시도한다.
 # 백준 키는 solved.ac v4 /tags, CF 는 problemset 태그, LC 는 topicTag slug·이름과 2026-12 에 대조했다.
+# 백준 표시 이름은 그 key 의 v4 names.ko 와 같아야 한다 — 저장된 태그 이름(v4 names.ko)을 이 이름과 직접 대조한다.
 CORE_TAGS = {
     "boj": [
         ("impl", "구현"), ("math", "수학"), ("ds", "자료 구조"), ("graph", "그래프"),
@@ -94,8 +95,9 @@ def _lc_bands(avg_tier: float) -> tuple[int, int, int, int]:
 def bands(platform: str, avg: float, lo: int | None = None, hi: int | None = None) -> tuple[int, int, int, int]:
     """(same_min, same_max, hard_min, hard_max). 범위를 안 주면 평균 난이도로 자동으로 정한다.
 
-    범위를 주면 아래 절반이 same(쉬운 쪽), 위 절반이 hard 다. 한쪽 끝만 주면 다른 끝은 자동 범위의 끝을 쓰고,
-    준 끝이 자동 범위 밖이면 자동 범위의 폭만큼 떨어진 곳을 쓴다(최소 다이아 V → 다이아 V ~ 다이아 II 쪽).
+    범위를 주면 아래 절반이 same(쉬운 쪽), 위 절반이 hard 다. 한쪽 끝만 주면 다른 끝은 자동 범위의 끝을 쓰되,
+    범위가 자동 범위의 폭보다 좁아지면 그 폭까지 넓힌다(한계에서 멈춤). 평균 10 이면 자동 범위는 9~15(폭 6)라
+    최소 골드 V(11) → 11~17, 최소 다이아 V(21) → 21~27(다이아 V ~ 루비 IV)이다.
     끝값 검증은 호출부(problem_pool.check_level_range)가 한다.
     """
     if platform == "boj":
@@ -111,9 +113,9 @@ def bands(platform: str, avg: float, lo: int | None = None, hi: int | None = Non
     limit_lo, limit_hi = problem_pool.LEVEL_LIMITS[platform]
     width = auto[3] - auto[0]
     if lo is None:
-        lo = auto[0] if auto[0] <= hi else max(limit_lo, hi - width)
+        lo = max(limit_lo, min(auto[0], hi - width))
     if hi is None:
-        hi = auto[3] if auto[3] >= lo else min(limit_hi, lo + width)
+        hi = min(limit_hi, max(auto[3], lo + width))
     if lo == hi:
         return lo, lo, lo, lo
     mid = (lo + hi) // 2
@@ -130,20 +132,6 @@ def range_description(platform: str, band: tuple[int, int, int, int]) -> str:
     if platform == "leetcode":
         return f"{LC_DIFFICULTY_NAMES[lo]} ~ {LC_DIFFICULTY_NAMES[hi]}"
     raise unsupported_platform(platform)
-
-
-def tier_range_description(avg_tier: float) -> str:
-    return range_description("boj", _boj_bands(avg_tier))
-
-
-def lc_difficulty_range_description(avg_tier: float) -> str:
-    """BOJ 의 tier_range_description 과 짝."""
-    return range_description("leetcode", _lc_bands(avg_tier))
-
-
-def cf_rating_range_description(avg_rating: float) -> str:
-    """BOJ 의 tier_range_description 과 짝."""
-    return range_description("codeforces", _cf_bands(avg_rating))
 
 
 def _score_tags(tag_data: list) -> list:
@@ -183,12 +171,13 @@ def _score_tags(tag_data: list) -> list:
 def _core_search_tag(platform: str, stored_tag: str) -> str | None:
     """저장된 태그 이름이 핵심 태그면 그 검색 키, 아니면 None.
 
+    백준은 표시 이름이나 key 와 같을 때만(대소문자 무시) 맞춘다 — solved.ac /tags 를 부르지 않으므로 그 조회가 막혀도
+    풀이 기록을 잃지 않는다. slug 대조는 쓰지 않는다('트리DP'·'유향 MST' 가 dp·mst 로 잘못 맞는다).
     LC 는 이름이 바뀐 태그(Graph → Graph Theory, Union Find → Union-Find)가 옛 기록에 남아 있어 slug 로도 맞춘다.
     """
-    if platform == "boj":
-        key = get_tag_key_by_name(stored_tag)
-        return key if any(key == core_key for core_key, _ in CORE_TAGS["boj"]) else None
     lowered = stored_tag.lower()
+    if platform == "boj":
+        return next((search for search, name in CORE_TAGS["boj"] if lowered in (name.lower(), search)), None)
     slug = re.sub(r"[^a-z0-9]+", "-", lowered).strip("-")
     return next((search for search, name in CORE_TAGS[platform] if lowered == name.lower() or slug == search), None)
 
@@ -199,7 +188,7 @@ def near_level_floor(platform: str, avg: float) -> int | None:
 
 
 def weak_core_tags(platform: str, avg: float) -> list[dict]:
-    """취약한 순서의 핵심 태그 후보. 기록이 하나도 없으면 빈 목록이다.
+    """취약한 순서의 핵심 태그 후보. 태그 달린 기록이 하나도 없으면 빈 목록이다.
 
     점수는 _score_tags 그대로(수준 근처 풀이 수 0.5 · 비효율 비율 0.3 · 마지막 기록 경과 0.2)이고,
     아직 안 푼 핵심 태그도 풀이 0개로 넣는다. 항목: tag(표시 이름)·search_tag·solve_count(수준 근처)·
@@ -207,24 +196,18 @@ def weak_core_tags(platform: str, avg: float) -> list[dict]:
     """
     if platform not in CORE_TAGS:
         raise unsupported_platform(platform)
-    tag_data = db.get_tag_weakness_data(platform=platform, min_tier=near_level_floor(platform, avg))
+    # 핵심 태그는 검색 키로 묶어 센다 — 옛 이름과 새 이름이 같은 핵심 태그면 한 태그다. 나머지는 이름 그대로.
+    tag_data = db.get_tag_weakness_data(platform=platform, min_tier=near_level_floor(platform, avg),
+                                        tag_key=lambda name: _core_search_tag(platform, name) or name)
     if not tag_data:
         return []
-    by_search: dict[str, dict] = {}
-    for row in tag_data:
-        search_tag = _core_search_tag(platform, row["tag"])
-        if search_tag is None:
-            continue
-        # 이름이 바뀌기 전 기록 등으로 같은 핵심 태그에 이름이 둘 걸리면 합친다.
-        entry = by_search.setdefault(search_tag, {"solve_count": 0, "last_solved_at": "", "poor_ratio": 0.0})
-        entry["solve_count"] += row["near_count"]
-        entry["last_solved_at"] = max(entry["last_solved_at"], row["last_solved_at"])
-        entry["poor_ratio"] = max(entry["poor_ratio"], row["poor_ratio"])
-    candidates = [
-        {"tag": name, "search_tag": search_tag,
-         **by_search.get(search_tag, {"solve_count": 0, "last_solved_at": "", "poor_ratio": 0.0})}
-        for search_tag, name in CORE_TAGS[platform]
-    ]
+    by_search = {row["tag"]: row for row in tag_data}
+    candidates = []
+    for search_tag, name in CORE_TAGS[platform]:
+        row = by_search.get(search_tag)
+        candidates.append({"tag": name, "search_tag": search_tag, "solve_count": row["near_count"] if row else 0,
+                           "last_solved_at": row["last_solved_at"] if row else "",
+                           "poor_ratio": row["poor_ratio"] if row else 0.0})
     return _score_tags(candidates)
 
 
@@ -254,6 +237,21 @@ def _for_display(platform: str, problem: dict) -> dict:
     return problem
 
 
+def _pick(pool: list[dict] | None, exclude: set, count: int) -> list[dict]:
+    """exclude 에 없는 문제를 앞에서부터 count 개 고르고, 고른 것은 exclude 에 더한다.
+
+    고르면서 바로 더한다 — 백준 풀은 인접 그룹 캐시를 이어 붙여, 경계를 넘어 티어가 바뀐 같은 문제가
+    두 번 들어 있을 수 있다(themes.merge_theme_problems 와 같은 사정)."""
+    picked = []
+    for problem in pool or []:
+        if len(picked) == count:
+            break
+        if problem["id"] not in exclude:
+            picked.append(problem)
+            exclude.add(problem["id"])
+    return picked
+
+
 def get_recommendations(candidates: list[dict], platform: str, band: tuple[int, int, int, int],
                         extra_exclude: set | None = None, *, avg: float) -> list[dict]:
     """취약한 후보부터 태그마다 쉬운 쪽(same) SAME_PER_TAG 개, 어려운 쪽(hard) HARD_PER_TAG 개를 고른다.
@@ -275,10 +273,8 @@ def get_recommendations(candidates: list[dict], platform: str, band: tuple[int, 
         if same_pool is None and hard_pool is None:
             failed += 1
             continue
-        same = [p for p in same_pool or [] if p["id"] not in exclude][:SAME_PER_TAG]
-        exclude |= {p["id"] for p in same}
-        hard = [p for p in hard_pool or [] if p["id"] not in exclude][:HARD_PER_TAG]
-        exclude |= {p["id"] for p in hard}
+        same = _pick(same_pool, exclude, SAME_PER_TAG)
+        hard = _pick(hard_pool, exclude, HARD_PER_TAG)
         if not same and not hard:
             continue
         recommendations.append({

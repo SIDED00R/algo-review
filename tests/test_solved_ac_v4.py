@@ -134,7 +134,6 @@ def test_the_tag_catalog_is_applied_only_after_the_whole_list_is_read(fake_api, 
     with pytest.raises(AttributeError):
         solved_ac._fetch_tag_catalog()
     assert solved_ac._TAG_NAME_BY_KEY == {}
-    assert solved_ac._TAG_KEY_CACHE == {}
 
 
 def test_the_tag_list_is_fetched_once_and_reused(fake_api):

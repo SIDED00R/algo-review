@@ -205,13 +205,13 @@ DEMO_RECOMMENDATIONS_LC = {
     "tier_name": "LeetCode Medium",
     "tier_range": "Medium ~ Hard",
     "range": {"min": 2, "max": 3},
-    "weak_tags": ["Dynamic Programming", "Database", "Graph"],
+    "weak_tags": ["Dynamic Programming", "Database", "Graph Theory"],
     "error": "",
     "empty_reason": "",
     "recommendations": [
         {
             "tag": "Dynamic Programming",
-            "tag_key": "Dynamic Programming",
+            "tag_key": "dynamic-programming",
             "reason": "1문제 · 마지막 기록 24일 전 · 비효율 판정 100%",
             "problems": [
                 {"id": "coin-change", "problem_id": 322, "title": "Coin Change", "tier": 2, "tier_name": "Medium",
@@ -222,7 +222,7 @@ DEMO_RECOMMENDATIONS_LC = {
         },
         {
             "tag": "Database",
-            "tag_key": "Database",
+            "tag_key": "database",
             "reason": "푼 문제 없음",
             "problems": [
                 {"id": "department-highest-salary", "problem_id": 184, "title": "Department Highest Salary",
@@ -232,8 +232,8 @@ DEMO_RECOMMENDATIONS_LC = {
             ],
         },
         {
-            "tag": "Graph",
-            "tag_key": "Graph",
+            "tag": "Graph Theory",
+            "tag_key": "graph",
             "reason": "푼 문제 없음",
             "problems": [
                 {"id": "course-schedule", "problem_id": 207, "title": "Course Schedule", "tier": 2,
@@ -248,7 +248,7 @@ DEMO_RECOMMENDATIONS_BOJ = {
     "tier_name": "Gold V",
     "tier_range": "Silver I ~ Platinum V",
     "range": {"min": 10, "max": 16},
-    "weak_tags": ["다이나믹 프로그래밍", "그래프 이론", "그리디 알고리즘"],
+    "weak_tags": ["다이나믹 프로그래밍", "그래프", "그리디"],
     "error": "",
     "empty_reason": "",
     "recommendations": [
@@ -262,8 +262,8 @@ DEMO_RECOMMENDATIONS_BOJ = {
             ],
         },
         {
-            "tag": "그래프 이론",
-            "tag_key": "graphs",
+            "tag": "그래프",
+            "tag_key": "graph",
             "reason": "Silver III 이상에서 2문제 · 마지막 기록 90일 전",
             "problems": [
                 {"id": 1753, "title": "최단경로", "tier": 12, "tier_name": "Gold IV"},
@@ -271,7 +271,7 @@ DEMO_RECOMMENDATIONS_BOJ = {
             ],
         },
         {
-            "tag": "그리디 알고리즘",
+            "tag": "그리디",
             "tag_key": "greedy",
             "reason": "Silver III 이상에서 푼 문제 없음",
             "problems": [

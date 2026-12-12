@@ -96,7 +96,6 @@ def _record_pool_ranges(monkeypatch, result=lambda platform, tag, lo, hi: []):
         return result(platform, tag, lo, hi)
 
     monkeypatch.setattr(problem_pool, "get_pool", _get_pool)
-    monkeypatch.setattr(recommend.recommender, "get_tag_key_by_name", lambda t: t)
     return seen
 
 
@@ -127,7 +126,7 @@ def test_graded_tier_present_shows_real_avg_tier_and_range(minimal_client):
     body = minimal_client.get("/api/recommend?platform=boj").json()
 
     assert body["avg_tier"] > 0
-    assert body["tier_range"] == recommender.tier_range_description(8.0)
+    assert body["tier_range"] == recommender.range_description("boj", recommender.bands("boj", 8.0))
 
 
 def test_recommendation_band_uses_raw_avg_not_display_value(minimal_client, monkeypatch):

@@ -2,6 +2,7 @@ import json
 import logging
 import threading
 import time
+from collections.abc import Callable
 
 from sqlalchemy import distinct, func, select, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -563,7 +564,8 @@ def get_average_cf_rating() -> float:
     return sum(ratings) / len(ratings) if ratings else 1200.0
 
 
-def get_tag_weakness_data(platform: str, min_tier: int | None = None) -> list:
+def get_tag_weakness_data(platform: str, min_tier: int | None = None,
+                          tag_key: Callable[[str], str] | None = None) -> list:
     """추천이 쓰는 태그별 (풀이 수, 수준 근처 풀이 수, 마지막 풀이일, poor 비율).
 
     poor 비율은 tag_stats 를 읽지 않고 reviews 에서 직접 센다 — 그 표의 재계산은
@@ -572,6 +574,8 @@ def get_tag_weakness_data(platform: str, min_tier: int | None = None) -> list:
     solve_count 는 회차가 아니라 문제 수다(리뷰 + 가져온 기록 합집합).
     near_count 는 그중 tier >= min_tier 인 문제 수다 — 쉬운 문제를 많이 푼 태그가 지금 수준에서도
     강한 태그로 보이지 않게 한다. min_tier 가 없으면 solve_count 와 같다.
+    tag_key 를 주면 행마다 태그 이름을 그 값으로 바꿔(한 행 안의 중복은 하나로) 센다 — 옛 이름과 새 이름을
+    한 태그로 묶어도 같은 문제를 두 번 세거나 비효율 비율을 따로 내지 않는다. 결과의 tag 도 바꾼 값이다.
     """
     with session_scope() as session:
         rstmt = (select(Review.problem_ref, Review.tags, Review.efficiency, Review.created_at, Review.tier)
@@ -582,6 +586,10 @@ def get_tag_weakness_data(platform: str, min_tier: int | None = None) -> list:
                  .where(SolvedHistory.platform == platform))
         review_rows = [dict(r) for r in session.execute(rstmt).mappings().all()]
         solved_rows = [dict(r) for r in session.execute(sstmt).mappings().all()]
+
+    for row in review_rows + solved_rows:
+        tags = json.loads(row["tags"])
+        row["tags"] = list(dict.fromkeys(map(tag_key, tags))) if tag_key else tags
 
     # solve_count 는 문제 수다 — 회차를 세면 재제출이 많은 태그일수록 덜 취약해 보인다.
     tag_data = {}
@@ -604,9 +612,9 @@ def get_tag_weakness_data(platform: str, min_tier: int | None = None) -> list:
                 tag_data[tag]["last_date"] = date
 
     for row in review_rows:
-        _tally(json.loads(row["tags"]), row["problem_ref"], row.get("created_at", ""), row["tier"])
+        _tally(row["tags"], row["problem_ref"], row.get("created_at", ""), row["tier"])
     for row in solved_rows:
-        _tally(json.loads(row["tags"]), row["problem_ref"], row.get("imported_at", ""), row["tier"])
+        _tally(row["tags"], row["problem_ref"], row.get("imported_at", ""), row["tier"])
 
     # 위에서 읽어온 행으로 센다 — 같은 테이블을 다시 스캔하지 않는다.
     counted = _first_judged_rows(review_rows) if platform == "boj" else review_rows
