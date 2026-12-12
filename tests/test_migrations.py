@@ -64,6 +64,7 @@ def test_legacy_db_without_alembic_version_converges(tmp_path, monkeypatch):
         columns = {c["name"] for c in inspect(get_engine()).get_columns("reviews")}
         assert "language" in columns
         assert "problem_statement" in columns
+        assert "space_complexity" in columns
     finally:
         # 단정이 실패해도 엔진을 반드시 정리한다 — 남기면 다음 테스트가 legacy.db 를 쓴다.
         dispose_engine()

@@ -38,8 +38,14 @@ def _solved_tags(problem_ref: str) -> list:
 
 
 def _review(problem_id: int, tags: list, platform: str = "boj") -> None:
-    db.save_review(problem_id=problem_id, title="t", tier=5, tags=tags, code="x", feedback="f",
-                   efficiency="good", platform=platform, problem_ref=str(problem_id))
+    # SQL 로 넣는다 — _BEFORE 스키마에는 그 뒤 리비전이 더한 컬럼이 없는데 ORM 은 그 컬럼까지 INSERT 한다.
+    with session_scope(commit=True) as session:
+        session.execute(
+            text("INSERT INTO reviews (problem_id, platform, problem_ref, title, tier, tags, code,"
+                 " feedback, efficiency, created_at)"
+                 " VALUES (:id, :p, :r, 't', 5, :tags, 'x', 'f', 'good', '2026-01-01T00:00:00Z')"),
+            {"id": problem_id, "p": platform, "r": str(problem_id),
+             "tags": json.dumps(tags, ensure_ascii=False)})
 
 
 def test_old_boj_tag_names_become_v4_names_and_other_rows_stay():

@@ -224,6 +224,8 @@ def _review_section_lines(review: dict) -> list[str]:
     lines.append(f"- 효율성: {EFFICIENCY_LABELS.get(review.get('efficiency'), '-')}")
     if review.get("complexity"):
         lines.append(f"- 시간복잡도: {escape_single_tildes(review['complexity'])}")
+    if review.get("space_complexity"):
+        lines.append(f"- 공간복잡도: {escape_single_tildes(review['space_complexity'])}")
     if review.get("better_algorithm"):
         lines.append(f"- 더 나은 알고리즘: {escape_single_tildes(review['better_algorithm'])}")
     for label, key in (("잘한 점", "strengths"), ("개선할 점", "weaknesses")):

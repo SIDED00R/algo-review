@@ -40,11 +40,12 @@ def test_readme_keeps_kst_submitted_at_unchanged():
 
 def test_readme_completed_review_includes_details():
     out = _readme({
-        "efficiency": "good", "complexity": "O(N)", "better_algorithm": "세그먼트 트리",
+        "efficiency": "good", "complexity": "O(N)", "space_complexity": "O(1)", "better_algorithm": "세그먼트 트리",
         "feedback": "잘 작성된 풀이입니다.", "strengths": ["가독성"], "weaknesses": ["엣지케이스"],
     })
     assert "- 효율성: 효율적" in out
     assert "- 시간복잡도: O(N)" in out
+    assert "- 공간복잡도: O(1)" in out
     assert "- 더 나은 알고리즘: 세그먼트 트리" in out
     assert "### 잘한 점" in out and "- 가독성" in out
     assert "### 개선할 점" in out and "- 엣지케이스" in out
@@ -54,11 +55,13 @@ def test_readme_completed_review_includes_details():
 def test_readme_review_text_escapes_single_tildes():
     # GitHub 는 `1~2, 3~4` 의 `2, 3` 을 취소선으로 그린다 — 리뷰가 쓰는 모든 칸에서 막는다.
     out = _readme({
-        "efficiency": "ok", "complexity": "O(N) ~ O(N log N)", "better_algorithm": "구간 1~2, 3~4 분할",
+        "efficiency": "ok", "complexity": "O(N) ~ O(N log N)", "space_complexity": "O(1) ~ O(N)",
+        "better_algorithm": "구간 1~2, 3~4 분할",
         "feedback": "범위 1~2, 3~4\n```python\nx = ~a\n```",
         "strengths": ["입력 1~2, 3~4 처리"], "weaknesses": ["반복 5~6, 7~8 회"],
     })
     assert r"- 시간복잡도: O(N) \~ O(N log N)" in out
+    assert r"- 공간복잡도: O(1) \~ O(N)" in out
     assert r"- 더 나은 알고리즘: 구간 1\~2, 3\~4 분할" in out
     assert r"- 입력 1\~2, 3\~4 처리" in out
     assert r"- 반복 5\~6, 7\~8 회" in out

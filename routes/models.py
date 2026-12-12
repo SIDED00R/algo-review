@@ -340,6 +340,7 @@ class ReviewResponse(BaseModel):
     tags: list[str]
     efficiency: str
     complexity: str
+    space_complexity: str
     better_algorithm: str | None
     feedback: str
     strengths: list[str]

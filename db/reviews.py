@@ -65,7 +65,7 @@ def _bump_tag_stats(session, tags: list, efficiency: str) -> None:
 
 def save_review(problem_id: int, title: str, tier: int, tags: list,
                 code: str, feedback: str, efficiency: str,
-                complexity: str = "", better_algorithm: str = "",
+                complexity: str = "", space_complexity: str = "", better_algorithm: str = "",
                 strengths: list = None, weaknesses: list = None,
                 platform: str = "boj", problem_ref: str | None = None,
                 tier_name: str = "", language: str = "", problem_statement: str = ""):
@@ -89,6 +89,7 @@ def save_review(problem_id: int, title: str, tier: int, tags: list,
             # NOT NULL 컬럼은 `or ""` — 호출부의 None 이 IntegrityError 가 된다.
             tags=json.dumps(tags, ensure_ascii=False), code=code, feedback=feedback or "",
             efficiency=efficiency, complexity=complexity or "",
+            space_complexity=space_complexity or "",
             better_algorithm=better_algorithm or "",
             strengths=json.dumps(strengths, ensure_ascii=False),
             weaknesses=json.dumps(weaknesses, ensure_ascii=False),
@@ -129,6 +130,7 @@ def update_pending_review(platform: str, problem_ref: str, result: dict,
                 efficiency=efficiency,
                 # `.get(k, default)` 대신 `or ""` — 값이 null 이면 default 가 적용되지 않는다.
                 complexity=result.get("complexity") or "",
+                space_complexity=result.get("space_complexity") or "",
                 better_algorithm=result.get("better_algorithm") or "",
                 feedback=result.get("feedback") or "",
                 # 리스트도 `or []` 로 통일한다 — json.dumps(None) 은 IntegrityError 없이
@@ -452,7 +454,8 @@ def get_reviews_by_problem(platform: str, problem_ref: str) -> list:
         rows = session.execute(
             select(Review.id, Review.problem_id, Review.platform, Review.problem_ref, Review.title,
                    Review.tier, Review.tier_name, Review.tags, Review.code, Review.efficiency,
-                   Review.complexity, Review.better_algorithm, Review.strengths, Review.weaknesses,
+                   Review.complexity, Review.space_complexity, Review.better_algorithm,
+                   Review.strengths, Review.weaknesses,
                    Review.feedback, Review.language, Review.problem_statement,
                    Review.created_at)
             .where(Review.platform == platform, Review.problem_ref == problem_ref)

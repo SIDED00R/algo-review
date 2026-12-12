@@ -21,7 +21,7 @@ from db.connection import session_scope
 from db.models import Review
 
 _NULLED = {
-    "efficiency": None, "complexity": None, "better_algorithm": None,
+    "efficiency": None, "complexity": None, "space_complexity": None, "better_algorithm": None,
     "feedback": None, "strengths": None, "weaknesses": None,
 }
 _BASE = dict(problem_id=1000, title="A+B", tier=1, tags=["math"],
@@ -33,6 +33,7 @@ def test_normalize_turns_null_lists_into_empty_lists():
     out = analyzer.normalize_review_result(dict(_NULLED))
     assert out["strengths"] == [] and out["weaknesses"] == []
     assert out["complexity"] == "" and out["better_algorithm"] == "" and out["feedback"] == ""
+    assert out["space_complexity"] == ""
     assert out["efficiency"] == "ok"
 
 

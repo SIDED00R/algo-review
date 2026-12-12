@@ -188,6 +188,8 @@ async function openReviewModal(platform, problemRef) {
             <div class="summary-value ${effClass(r.efficiency)}">${escapeHtml(effLabel(r.efficiency))}</div>
           </div>
           ${r.complexity ? `<div class="summary-item"><div class="summary-label">시간복잡도</div><div class="summary-value">${escapeHtml(r.complexity)}</div></div>` : ''}
+          ${r.space_complexity ? `<div class="summary-item"><div class="summary-label">공간복잡도</div>
+            <div class="summary-value">${escapeHtml(r.space_complexity)}</div></div>` : ''}
           ${r.better_algorithm ? `<div class="summary-item"><div class="summary-label">더 나은 알고리즘</div><div class="summary-value summary-value-sm">${escapeHtml(r.better_algorithm)}</div></div>` : ''}
         </div>
         ${actionHtml}

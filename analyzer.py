@@ -48,6 +48,7 @@ _INSTRUCTIONS_ALGORITHM = """## 분석 지시사항
 {
   "efficiency": "good 또는 ok 또는 poor",
   "complexity": "분석된 시간복잡도 (예: O(N log N))",
+  "space_complexity": "분석된 공간복잡도 (예: O(N))",
   "better_algorithm": "더 적합한 알고리즘 설명 (한국어) 또는 null",
   "feedback": "전체 피드백 (한국어, 마크다운 사용 가능, 300자 이상)",
   "strengths": ["잘한 점1 (한국어)", "잘한 점2 (한국어)"],
@@ -69,6 +70,7 @@ _INSTRUCTIONS_SQL = """## 분석 지시사항
 {
   "efficiency": "good 또는 ok 또는 poor",
   "complexity": "실행 계획 관점 요약 (예: Employee 전체 스캔 1회 + 해시 조인)",
+  "space_complexity": "추가 메모리 관점 요약 (예: 부서별 GROUP BY 해시 테이블)",
   "better_algorithm": "더 나은 쿼리 작성법 설명 (한국어) 또는 null",
   "feedback": "전체 피드백 (한국어, 마크다운 사용 가능, 300자 이상)",
   "strengths": ["잘한 점1 (한국어)", "잘한 점2 (한국어)"],
@@ -117,7 +119,7 @@ def parse_review_json(raw: str) -> dict:
                          "모델 설정(OPENAI_MODEL)을 확인해주세요.") from e
 
 
-_STRING_FIELDS = ("complexity", "better_algorithm", "feedback")
+_STRING_FIELDS = ("complexity", "space_complexity", "better_algorithm", "feedback")
 _LIST_FIELDS = ("strengths", "weaknesses")
 
 

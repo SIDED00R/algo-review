@@ -121,7 +121,7 @@ def test_update_pending_review_fills_row_without_new_submission():
     mk_review(problem_id=1, problem_ref="1", tags=["dp"], efficiency=db.PENDING_EFFICIENCY,
               feedback="", language="Python 3")
     assert db.update_pending_review("boj", "1", {
-        "efficiency": "good", "complexity": "O(N)", "better_algorithm": None,
+        "efficiency": "good", "complexity": "O(N)", "space_complexity": "O(1)", "better_algorithm": None,
         "feedback": "좋은 풀이", "strengths": ["명확함"], "weaknesses": [],
     }, review_id=_latest_id("1")) is True
 
@@ -129,6 +129,7 @@ def test_update_pending_review_fills_row_without_new_submission():
     assert len(rows) == 1  # 행을 새로 쌓지 않아 제출 회차가 늘지 않는다
     assert rows[0]["efficiency"] == "good"
     assert rows[0]["complexity"] == "O(N)"
+    assert rows[0]["space_complexity"] == "O(1)"
     assert rows[0]["better_algorithm"] == ""
     assert rows[0]["feedback"] == "좋은 풀이"
     assert rows[0]["strengths"] == ["명확함"]
@@ -214,7 +215,7 @@ def test_problem_statement_defaults_to_empty():
 # 저장 경로가 둘이라(save_review / update_pending_review) 양쪽 다 본다.
 
 _NULL_RESULT = {
-    "efficiency": "ok", "complexity": None, "better_algorithm": None,
+    "efficiency": "ok", "complexity": None, "space_complexity": None, "better_algorithm": None,
     "feedback": None, "strengths": None, "weaknesses": None,
 }
 
@@ -228,6 +229,7 @@ def test_update_pending_review_survives_null_string_fields():
 
     row = db.get_reviews_by_problem("boj", "1000")[0]
     assert row["complexity"] == ""
+    assert row["space_complexity"] == ""
     assert row["feedback"] == ""
     assert row["better_algorithm"] == ""
     assert row["efficiency"] == "ok"
@@ -237,10 +239,11 @@ def test_update_pending_review_survives_null_string_fields():
 def test_save_review_survives_null_string_fields():
     db.save_review(problem_id=2000, title="B", tier=1, tags=["math"],
                    code="x", efficiency="good", problem_ref="2000", language="Python 3",
-                   complexity=None, better_algorithm=None, feedback=None)
+                   complexity=None, space_complexity=None, better_algorithm=None, feedback=None)
 
     row = db.get_reviews_by_problem("boj", "2000")[0]
     assert row["complexity"] == ""
+    assert row["space_complexity"] == ""
     assert row["feedback"] == ""
 
 
