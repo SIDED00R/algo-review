@@ -71,12 +71,13 @@ async function loadThemes() {
   const result = document.getElementById('themes-result');
   // 세대를 올려 진행 중인 앞 플랫폼의 문제 요청이 늦게 와도 그리지 않게 한다.
   const token = ++_themeToken;
-  // 목록을 받는 동안 앞 플랫폼의 칩·선택지·결과(새로고침 버튼)가 남아 있으면, 그 클릭이 새 플랫폼 상태를
+  // 목록을 받는 동안 앞 플랫폼의 칩·선택지·새로고침 버튼이 살아 있으면, 그 클릭이 새 플랫폼 상태를
   // 건드린다(선택이 아직 null 이라 TypeError, 없는 선택지 값이 0 으로 읽혀 400, 빈 목록으로 선택이 비워짐).
   // 받을 때까지 비우고 잠근다.
   result.innerHTML = '';
+  _setThemeCount(null);
   document.getElementById('themes-chips').innerHTML = '';
-  for (const id of ['themes-min', 'themes-max']) document.getElementById(id).disabled = true;
+  for (const id of ['themes-min', 'themes-max', 'themes-refresh-btn']) document.getElementById(id).disabled = true;
   let list;
   try {
     list = await ensureThemeList();
@@ -122,6 +123,7 @@ function renderThemeRange() {
     fillSelect(select, levelItems(themesPlatform), value);
     select.disabled = false;
   }
+  document.getElementById('themes-refresh-btn').disabled = false;
 }
 
 // 최소가 최대를 넘으면 반대쪽을 끌어 맞춘다 — 빈 범위(서버 400)를 만들지 않는다.
@@ -179,6 +181,7 @@ async function loadThemeProblems({ force = false } = {}) {
   const token = ++_themeToken;
   const query = _currentThemeQuery(_themeLists[themesPlatform] || []);
   if (query.themeIds.length === 0) {
+    _setThemeCount(null);
     result.innerHTML = '<div class="alert alert-info">테마를 하나 이상 선택하세요.</div>';
     return;
   }
@@ -188,6 +191,7 @@ async function loadThemeProblems({ force = false } = {}) {
     if (cached) { renderThemeProblems(result, cached); return; }
   }
 
+  _setThemeCount(null);
   result.innerHTML = '<div class="alert alert-info"><span class="spinner"></span> 문제를 불러오는 중입니다...</div>';
   try {
     const data = await _fetchThemeProblems(query);
@@ -201,69 +205,53 @@ async function loadThemeProblems({ force = false } = {}) {
   }
 }
 
+// 개수 표시는 문제 목록이 그려질 때만 보인다 — 로딩·안내·오류 중에는 감춘다.
+function _setThemeCount(count) {
+  const counter = document.getElementById('themes-count');
+  counter.textContent = count === null ? '' : `${count}문제`;
+  counter.classList.toggle('hidden', count === null);
+}
+
 function renderThemeProblems(container, data) {
   const problems = data.problems || [];
   const themes = data.themes || [];
   const labelById = Object.fromEntries(themes.map(t => [t.id, t.label]));
-  // 테마를 여러 개 켰을 때만 카드에 테마 이름을 붙인다 — 하나면 모두 같은 테마다.
+  // 테마를 여러 개 켰을 때만 행에 테마 이름을 붙인다 — 하나면 모두 같은 테마다.
   const showThemeTags = themes.length > 1;
 
-  let html = '<div class="result-card">';
-  html += `
-    <div class="themes-list-header">
-      <span class="rec-tag-title rec-tag-title-flush">${escapeHtml(themes.map(t => t.label).join(' · '))}</span>
-      <button id="themes-refresh-btn" class="btn-toggle">새로고침</button>
-    </div>`;
-
+  _setThemeCount(data.error ? null : problems.length);
   if (data.error) {
-    html += `<div class="alert alert-error">${escapeHtml(data.error)}</div>`;
-  } else if (problems.length === 0) {
-    html += '<div class="alert alert-info">이 범위에 표시할 문제가 없습니다. 이미 푼 문제는 제외됩니다.</div>';
-  } else {
-    // 응답은 난이도 오름차순이라 같은 그룹(티어 계열)이 이어 나온다.
-    const spec = platformSpec(data.platform);
-    const groups = [];
-    for (const p of problems) {
-      const name = levelGroupTitle(data.platform, spec.levelValue(p));
-      const last = groups[groups.length - 1];
-      if (last && last.name === name) last.items.push(p); else groups.push({ name, items: [p] });
-    }
-    for (const group of groups) {
-      html += `<h3 class="rec-tag-title">${escapeHtml(group.name)} · ${group.items.length}</h3>`;
-      html += '<div class="rec-problems">';
-      for (const p of group.items) {
-        // CF 문제는 레이팅(*1300) 배지, 나머지는 tier·tier_name 배지 — 응답 항목의 필드로 갈린다.
-        const badge = p.rating != null
-          ? `<span class="tier-badge ${cfRatingClass(p.rating)}">*${escapeHtml(String(p.rating))}</span>`
-          : tierBadgeHtml(difficultyClass(data.platform, p.tier), escapeHtml(p.tier_name));
-        const tierLabel = p.rating != null ? `*${p.rating}` : p.tier_name;
-        const label = escapeHtml(problemLabel({
-          platform: data.platform, problem_id: p.problem_id, problem_ref: String(p.id),
-        }));
-        const tags = showThemeTags
-          ? (p.themes || []).map(id =>
-            `<span class="theme-tag">${escapeHtml(labelById[id] || id)}</span>`).join('')
-          : '';
-        html += `
-          <div class="rec-problem-card is-clickable"
-               data-platform="${escapeHtml(data.platform)}"
-               data-ref="${escapeHtml(String(p.id))}"
-               data-title="${escapeHtml(p.title)}"
-               data-tier="${escapeHtml(String(tierLabel))}">
-            <span>${label}. ${escapeHtml(p.title)}</span>
-            <span class="rec-problem-meta">${tags}${badge}</span>
-          </div>`;
-      }
-      html += '</div>';
+    container.innerHTML = `<div class="alert alert-error">${escapeHtml(data.error)}</div>`;
+    return;
+  }
+  if (problems.length === 0) {
+    container.innerHTML = '<div class="alert alert-info">이 범위에 표시할 문제가 없습니다. 이미 푼 문제는 제외됩니다.</div>';
+    return;
+  }
+  // 응답은 난이도 오름차순이라 같은 그룹(티어 계열)이 이어 나온다.
+  const spec = platformSpec(data.platform);
+  const groups = [];
+  for (const p of problems) {
+    const name = levelGroupTitle(data.platform, spec.levelValue(p));
+    const last = groups[groups.length - 1];
+    if (last && last.name === name) last.items.push(p); else groups.push({ name, items: [p] });
+  }
+  let html = '<div class="problem-list">';
+  for (const group of groups) {
+    html += `<h3 class="group-strip"><span class="group-strip-name">${escapeHtml(group.name)}</span>
+      <span class="counter">${group.items.length}</span></h3>`;
+    for (const p of group.items) {
+      const tags = showThemeTags
+        ? (p.themes || []).map(id => `<span class="theme-tag">${escapeHtml(labelById[id] || id)}</span>`).join('')
+        : '';
+      html += problemRowHtml(data.platform, p, tags);
     }
   }
-  html += '</div>';
-  container.innerHTML = html;
-
-  document.getElementById('themes-refresh-btn')
-    .addEventListener('click', () => loadThemeProblems({ force: true }));
+  container.innerHTML = `${html}</div>`;
   bindProblemClicks(container);
 }
+
+document.getElementById('themes-refresh-btn').addEventListener('click', () => loadThemeProblems({ force: true }));
 
 // 플랫폼 토글 — stats.js가 문서 전역 [data-platform]을 바인딩하므로 별도 속성(data-themes-platform)을 쓴다.
 document.querySelectorAll('.btn-toggle[data-themes-platform]').forEach(btn => {

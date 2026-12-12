@@ -108,9 +108,12 @@ function renderRecommend(container, data) {
 
   const spec = platformSpec(data.platform);
   const tc = difficultyClass(data.platform, spec.avgTier(data.avg_tier));
+  // 상자 머리줄 = 요약(평균 레벨·범위·취약 태그), 본문 = 태그마다 회색 띠 + 문제 행.
+  // 플랫폼 판정은 응답의 platform 필드 하나로 한다 — URL 부분문자열로 따로 판정하면
+  // 같은 질의가 두 술어에서 다른 결과를 준다.
   let html = `
-    <div class="result-card">
-      <div class="summary-grid">
+    <div class="result-card box">
+      <div class="box-header box-summary">
         <div class="summary-item">
           <div class="summary-label">현재 평균 레벨 (최근 30개)</div>
           <div class="summary-value">${tierBadgeHtml(tc, escapeHtml(data.tier_name))}</div>
@@ -124,33 +127,13 @@ function renderRecommend(container, data) {
           <div class="summary-value summary-value-sm">${escapeHtml((data.weak_tags || []).join(', '))}</div>
         </div>
       </div>
-  `;
-
-  // 플랫폼 판정은 응답의 platform 필드 하나로 한다 — URL 부분문자열로 따로 판정하면
-  // 같은 질의가 두 술어에서 다른 결과를 준다.
+      <div class="problem-list">`;
   for (const rec of data.recommendations) {
-    html += `<div class="rec-tag-title">${escapeHtml(rec.tag)}</div>`;
-    if (rec.reason) html += `<p class="rec-reason">${escapeHtml(rec.reason)}</p>`;
-    html += '<div class="rec-problems">';
-    for (const p of rec.problems) {
-      const ptc = difficultyClass(data.platform, p.tier);
-      // 문제 dict 의 id 는 플랫폼 식별자(BOJ 번호·CF ref·LC slug)다. 화면 라벨은 표가 정한다.
-      const label = escapeHtml(problemLabel({
-        platform: data.platform, problem_id: p.problem_id, problem_ref: String(p.id),
-      }));
-      html += `
-          <div class="rec-problem-card is-clickable"
-               data-platform="${escapeHtml(data.platform)}"
-               data-ref="${escapeHtml(String(p.id))}"
-               data-title="${escapeHtml(p.title)}"
-               data-tier="${escapeHtml(p.tier_name)}">
-            <span>${label}. ${escapeHtml(p.title)}</span>
-            ${tierBadgeHtml(ptc, escapeHtml(p.tier_name))}
-          </div>`;
-    }
-    html += `</div>`;
+    html += `<h3 class="group-strip"><span class="group-strip-name">${escapeHtml(rec.tag)}</span>
+      ${rec.reason ? `<span class="group-strip-note">${escapeHtml(rec.reason)}</span>` : ''}</h3>`;
+    for (const p of rec.problems) html += problemRowHtml(data.platform, p);
   }
-  html += `</div>
+  html += `</div></div>
     <div class="action-row action-row-center">
       <button id="recommend-reset-btn" class="btn-secondary">다른 목록 추천받기</button>
     </div>`;

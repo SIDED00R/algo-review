@@ -133,53 +133,63 @@ function renderReview(container, d) {
   const feedbackHtml = renderMarkdown(d.feedback);
   const label = escapeHtml(problemLabel(d));
   const title = escapeHtml(d.title);
+  // 배지는 약칭(G5·Easy), 전체 이름은 title 로 둔다. 약칭이 없는 난이도(CF 리뷰·Unrated)는 이름 그대로다.
+  const level = levelInfo(d.platform, d.tier);
   const tierName = escapeHtml(d.tier_name);
   const betterAlgo = d.better_algorithm
     ? `<div class="summary-item"><div class="summary-label">더 나은 알고리즘</div><div class="summary-value summary-value-sm">${escapeHtml(d.better_algorithm)}</div></div>`
     : '';
+  // 이 리뷰가 대상으로 삼은 코드·언어. 언어 칸에 보이고, 올릴 때 지금 값과 비교한다.
+  const reviewed = currentCodeAndLanguage();
 
   container.innerHTML = `
-    <div class="result-card">
-      <div class="problem-header">
-        <span class="problem-title">
-          <a href="${escapeHtml(problemUrl(d))}" target="_blank" rel="noopener noreferrer">
-            ${label}. ${title}
-          </a>
-        </span>
-        ${tierBadgeHtml(tc, tierName)}
+    <div class="result-card box">
+      <div class="box-header">
+        <h3 class="box-title">AI 리뷰 결과</h3>
+        <span class="eff-label ${effClass(d.efficiency)} push-right">${escapeHtml(effLabel(d.efficiency))}</span>
       </div>
-      <div class="tag-list">${tagsHtml || '<span class="tag">태그 없음</span>'}</div>
-      <div class="summary-grid">
-        <div class="summary-item">
-          <div class="summary-label">효율성 평가</div>
-          <div class="summary-value ${effClass(d.efficiency)}">${escapeHtml(effLabel(d.efficiency))}</div>
+      <div class="box-body">
+        <div class="problem-header">
+          <span class="tier-badge ${tc}" title="${tierName}">${level ? escapeHtml(level.short) : tierName}</span>
+          <span class="problem-title">
+            <a href="${escapeHtml(problemUrl(d))}" target="_blank" rel="noopener noreferrer">${title}</a>
+            <span class="problem-title-id">#${label}</span>
+          </span>
         </div>
-        <div class="summary-item">
-          <div class="summary-label">시간복잡도</div>
-          <div class="summary-value">${escapeHtml(d.complexity || 'N/A')}</div>
+        <div class="tag-list">${tagsHtml || '<span class="tag">태그 없음</span>'}</div>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <div class="summary-label">시간 복잡도</div>
+            <div class="summary-value summary-value-mono">${escapeHtml(d.complexity || 'N/A')}</div>
+          </div>
+          ${betterAlgo}
+          <div class="summary-item">
+            <div class="summary-label">언어</div>
+            <div class="summary-value summary-value-sm">${escapeHtml(reviewed.language)}</div>
+          </div>
         </div>
-        ${betterAlgo}
-      </div>
-      <div class="points-grid">
-        <div class="points-box good"><h4>잘한 점</h4><ul>${strengthsHtml}</ul></div>
-        <div class="points-box bad"><h4>개선할 점</h4><ul>${weaknessesHtml}</ul></div>
-      </div>
-      <div class="feedback-box">
-        <h4>상세 피드백</h4>
-        <div class="markdown-body">${feedbackHtml}</div>
-      </div>
-      <div class="action-row">
-        <button id="push-github-btn" class="btn-primary btn-sm"
-          data-label="GitHub에 올리기" data-loading-label="올리는 중...">
-          GitHub에 올리기
-        </button>
-        <span id="push-github-msg" class="action-msg"></span>
+        <div class="points-grid">
+          <div class="points-box good"><h4>잘한 점</h4><ul>${strengthsHtml}</ul></div>
+          <div class="points-box bad"><h4>개선할 점</h4><ul>${weaknessesHtml}</ul></div>
+        </div>
+        <div class="feedback-box">
+          <h4>상세 피드백</h4>
+          <div class="markdown-body">${feedbackHtml}</div>
+        </div>
+        <div class="action-row">
+          <button id="push-github-btn" class="btn-primary btn-sm"
+            data-label="GitHub에 올리기" data-loading-label="올리는 중...">
+            GitHub에 올리기
+          </button>
+          <button type="button" id="review-again-btn" class="btn-secondary btn-sm">다시 리뷰</button>
+          <span id="push-github-msg" class="action-msg"></span>
+        </div>
       </div>
     </div>
   `;
 
-  // 이 리뷰가 대상으로 삼은 코드·언어. 올릴 때 지금 값과 비교한다.
-  const reviewed = currentCodeAndLanguage();
+  // 지금 입력칸의 문제·코드로 리뷰를 다시 받는다 — 위 '분석 시작'과 같은 경로다.
+  document.getElementById('review-again-btn').addEventListener('click', () => reviewBtn.click());
 
   document.getElementById('push-github-btn').addEventListener('click', async () => {
     const btn = document.getElementById('push-github-btn');

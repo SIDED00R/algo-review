@@ -1,7 +1,8 @@
 /* ── 컴포넌트 ──
    사이즈·의미 변형(작은 버튼, 작은 스피너, 성공 알림, JS 생성 폼 컨트롤)을 정식화한다. */
 
-/* ═══ 버튼 ═══ */
+/* ═══ 버튼 ═══
+   Primer 버튼 — 높이 32 · 모서리 6 · 1px 테두리. 기본은 회색 채움, 화면의 주 동작은 초록 채움이다. */
 .btn-primary, .btn-secondary, .btn-sm, .btn-toggle, .theme-chip, .page-btn,
 .pm-custom-add-btn, .pm-custom-delete-btn, .github-disconnect-btn {
   font-family: inherit;
@@ -12,40 +13,35 @@
               color var(--dur) var(--ease);
 }
 
-/* primary = 강조색 채움. 흰 글자 5.41:1 이라 두 테마에서 AA 를 넘긴다. */
-.btn-primary {
-  background: var(--accent);
-  color: var(--accent-fg);
-  border: var(--bw) solid var(--accent);
-  padding: var(--s-2) var(--s-5);
+.btn-primary, .btn-secondary {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: var(--h-sm);
+  padding: var(--s-1) var(--s-3);
   font-size: var(--fs-md);
-  font-weight: 700;
 }
-.btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+/* 주 동작 — 초록 채움(대비는 tokens.css --primary) */
+.btn-primary {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: var(--bw) solid var(--primary-line);
+}
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
 
-/* 글자가 식별 수단이라 테두리 없이 회색 채움으로 둔다 */
+/* 기본 버튼 — 회색 채움 + 경계선. 글자가 식별 수단이라 경계선은 장식용 --line 이다 */
 .btn-secondary {
-  background: var(--surface-2);
+  background: var(--btn-bg);
   color: var(--fg);
-  border: var(--bw) solid transparent;
-  padding: var(--s-2) var(--s-4);
-  font-size: var(--fs-sm);
-  font-weight: 600;
+  border: var(--bw) solid var(--line);
 }
-.btn-secondary:hover:not(:disabled) { background: var(--line); }
+.btn-secondary:hover:not(:disabled) { background: var(--btn-hover); }
 
-/* 작은 변형 — 인라인 style 로 매번 만들지 않도록 클래스로 둔다 */
-/* 크기만 정하는 수식자다 — 반드시 색 변형(.btn-primary/.btn-code/.btn-ai)과 함께 쓴다.
-   단독으로 쓰면 브라우저 기본 버튼(buttonface)이 나온다. */
-.btn-sm { padding: var(--s-1) var(--s-3); font-size: var(--fs-sm); border: var(--bw) solid transparent;
-  border-radius: var(--r-sm); }
-.btn-code { background: var(--surface-2); color: var(--fg); font-weight: 600; }
-.btn-code:hover:not(:disabled) { background: var(--line); }
-/* 목록 행마다 반복되므로 강조색으로 채우지 않는다 — 옅은 강조색 칸으로만 무게를 준다 */
-.btn-ai { background: var(--accent-weak); color: var(--accent-text); font-weight: 600; }
+/* 작은 변형 — 크기만 정하는 수식자다. 색은 함께 쓰는 변형(.btn-primary/.btn-code/.btn-ai)이 정한다. */
+.btn-sm { min-height: var(--h-btn-sm); padding: var(--s-0) var(--s-2); font-size: var(--fs-xs); }
+.btn-code { background: var(--btn-bg); color: var(--fg); border: var(--bw) solid var(--line); }
+.btn-code:hover:not(:disabled) { background: var(--btn-hover); }
+/* 목록 행마다 반복되므로 초록으로 채우지 않는다 — 옅은 강조색 칸으로만 무게를 준다 */
+.btn-ai { background: var(--accent-weak); color: var(--accent-text); border: var(--bw) solid transparent; }
 .btn-ai:hover:not(:disabled) { border-color: var(--accent-text); }
-.btn-review { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
-.btn-review:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
 
 /* 텍스트만 있는 조용한 버튼 — 화면당 primary 는 하나로 유지하고, 부수 동작은 여기로 */
 .btn-ghost {
@@ -60,12 +56,13 @@
 /* 비활성 — opacity 대신 토큰 색으로 표현한다. */
 .btn-primary:disabled, .btn-secondary:disabled, .btn-sm:disabled,
 .btn-ghost:disabled, .page-btn[disabled] {
-  background: var(--surface-2);
+  background: var(--btn-bg);
   color: var(--fg-dim);
-  border-color: transparent;
+  border-color: var(--line);
   cursor: not-allowed;
   text-decoration: none;
 }
+.btn-ghost:disabled, .page-btn[disabled] { background: transparent; border-color: transparent; }
 
 /* 아이콘 버튼 — 크기 하나로 통일. 테두리 없이 호버 칸으로만 반응한다(아이콘 자체가 3:1 을 넘는다). */
 .github-icon-btn, .theme-btn, .modal-close, .pm-close {
@@ -77,49 +74,49 @@
   transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 .github-icon-btn:hover, .theme-btn:hover,
-.modal-close:hover, .pm-close:hover { color: var(--fg); background: var(--surface-2); }
+.modal-close:hover, .pm-close:hover { color: var(--fg); background: var(--neutral-muted); }
 .github-icon-btn svg, .theme-btn svg,
 .modal-close svg, .pm-close svg { width: var(--icon); height: var(--icon); display: block; }
 .github-icon-btn.connected { border-color: var(--status-ok-fg); }
 
-/* 칩 — 회색 알약. 선택하면 옅은 강조색 칸 + 강조색 굵은 글자 */
+/* 칩 — 테두리 알약(Primer 토픽 라벨). 선택하면 옅은 강조색 칸 + 강조색 글자 */
 .btn-toggle, .theme-chip {
-  height: var(--h-sm);
+  height: var(--h-btn-sm);
   padding: 0 var(--s-3);
   font-size: var(--fs-sm);
-  border: var(--bw) solid transparent;
-  background: var(--surface-2);
+  border: var(--bw) solid var(--line);
+  background: var(--surface-1);
   color: var(--fg-muted);
   border-radius: var(--r-pill);
 }
-.btn-toggle:hover:not(.active), .theme-chip:hover:not(.active) { color: var(--fg); background: var(--line); }
+.btn-toggle:hover:not(.active), .theme-chip:hover:not(.active) { color: var(--fg); background: var(--btn-hover); }
 .btn-toggle.active, .theme-chip.active {
-  background: var(--accent-weak); color: var(--accent-text); font-weight: 700;
+  background: var(--accent-weak); border-color: transparent; color: var(--accent-text);
 }
 
-/* 플랫폼 선택은 세그먼트 컨트롤 — 회색 틀 안에서 고른 칸만 카드색으로 떠오른다 */
-.platform-toggle { display: inline-flex; gap: var(--s-1); padding: var(--s-1);
+/* 플랫폼 선택은 세그먼트 컨트롤 — 회색 틀 안에서 고른 칸만 바탕색 + 경계선으로 떠오른다 */
+.platform-toggle { display: inline-flex; border: var(--bw) solid var(--line);
   background: var(--surface-2); border-radius: var(--r); }
-.platform-toggle .btn-toggle { height: var(--h-sm); padding: 0 var(--s-4); background: transparent;
-  border-radius: var(--r-sm); }
-.platform-toggle .btn-toggle:hover:not(.active) { background: transparent; }
-.platform-toggle .btn-toggle.active { background: var(--surface-1); color: var(--fg);
-  box-shadow: var(--shadow-sm); }
+.platform-toggle .btn-toggle { height: var(--h-sm); padding: 0 var(--s-3); background: transparent;
+  border: none; border-radius: var(--r-sm); color: var(--fg); font-size: var(--fs-md); font-weight: 400; }
+.platform-toggle .btn-toggle:hover:not(.active) { background: var(--neutral-muted); }
+.platform-toggle .btn-toggle.active { background: var(--surface-1); font-weight: 600;
+  box-shadow: inset 0 0 0 var(--bw) var(--line-strong); }
 
-/* 페이지네이션 */
+/* 페이지네이션 — 현재 페이지만 강조색 채움 */
 .page-btn {
-  min-width: var(--h-sm); height: var(--h-sm); padding: 0 var(--s-2); font-size: var(--fs-xs);
-  border: var(--bw) solid transparent; background: var(--surface-2); color: var(--fg-muted);
-  font-variant-numeric: tabular-nums; font-weight: 600;
+  min-width: var(--h-sm); height: var(--h-sm); padding: 0 var(--s-2); font-size: var(--fs-md);
+  border: var(--bw) solid transparent; background: transparent; color: var(--fg);
+  font-variant-numeric: tabular-nums;
 }
-.page-btn:hover:not([disabled]):not(.active) { color: var(--fg); background: var(--line); }
+.page-btn:hover:not([disabled]):not(.active) { border-color: var(--line); }
 .page-btn.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
-.page-ellipsis { color: var(--fg-dim); font-size: var(--fs-xs); line-height: 2; }
+.page-ellipsis { color: var(--fg-dim); font-size: var(--fs-md); line-height: 2; }
 
 /* ═══ 폼 ═══ */
 .form-row { margin-bottom: var(--s-4); }
-.form-row label:not(.label) { display: block; font-size: var(--fs-label); font-weight: 600;
-  color: var(--fg-muted); margin-bottom: var(--s-1); }
+.form-row label:not(.label) { display: block; font-size: var(--fs-sm); font-weight: 600;
+  color: var(--fg); margin-bottom: var(--s-1); }
 
 /* 라벨 줄에 액션을 함께 두는 머리 행 */
 .field-head { display: flex; align-items: center; gap: var(--s-2);
@@ -141,20 +138,20 @@
    인라인으로 스타일을 재구현하지 않아도 되게 한다. */
 input[type="text"], input[type="password"], textarea, select, .input, .select {
   width: 100%;
+  min-height: var(--h-sm);
   background: var(--surface-1);
   border: var(--bw) solid var(--line-control);
   border-radius: var(--r);
   color: var(--fg);
-  padding: var(--s-2) var(--s-3);
+  padding: var(--s-1) var(--s-3);
   font-size: var(--fs-md);
   font-family: inherit;
   transition: border-color var(--dur) var(--ease);
 }
 input[type="text"]:focus, input[type="password"]:focus, textarea:focus, select:focus,
 .input:focus, .select:focus { border-color: var(--accent-text); }
-select, .select { cursor: pointer; font-weight: 500; }
 /* textarea 는 코드·예제 입력이다. 모바일 폭에서는 아래 규칙이 16px 로 올린다. */
-textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-sm); }
+textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-sm); padding: var(--s-2) var(--s-3); }
 /* iOS Safari 는 16px 미만 입력에 포커스하면 페이지를 자동 확대한다 — 모바일 폭에서 입력칸 기본 규칙을 base 로 올린다.
    특이도가 더 높은 개별 크기 지정은 덮지 못한다(모바일에서도 16px 미만으로 남는다). */
 @media (max-width: 860px) {
@@ -164,14 +161,79 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 }
 ::placeholder { color: var(--fg-dim); }
 
+/* ═══ 드롭다운 ═══
+   dropdown.js 가 모든 select 를 이것으로 바꾼다 — 버튼을 누르면 목록이 아래로 펼쳐진다(Primer ActionMenu).
+   select 는 감싸개 안에 숨은 채 값의 원본으로 남는다. 배치용 클래스(filter-fixed 등)는 감싸개가 받는다. */
+.dropdown { position: relative; width: 100%; font-size: var(--fs-md); }
+.dropdown-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+  width: 100%; min-height: var(--h-sm); padding: var(--s-1) var(--s-3);
+  background: var(--btn-bg); color: var(--fg);
+  border: var(--bw) solid var(--line); border-radius: var(--r);
+  font: inherit; font-weight: 500; text-align: left; cursor: pointer;
+  transition: background var(--dur) var(--ease);
+}
+.dropdown-trigger:hover:not(:disabled), .dropdown.is-open .dropdown-trigger { background: var(--btn-hover); }
+.dropdown-trigger:disabled { color: var(--fg-dim); cursor: not-allowed; }
+.dropdown-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropdown-trigger svg { width: var(--icon); height: var(--icon); flex-shrink: 0; color: var(--fg-muted);
+  transition: transform var(--dur) var(--ease); }
+.dropdown.is-open .dropdown-trigger svg { transform: rotate(180deg); }
+.dropdown-menu {
+  position: absolute; top: calc(100% + var(--s-1)); left: 0; z-index: var(--z-dropdown);
+  min-width: 100%; max-height: var(--h-menu-max); overflow-y: auto;
+  margin: 0; padding: var(--s-2); list-style: none;
+  background: var(--overlay-bg); border-radius: var(--r-lg); box-shadow: var(--shadow-overlay);
+  animation: dropdown-open var(--dur-slow) var(--ease);
+}
+.dropdown-item {
+  display: flex; align-items: center; gap: var(--s-2);
+  min-height: var(--h-sm); padding: var(--s-1) var(--s-2); border-radius: var(--r);
+  color: var(--fg); white-space: nowrap; cursor: pointer;
+}
+.dropdown-item.is-active { background: var(--neutral-muted); }
+.dropdown-item[aria-disabled="true"] { color: var(--fg-dim); cursor: not-allowed; }
+/* 고른 항목은 체크 표시 — 자리는 항상 잡아 두어 글자 줄이 흔들리지 않는다 */
+.dropdown-item svg { width: var(--icon); height: var(--icon); flex-shrink: 0; visibility: hidden; }
+.dropdown-item[aria-selected="true"] svg { visibility: visible; }
+.dropdown-item[aria-selected="true"] { font-weight: 600; }
+@keyframes dropdown-open { from { opacity: 0; transform: translateY(calc(-1 * var(--s-2))); } }
+
 /* ═══ 표면 ═══ */
-/* .card 와 .result-card 는 같은 표면이다. 바탕(--bg) 위에 카드색으로 떠 있고, 경계선·그림자는 두지 않는다. */
+/* .card 와 .result-card 는 같은 표면이다 — Primer 상자: 바탕과 같은 색에 경계선으로 나뉜다. */
 .card, .result-card {
   background: var(--surface-1);
-  border-radius: var(--r-lg);
-  padding: var(--s-5);
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r);
+  padding: var(--s-4);
   margin-bottom: var(--s-4);
 }
+/* 머리줄이 있는 상자 — 패딩은 머리줄·본문이 각자 갖는다 */
+.card.box, .result-card.box { padding: 0; }
+.box-header {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  background: var(--surface-2);
+  border-bottom: var(--bw) solid var(--line);
+  border-radius: calc(var(--r) - var(--bw)) calc(var(--r) - var(--bw)) 0 0;
+}
+.box-header:last-child { border-bottom: none; border-radius: calc(var(--r) - var(--bw)); }
+.box-title { font-size: var(--fs-md); font-weight: 600; margin: 0; }
+.box-summary { column-gap: var(--s-6); }
+.box-body { padding: var(--s-4); }
+.box-body > :last-child { margin-bottom: 0; }
+
+/* 화면 머리 — 제목·설명 왼쪽, 화면 전체 컨트롤(플랫폼) 오른쪽, 아래 경계선(Primer Subhead) */
+.subhead {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s-3) var(--s-4);
+  padding-bottom: var(--s-4); margin-bottom: var(--s-4);
+  border-bottom: var(--bw) solid var(--line);
+}
+/* 설명이 남는 폭 안에서 줄바꿈해 컨트롤이 오른쪽에 남는다. 좁은 화면에서는 컨트롤이 설명 아래로 간다. */
+.subhead > :first-child { flex: 1 1 0; min-width: 0; }
+.subhead h2 { font-size: var(--fs-xl); margin: 0; }
+.subhead .desc { margin: var(--s-1) 0 0; }
+@media (max-width: 640px) { .subhead > :first-child { flex-basis: 100%; } }
 .card > h2, .result-card > h2 { margin-bottom: var(--s-2); }
 .card .desc, .result-card .desc { margin-bottom: var(--s-5); }
 /* 아래 여백은 카드 패딩이 맡는다 — 마지막 요소의 margin 이 더해지면 카드마다 아래만 두꺼워진다. */
@@ -239,16 +301,18 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 
 /* ═══ 배지 ═══
    .tier-* / .cf-* / .eff-* 는 데이터 색 변수만 참조한다. */
-.tier-badge {
-  display: inline-block;
+/* Primer 라벨 — 높이 20 · 테두리 알약 · 12px 500 */
+.tier-badge, .eff-label {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: var(--h-label);
   font-family: var(--font-ui);
   font-size: var(--fs-xs);
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  padding: var(--s-0) var(--s-2);
-  border-radius: var(--r-sm);
+  padding: 0 var(--s-2);
+  border-radius: var(--r-pill);
   border: var(--bw) solid var(--line);
-  background: var(--surface-2);
+  background: transparent;
   color: var(--fg-muted);
   white-space: nowrap;
 }
@@ -272,16 +336,28 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 .lc-medium { color: var(--lc-medium-fg); background: var(--lc-medium-bg); border-color: var(--lc-medium-line); }
 .lc-hard   { color: var(--lc-hard-fg);   background: var(--lc-hard-bg);   border-color: var(--lc-hard-line); }
 
-/* 효율 판정은 텍스트에 얹히므로 전경색만 쓴다 */
+/* 효율 판정은 텍스트에 얹히므로 전경색만 쓴다. 라벨(.eff-label)로 쓸 때만 배경·경계를 함께 칠한다. */
 .eff-good    { color: var(--eff-good-fg); }
 .eff-ok      { color: var(--eff-ok-fg); }
 .eff-poor    { color: var(--eff-poor-fg); }
 .eff-pending { color: var(--fg-dim); }
+.eff-label.eff-good { background: var(--eff-good-bg); border-color: var(--eff-good-line); }
+.eff-label.eff-ok   { background: var(--eff-ok-bg); border-color: var(--eff-ok-line); }
+.eff-label.eff-poor { background: var(--eff-poor-bg); border-color: var(--eff-poor-line); }
+
+/* 개수 — 회색 알약(Primer Counter) */
+.counter {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: var(--h-label); height: var(--h-label); padding: 0 var(--s-2);
+  border-radius: var(--r-pill); background: var(--neutral-muted);
+  color: var(--fg); font-size: var(--fs-xs); font-weight: 500; font-variant-numeric: tabular-nums;
+}
 
 .tag-list { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-bottom: var(--s-4); }
-.tag {
-  font-size: var(--fs-xs); font-weight: 600; padding: var(--s-0) var(--s-2); border-radius: var(--r-pill);
-  background: var(--surface-2); color: var(--fg-muted);
+.tag, .theme-tag {
+  display: inline-flex; align-items: center; height: var(--h-label);
+  font-size: var(--fs-xs); font-weight: 500; padding: 0 var(--s-2); border-radius: var(--r-pill);
+  border: var(--bw) solid var(--line); color: var(--fg-muted); white-space: nowrap;
 }
 
 /* 소제목 — h3 마다 인라인으로 크기·색을 지정하지 않도록 클래스로 둔다 */
@@ -307,7 +383,7 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 .alert {
   padding: var(--s-3) var(--s-4);
   border-radius: var(--r);
-  border: var(--bw) solid transparent;
+  border: var(--bw) solid var(--line);
   background: var(--surface-2);
   color: var(--fg-muted);
   font-size: var(--fs-sm);
@@ -316,11 +392,6 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 .alert-info  { color: var(--fg); }
 .alert-error { border-color: var(--status-danger-line); background: var(--status-danger-bg); color: var(--status-danger-fg); }
 .alert-ok    { border-color: var(--status-ok-line); background: var(--status-ok-bg); color: var(--status-ok-fg); }
-/* 카드 밖 결과 영역(탭 바로 아래)의 안내·버튼은 바탕 위에 놓인다 — 라이트에서는 회색 칸이 바탕과 같은
-   색이라 칸이 사라지므로, 그 요소의 --surface-2 만 카드색으로 바꾼다(호버·오류·성공 색은 그대로). */
-.tab-content > [aria-live] > .alert,
-.tab-content > [aria-live] > .btn-secondary,
-.tab-content > [aria-live] > .action-row .btn-secondary { --surface-2: var(--surface-1); }
 
 /* ═══ 스피너 ═══ */
 .spinner {
@@ -353,26 +424,23 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 .tc-detail pre, .tc-stderr pre { white-space: pre-wrap; word-break: break-all; font-size: var(--fs-xs);
   padding: var(--s-2); margin: var(--s-0) 0 var(--s-2); }
 
-/* ═══ 요약·강약점·피드백 ═══ */
-.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--w-summary-min), 1fr));
-  gap: var(--s-3); margin-bottom: var(--s-4); }
-.summary-item { background: var(--surface-2); border-radius: var(--r); padding: var(--s-3); }
-.summary-label { font-size: var(--fs-label); color: var(--fg-muted);
-  font-weight: 600; margin-bottom: var(--s-1); }
-.summary-value { font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; }
-.summary-value-sm { font-size: var(--fs-sm); font-weight: 500; }
+/* ═══ 요약·강약점·피드백 ═══
+   요약은 위아래 경계선 사이의 한 줄(이름 위·값 아래), 잘한 점·개선할 점·피드백은 밑줄 소제목 아래 본문이다. */
+.summary-grid { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-5); padding: var(--s-3) 0;
+  margin-bottom: var(--s-4); border-top: var(--bw) solid var(--line); border-bottom: var(--bw) solid var(--line); }
+.summary-item { min-width: 0; }
+.summary-label { font-size: var(--fs-xs); color: var(--fg-muted); margin-bottom: var(--s-0); }
+.summary-value { font-size: var(--fs-md); font-weight: 600; font-variant-numeric: tabular-nums; }
+.summary-value-sm { font-size: var(--fs-sm); font-weight: 400; }
+.summary-value-mono { font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: 400; }
 
-.points-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-bottom: var(--s-4); }
-@media (max-width: 640px) { .points-grid { grid-template-columns: 1fr; } }
-.points-box { background: var(--surface-2); border-radius: var(--r); padding: var(--s-4); }
-.points-box h4 { margin-bottom: var(--s-2); font-size: var(--fs-md); }
-.points-box ul { padding-left: var(--s-4); }
-.points-box li { font-size: var(--fs-sm); line-height: 1.6; margin-bottom: var(--s-1); color: var(--fg-muted); }
-.points-box.good h4 { color: var(--eff-good-fg); }
-.points-box.bad h4 { color: var(--eff-ok-fg); }   /* 개선점은 경고색(ok)까지만 — 붉게 쓰면 실패로 읽힌다 */
-
-.feedback-box { background: var(--surface-2); border-radius: var(--r); padding: var(--s-4); }
-.feedback-box h4 { color: var(--fg); margin-bottom: var(--s-3); font-size: var(--fs-md); }
+.points-grid { display: grid; gap: var(--s-4); margin-bottom: var(--s-4); }
+.points-box h4, .feedback-box h4 {
+  font-size: var(--fs-md); margin-bottom: var(--s-2);
+  padding-bottom: var(--s-1); border-bottom: var(--bw) solid var(--line);
+}
+.points-box ul { padding-left: 2em; }
+.points-box li { font-size: var(--fs-md); line-height: 1.6; margin-bottom: var(--s-1); }
 
 .markdown-body { font-size: var(--fs-md); line-height: 1.75; }
 /* LLM 피드백에는 URL 과 긴 스네이크케이스 식별자가 일상적으로 들어온다 — 끊지 않으면
@@ -382,9 +450,9 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 .markdown-body p { margin-bottom: var(--s-2); }
 .markdown-body ul, .markdown-body ol { padding-left: var(--s-5); margin-bottom: var(--s-2); }
 .markdown-body li { margin-bottom: var(--s-1); }
-.markdown-body code { background: var(--surface-1); border: var(--bw) solid var(--line);
-  padding: 0 var(--s-1); border-radius: var(--r-xs); font-size: .88em; font-family: var(--font-mono); }
-.markdown-body pre { margin: var(--s-2) 0; background: var(--surface-1); }
+.markdown-body code { background: var(--neutral-muted);
+  padding: .2em .4em; border-radius: var(--r); font-size: 85%; font-family: var(--font-mono); }
+.markdown-body pre { margin: var(--s-2) 0; }
 .markdown-body pre code { background: none; border: none; padding: 0; }
 .markdown-body strong { color: var(--fg); font-weight: 600; }
 
@@ -413,43 +481,54 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
   text-decoration-color: var(--line-strong); text-underline-offset: var(--underline-offset); }
 .history-table a:hover { text-decoration-color: var(--fg); }
 
-/* ═══ 추천 ═══ */
-.rec-tag-title { font-size: var(--fs-md); font-weight: 700; color: var(--fg);
-  margin: var(--s-6) 0 var(--s-1); padding: 0 var(--s-3); }
-.rec-tag-title-flush { margin: 0; padding: 0; }
-.rec-reason { font-size: var(--fs-sm); color: var(--fg-muted); margin: 0 0 var(--s-2); padding: 0 var(--s-3); }
-.rec-problems { display: grid; gap: var(--s-0); }
-/* 문제 한 줄 — 카드 안의 행이라 테두리 없이 호버 칸으로만 반응한다 */
-.rec-problem-card {
-  background: transparent; border-radius: var(--r);
-  min-height: var(--h-row); padding: var(--s-2) var(--s-3);
-  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
-  font-size: var(--fs-md); font-weight: 600;
+/* ═══ 문제 목록(추천·테마) ═══
+   상자 안의 평평한 목록 — 회색 그룹 띠 아래로 행이 이어지고 행 사이는 경계선이다.
+   행 = 약칭 배지 · 굵은 제목 + 흐린 #번호 · (테마를 여럿 켰을 때) 테마 라벨. */
+.problem-list { display: flex; flex-direction: column; }
+.group-strip {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s-1) var(--s-2);
+  padding: var(--s-2) var(--s-4); background: var(--surface-2);
+  border-bottom: var(--bw) solid var(--line); font-size: var(--fs-xs);
 }
-.rec-problem-card a { text-decoration: none; font-weight: 600; font-size: var(--fs-md); }
-.rec-problem-card.is-clickable { cursor: pointer; transition: background var(--dur) var(--ease); }
-.rec-problem-card.is-clickable:hover { background: var(--surface-2); }
-/* 행·카드가 호버로 회색 칸이 되면 그 안의 회색 채움 칸이 묻힌다 — 안쪽 칸은 카드색으로 띄운다. */
-.row:hover .btn-code:not(:hover), .row:hover .btn-sm:disabled,
-.rec-problem-card.is-clickable:hover .theme-tag { background: var(--surface-1); }
+.group-strip-name { font-weight: 600; }
+.group-strip-note { color: var(--fg-muted); }
+.problem-row {
+  display: flex; align-items: center; gap: var(--s-3);
+  min-height: var(--h-row); padding: var(--s-1) var(--s-4);
+  border-bottom: var(--bw) solid var(--line);
+  cursor: pointer; transition: background var(--dur) var(--ease);
+}
+.problem-list > :last-child { border-bottom: none; }
+.problem-row:hover { background: var(--surface-2); }
+.problem-row .tier-badge { min-width: var(--w-row-badge); flex-shrink: 0; }
+.problem-row-title { flex: 1; min-width: 0; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.problem-row-id { color: var(--fg-muted); font-weight: 400; }
+.problem-row-tags { display: flex; gap: var(--s-1); flex-shrink: 0; }
+/* 행이 호버로 회색 칸이 되면 그 안의 회색 채움 칸이 묻힌다 — 안쪽 칸은 바탕색으로 띄운다. */
+.row:hover .btn-code:not(:hover), .row:hover .btn-sm:disabled { background: var(--surface-1); }
+/* 상자 본문 자리에 들어간 안내(로딩·빈 결과·오류)는 상자 안쪽 여백을 둔다 */
+.box > [aria-live] > .alert { margin: var(--s-4); }
 
 /* ═══ 테마 칩 목록 · 난이도 범위 · 문제 헤더 ═══ */
-.theme-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-2); }
-.range-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3);
-  margin: var(--s-4) 0; color: var(--fg-muted); font-size: var(--fs-sm); font-weight: 600; }
-.range-filter .select { width: auto; min-width: var(--w-range-select); }
+/* 필터 머리줄 — 칩 줄 위, 난이도 줄 아래로 쌓는다. 난이도 줄의 개수·새로고침은 오른쪽 끝에 서고,
+   좁은 화면에서는 다음 줄로 내려가 난이도 칸이 한 줄을 다 쓴다. */
+.box-filters { flex-direction: column; align-items: stretch; gap: var(--s-3); }
+.box-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.box-toolbar .range-filter { flex: 1 1 auto; margin: 0; }
+.theme-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.range-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2);
+  margin: var(--s-4) 0; color: var(--fg-muted); }
+.range-label { font-weight: 600; color: var(--fg); }
+.range-filter .dropdown { width: auto; min-width: var(--w-range-select); }
 /* 좁은 화면에서는 두 칸이 남는 폭을 나눠 한 줄에 선다 — 최소 폭을 두면 최대 칸만 다음 줄로 떨어진다. */
-@media (max-width: 560px) { .range-filter .select { min-width: 0; flex: 1; } }
-.rec-problem-meta { display: flex; align-items: center; gap: var(--s-2); flex-shrink: 0; }
-.theme-tag { font-size: var(--fs-xs); font-weight: 600; color: var(--fg-muted); background: var(--surface-2);
-  border-radius: var(--r-pill); padding: var(--s-0) var(--s-2); }
-.themes-list-header { display: flex; justify-content: space-between;
-  align-items: center; margin: var(--s-1) 0 var(--s-3); }
+@media (max-width: 560px) { .range-filter .dropdown { min-width: 0; flex: 1; } }
 
-.problem-header { display: flex; align-items: center; gap: var(--s-3);
+.problem-header { display: flex; align-items: center; gap: var(--s-2) var(--s-3);
   margin-bottom: var(--s-4); flex-wrap: wrap; }
-.problem-title { font-size: var(--fs-lg); font-weight: 700; letter-spacing: -.02em; }
+.problem-title { font-size: var(--fs-lg); font-weight: 600; }
 .problem-title a { text-decoration: none; }
+.problem-title-id { color: var(--fg-muted); font-weight: 300; }
 .push-right { margin-left: auto; }
 
 /* ═══ 테스트 케이스 ═══ */
