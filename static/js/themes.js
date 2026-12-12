@@ -205,10 +205,12 @@ async function loadThemeProblems({ force = false } = {}) {
   }
 }
 
+const problemCountText = count => `${count}문제`;
+
 // 개수 표시는 문제 목록이 그려질 때만 보인다 — 로딩·안내·오류 중에는 감춘다.
 function _setThemeCount(count) {
   const counter = document.getElementById('themes-count');
-  counter.textContent = count === null ? '' : `${count}문제`;
+  counter.textContent = count === null ? '' : problemCountText(count);
   counter.classList.toggle('hidden', count === null);
 }
 
@@ -239,7 +241,7 @@ function renderThemeProblems(container, data) {
   let html = '<div class="problem-list">';
   for (const group of groups) {
     html += `<h3 class="group-strip"><span class="group-strip-name">${escapeHtml(group.name)}</span>
-      <span class="counter">${group.items.length}</span></h3>`;
+      <span class="group-strip-note">${problemCountText(group.items.length)}</span></h3>`;
     for (const p of group.items) {
       const tags = showThemeTags
         ? (p.themes || []).map(id => `<span class="theme-tag">${escapeHtml(labelById[id] || id)}</span>`).join('')

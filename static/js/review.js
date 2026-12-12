@@ -125,8 +125,7 @@ function renderPendingPushFallback(container) {
   });
 }
 
-// reviewed 는 요청에 실은 코드·언어다 — 응답을 기다리는 사이 입력칸이 바뀔 수 있다.
-// 언어 칸에 보이고, 올릴 때 지금 값과 비교한다.
+// reviewed 는 요청에 실은 코드·언어다 — 응답을 기다리는 사이 입력칸이 바뀔 수 있어, 올릴 때 지금 값과 비교한다.
 function renderReview(container, d, reviewed) {
   const tc = difficultyClass(d.platform, d.tier);
   const tagsHtml = d.tags.map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('');
@@ -141,9 +140,6 @@ function renderReview(container, d, reviewed) {
   const betterAlgo = d.better_algorithm
     ? `<div class="summary-item"><div class="summary-label">더 나은 알고리즘</div><div class="summary-value summary-value-sm">${escapeHtml(d.better_algorithm)}</div></div>`
     : '';
-  // 언어 칸은 선택칸과 같은 표시 이름으로 쓴다. 목록에 없는 값은 값 그대로다.
-  const languageLabel = APP_META.review_languages.find(language => language.value === reviewed.language)?.label
-    || reviewed.language;
 
   container.innerHTML = `
     <div class="result-card box">
@@ -153,7 +149,8 @@ function renderReview(container, d, reviewed) {
       </div>
       <div class="box-body">
         <div class="problem-header">
-          <span class="tier-badge ${tc}" title="${tierName}">${level ? escapeHtml(level.short) : tierName}</span>
+          <span class="tier-badge ${tc} ${level ? badgeSizeClass(d.platform) : ''}"
+                title="${tierName}">${level ? escapeHtml(level.short) : tierName}</span>
           <span class="problem-title">
             <a href="${escapeHtml(problemUrl(d))}" target="_blank" rel="noopener noreferrer">${title}</a>
             <span class="problem-title-id">#${label}</span>
@@ -166,10 +163,6 @@ function renderReview(container, d, reviewed) {
             <div class="summary-value summary-value-mono">${escapeHtml(d.complexity || 'N/A')}</div>
           </div>
           ${betterAlgo}
-          <div class="summary-item">
-            <div class="summary-label">언어</div>
-            <div class="summary-value summary-value-sm">${escapeHtml(languageLabel)}</div>
-          </div>
         </div>
         <div class="points-grid">
           <div class="points-box good"><h4>잘한 점</h4><ul>${strengthsHtml}</ul></div>

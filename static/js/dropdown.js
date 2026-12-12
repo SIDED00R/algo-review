@@ -62,7 +62,14 @@ class Dropdown {
     this.trigger.setAttribute('aria-controls', `${this.base}-list`);
     this.valueText = document.createElement('span');
     this.valueText.className = 'dropdown-value';
-    this.trigger.append(this.valueText, _dropdownIcon('i-caret'));
+    // 선택지 이름을 모두 숨겨 값과 한 칸에 겹친다 — 트리거가 가장 긴 선택지 폭이 되어 목록과 폭이 같다.
+    this.sizer = document.createElement('span');
+    this.sizer.className = 'dropdown-sizer';
+    this.sizer.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.className = 'dropdown-label';
+    label.append(this.valueText, this.sizer);
+    this.trigger.append(label, _dropdownIcon('i-caret'));
 
     this.list = document.createElement('ul');
     this.list.className = 'dropdown-menu';
@@ -142,7 +149,7 @@ class Dropdown {
       if (option.disabled) li.setAttribute('aria-disabled', 'true');
       const text = document.createElement('span');
       text.textContent = option.textContent;
-      li.append(_dropdownIcon('i-check'), text);
+      li.append(text, _dropdownIcon('i-check'));
       return { option, li };
     });
     this.list.replaceChildren(...this.items.map(item => item.li));
@@ -150,6 +157,11 @@ class Dropdown {
 
   sync() {
     this.valueText.textContent = this.select.selectedOptions[0]?.textContent ?? '';
+    this.sizer.replaceChildren(...[...this.select.options].filter(option => !option.hidden).map(option => {
+      const span = document.createElement('span');
+      span.textContent = option.textContent;
+      return span;
+    }));
     this.trigger.disabled = this.select.disabled;
     if (this.select.disabled && this.isOpen()) this.close();
     if (this.isOpen()) {
@@ -179,12 +191,7 @@ class Dropdown {
     if (this.select.disabled || this.isOpen()) return;
     _openDropdown?.close();
     this.renderItems();
-    this.list.classList.remove('is-end');
     this.list.hidden = false;
-    // 오른쪽 끝 칸의 목록이 화면 밖으로 나가면 트리거 오른쪽 끝에 맞춰 왼쪽으로 펼친다.
-    if (this.list.getBoundingClientRect().right > document.documentElement.clientWidth) {
-      this.list.classList.add('is-end');
-    }
     this.wrap.classList.add('is-open');
     this.trigger.setAttribute('aria-expanded', 'true');
     this.setActive(this.selectedIndex());
