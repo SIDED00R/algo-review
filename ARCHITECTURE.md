@@ -190,7 +190,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | 파일 | 단일 책임 |
 |------|----------|
 | `app-meta.js` | 서버가 페이지에 실은 표(`APP_META`, `app_meta.py`)를 읽고 선택칸을 채운다 — `data-options` 선택칸(`fillDataOptions`·`fillSelect`), `data-platform-toggle` 플랫폼 버튼(`renderPlatformToggle`), 난이도·그룹 조회(`levelsOf`·`levelGroupOf`). 마크업·JS 에 선택지를 적지 않는다(`test_select_options_are_not_written_in_markup`) |
-| `dropdown.js` | 공용 드롭다운 — 문서의 모든 `select`(나중에 그려지는 것 포함)를 누르면 트리거 바로 아래에 같은 폭으로 붙어 펼쳐지는 목록(WAI-ARIA select-only combobox)으로 바꾼다. 트리거 폭은 가장 긴 선택지에 맞춘다. `select` 는 숨긴 채 값의 원본으로 남아 다른 JS 는 `value`·`change`·`fillSelect`·`disabled` 를 그대로 쓴다 |
+| `dropdown.js` | 공용 드롭다운 — 문서의 모든 `select`(나중에 그려지는 것 포함)를 누르면 트리거 바로 아래에 같은 폭으로 붙어 펼쳐지는 목록(WAI-ARIA select-only combobox)으로 바꾼다. 내용 폭으로 놓인 트리거는 가장 긴 선택지보다 좁아지지 않는다. `select` 는 숨긴 채 값의 원본으로 남아 다른 JS 는 `value`·`change`·`fillSelect`·`disabled` 를 그대로 쓴다 |
 | `utils.js` | 공통 유틸 — 플랫폼 표(`PLATFORMS`·`platformSpec`: 입력 규약·URL·난이도 배지·뷰어 주소를 한 곳에, 이름·난이도 구간은 `APP_META`), 순수 함수(tierClass, cfRatingClass, lcDifficultyClass, tierBadgeHtml, problemRowHtml(추천·테마 문제 행), escapeHtml, sanitizeHtml, detectLanguage, cssPx 등) + fetch 골격(fetchJsonOk). 다른 JS 는 플랫폼 문자열을 직접 비교하지 않는다(불변식 테스트) |
 | `editor.js` | CodeMirror 에디터 초기화 및 관리 — 언어별 모드는 `APP_META` 언어 목록에서 읽는다 |
 | `load-submission.js` | 지난 제출을 리뷰 폼에 채워 편집 가능한 상태로 만든다. 진입점 넷(메인 탭 버튼·리뷰 기록 모달·⌘K 팔레트·문제 풀기 모달의 '코드 리뷰 진행')이 이 파일의 `fillReviewForm` 을 쓴다 |

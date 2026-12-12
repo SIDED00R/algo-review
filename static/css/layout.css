@@ -41,6 +41,8 @@ header {
 }
 .tab-btn:hover { color: var(--fg); background: var(--surface-2); }
 .tab-btn.active { color: var(--fg); background: var(--surface-2); font-weight: 700; }
+/* 탭 줄은 가로 스크롤 칸이라 버튼 바깥에 그린 포커스 링이 잘린다 — 링을 버튼 안쪽에 그린다 */
+.tab-btn:focus-visible { outline-offset: calc(-1 * var(--bw-2)); }
 
 .header-actions { display: flex; align-items: center; gap: var(--s-2);
   flex-shrink: 0; margin-left: auto; }
@@ -148,4 +150,7 @@ main { padding: var(--s-6) var(--s-5) var(--s-8); }
 @media (max-width: 860px) {
   main { padding: var(--s-4) var(--s-3) var(--s-7); }
   .card, .result-card { padding: var(--s-5) var(--s-4); }
+  /* 머리줄·목록 카드(.box)는 안쪽 요소가 좌우 여백을 갖는다 — 카드 패딩과 같이 줄인다 */
+  .box-header, .box-body, .group-strip, .problem-row { padding-left: var(--s-4); padding-right: var(--s-4); }
+  .box > [aria-live] > .alert { margin-left: var(--s-4); margin-right: var(--s-4); }
 }

@@ -62,7 +62,7 @@ class Dropdown {
     this.trigger.setAttribute('aria-controls', `${this.base}-list`);
     this.valueText = document.createElement('span');
     this.valueText.className = 'dropdown-value';
-    // 선택지 이름을 모두 숨겨 값과 한 칸에 겹친다 — 트리거가 가장 긴 선택지 폭이 되어 목록과 폭이 같다.
+    // 선택지 이름을 모두 숨겨 값과 한 칸에 겹친다 — 내용 폭으로 놓인 트리거는 가장 긴 선택지보다 좁아지지 않는다.
     this.sizer = document.createElement('span');
     this.sizer.className = 'dropdown-sizer';
     this.sizer.setAttribute('aria-hidden', 'true');

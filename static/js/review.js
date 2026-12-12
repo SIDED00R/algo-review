@@ -149,7 +149,7 @@ function renderReview(container, d, reviewed) {
       </div>
       <div class="box-body">
         <div class="problem-header">
-          <span class="tier-badge ${tc} ${level ? badgeSizeClass(d.platform) : ''}"
+          <span class="tier-badge ${tc} ${level ? getBadgeSizeClass(d.platform) : ''}"
                 title="${tierName}">${level ? escapeHtml(level.short) : tierName}</span>
           <span class="problem-title">
             <a href="${escapeHtml(problemUrl(d))}" target="_blank" rel="noopener noreferrer">${title}</a>

@@ -38,12 +38,12 @@ EFFICIENCIES = tuple((key, label, _EFFICIENCY_MARKS[key]) for key, label in EFFI
 
 # 난이도 배지 폭(tokens.css --w-badge-*)과 그 폭에 들어가는 약칭 글자 수. 플랫폼은 가장 긴 약칭이 들어가는
 # 첫 폭을 쓴다 — 한 플랫폼의 배지는 폭이 하나라 목록의 제목 시작이 맞는다.
-BADGE_SIZES = (("short", 2), ("medium", 4), ("long", 6))
+_BADGE_SIZES = (("short", 2), ("medium", 4), ("long", 6))
 
 
-def _badge_size(levels: list[dict]) -> str:
+def _pick_badge_size(levels: list[dict]) -> str:
     longest = max(len(level["short"]) for level in levels)
-    return next((name for name, chars in BADGE_SIZES if longest <= chars), BADGE_SIZES[-1][0])
+    return next((name for name, chars in _BADGE_SIZES if longest <= chars), _BADGE_SIZES[-1][0])
 
 
 def _boj_levels() -> tuple[list[dict], list[dict]]:
@@ -94,7 +94,7 @@ def build_app_meta() -> dict:
         "default_stats_platform": DEFAULT_STATS_PLATFORM,
         "levels": levels,
         "level_groups": level_groups,
-        "badge_sizes": {p: _badge_size(levels[p]) for p in PLATFORM_ORDER},
+        "badge_sizes": {platform: _pick_badge_size(levels[platform]) for platform in PLATFORM_ORDER},
         "default_range": {p: list(r) for p, r in themes.DEFAULT_RANGE.items()},
         "review_languages": [{"value": v, "label": label, "mode": mode} for v, label, mode in REVIEW_LANGUAGES],
         "default_review_language": DEFAULT_REVIEW_LANGUAGE,
