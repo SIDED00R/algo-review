@@ -1,5 +1,6 @@
 // 티어 그룹·등급·난이도의 이름과 구간은 서버가 보낸 APP_META(app-meta.js)에서 읽는다.
-// 배지 색 클래스는 그룹 key 에 플랫폼 접두어를 붙인 것이다(tokens.css 의 tier-*·cf-*·lc-*).
+// 배지 색 클래스는 그룹 key 에 플랫폼 접두어를 붙인 것이다 — 클래스(.tier-*·.cf-*·.lc-*)는 components.css,
+// 색 변수(--tier-*·--cf-*·--lc-*)는 tokens.css 에 있어 새 그룹 key 는 두 파일에 다 넣는다.
 
 function tierClass(tier) {
   if (!tier) return '';
@@ -37,9 +38,7 @@ const platformLabel = id => APP_META.platforms.find(p => p.id === id)?.label || 
 function levelGroupTitle(platform, value) {
   const group = levelGroupOf(platform, value);
   if (!group) return '';
-  // Codeforces 등급 이름만으로는 구간이 안 보여 범위를 붙인다.
-  if (platform !== 'codeforces') return group.label;
-  return `${group.label} · ${group.lo}${group.hi === null ? '+' : `–${group.hi}`}`;
+  return platformSpec(platform).groupTitle(group);
 }
 
 /** 카드의 data-tier 이름("Silver IV"·"Gold"·"LeetCode Easy")이 가리키는 난이도 그룹. 대소문자는 가리지 않는다. */
@@ -69,6 +68,7 @@ const PLATFORMS = {
     },
     sqlViewer: false,
     levelValue: p => p.tier,
+    groupTitle: group => group.label,
   },
   codeforces: {
     label: platformLabel('codeforces'),
@@ -87,6 +87,8 @@ const PLATFORMS = {
     viewerBadgeClass: tierName => cfRatingClass(Number(String(tierName).replace(/[^0-9]/g, ''))),
     sqlViewer: false,
     levelValue: p => p.rating,
+    // 등급 이름만으로는 구간이 안 보여 범위를 붙인다.
+    groupTitle: group => `${group.label} · ${group.lo}${group.hi === null ? '+' : `–${group.hi}`}`,
   },
   leetcode: {
     label: platformLabel('leetcode'),
@@ -109,6 +111,7 @@ const PLATFORMS = {
     },
     sqlViewer: true,
     levelValue: p => p.tier,
+    groupTitle: group => group.label,
   },
 };
 

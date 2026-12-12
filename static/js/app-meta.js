@@ -32,7 +32,7 @@ function levelInfo(platform, value) {
   return levelsOf(platform).find(level => level.value === Number(value)) || null;
 }
 
-/** 값이 속한 난이도 그룹. Codeforces 평균처럼 눈금 사이 값도 구간으로 찾는다. */
+/** 값이 속한 난이도 그룹. 구간은 정수 [lo, hi] 이고 hi 가 null 이면 상한이 없다. */
 function levelGroupOf(platform, value) {
   const v = Number(value);
   return levelGroupsOf(platform).find(g => v >= g.lo && (g.hi === null || v <= g.hi)) || null;

@@ -480,8 +480,9 @@ document.getElementById('pm-custom-cases').addEventListener('click', e => {
   if (id) removeCustomCase(id);
 });
 
-// ── 분할 손잡이 ── 상수(최소 px)는 surfaces.css 의 clamp() 와 같은 값이다. 비율(%)은 localStorage 에 남는다.
-// 끌기 범위는 CSS clamp() 와 같은 토큰(tokens.css 의 --pm-*)에서 읽는다 — 두 곳에 숫자를 따로 두지 않는다.
+// ── 분할 손잡이 ── 비율(%)은 localStorage 에 남는다.
+// 끌기 범위는 CSS clamp() 와 같은 토큰(tokens.css 의 --pm-*, 오른쪽 열 gap 은 surfaces.css 의 --pm-right-gap)에서
+// 읽는다 — 두 곳에 숫자를 따로 두지 않는다.
 const _pmBody = document.querySelector('#problem-modal .pm-body');
 const _pmPx = name => cssPx(_pmBody, name);
 attachPaneSplitter({

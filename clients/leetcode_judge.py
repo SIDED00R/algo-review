@@ -16,12 +16,13 @@ from sqlalchemy.exc import TimeoutError as SQLTimeoutError
 
 from clients.utils import BROWSER_USER_AGENT, UpstreamUnavailable
 from config import settings
+from constants import RUN_LANGUAGES
 
 logger = logging.getLogger("uvicorn.error")
 
 SESSION_CACHE_KEY = "lc:judge-session:v1"
-# 뷰어 언어 select 값이 곧 LeetCode langSlug 다.
-JUDGE_LANGUAGES = {"python3", "cpp", "mysql"}
+# 뷰어 실행 언어(RUN_LANGUAGES)의 값이 곧 LeetCode langSlug 다.
+JUDGE_LANGUAGES = frozenset(value for value, *_ in RUN_LANGUAGES)
 
 _BASE = "https://leetcode.com"
 _TIMEOUT = 30

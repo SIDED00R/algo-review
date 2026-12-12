@@ -9,14 +9,15 @@ let _historyToken = 0;
 // 현재 페이지·전체 개수. 목록은 서버가 걸러 주므로 클라이언트가 들고 있지 않는다.
 let _historyPage = 1;
 let _historyTotal = 0;
-const HISTORY_PER_PAGE = 20;
+const HISTORY_PER_PAGE = APP_META.page_sizes.default;
 
 function historyQuery() {
   const tierKey = document.getElementById('h-tier')?.value || '';
   return listQuery({
     q: document.getElementById('h-search')?.value || '',
     eff: document.getElementById('h-eff')?.value || '',
-    sort: document.getElementById('h-sort')?.value || 'recent',
+    // 첫 조회는 필터 줄을 그리기 전이라 정렬 칸이 없다 — 서버 표의 첫 정렬(기본)을 보낸다.
+    sort: document.getElementById('h-sort')?.value || APP_META.review_sorts[0].value,
     page: _historyPage,
     per_page: HISTORY_PER_PAGE,
     ...tierGroupParams(tierKey),

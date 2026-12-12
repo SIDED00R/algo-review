@@ -9,7 +9,7 @@ DB 레이어와 외부 클라이언트는 레이어 다이어그램에서 형제
 
 PLATFORMS = ("codeforces", "boj", "leetcode")
 
-# LLM 프롬프트에 적는 플랫폼 이름(리뷰·문제 질문).
+# 플랫폼 이름 — 화면(app_meta 플랫폼 목록)과 LLM 프롬프트(리뷰·문제 질문)가 같이 쓴다.
 PLATFORM_LABELS = {"boj": "백준", "codeforces": "Codeforces", "leetcode": "LeetCode"}
 
 # LeetCode 난이도. reviews.tier 에 1~3 으로 저장하고 tier_name 은 아래 라벨을 쓴다.
@@ -78,6 +78,9 @@ RUN_LANGUAGES = (
     ("cpp", "C++ (GNU C++17)", "text/x-c++src", "GNU C++17", False),
     ("mysql", "MySQL", "text/x-mysql", "MySQL", True),
 )
+
+# 효율 판정 이름 — 화면(app_meta)과 GitHub README(routes.helpers)가 같이 쓴다.
+EFFICIENCY_LABELS = {"good": "효율적", "ok": "보통", "poor": "비효율적"}
 
 
 def normalize_platform(value: str, default: str = "boj") -> str:

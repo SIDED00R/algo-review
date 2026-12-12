@@ -8,8 +8,8 @@ import json
 
 import problem_pool
 import themes
-from constants import (CF_RANKS, DEFAULT_REVIEW_LANGUAGE, LC_DIFFICULTY_NAMES, PLATFORM_LABELS, REVIEW_LANGUAGES,
-                       RUN_LANGUAGES, TIER_GROUPS, TIER_NAMES, TIER_STEPS)
+from constants import (CF_RANKS, DEFAULT_REVIEW_LANGUAGE, EFFICIENCY_LABELS, LC_DIFFICULTY_NAMES, PLATFORM_LABELS,
+                       REVIEW_LANGUAGES, RUN_LANGUAGES, TIER_GROUPS, TIER_NAMES, TIER_STEPS)
 from db import PENDING_EFFICIENCY
 from db.paging import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
 from routes.models import CF_IMPORT_COUNTS, CF_IMPORT_DEFAULT, LC_IMPORT_COUNTS, LC_IMPORT_DEFAULT
@@ -30,8 +30,10 @@ IMPORT_SORTS = (("date-desc", "최근 가져온 순"), ("id-asc", "번호 오름
                 ("tier-desc", "난이도 높은 순"), ("tier-asc", "난이도 낮은 순"))
 
 # 효율 판정(analyzer.py 가 고르는 good/ok/poor + 리뷰 없이 등록한 행) — (키, 이름, 표시 기호).
-EFFICIENCIES = (("good", "효율적", "●"), ("ok", "보통", "◐"), ("poor", "비효율적", "●"),
-                (PENDING_EFFICIENCY, "리뷰 대기", "◌"))
+# 이름은 README 와 같은 표(EFFICIENCY_LABELS)에서 읽고, 화면 전용인 기호와 대기 행만 여기서 붙인다.
+_EFFICIENCY_MARKS = {"good": "●", "ok": "◐", "poor": "●"}
+EFFICIENCIES = tuple((key, label, _EFFICIENCY_MARKS[key]) for key, label in EFFICIENCY_LABELS.items()) + (
+    (PENDING_EFFICIENCY, "리뷰 대기", "◌"),)
 
 
 def _boj_levels() -> tuple[list[dict], list[dict]]:

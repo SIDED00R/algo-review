@@ -20,7 +20,7 @@ function importQuery() {
   const tierKey = document.getElementById('import-tier-filter')?.value || '';
   const params = {
     q: document.getElementById('import-search')?.value || '',
-    sort: document.getElementById('import-sort')?.value || 'date-desc',
+    sort: document.getElementById('import-sort')?.value || APP_META.import_sorts[0].value,
     page: _importPage,
     per_page: importPerPage(),
     ...tierGroupParams(tierKey),

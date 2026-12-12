@@ -56,7 +56,7 @@
   --ring-offset: 2px;
   --underline-offset: 3px;
 
-  /* 컨트롤 높이 — 칩·세그먼트 칸·페이지 버튼·아이콘 버튼은 --h-sm, 목록 한 줄은 --h-row */
+  /* 컨트롤 높이 — 칩·세그먼트 칸·페이지 버튼·아이콘 버튼은 --h-sm, 추천·테마 문제 한 줄(.rec-problem-card)은 --h-row */
   --h-xs: 26px;
   --h-sm: 32px;
   --h-row: 48px;
@@ -95,7 +95,7 @@
   --chart-point: 3px;         /* 성장 곡선 점 · 호버 점 반지름(tier-chart.js 가 읽는다) */
   --chart-point-hover: 5px;
 
-  /* 문제 뷰어 분할 — 손잡이 폭과 패널 최소 크기. pane-splitter.js 도 이 값을 읽어 끌기 범위를 정한다 */
+  /* 문제 뷰어 분할 — 손잡이 폭과 패널 최소 크기. problem-modal.js 가 이 값을 읽어 끌기 범위로 넘긴다 */
   --pm-split-w: 8px;
   --pm-left-min: 280px;
   --pm-right-min: 360px;

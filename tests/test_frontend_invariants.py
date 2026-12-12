@@ -366,15 +366,16 @@ def test_lengths_and_durations_live_only_in_tokens(css):
     한 파일에 숫자를 직접 쓰기 시작하면 같은 값이 여러 곳에 퍼져 크기 체계를 바꿀 때 일부만 남는다.
     미디어쿼리 조건은 CSS 변수를 쓸 수 없어(사양) 예외다.
     """
-    length = re.compile(r"(?<![\w-])\d*\.?\d+(?:px|rem|vh|vw|ms|s)\b")
+    # 음수(-2px)도 잡는다. 이름 안의 -숫자(--dur-2s 같은 토큰 이름)는 길이가 아니다.
+    length = re.compile(r"(?<![\w.-])-?\d*\.?\d+(?:px|rem|vh|vw|ms|s)\b")
     for name, src in css.items():
         if name == "tokens.css":
             continue
         for line in src.splitlines():
-            if line.lstrip().startswith("@media"):
-                continue
+            # 미디어쿼리는 조건만 뺀다 — 한 줄로 쓴 규칙은 같은 줄의 본문도 검사해야 한다.
+            body = line.partition("{")[2] if line.lstrip().startswith("@media") else line
             # 모션 줄이기의 .001ms 는 '사실상 0' 관용구이고 100vw·100vh 는 뷰포트 전체다.
-            found = [m for m in length.findall(line) if m not in (".001ms", "100vw", "100vh")]
+            found = [m for m in length.findall(body) if m not in (".001ms", "100vw", "100vh")]
             assert not found, f"{name}: {found} 를 토큰으로 옮겨라 — {line.strip()[:80]}"
 
 
