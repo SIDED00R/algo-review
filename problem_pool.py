@@ -3,6 +3,8 @@
 외부 검색 결과(푼 문제를 빼기 전 원본)를 그룹마다 DB 캐시에 하루 담는다. 원본이라 사용자 상태와
 무관하게 캐시가 안정적이다.
 """
+import time
+
 import db
 from clients import (ProblemSearchError, search_cf_problems_by_tag, search_lc_problems_by_tag,
                      search_problems_by_tag)
@@ -23,6 +25,11 @@ _BOJ_MIN_SOLVED = {(lo, hi): min_solved for lo, hi, min_solved in BOJ_GROUPS}
 # CF·LC 는 프로세스 스냅샷을 거르므로 그룹이 하나다.
 CF_GROUP = (800, 3500)
 LC_GROUP = (1, 3)
+
+# 외부 검색이 실패하면 이 시간 동안 그 플랫폼은 검색하지 않고 만료 캐시로 답한다. 실패가 타임아웃이면
+# 그룹마다 기다려(solved.ac 10초·CF 30초) 테마 여러 개 요청이 수 분 걸린다. 프로세스 메모라 DB 에 남지 않는다.
+FAILURE_BACKOFF_SEC = 60
+_failed_at: dict[str, float] = {}
 
 
 def groups(platform: str) -> list[tuple[int, int]]:
@@ -45,9 +52,9 @@ def cap_per_difficulty(problems: list[dict], diff_field: str, cap: int) -> list[
     counts: dict = {}
     kept = []
     for p in problems:
-        d = p[diff_field]
-        if counts.get(d, 0) < cap:
-            counts[d] = counts.get(d, 0) + 1
+        level = p[diff_field]
+        if counts.get(level, 0) < cap:
+            counts[level] = counts.get(level, 0) + 1
             kept.append(p)
     return kept
 
@@ -83,15 +90,20 @@ def group_is_fresh(platform: str, tag: str, group: tuple[int, int]) -> bool:
 
 def get_group(platform: str, tag: str, group: tuple[int, int]) -> list[dict] | None:
     """그룹 풀. 신선한 캐시 → 외부 검색 → 검색 실패 시 만료 캐시. 셋 다 없으면 None.
-    검색이 성공해 0개면 빈 목록을 그대로 캐시한다 — 그 그룹에 조건에 맞는 문제가 없다는 결과다."""
+    검색이 성공해 0개면 빈 목록을 그대로 캐시한다 — 그 그룹에 조건에 맞는 문제가 없다는 결과다.
+    그 플랫폼의 검색이 FAILURE_BACKOFF_SEC 안에 실패했으면 검색하지 않고 만료 캐시로 답한다."""
     key = _cache_key(platform, tag, group)
     cached = db.cache_get(key, CACHE_TTL_SEC)
     if cached is not None:
         return cached
+    failed_at = _failed_at.get(platform)
+    if failed_at is not None and time.monotonic() - failed_at < FAILURE_BACKOFF_SEC:
+        return db.cache_get_stale(key)
     try:
         fresh = _fetch(platform, tag, group)
     except ProblemSearchError:
-        # 실패는 저장하지 않는다. 저장하면 updated_at 이 갱신돼 TTL(24시간) 동안 재시도가 멈춘다.
+        _failed_at[platform] = time.monotonic()
+        # 실패는 DB 에 저장하지 않는다. 저장하면 updated_at 이 갱신돼 TTL(24시간) 동안 재시도가 멈춘다.
         return db.cache_get_stale(key)
     db.cache_set(key, fresh)
     return fresh

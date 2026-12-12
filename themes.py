@@ -40,7 +40,7 @@ _TAG_FIELD = {"boj": "boj_tag", "codeforces": "cf_tag", "leetcode": "lc_tag"}
 LEVEL_LIMITS = {"boj": (1, 30), "codeforces": (800, 3500), "leetcode": (1, 3)}
 DEFAULT_RANGE = {"boj": (3, 20), "codeforces": (800, 2400), "leetcode": (1, 3)}
 
-# 응답 상한 — 같은 난이도에서 테마마다 PER_THEME_CAP 개, 테마를 합친 뒤 PER_LEVEL_CAP 개.
+# 응답 상한 — 같은 난이도에서 테마마다 새 문제 PER_THEME_CAP 개, 테마를 합친 뒤 PER_LEVEL_CAP 개.
 # LeetCode 는 난이도가 셋뿐이라 크게 둔다(테마 하나에 난이도마다 8개).
 PER_THEME_CAP = {"boj": 2, "codeforces": 2, "leetcode": 8}
 PER_LEVEL_CAP = {"boj": 4, "codeforces": 4, "leetcode": 16}
@@ -103,24 +103,52 @@ def _solved_set(platform: str) -> set:
 
 
 def merge_theme_problems(platform: str, pools: list[tuple[str, list[dict]]], solved: set) -> list[dict]:
-    """테마별 풀(테마 id, 문제 목록)을 합친다. 푼 문제를 빼고 같은 난이도에서 테마마다 PER_THEME_CAP 개,
-    합친 뒤 PER_LEVEL_CAP 개를 난이도 오름차순으로 담는다. 같은 난이도 안에서는 테마를 번갈아 담아
-    앞 테마가 자리를 다 차지하지 않게 한다. 두 테마에 걸친 문제는 한 번만 담고 themes 에 둘 다 적는다."""
+    """테마별 풀(테마 id, 문제 목록)을 합친다. 푼 문제를 빼고 난이도 오름차순으로, 같은 난이도에서는
+    테마를 돌아가며 '아직 안 담긴 다음 문제'를 하나씩 담는다 — 테마마다 PER_THEME_CAP 바퀴, 합쳐서
+    PER_LEVEL_CAP 개까지. 다른 테마가 먼저 담은 문제는 그 테마의 몫으로 세지 않는다.
+    난이도마다 첫 테마를 한 칸씩 돌린다 — 상한에 걸려 자리를 덜 받는 테마(테마가 PER_LEVEL_CAP 보다
+    많으면 아예 빠지는 테마)가 난이도마다 바뀐다.
+    두 테마 이상에 걸친 문제는 한 번만 담고, 자르기 전 풀 기준으로 소속 테마를 모두 themes 에 적는다."""
     diff_field = problem_pool.DIFF_FIELD[platform]
-    entries: dict = {}
-    for theme_index, (theme_id, pool) in enumerate(pools):
-        unsolved = [p for p in pool if p["id"] not in solved]
-        rank_by_level: dict = {}
-        for p in problem_pool.cap_per_difficulty(unsolved, diff_field, PER_THEME_CAP[platform]):
-            level = p[diff_field]
-            rank = rank_by_level.get(level, 0)
-            rank_by_level[level] = rank + 1
-            if p["id"] in entries:
-                entries[p["id"]][1]["themes"].append(theme_id)
+    by_level_per_theme = []
+    for _, pool in pools:
+        by_level: dict = {}
+        seen = set()   # 인접 그룹 캐시가 경계를 넘은 같은 문제를 둘 다 담고 있을 수 있다
+        for problem in pool:
+            if problem["id"] in solved or problem["id"] in seen:
                 continue
-            entries[p["id"]] = ((level, rank, theme_index), {**p, "themes": [theme_id]})
-    ordered = [problem for _, problem in sorted(entries.values(), key=lambda entry: entry[0])]
-    return problem_pool.cap_per_difficulty(ordered, diff_field, PER_LEVEL_CAP[platform])
+            seen.add(problem["id"])
+            by_level.setdefault(problem[diff_field], []).append(problem)
+        by_level_per_theme.append(by_level)
+
+    theme_count = len(pools)
+    picked: dict = {}
+    merged = []
+    levels = sorted({level for by_level in by_level_per_theme for level in by_level})
+    for level_index, level in enumerate(levels):
+        order = [(offset + level_index) % theme_count for offset in range(theme_count)]
+        cursors = [0] * theme_count
+        level_count = 0
+        for _ in range(PER_THEME_CAP[platform]):
+            for theme_index in order:
+                if level_count >= PER_LEVEL_CAP[platform]:
+                    break
+                candidates = by_level_per_theme[theme_index].get(level, [])
+                while cursors[theme_index] < len(candidates) and candidates[cursors[theme_index]]["id"] in picked:
+                    cursors[theme_index] += 1
+                if cursors[theme_index] < len(candidates):
+                    problem = candidates[cursors[theme_index]]
+                    cursors[theme_index] += 1
+                    picked[problem["id"]] = {**problem, "themes": []}
+                    merged.append(picked[problem["id"]])
+                    level_count += 1
+
+    for theme_id, pool in pools:
+        for problem in pool:
+            entry = picked.get(problem["id"])
+            if entry is not None and theme_id not in entry["themes"]:
+                entry["themes"].append(theme_id)
+    return merged
 
 
 def build_theme_response(platform: str, selected: list[dict], lo: int, hi: int) -> dict:

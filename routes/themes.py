@@ -20,7 +20,7 @@ def get_themes(response: Response, platform: str = "codeforces"):
 def get_theme_problems(response: Response, platform: str = "codeforces", themes: str = "",
                        min_level: int | None = Query(None, alias="min"),
                        max_level: int | None = Query(None, alias="max")):
-    """themes 는 쉼표로 구분한 테마 id. min·max 를 비우면 플랫폼 기본 범위다."""
+    """themes 는 쉼표로 구분한 테마 id. min·max 를 생략하면 플랫폼 기본 범위다."""
     # 푼 문제 제외 결과라 사용자 상태에 의존 — 브라우저 캐시 금지(클라이언트 캐싱은 localStorage 계층이 담당).
     response.headers["Cache-Control"] = "no-store"
     # `?platform=` (빈 값) 은 normalize_platform 이 "boj" 로 채운다 — 이 엔드포인트의

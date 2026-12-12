@@ -69,19 +69,23 @@ function _currentThemeQuery(list) {
 
 async function loadThemes() {
   const result = document.getElementById('themes-result');
-  const platform = themesPlatform;
-  // 목록을 받는 동안 앞 플랫폼의 칩·선택지가 남아 있으면, 그 클릭이 새 플랫폼 상태를 건드린다
-  // (선택이 아직 null 이라 TypeError, 없는 선택지 값이 0 으로 읽혀 400). 받을 때까지 비우고 잠근다.
+  // 세대를 올려 진행 중인 앞 플랫폼의 문제 요청이 늦게 와도 그리지 않게 한다.
+  const token = ++_themeToken;
+  // 목록을 받는 동안 앞 플랫폼의 칩·선택지·결과(새로고침 버튼)가 남아 있으면, 그 클릭이 새 플랫폼 상태를
+  // 건드린다(선택이 아직 null 이라 TypeError, 없는 선택지 값이 0 으로 읽혀 400, 빈 목록으로 선택이 비워짐).
+  // 받을 때까지 비우고 잠근다.
+  result.innerHTML = '';
   document.getElementById('themes-chips').innerHTML = '';
   for (const id of ['themes-min', 'themes-max']) document.getElementById(id).disabled = true;
   let list;
   try {
     list = await ensureThemeList();
   } catch (e) {
-    if (platform === themesPlatform) showError(result, e.message);
+    if (token !== _themeToken) return;
+    showError(result, e.message);
     return;
   }
-  if (platform !== themesPlatform) return;   // 기다리는 사이 플랫폼을 또 바꿨다 — 뒤 호출이 그린다
+  if (token !== _themeToken) return;   // 기다리는 사이 다시 불렸다 — 뒤 호출이 그린다
   _currentThemeQuery(list);   // 저장된 선택이 없으면 첫 테마를 켠다
   renderThemeChips(list);
   renderThemeRange();
@@ -169,8 +173,8 @@ function _cachedThemeProblems(query) {
   return null;
 }
 
-// 요청 세대 토큰 — 테마를 켠 직후 범위를 바꾸면 앞 요청의 늦은 응답이 뒤 선택의 렌더를 덮는다
-// (problem-modal.js 와 같은 규약).
+// 요청 세대 토큰 — 테마를 켠 직후 범위를 바꾸거나 플랫폼을 바꾸면 앞 요청의 늦은 응답이 뒤 화면을 덮는다
+// (problem-modal.js 와 같은 규약). loadThemes·loadThemeProblems 가 함께 쓴다.
 let _themeToken = 0;
 
 async function loadThemeProblems({ force = false } = {}) {
@@ -282,7 +286,11 @@ document.querySelectorAll('.btn-toggle[data-themes-platform]').forEach(btn => {
 
 // 유휴 프리페치 — 접속 직후 기본 플랫폼의 현재 선택을 백그라운드로 받아 탭 진입을 즉시로 만든다.
 async function prefetchThemeData() {
-  const query = _currentThemeQuery(await ensureThemeList());
+  const platform = themesPlatform;
+  const list = await ensureThemeList();
+  // 기다리는 사이 탭에서 플랫폼을 바꿨으면 앞 플랫폼 목록으로 새 플랫폼 쿼리를 만들게 된다 — 탭 쪽 로딩에 맡긴다.
+  if (platform !== themesPlatform) return;
+  const query = _currentThemeQuery(list);
   if (query.themeIds.length === 0 || _cachedThemeProblems(query)) return;
   _cacheThemeProblems(query, await _fetchThemeProblems(query));
 }

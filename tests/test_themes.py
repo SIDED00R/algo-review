@@ -7,6 +7,14 @@ import themes
 from clients import ProblemSearchError
 
 
+@pytest.fixture(autouse=True)
+def _forget_search_failures():
+    """검색 실패 메모는 프로세스 전역이다 — 앞 테스트의 실패가 뒤 테스트의 검색을 막지 않게 비운다."""
+    problem_pool._failed_at.clear()
+    yield
+    problem_pool._failed_at.clear()
+
+
 def _boj(pid, tier):
     return {"id": pid, "title": f"p{pid}", "tier": tier, "tier_name": "x"}
 
@@ -35,6 +43,28 @@ def test_high_tier_groups_search_with_a_lower_solved_floor(monkeypatch):
     calls = _record_boj_search(monkeypatch)
     problem_pool.get_pool("boj", "greedy", 1, 30)
     assert [min_solved for *_, min_solved in calls] == [1000, 1000, 1000, 200, 100, 30]
+
+
+def test_groups_touching_a_boundary_are_both_included():
+    """최소·최대가 그룹 경계를 사이에 두면 양쪽 그룹을 다 본다."""
+    assert problem_pool.groups_in_range("boj", 5, 6) == [(1, 5), (6, 10)]
+    assert problem_pool.groups_in_range("boj", 15, 16) == [(11, 15), (16, 20)]
+
+
+def test_every_selectable_level_has_a_group():
+    """고를 수 있는 난이도(themes.LEVEL_LIMITS)와 그룹 표는 따로 정의돼 있다 — 빈틈이 생기면 그 난이도는 늘 실패로 보인다."""
+    for platform, (lo, hi) in themes.LEVEL_LIMITS.items():
+        step = 100 if platform == "codeforces" else 1
+        for level in range(lo, hi + 1, step):
+            assert problem_pool.groups_in_range(platform, level, level), (platform, level)
+
+
+def test_single_level_range_still_finds_its_group(monkeypatch):
+    """최소 = 최대(LeetCode Easy 만 등)도 그 난이도를 담은 그룹을 가져온다 — 못 찾으면 '불러오지 못했습니다'가 뜬다."""
+    monkeypatch.setattr(problem_pool, "search_lc_problems_by_tag",
+                        lambda tag, lo, hi, exclude: [{"id": "a", "title": "t", "tier": 1, "tier_name": "Easy"}])
+    pool = problem_pool.get_pool("leetcode", "database", 1, 1)
+    assert pool is not None and [p["id"] for p in pool] == ["a"]
 
 
 def test_pool_keeps_only_the_requested_levels(monkeypatch):
@@ -84,6 +114,25 @@ def test_pool_is_none_only_when_every_group_failed(monkeypatch):
     assert problem_pool.get_pool("boj", "dp", 16, 20) is None
 
 
+def test_after_a_failure_the_platform_is_not_searched_until_the_backoff_ends(monkeypatch):
+    """장애 중 테마 여러 개 요청이 그룹마다 타임아웃을 기다리지 않는다 — 첫 실패 뒤로는 만료 캐시로 답한다."""
+    calls = []
+
+    def _fail(tag, lo, hi, exclude_ids, min_solved=1000):
+        calls.append((tag, lo))
+        raise ProblemSearchError("timeout")
+
+    monkeypatch.setattr(problem_pool, "search_problems_by_tag", _fail)
+    assert problem_pool.get_pool("boj", "dp", 1, 30) is None
+    assert problem_pool.get_pool("boj", "greedy", 1, 30) is None
+    assert calls == [("dp", 1)]
+
+    # 메모 시간이 지나면 다시 검색한다.
+    problem_pool._failed_at["boj"] -= problem_pool.FAILURE_BACKOFF_SEC
+    problem_pool.get_group("boj", "greedy", (1, 5))
+    assert calls == [("dp", 1), ("greedy", 1)]
+
+
 def test_cf_pool_keeps_other_ratings_beyond_a_crowded_top(monkeypatch):
     """풀은 레이팅별 상한으로 담는다 — 한 레이팅이 풀이 수 상위를 채워도 다른 레이팅이 남는다."""
     cap = problem_pool.POOL_PER_DIFFICULTY
@@ -111,6 +160,47 @@ def test_each_theme_gets_a_seat_at_a_level_before_the_first_theme_fills_it():
     assert [p["id"] for p in merged] == [10, 20, 30, 11]
 
 
+def test_a_problem_shared_with_a_later_theme_does_not_cost_that_theme_its_seat():
+    """앞 테마의 2순위가 뒤 테마의 1순위와 같아도, 뒤 테마는 1바퀴에서 자기 몫을 받는다."""
+    pools = [("a", [_boj(1, 11), _boj(2, 11)]), ("b", [_boj(3, 11), _boj(4, 11)]),
+             ("c", [_boj(4, 11), _boj(5, 11)]), ("d", [_boj(6, 11), _boj(7, 11)])]
+    merged = themes.merge_theme_problems("boj", pools, solved=set())
+    assert [(p["id"], p["themes"]) for p in merged] == [(1, ["a"]), (3, ["b"]), (4, ["b", "c"]), (6, ["d"])]
+
+
+def test_problem_already_taken_by_one_theme_does_not_count_toward_another():
+    """두 테마의 상위가 같으면, 뒤 테마는 그다음 문제로 자리를 채운다(graphs·dfs 실버 II 실측 모양)."""
+    shared = [_boj(1260, 9), _boj(1012, 9), _boj(11724, 9), _boj(11725, 9)]
+    merged = themes.merge_theme_problems("boj", [("graphs", shared), ("dfs", shared)], solved=set())
+    assert [p["id"] for p in merged] == [1260, 1012, 11724, 11725]
+    assert all(p["themes"] == ["graphs", "dfs"] for p in merged)
+
+
+def test_themes_lists_every_theme_whose_pool_has_the_problem():
+    """소속은 자르기 전 풀에서 모은다 — 뒤 테마의 상위 2개 밖이어도 그 테마에 속한다."""
+    pools = [("dp", [_boj(2839, 7), _boj(1, 7)]), ("greedy", [_boj(10, 7), _boj(11, 7), _boj(2839, 7)])]
+    merged = themes.merge_theme_problems("boj", pools, solved=set())
+    assert next(p for p in merged if p["id"] == 2839)["themes"] == ["dp", "greedy"]
+
+
+def test_a_problem_repeated_inside_one_pool_is_counted_once():
+    """인접 그룹 캐시가 경계를 넘은 문제를 둘 다 담고 있어도 테마가 두 번 적히거나 자리를 헛쓰지 않는다."""
+    pool = [_boj(100, 20), _boj(100, 21), _boj(101, 21), _boj(102, 21)]
+    merged = themes.merge_theme_problems("boj", [("dp", pool)], solved=set())
+    assert [(p["id"], p["themes"]) for p in merged] == [(100, ["dp"]), (101, ["dp"]), (102, ["dp"])]
+
+
+def test_more_themes_than_seats_rotate_who_is_left_out():
+    """난이도마다 첫 테마를 돌리므로, 테마가 상한(4)보다 많아도 다섯째 테마가 어딘가에는 나온다."""
+    names = ["dp", "greedy", "graphs", "brute-force", "math"]
+    pools = [(name, [_boj(1000 * (i + 1) + tier * 10 + k, tier) for tier in range(3, 21) for k in range(3)])
+             for i, name in enumerate(names)]
+    merged = themes.merge_theme_problems("boj", pools, solved=set())
+    shown = {name: sum(name in p["themes"] for p in merged) for name in names}
+    assert all(count > 0 for count in shown.values()), shown
+    assert max(sum(p["tier"] == tier for p in merged) for tier in range(3, 21)) == 4
+
+
 def test_solved_problems_are_dropped_before_the_cap():
     pools = [("dp", [_boj(1, 11), _boj(2, 11), _boj(3, 11)])]
     assert [p["id"] for p in themes.merge_theme_problems("boj", pools, solved={1})] == [2, 3]
@@ -120,6 +210,15 @@ def test_leetcode_shows_up_to_eight_per_difficulty_for_one_theme():
     pool = [{"id": f"p{i}", "title": "t", "tier": 1 + i % 3, "tier_name": "x"} for i in range(60)]
     merged = themes.merge_theme_problems("leetcode", [("sql", pool)], solved=set())
     assert sorted(p["tier"] for p in merged) == [1] * 8 + [2] * 8 + [3] * 8
+
+
+def test_level_survives_a_user_who_solved_the_most_popular(monkeypatch):
+    """풀은 난이도마다 여유분을 담는다 — 한 티어 상위 10개를 다 푼 사용자에게도 그 티어 문제가 남는다."""
+    band = [_boj(1000 + i, 3) for i in range(30)]
+    _record_boj_search(monkeypatch, lambda lo, hi: band if lo <= 3 <= hi else [])
+    monkeypatch.setattr(themes, "_solved_set", lambda platform: {1000 + i for i in range(10)})
+    resp = themes.build_theme_response("boj", [themes.find_theme("math")], 3, 3)
+    assert [p["id"] for p in resp["problems"]] == [1010, 1011]
 
 
 def test_response_errors_only_when_no_theme_pool_loaded(monkeypatch):

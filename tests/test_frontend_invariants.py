@@ -701,13 +701,13 @@ def test_every_async_render_path_checks_its_generation_token(js):
     성공 경로만 막고 catch 에 가드가 없으면, A 를 닫고 B 를 연 뒤 A 의 요청이 실패했을 때
     B 의 스피너 자리에 A 의 오류가 그려진다. 한 곳만 비대칭이면 규약이 아니다.
 
-    토큰을 쓰는 함수만 본다. 경쟁이 없는 다른 async 함수까지 요구하면 거짓 빨강이 난다
-    (테마 목록 로딩처럼 선택 상태에 묶이지 않는 경로가 있다).
+    토큰을 쓰는 함수만 본다. 경쟁이 없는 다른 async 함수까지 요구하면 거짓 빨강이 난다.
     """
     guarded = [
         ("problem-modal.js", "async function openProblemModal", r"_currentProblem\?\.ref !== ref"),
         ("problem-ask.js", "async function askAboutProblem", r"_askProblem !== problem"),
         ("tier-chart.js", "async function loadTierChart", r"token !== _chartToken"),
+        ("themes.js", "async function loadThemes", r"token !== _themeToken"),
         ("themes.js", "async function loadThemeProblems", r"token !== _themeToken"),
         ("stats.js", "async function loadStats", r"token !== _statsToken"),
         ("history.js", "async function loadHistory", r"token !== _historyToken"),
