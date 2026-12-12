@@ -1,8 +1,7 @@
-"""문제 뷰어 질문 — 프롬프트 조립, Claude 우선·OpenAI 호환 폴백, 라우트 검증·데모."""
+"""문제 뷰어 질문 — 프롬프트 조립, Claude 우선·OpenAI 호환 폴백, 라우트 검증."""
 import pytest
 
 import problem_tutor
-from constants import PLATFORMS
 from routes import problem_ask
 
 
@@ -122,19 +121,3 @@ def test_route_maps_a_readable_llm_error_to_502(ask_client, monkeypatch):
     r = ask_client.post("/api/problem/ask", json=_BODY)
     assert r.status_code == 502
     assert "빈 응답" in r.json()["detail"]
-
-
-@pytest.mark.parametrize("platform", PLATFORMS)
-def test_demo_answers_every_platform_without_the_llm(minimal_app, monkeypatch, platform):
-    monkeypatch.setattr(problem_ask, "IS_DEMO", True)
-    monkeypatch.setattr(problem_ask.problem_tutor, "answer_question",
-                        lambda *args: (_ for _ in ()).throw(AssertionError("LLM 을 부르면 안 된다")))
-    r = minimal_app(problem_ask.router).post("/api/problem/ask", json={**_BODY, "platform": platform})
-    assert r.status_code == 200
-    assert r.json()["model"] == "데모"
-    # 데모 뷰어가 보여주는 문제(CF Watermelon·LeetCode Two Sum)에 맞는 답이어야 한다.
-    answer = r.json()["answer"]
-    if platform == "codeforces":
-        assert "$w$" in answer
-    elif platform == "leetcode":
-        assert "$w$" not in answer and "해시맵" in answer

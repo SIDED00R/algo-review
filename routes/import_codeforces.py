@@ -7,7 +7,6 @@ from config import settings
 from clients import UpstreamUnavailable
 from routes.models import CodeforcesImportRequest
 from routes.helpers import build_readme, push_solution, build_solution_target, merged_github_target
-from demo_mode import IS_DEMO, demo_block
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
@@ -18,8 +17,6 @@ _CF_RATE_LIMIT_SEC = 2.1
 
 @router.post("/api/import-codeforces")
 def import_codeforces_history(req: CodeforcesImportRequest):
-    if IS_DEMO:
-        demo_block("Codeforces 가져오기는 데모 버전에서 지원되지 않습니다.")
     handle = req.handle
 
     api_key = (req.api_key or settings.codeforces_api_key or "").strip() or None

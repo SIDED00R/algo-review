@@ -1,4 +1,4 @@
-"""로그인 게이트 — 운영 앱은 허용한 구글 계정으로 로그인한 요청만 받는다. 데모는 로그인 없이 쓴다.
+"""로그인 게이트 — 운영 앱은 허용한 구글 계정으로 로그인한 요청만 받는다.
 
 세션은 서명한 쿠키 하나(`base64url(이메일, 패딩 없음).만료시각.서명`)다. 서버에 저장하지 않으므로 인스턴스가
 여럿이어도 통한다. 서명 키는 GOOGLE_CLIENT_SECRET 에서 파생한다 — 그 비밀을 바꾸면 모든 세션이
@@ -21,7 +21,6 @@ from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse, RedirectResponse
 
 from config import settings
-from demo_mode import IS_DEMO
 
 SESSION_COOKIE = "session"
 SESSION_TTL = 30 * 24 * 3600
@@ -52,11 +51,11 @@ def missing_login_settings() -> list[str]:
 
 
 def login_required() -> bool:
-    """데모가 아니고, 로그인이 설정됐거나 Cloud Run(K_SERVICE) 위라면 로그인을 요구한다.
+    """로그인이 설정됐거나 Cloud Run(K_SERVICE) 위라면 로그인을 요구한다.
 
     Cloud Run 에서 설정이 빠지면 앱이 열리는 대신 막힌다. 로컬·테스트는 설정이 없으면 열려 있다.
     """
-    return not IS_DEMO and (login_configured() or bool(os.getenv("K_SERVICE")))
+    return login_configured() or bool(os.getenv("K_SERVICE"))
 
 
 def _signature(payload: str) -> str:

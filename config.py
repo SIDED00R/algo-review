@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     claude_model: str | None = None
 
     # --- Google 로그인 (운영 접근 제어, login_gate) ---
-    # 셋 다 설정되면 허용 이메일로 로그인한 요청만 앱을 쓴다(데모 제외).
+    # 셋 다 설정되면 허용 이메일로 로그인한 요청만 앱을 쓴다.
     google_client_id: str = ""
     google_client_secret: str = ""
     # 쉼표로 구분한 허용 구글 이메일.
@@ -73,7 +73,6 @@ class Settings(BaseSettings):
 
     # --- 기타 ---
     cors_origins: str = "http://localhost:8080"
-    demo_mode: bool = False
     # 격리된 실행 전용 서비스의 URL. 비어 있으면 /api/execute 는 403 이다.
     executor_url: str | None = None
 

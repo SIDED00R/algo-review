@@ -2,7 +2,6 @@
 from fastapi import APIRouter
 
 import problem_tutor
-from demo_mode import DEMO_PROBLEM_ANSWERS, IS_DEMO
 from routes.helpers import require_openai_key, run_llm
 from routes.models import ProblemAskRequest
 
@@ -11,8 +10,6 @@ router = APIRouter()
 
 @router.post("/api/problem/ask")
 def ask_about_problem(req: ProblemAskRequest):
-    if IS_DEMO:
-        return {"answer": DEMO_PROBLEM_ANSWERS[req.platform], "model": "데모"}
     require_openai_key()
     answer, model = run_llm(
         "질문 답변 실패", problem_tutor.answer_question,

@@ -10,7 +10,6 @@ from routes import auth
 
 @pytest.fixture
 def minimal_client(monkeypatch, minimal_app):
-    monkeypatch.setattr(auth, "IS_DEMO", False)
     return minimal_app(auth.router)
 
 

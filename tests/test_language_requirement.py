@@ -31,8 +31,7 @@ def _client(module):
     (pending_review, "/api/review/pending", _CODE),
     (github_push, "/api/push-review", _PUSH),
 ])
-def test_blank_language_is_rejected(monkeypatch, module, path, payload, language):
-    monkeypatch.setattr(module, "IS_DEMO", False)
+def test_blank_language_is_rejected(module, path, payload, language):
     r = _client(module).post(path, json={**payload, "language": language})
     assert r.status_code == 400
     assert "언어를 선택해주세요" in r.json()["detail"]
@@ -43,9 +42,8 @@ def test_blank_language_is_rejected(monkeypatch, module, path, payload, language
     (pending_review, "/api/review/pending", _CODE),
     (github_push, "/api/push-review", _PUSH),
 ])
-def test_missing_language_field_is_rejected(monkeypatch, module, path, payload):
+def test_missing_language_field_is_rejected(module, path, payload):
     """모델 기본값이 "" 이라 필드를 아예 빼도 같은 경로로 들어온다."""
-    monkeypatch.setattr(module, "IS_DEMO", False)
     r = _client(module).post(path, json=payload)
     assert r.status_code == 400
 
@@ -53,7 +51,6 @@ def test_missing_language_field_is_rejected(monkeypatch, module, path, payload):
 def test_language_check_runs_before_any_external_work(monkeypatch):
     """거절이 늦으면 이미 유료 호출·스크래핑을 한 뒤가 된다."""
     called = []
-    monkeypatch.setattr(review, "IS_DEMO", False)
     monkeypatch.setattr(settings, "openai_api_key", "test-key")
     monkeypatch.setattr(review, "resolve_problem_info",
                         lambda *a, **k: called.append("resolve") or {})
@@ -64,8 +61,11 @@ def test_language_check_runs_before_any_external_work(monkeypatch):
 
 def test_a_real_language_still_gets_through(monkeypatch):
     """거절 규칙이 정상 경로까지 막지 않는지 — 가드는 빈 값만 걸러야 한다."""
-    monkeypatch.setattr(pending_review, "IS_DEMO", True)
-    info = pending_review.DEMO_PROBLEM_INFO
+    info = {"id": 1000, "platform": "boj", "problem_ref": "1000", "title": "A+B", "tier": 1,
+            "tier_name": "Bronze V", "tags": ["math"]}
+    monkeypatch.setattr(pending_review, "resolve_problem_info", lambda *a, **k: info)
+    monkeypatch.setattr(pending_review, "require_github_target", lambda: ("me/x", "t"))
+    monkeypatch.setattr(pending_review, "push_review_bundle", lambda *a, **k: "백준/1000")
     r = _client(pending_review).post(
         "/api/review/pending", json={**_CODE, "language": "Python 3"})
     assert r.status_code == 200

@@ -111,13 +111,6 @@ def test_callback_reports_a_failed_exchange(auth_client, login_on, monkeypatch):
     assert _callback(auth_client).status_code == 502
 
 
-def test_demo_skips_login(auth_client, login_on, monkeypatch):
-    monkeypatch.setattr(google_auth, "IS_DEMO", True)
-    for path in ("/auth/google", "/auth/google/callback"):
-        r = auth_client.get(path)
-        assert r.status_code == 307 and r.headers["location"] == "/"
-
-
 def _id_token(claims: dict) -> str:
     body = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
     return f"header.{body}.signature"

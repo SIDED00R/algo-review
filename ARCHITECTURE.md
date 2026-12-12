@@ -70,13 +70,13 @@
 ### 서버 진입점
 | 파일 | 단일 책임 |
 |------|----------|
-| `server.py` | FastAPI 앱 초기화, 미들웨어·라우터 등록, `lifespan`으로 DB 마이그레이션/데모 시드 + 테마 캐시 예열 기동, `GET /`(index.html 서빙 + `__V__` 자산 캐시 버전 치환 + `__APP_META__` 에 화면용 표 주입), `GET /health`, 전역 예외 핸들러 |
+| `server.py` | FastAPI 앱 초기화, 미들웨어·라우터 등록, `lifespan`으로 DB 마이그레이션 + 테마 캐시 예열 기동, `GET /`(index.html 서빙 + `__V__` 자산 캐시 버전 치환 + `__APP_META__` 에 화면용 표 주입), `GET /health`, 전역 예외 핸들러 |
 | `app_meta.py` | 화면이 쓰는 선택지·등급표를 서버 원본에서 만든다(`build_app_meta`) — 플랫폼 목록·난이도 선택지와 그룹(백준 티어·CF 등급·LeetCode 난이도)·사이트별 배지 폭(가장 긴 약칭 글자 수로 short·medium·long)·기본 범위(`themes.DEFAULT_RANGE`)·리뷰/실행 언어와 에디터 모드·가져오기 개수·페이지 크기·정렬·효율 판정. 화면(HTML·JS)은 이 목록을 다시 적지 않는다 |
 | `config.py` | 모든 환경변수를 읽는 중앙 설정(pydantic-settings) — DB URL + OpenAI/GitHub/CF/LeetCode 세션/CORS 등 |
 | `constants.py` | 플랫폼 화이트리스트·플랫폼 이름(`PLATFORM_LABELS`, 화면·LLM 프롬프트 공용)·티어 그룹(`TIER_GROUPS`, 티어 이름 `TIER_NAMES` 는 여기서 만든다)·CF 등급(`CF_RANKS`)·리뷰/실행 언어(`REVIEW_LANGUAGES`·`RUN_LANGUAGES`)·효율 판정 이름(`EFFICIENCY_LABELS`, 화면·README 공용)·LeetCode 난이도 라벨(`lc_difficulty_label`)·`normalize_platform()`·`unsupported_platform()` — 레이어 어디서나 참조하는 순수 값. `clients` 에 두면 `import db` 만 해도 `requests`·`bs4` 가 함께 로드되는 레이어 역의존이 생긴다 |
 | `llm_client.py` | OpenAI 호환 클라이언트 싱글턴 + 응답 가드 — LLM 을 부르는 모듈(`analyzer`·`statement_translator`)이 공유한다. 호출마다 클라이언트를 만들면 httpx 커넥션 풀과 TLS 핸드셰이크를 매번 버리고, `max_retries` 를 안 박으면 실효 상한이 3×timeout + 백오프가 된다 |
 | `claude_client.py` | Claude 구독 원샷 호출 — Claude Agent SDK 가 CLI 를 띄워 답 한 덩어리를 받는다. 도구 0개(`--tools ""`)·프롬프트 글자 그대로(`verbatim_prompts` — `@<경로>` 파일 펼치기 끔)·설정 파일/MCP 미사용·1턴·세션 미저장. 호출마다 CLI 프로세스(약 230MB)가 떠서 동시 호출을 2개로 묶고, 30초 안에 자리가 안 나거나 120초 안에 답이 없으면 `ClaudeUnavailable` |
-| `login_gate.py` | 로그인 게이트 — `LoginGateMiddleware` 가 운영 요청의 세션 쿠키(서명·만료·허용 이메일)를 확인해 미로그인이면 `/` 는 `APP_URL` 의 로그인 주소로 보내고(Cloud Run 주소가 둘이라 state 쿠키 호스트를 콜백 호스트에 맞춘다) 나머지는 401. 세션 쿠키 발급(`make_session`)·검증(`session_email`)·빠진 로그인 설정 목록(`missing_login_settings` — 로그인 흐름 라우트도 같은 기준으로 503). 예외 경로·데모·설정 누락은 보안 경계 16번 |
+| `login_gate.py` | 로그인 게이트 — `LoginGateMiddleware` 가 운영 요청의 세션 쿠키(서명·만료·허용 이메일)를 확인해 미로그인이면 `/` 는 `APP_URL` 의 로그인 주소로 보내고(Cloud Run 주소가 둘이라 state 쿠키 호스트를 콜백 호스트에 맞춘다) 나머지는 401. 세션 쿠키 발급(`make_session`)·검증(`session_email`)·빠진 로그인 설정 목록(`missing_login_settings` — 로그인 흐름 라우트도 같은 기준으로 503). 예외 경로·설정 누락은 보안 경계 16번 |
 | `warmup.py` | 기동 직후 백그라운드로 플랫폼×테마의 기본 범위(백준 B~P 그룹) 문제 풀 캐시 예열 |
 | `timestamps.py` | 저장 시각의 단일 규약 — 항상 오프셋 있는 UTC 로 저장(`utc_now_iso`), 읽을 때 오프셋 없는 값은 UTC 로 해석(`parse_stored`) |
 | `markdown_escape.py` | GitHub README 의 리뷰 텍스트에서 물결표 한 개(`~`)를 `\~` 로 이스케이프(`escape_single_tildes`) — GFM 은 `1~2, 3~4` 의 `2, 3` 을 취소선으로 그린다. 펜스 코드 블록(목록·인용 안 포함)·한 줄 안의 인라인 코드·URL·`~~` 는 그대로(줄 단위 판정이라 4칸 들여쓴 코드 블록과 줄을 넘는 인라인 코드는 예외). 앱 화면은 `utils.js` 의 `renderMarkdown` 이 marked 의 취소선 토크나이저를 `~~` 에만 쓰게 해 한 개짜리를 물결표 그대로 그린다 |
@@ -93,12 +93,6 @@
 | `problem_pool.py` | 플랫폼 × 태그 × 난이도 그룹 단위 문제 풀(푼 문제 제외 전 원본) + DB 캐시 24h. 테마와 추천이 함께 쓰고, 고를 수 있는 난이도 끝값(`LEVEL_LIMITS`)과 범위 검증(`check_level_range`)도 여기 있다. 백준은 티어 5개 묶음(브론즈~루비)마다 solved.ac 검색 1회이고 그룹별 최소 풀이자 수가 다르다(B·S·G 1000 / P 200 / D 100 / R 30). CF·LC 는 스냅샷 한 그룹. 요청 범위에 걸친 그룹만 가져오고, 검색 실패는 만료 캐시로 폴백하되 저장하지 않는다. 검색 성공 0개는 빈 목록으로 캐시한다 |
 | `statement_translator.py` | 문제 본문 한국어 번역(출처·HTML 보존 여부는 호출자가 지정). `claude_gate` 의 답을 먼저 쓰고, 없으면 `llm_client` 를 쓴다 — CF 뷰어는 한 요청에 섹션 4개를 동시 번역하므로 싱글턴의 근거가 가장 큰 곳이다 |
 
-### 데모 인프라
-| 파일 | 단일 책임 |
-|------|----------|
-| `demo_mode.py` | 데모 모드 플래그(`IS_DEMO`)와 라우터가 반환하는 mock 응답 데이터 |
-| `demo_seed.py` | 데모 서버 기동 시 SQLite 샘플 데이터 시딩 |
-
 ### 실행 전용 서비스 (`executor/`)
 앱과 **다른 Cloud Run 서비스**로 배포한다(`--source executor`). 앱 모듈을 import 하지 않는다 —
 이미지에 앱 코드가 들어가지 않기 때문이다. 앱도 어떤 환경에서든 `runner` 를 import 하지 않는다 —
@@ -110,7 +104,7 @@
 | `executor/runner.py` | 자식 프로세스 실행(Python/C++)과 자원 상한(출력·stdin·시간·프로세스 그룹 종료). 응답은 `{stdout, stderr, exit_code, time_ms}` — 시간 초과·실행 환경 없음은 `exit_code -1` + stderr 의 `[…]` 마커, C++ 컴파일 실패는 g++ returncode + `stage: "compile"` |
 
 ### DB 레이어 (`db/`)
-SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 접속 URL 만 다르고
+SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 URL 만 다르고
 쿼리 코드는 단일 경로다(수동 방언 분기 없음). 스키마는 Alembic 으로 버전 관리한다.
 
 | 파일 | 단일 책임 |
@@ -145,7 +139,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | 파일 | 엔드포인트 | 단일 책임 |
 |------|-----------|----------|
 | `routes/auth.py` | `/auth/github/*` | GitHub OAuth 인증 흐름 |
-| `routes/google_auth.py` | `GET /auth/google`, `GET /auth/google/callback` | 구글 로그인 흐름 — state 쿠키를 심고 구글로 보낸 뒤, 콜백에서 state·ID 토큰·이메일 인증·허용 목록을 확인하고 세션 쿠키를 심어 `/` 로 보낸다. 실패는 짧은 HTML 안내(400·403·502), 설정 없음 503, 데모는 `/` 로 |
+| `routes/google_auth.py` | `GET /auth/google`, `GET /auth/google/callback` | 구글 로그인 흐름 — state 쿠키를 심고 구글로 보낸 뒤, 콜백에서 state·ID 토큰·이메일 인증·허용 목록을 확인하고 세션 쿠키를 심어 `/` 로 보낸다. 실패는 짧은 HTML 안내(400·403·502), 설정 없음 503 |
 | `routes/review.py` | `POST /api/review` | AI 코드 리뷰 생성 |
 | `routes/pending_review.py` | `POST /api/review/pending` | LLM 없이 코드+문제 정보만 push 하고 '리뷰 대기'로 기록 |
 | `routes/rereview.py` | `POST /api/rereview/{platform}/{ref}` | 대기 행을 AI 리뷰로 채우고(회차 증가 없음) README 갱신 |
@@ -154,11 +148,11 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | `routes/problem.py` | `GET /api/problem/cf/{ref}` | CF 문제 조회 라우트 (스크래핑 + 번역) |
 | `routes/problem_leetcode.py` | `GET /api/problem/lc/{slug}` | LeetCode 문제 조회 라우트 — 본문 HTML 을 태그 보존 번역. `samples`(공식 예제 입력만)와 `judge: "leetcode"`, `code_snippets`(뷰어 언어별 공식 코드 스텁), `statement_text_ko`(번역 본문의 텍스트판 — GitHub README 본문. 없으면 push 가 영문 원문을 긁어 넣는다)를 함께 준다. 유료 문제는 본문 없이 |
 | `routes/problem_boj.py` | `GET /api/problem/boj/{번호}` | 백준 문제 조회 라우트 — 번역하지 않는다. `statement_sections_html`(화면이 DOMPurify 로 정화해 그리는 원문 HTML)과 `statement_sections_ko`(같은 섹션의 텍스트판 — 질문 칸 문맥·GitHub README 본문), 키는 `statement`·`input`·`output`·`limit`·`hint`. `samples` 는 이 앱의 실행기로 채점한다. 숫자 아닌 번호 400, 없는 문제 404, 상류 502. 성공 결과는 만료 없이 캐시 |
-| `routes/problem_lookup.py` | `GET /api/problem/lookup?platform=&ref=` | 문제 번호·slug·URL → 뷰어가 여는 정규 ref + 제목·난이도 라벨(CF·LeetCode 는 `resolve_problem_info` 재사용, 백준은 DB 를 읽지 않고 solved.ac 를 직접 조회, LLM 미사용). 미지원 플랫폼·빈 입력·형식 오류·없는 문제 400, 상류 502. 데모는 조회 없이 입력을 그대로(비어 있으면 `4A`) 돌려준다(데모 뷰어는 고정 문제를 보여준다) |
-| `routes/leetcode_judge.py` | `POST /api/leetcode/run` · `POST /api/leetcode/submit` | 뷰어의 예제 실행·제출을 LeetCode 채점기로 위임. 언어는 `python3`·`cpp`·`mysql`(뷰어 select 값 = langSlug). 데모 403, 세션 없음·만료 401, 429(프로세스 전역 분당 20회 상한 또는 LeetCode 자체 제한 — 연속 실행 서너 번이면 걸린다), 상류 502 |
+| `routes/problem_lookup.py` | `GET /api/problem/lookup?platform=&ref=` | 문제 번호·slug·URL → 뷰어가 여는 정규 ref + 제목·난이도 라벨(CF·LeetCode 는 `resolve_problem_info` 재사용, 백준은 DB 를 읽지 않고 solved.ac 를 직접 조회, LLM 미사용). 미지원 플랫폼·빈 입력·형식 오류·없는 문제 400, 상류 502 |
+| `routes/leetcode_judge.py` | `POST /api/leetcode/run` · `POST /api/leetcode/submit` | 뷰어의 예제 실행·제출을 LeetCode 채점기로 위임. 언어는 `python3`·`cpp`·`mysql`(뷰어 select 값 = langSlug). 세션 없음·만료 401, 429(프로세스 전역 분당 20회 상한 또는 LeetCode 자체 제한 — 연속 실행 서너 번이면 걸린다), 상류 502 |
 | `routes/problem_cache.py` | — | 문제 뷰어 응답의 프로세스 캐시 + 같은 문제 동시 요청 병합. 라우터가 `cf:{ref}`·`lc:{slug}`·`boj:{번호}` 키로 쓴다 |
 | `routes/execute.py` | `POST /api/execute` | Python/C++ 코드 실행을 실행 전용 서비스로 **위임**(`EXECUTOR_URL`) + IP 레이트리밋. `EXECUTOR_URL` 이 없으면 403 — 앱은 어떤 경로로도 직접 실행하지 않는다 |
-| `routes/recommend.py` | `GET /api/recommend?platform=&exclude=&min=&max=` | 문제 추천 API. min·max 를 생략하면 평균 난이도로 자동 범위, 범위 밖·최소>최대는 400. 빈 결과는 `empty_reason`(`no_history` 태그 달린 기록 없음 / `no_match` 범위 안에 안 푼 문제 없음)과 `error`(검색 실패)로 구분한다. 데모도 범위를 적용한다 |
+| `routes/recommend.py` | `GET /api/recommend?platform=&exclude=&min=&max=` | 문제 추천 API. min·max 를 생략하면 평균 난이도로 자동 범위, 범위 밖·최소>최대는 400. 빈 결과는 `empty_reason`(`no_history` 태그 달린 기록 없음 / `no_match` 범위 안에 안 푼 문제 없음)과 `error`(검색 실패)로 구분한다 |
 | `routes/themes.py` | `GET /api/themes?platform=`, `GET /api/themes/problems?platform=&themes=a,b&min=&max=` | 플랫폼별 테마 목록 + 고른 테마들의 범위 내 문제 합집합 (푼 문제 제외). 테마 없음·범위 밖·최소>최대는 400, 그 플랫폼에 없는 테마는 404 |
 | `routes/drafts.py` | `GET /api/drafts/{key}`, `POST /api/drafts/{key}` | 에디터 임시 저장본 조회/저장. 없는 저장본은 404 가 아니라 빈 값이다 — 프론트가 '아직 없음' 과 '조회 실패' 를 구분해야 한다 |
 | `routes/history.py` | `GET /api/reviews/grouped`, `GET /api/reviews/problem/{platform}/{ref}` | 리뷰 기록 조회 |
@@ -168,7 +162,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | `routes/import_github.py` | `POST /api/import-github` | BaekjoonHub 저장소 가져오기 |
 | `routes/import_codeforces.py` | `POST /api/import-codeforces` | Codeforces 제출 기록 가져오기 |
 | `routes/import_leetcode.py` | `POST /api/import-leetcode` | LeetCode AC 기록 가져오기 — 세션 쿠키(요청 > `.env`)가 있으면 코드까지, 없으면 공개 최근 AC 목록 |
-| `routes/problem_ask.py` | `POST /api/problem/ask` | 문제 뷰어 질문 → 답 + 답한 모델 이름. 본문은 뷰어가 이미 받은 번역본을 보내고 서버는 다시 긁지 않는다. 대화는 저장하지 않아 앞선 문답(최대 5개)을 요청마다 받는다. 빈 질문·지원 밖 플랫폼 422, 데모는 플랫폼별 고정 답변(데모 뷰어가 보여주는 문제에 맞춘다) |
+| `routes/problem_ask.py` | `POST /api/problem/ask` | 문제 뷰어 질문 → 답 + 답한 모델 이름. 본문은 뷰어가 이미 받은 번역본을 보내고 서버는 다시 긁지 않는다. 대화는 저장하지 않아 앞선 문답(최대 5개)을 요청마다 받는다. 빈 질문·지원 밖 플랫폼 422 |
 | `routes/models.py` | — | Pydantic 요청/응답 스키마 |
 | `routes/helpers.py` | — | GitHub push 공용 헬퍼 (README 빌더 + 리뷰 섹션, 저장 폴더·커밋 메시지 조립, 설정+override 병합, README+코드 번들 push) · 요청 검증(`require_platform`·`require_language`·`require_reviewable_code`) · 상류 실패 매핑(`upstream_failure`·`run_llm`) · LLM 전제 검사(`require_openai_key`) · 평균 난이도 표기(`average_difficulty`) |
 | `routes/review_response.py` | — | 리뷰 저장 + ReviewResponse 생성 (review/solved 공용) |
@@ -225,7 +219,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | Caller | Callee | 목적 |
 |--------|--------|------|
 | `server.py` | `db.run_migrations` | lifespan 기동 시 Alembic `upgrade head` |
-| `server.py` | `warmup.warm_theme_caches` | lifespan 기동 시 테마 캐시 예열 백그라운드 태스크 시작 (데모 제외) |
+| `server.py` | `warmup.warm_theme_caches` | lifespan 기동 시 테마 캐시 예열 백그라운드 태스크 시작 |
 | `warmup.py` | `problem_pool.group_is_fresh` · `problem_pool.get_group` | 플랫폼×테마×기본 범위 그룹을 돌며 신선도를 먼저 보고 **신선하지 않은 것만** 예열한다. 하루 첫 인스턴스 외에는 외부 호출이 0이다 |
 | `routes/problem_resolve.py` | `clients.get_codeforces_problem_info` | CF 문제 메타데이터 조회 |
 | `routes/problem_resolve.py` | `clients.get_leetcode_problem_info` | LeetCode 문제 메타데이터 조회 (번호·slug·URL → slug) |
@@ -253,7 +247,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | `routes/import_github.py` | `clients.get_baekjoonhub_problems` | BaekjoonHub 저장소 트리 파싱 |
 | `routes/import_github.py` | `clients.get_problems_bulk` | 대량 문제 정보 조회 |
 | `routes/import_codeforces.py` | `clients.get_codeforces_user_submissions` | CF 제출 기록 조회 |
-| `routes/themes.py` | `themes.resolve_range` · `themes.build_theme_response` · `themes.merge_theme_problems` | 범위 검증, 테마 풀 합집합에서 푼 문제 제외 후 응답 생성(데모는 데모 데이터를 `merge_theme_problems` 로 합친다) |
+| `routes/themes.py` | `themes.resolve_range` · `themes.build_theme_response` · `themes.merge_theme_problems` | 범위 검증, 테마 풀 합집합에서 푼 문제 제외 후 응답 생성 |
 | `themes.py` · `recommender.py` | `problem_pool.get_pool` | 테마·추천 태그의 범위 내 문제 풀 |
 | `themes.py` · `routes/recommend.py` | `problem_pool.check_level_range` | 난이도 범위 검증(끝값·최소 ≤ 최대) |
 | `problem_pool.py` | `clients.search_cf_problems_by_tag` | CF 태그별 문제 풀 조회 |
@@ -295,15 +289,15 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | 4 | `server.py` | `CORSMiddleware` 추가 (환경변수 `CORS_ORIGINS`로 허용 출처 설정) |
 | 5 | `server.py` | 전역 예외 핸들러 — DB 연결 실패(`OperationalError`)는 503 + 안내, 그 외 미처리 예외는 500 generic(내부 상세 비노출) + traceback 로깅 |
 | 6 | `routes/models.py` | `ExecuteRequest` validator: 코드 50,000자, 입력 10,000자, timeout 1~10초 제한 |
-| 7 | `.github/workflows/deploy.yml` | 접근 정책을 **코드가 정본**으로 갖는다 — 앱·데모는 `--allow-unauthenticated`(공개 운영 결정), 실행 서비스만 `--no-allow-unauthenticated`. 명시하지 않으면 배포가 기존 IAM 을 "보존" 하므로, 콘솔에서 바뀐 상태가 배포로 되돌아가지 않는다 |
+| 7 | `.github/workflows/deploy.yml` | 접근 정책을 **코드가 정본**으로 갖는다 — 앱은 `--allow-unauthenticated`(공개 운영 결정), 실행 서비스만 `--no-allow-unauthenticated`. 명시하지 않으면 배포가 기존 IAM 을 "보존" 하므로, 콘솔에서 바뀐 상태가 배포로 되돌아가지 않는다 |
 | 8 | `routes/helpers.py` | `merged_github_target` 은 저장소·토큰을 **짝으로만** 받는다. 한쪽만 override 하면 나머지가 저장된 값으로 폴백해, 요청자가 고른 저장소에 저장된 토큰(`scope=repo`)으로 커밋된다 |
 | 9 | `routes/models.py` | `PushReviewRequest` 의 경로·README 로 나가는 필드에 상한 — title/tier_name/language 200자, tags 30개×100자, url 은 `http(s)` 500자. 없으면 요청 1건으로 수 MB README 를 커밋하거나 경로 길이 한계를 넘긴다 |
 | 11 | `executor/` · `.github/workflows/deploy.yml` | 실행 전용 Cloud Run 서비스 `algo-executor`. 이미지에 앱 코드·DB·시크릿이 없고(`--clear-env-vars`), 런타임 SA `algo-executor-run` 에는 **IAM 역할이 하나도 없다** — 제출 코드가 메타데이터 서버에서 토큰을 받아도 그 토큰으로 할 수 있는 일이 없다. NAT 없는 서브넷으로 Direct VPC egress(`--vpc-egress all-traffic`)를 걸어 외부 통신을 끊고, `--no-allow-unauthenticated` + 앱 SA 에만 `run.invoker` 로 호출자를 앱으로 제한한다 |
 | 12 | `executor/runner.py` | 실행 자원 상한 — 스트림당 출력 64KB(넘는 바이트는 읽어서 버린다: 파이프를 비워야 자식이 막히지 않는다), stdin 64KB, 실행 10초, 그리고 **프로세스 그룹째 종료**(`start_new_session` + `killpg`). 직접 자식만 죽이면 제출 코드가 남긴 손자가 인스턴스 수명 동안 CPU 를 계속 쓴다. `tests/test_executor_runner.py` 가 넷을 실측으로 고정 |
 | 13 | `routes/execute.py` | `/api/execute` 는 인증이 없는 공개 엔드포인트다 — `X-Forwarded-For` 첫 항목 당 분당 30회로 제한한다(`request.client` 는 GFE 다). Cloud Run 은 클라이언트가 보낸 `X-Forwarded-For` 를 버리지 않으므로 이 키는 요청자가 정할 수 있다 — 그래서 헤더가 무엇이든 성립하는 전역 분당 120회 상한을 함께 건다. 실행 서비스의 `--max-instances 5` 가 비용 상한이고, 이 전역 상한이 그 비용 상한을 지킨다 |
-| 14 | `routes/leetcode_judge.py` | `/api/leetcode/run`·`/api/leetcode/submit` 도 인증 없는 공개 엔드포인트인데, 서버에 설정된 **소유자의 LeetCode 세션**으로 코드를 실행·제출한다(제출은 계정 기록에 남는다). 요청자 구분 없는 프로세스 전역 분당 20회(run·submit 합산) 상한만 있다 — 익명 남용으로 계정이 제한되는 것을 막는 몫이고, 소진되면 소유자도 1분간 429 다. 데모는 403 |
+| 14 | `routes/leetcode_judge.py` | `/api/leetcode/run`·`/api/leetcode/submit` 도 인증 없는 공개 엔드포인트인데, 서버에 설정된 **소유자의 LeetCode 세션**으로 코드를 실행·제출한다(제출은 계정 기록에 남는다). 요청자 구분 없는 프로세스 전역 분당 20회(run·submit 합산) 상한만 있다 — 익명 남용으로 계정이 제한되는 것을 막는 몫이고, 소진되면 소유자도 1분간 429 다 |
 | 15 | `claude_client.py` | Claude 구독 호출에는 **도구를 하나도 주지 않는다**(`--tools ""`, 설정 파일·MCP 미사용, 1턴). 프롬프트에 외부 문제 본문과 사용자 코드가 실려서, 도구가 있으면 그 안의 지시문이 컨테이너에서 명령을 실행하거나 `/proc/1/environ` 같은 파일을 읽게 할 수 있다. 도구가 없어도 CLI 는 기본값으로 프롬프트 속 `@<경로>` 를 추론 전에 파일 내용으로 펼친다(로컬 재현) — `verbatim_prompts=True` 로 끈다(CLI 2.1.248 이상이어야 먹으므로 SDK 버전 고정을 유지한다). `tests/test_claude_client.py`(SDK 가 만드는 CLI 인자까지)가 고정. 요청자는 가리지 않는다 — 요청자 제한은 16번 로그인이 맡는다 |
-| 16 | `login_gate.py` · `routes/google_auth.py` | 운영 앱은 허용한 구글 계정(`AUTH_ALLOWED_EMAILS`)으로 로그인한 요청만 받는다. 세션은 서버에 저장하지 않는 서명 쿠키(HttpOnly·SameSite=Lax·30일, 서명 키는 `GOOGLE_CLIENT_SECRET` 에서 파생)이고, 검증할 때마다 허용 목록을 다시 본다. 로그인 없이 통과하는 경로는 `/health`·`/api/execute`(배포 워크플로의 무인증 점검)·로그인 흐름·`/static/` 뿐이다. Cloud Run(`K_SERVICE`) 위에서 로그인 설정이 빠지거나 `APP_URL` 이 https 주소가 아니면(설정하지 않으면 기본값 `http://localhost:8080` 이라 콜백이 localhost 로 간다) 열리는 대신 503 으로 막힌다. 콜백은 state 쿠키 대조 → 구글 토큰 엔드포인트에서 받은 ID 토큰의 발급자·대상·만료 → `email_verified` → 허용 목록 순으로 확인한다. 데모는 로그인 없이. `tests/test_login_gate.py`·`tests/test_google_auth_route.py` 가 고정 |
+| 16 | `login_gate.py` · `routes/google_auth.py` | 운영 앱은 허용한 구글 계정(`AUTH_ALLOWED_EMAILS`)으로 로그인한 요청만 받는다. 세션은 서버에 저장하지 않는 서명 쿠키(HttpOnly·SameSite=Lax·30일, 서명 키는 `GOOGLE_CLIENT_SECRET` 에서 파생)이고, 검증할 때마다 허용 목록을 다시 본다. 로그인 없이 통과하는 경로는 `/health`·`/api/execute`(배포 워크플로의 무인증 점검)·로그인 흐름·`/static/` 뿐이다. Cloud Run(`K_SERVICE`) 위에서 로그인 설정이 빠지거나 `APP_URL` 이 https 주소가 아니면(설정하지 않으면 기본값 `http://localhost:8080` 이라 콜백이 localhost 로 간다) 열리는 대신 503 으로 막힌다. 콜백은 state 쿠키 대조 → 구글 토큰 엔드포인트에서 받은 ID 토큰의 발급자·대상·만료 → `email_verified` → 허용 목록 순으로 확인한다. `tests/test_login_gate.py`·`tests/test_google_auth_route.py` 가 고정 |
 
 ### 접근 통제 — 운영은 구글 로그인
 
@@ -311,8 +305,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 (`scope=repo`), 서버에 설정한 LeetCode 세션과 Claude 구독 토큰. 그래서 **서비스에 들어올 수 있는
 사람 = 이 자원을 쓸 수 있는 사람**이다.
 
-Cloud Run 은 공개(`--allow-unauthenticated`, 위 7번)라 URL 만 알면 요청이 닿는다(데모 주소에서
-`-demo` 만 빼면 운영 주소다). 그래서 운영 앱은 `login_gate` 가 **허용한 구글 계정으로 로그인한
+Cloud Run 은 공개(`--allow-unauthenticated`, 위 7번)라 URL 만 알면 요청이 닿는다. 그래서 운영 앱은 `login_gate` 가 **허용한 구글 계정으로 로그인한
 요청만** 라우터에 들인다(아래 16번). 로그인 없이 닿는 곳은 `/health`, `/api/execute`(레이트리밋 +
 격리 실행 서비스, 13번), 로그인 흐름, 정적 자산뿐이다. 로그인하지 않은 요청이 아래에 닿으면 401 이다:
 
@@ -325,10 +318,6 @@ Cloud Run 은 공개(`--allow-unauthenticated`, 위 7번)라 URL 만 알면 요�
 - `GET`·`POST /api/drafts/{key}` — 작성 중인 코드 열람·덮어쓰기(빈 코드로 삭제)
 - `POST /api/leetcode/run` · `/api/leetcode/submit` — 소유자의 LeetCode 세션으로 코드 실행·제출(제출 기록 오염, 인스턴스당 분당 20회)
 - `POST /api/problem/ask` · 리뷰 · 리포트 · 번역 — `CLAUDE_CODE_OAUTH_TOKEN` 이 설정돼 있으면 소유자의 Claude 구독 사용량을 쓴다(동시 2개). 질문과 번역은 DB 없이도 돈다 — 온디맨드 Cloud SQL 이 정지해 있어도 막히지 않는다
-
-데모 서비스는 공개로 두어도 된다 — `DEMO_MODE` 가 과금·코드 실행·GitHub 접근을 차단하고
-DB 가 컨테이너 임시 파일이다. DB 쓰기 자체는 열려 있다(리뷰 저장·임시 저장) — 그 임시 파일
-안에서 끝나고 방문자끼리 공유된다.
 
 
 ---

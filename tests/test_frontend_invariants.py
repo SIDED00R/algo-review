@@ -1466,7 +1466,7 @@ def test_open_problem_card_goes_through_lookup_and_the_shared_modal_opener(html,
 
 
 def test_viewer_hides_sample_execution_when_the_response_has_no_samples(js):
-    """samples 없는 응답(데모의 LeetCode 문제)은 실행 영역을 숨긴다 — 보여도 실행할 예제가 없어 '예제 데이터가 없습니다' 안내만 나온다."""
+    """samples 없는 응답은 실행 영역을 숨긴다 — 보여도 실행할 예제가 없어 '예제 데이터가 없습니다' 안내만 나온다."""
     src = js["problem-modal.js"]
     body = _js_function_body(src, "async function openProblemModal")
     assert "setSampleUiVisible(false)" in body, "응답 전에 실행 영역을 숨기지 않는다"

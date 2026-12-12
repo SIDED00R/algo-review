@@ -61,12 +61,8 @@ def test_error_mapping(minimal_app, monkeypatch):
     assert client.post("/api/leetcode/submit", json={"problem_ref": "nope", "code": "x"}).status_code == 404
 
 
-def test_demo_blocks_and_global_rate_limit(minimal_app, monkeypatch):
+def test_global_rate_limit(minimal_app, monkeypatch):
     client = _client(minimal_app, monkeypatch)
-    monkeypatch.setattr(route, "IS_DEMO", True)
-    assert client.post("/api/leetcode/submit", json={"problem_ref": "two-sum", "code": "x"}).status_code == 403
-    monkeypatch.setattr(route, "IS_DEMO", False)
-
     monkeypatch.setattr(route, "_GLOBAL_LIMIT_PER_MINUTE", 2)
     monkeypatch.setattr(route, "submit_solution", lambda *a: {"accepted": True})
     codes = [client.post("/api/leetcode/submit", json={"problem_ref": "two-sum", "code": "x"}).status_code

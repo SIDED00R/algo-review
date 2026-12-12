@@ -1,4 +1,4 @@
-"""로그인 게이트 — 세션 쿠키 서명·만료·허용 목록, 미로그인 요청 차단, 예외 경로, 데모·설정 누락."""
+"""로그인 게이트 — 세션 쿠키 서명·만료·허용 목록, 미로그인 요청 차단, 예외 경로, 설정 누락."""
 import pytest
 
 import login_gate
@@ -73,11 +73,6 @@ def test_signed_in_request_reaches_the_app(client, login_on):
     c.cookies.set(SESSION_COOKIE, make_session(_EMAIL))
     r = c.get("/")
     assert r.status_code == 200 and "<html" in r.text.lower()
-
-
-def test_demo_needs_no_login(client, login_on, monkeypatch):
-    monkeypatch.setattr(login_gate, "IS_DEMO", True)
-    assert _no_redirect(client).get("/").status_code == 200
 
 
 def test_cloud_run_without_login_settings_fails_closed(client, monkeypatch):

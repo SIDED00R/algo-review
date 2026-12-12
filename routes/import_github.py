@@ -7,7 +7,6 @@ import clients as api_client
 from fastapi import APIRouter, HTTPException
 from routes.helpers import upstream_failure
 from routes.models import GithubImportRequest
-from demo_mode import IS_DEMO, demo_block
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
@@ -15,8 +14,6 @@ logger = logging.getLogger("uvicorn.error")
 
 @router.post("/api/import-github")
 def import_from_github(req: GithubImportRequest):
-    if IS_DEMO:
-        demo_block("GitHub 가져오기는 데모 버전에서 지원되지 않습니다.")
     repo = req.repo
 
     try:

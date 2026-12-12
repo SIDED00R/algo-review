@@ -72,8 +72,3 @@ def test_upstream_and_input_errors_map_to_502_and_400(minimal_app, monkeypatch):
     assert r.status_code == 400 and "만료" in r.json()["detail"]
 
     assert client.post("/api/import-leetcode", json={"username": "   "}).status_code == 422
-
-
-def test_demo_mode_blocks_import(minimal_app, monkeypatch):
-    monkeypatch.setattr(import_leetcode, "IS_DEMO", True)
-    assert minimal_app(import_leetcode.router).post("/api/import-leetcode", json={"username": "me"}).status_code == 403

@@ -4,7 +4,6 @@ from routes.models import ReviewRequest, ReviewResponse
 from routes.problem_resolve import resolve_problem_info, resolve_statement
 from routes.helpers import require_language, require_openai_key, run_llm
 from routes.review_response import save_and_build_response
-from demo_mode import IS_DEMO, DEMO_PROBLEM_INFO, DEMO_REVIEW_RESULT
 
 router = APIRouter()
 
@@ -14,11 +13,6 @@ def review_code(req: ReviewRequest):
     if not req.code.strip():
         raise HTTPException(status_code=400, detail="코드가 비어있습니다.")
     language = require_language(req.language)
-
-    if IS_DEMO:
-        return save_and_build_response(DEMO_PROBLEM_INFO, req.code, DEMO_REVIEW_RESULT,
-                                      language, req.problem_statement or "")
-
     require_openai_key()
 
     problem_info = resolve_problem_info(req.platform, req.problem_id, req.problem_ref)

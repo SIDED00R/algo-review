@@ -3,7 +3,6 @@ from fastapi import APIRouter
 from routes.models import PushReviewRequest
 from routes.helpers import (push_review_bundle, require_github_target, require_language,
                             require_problem_ref)
-from demo_mode import IS_DEMO
 
 router = APIRouter()
 
@@ -14,9 +13,6 @@ def push_review_to_github(req: PushReviewRequest):
     # 조회와 push 가 **같은 ref** 를 써야 한다. 정규화 전 값으로 조회하면 `4/A` 가 0건을
     # 받고, push 는 정규화된 `4A` 경로로 나가 그 문제의 README 를 리뷰 섹션 없이 덮어쓴다.
     problem_ref = require_problem_ref(req.platform, req.problem_ref)
-    if IS_DEMO:
-        return {"pushed": True, "repo": "demo_user/algorithm-solutions",
-                "path": f"demo/{problem_ref}"}
     github_repo, github_token = require_github_target()
 
     # 저장된 최신 리뷰를 README 에 함께 싣는다 — 리뷰 직후 push 이므로 방금 결과가 최신 행이다.

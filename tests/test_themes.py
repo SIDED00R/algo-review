@@ -284,19 +284,6 @@ def test_theme_list_endpoint(themes_client):
     assert themes_client.get("/api/themes", params={"platform": "atcoder"}).status_code == 400
 
 
-def test_demo_endpoint_unions_demo_data_within_the_range(themes_client, monkeypatch):
-    from routes import themes as themes_route
-    monkeypatch.setattr(themes_route, "IS_DEMO", True)
-    full = themes_client.get("/api/themes/problems",
-                             params={"platform": "boj", "themes": "dp,greedy", "min": 1, "max": 30}).json()
-    # 설탕 배달(2839)은 두 테마에 다 있다 — 한 번만, 두 테마로.
-    assert [p["id"] for p in full["problems"]] == [2839, 1149, 1931, 1202, 2098]
-    assert full["problems"][0]["themes"] == ["dp", "greedy"]
-    gold = themes_client.get("/api/themes/problems",
-                             params={"platform": "boj", "themes": "dp,greedy", "min": 11, "max": 15}).json()
-    assert [p["id"] for p in gold["problems"]] == [1931, 1202, 2098]
-
-
 # ── 예열 ──
 
 def test_warmup_fills_only_the_default_range_groups(monkeypatch):

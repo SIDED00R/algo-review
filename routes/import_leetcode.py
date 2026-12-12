@@ -6,7 +6,6 @@ from config import settings
 from clients import UpstreamUnavailable
 from routes.models import LeetcodeImportRequest
 from routes.helpers import build_readme, push_solution, build_solution_target, merged_github_target
-from demo_mode import IS_DEMO, demo_block
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
@@ -14,9 +13,6 @@ router = APIRouter()
 
 @router.post("/api/import-leetcode")
 def import_leetcode_history(req: LeetcodeImportRequest):
-    if IS_DEMO:
-        demo_block("LeetCode 가져오기는 데모 버전에서 지원되지 않습니다.")
-
     # 세션 쿠키가 있으면 내 AC 제출 코드까지, 없으면 공개 API 의 최근 AC 목록만(코드 없음).
     session = (req.session or settings.leetcode_session or "").strip() or None
 

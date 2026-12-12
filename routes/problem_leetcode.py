@@ -13,7 +13,6 @@ from clients.leetcode_judge import JUDGE_LANGUAGES, split_example_cases
 from fastapi import APIRouter, HTTPException
 from routes import problem_cache
 from routes.helpers import upstream_failure
-from demo_mode import IS_DEMO, DEMO_LC_PROBLEM
 from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
 
 router = APIRouter()
@@ -21,9 +20,6 @@ router = APIRouter()
 
 @router.get("/api/problem/lc/{problem_ref}")
 async def get_lc_problem(problem_ref: str):
-    if IS_DEMO:
-        return DEMO_LC_PROBLEM
-
     try:
         slug = normalize_leetcode_problem_ref(problem_ref)
     except ValueError as e:

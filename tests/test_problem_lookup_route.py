@@ -134,13 +134,3 @@ def test_unknown_problem_is_400_and_upstream_outage_is_502(client, monkeypatch):
 
     monkeypatch.setattr(api_client, "get_codeforces_problem_info", down)
     assert _lookup(client, platform="codeforces", ref="4A").status_code == 502
-
-
-def test_demo_answers_without_calling_any_client(client, monkeypatch):
-    monkeypatch.setattr(lookup_route, "IS_DEMO", True)
-    monkeypatch.setattr(api_client, "get_codeforces_problem_info", lambda ref: pytest.fail("데모가 외부 조회를 했다"))
-
-    body = _lookup(client, platform="codeforces", ref="1530D").json()
-
-    assert body["problem_ref"] == "1530D"
-    assert body["platform"] == "codeforces"
