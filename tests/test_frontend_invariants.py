@@ -219,7 +219,9 @@ def test_single_tilde_is_not_rendered_as_strikethrough(js):
     render = _js_function_body(js["utils.js"], "function renderMarkdown")
     assert re.search(r"markdownParser\(\)\s*\.parse\(", render), "renderMarkdown 이 기본 marked 로 그린다"
     parser = _js_function_body(js["utils.js"], "function markdownParser")
-    assert re.search(r"del\s*\(\s*token\s*\)", parser), "취소선 렌더러를 덮어쓰지 않는다"
+    # 렌더러가 아니라 토크나이저에서 막아야 `~…~` 사이의 인라인 코드·굵게·링크가 깨지지 않는다.
+    assert re.search(r"tokenizer\s*:", parser) and re.search(r"del\s*\(\s*src\s*\)", parser), \
+        "취소선 토크나이저를 덮어쓰지 않는다"
     assert re.search(r"startsWith\(\s*['\"]~~['\"]\s*\)", parser), "~~ 두 개짜리를 구분하지 않는다"
 
 
