@@ -14,6 +14,9 @@ function cfRatingClass(rating) {
   return `cf-${group.key}`;
 }
 
+// 약칭 배지의 폭 클래스 — 플랫폼마다 하나다(서버 APP_META.badge_sizes, 폭은 tokens.css --w-badge-*).
+const getBadgeSizeClass = platform => `badge-${APP_META.badge_sizes[platform]}`;
+
 function tierBadgeHtml(cls, name) {
   return `<span class="tier-badge ${cls}">${name}</span>`;
 }
@@ -157,7 +160,8 @@ function problemRowHtml(platform, problem, extra = '') {
          data-ref="${escapeHtml(String(problem.id))}"
          data-title="${escapeHtml(problem.title)}"
          data-tier="${escapeHtml(tierName)}">
-      <span class="tier-badge ${badgeClass}" title="${badgeTitle}">${escapeHtml(level?.short ?? tierName)}</span>
+      <span class="tier-badge ${badgeClass} ${level ? getBadgeSizeClass(platform) : ''}"
+            title="${badgeTitle}">${escapeHtml(level?.short ?? tierName)}</span>
       <span class="problem-row-title">${escapeHtml(problem.title)}
         <span class="problem-row-id">#${escapeHtml(label)}</span></span>
       ${extra ? `<span class="problem-row-tags">${extra}</span>` : ''}

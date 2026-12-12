@@ -353,14 +353,15 @@ def test_chrome_does_not_consume_verdict_tokens(css):
 
 
 def test_accent_is_limited_to_actions_selection_and_focus(css):
-    """크롬의 유채색은 강조색(파랑)과 주 동작색(초록) 둘이다. 강조색은 선택 상태·포커스·목록 행의 AI 버튼에,
-    주 동작색은 주 버튼(.btn-primary)에만 쓴다.
+    """크롬의 유채색은 강조색(파랑) 하나다. 주 버튼(.btn-primary)은 --primary(강조색 채움)를 쓰고, 그 밖의
+    강조색은 선택 상태(현재 칩·페이지, 펼친 드롭다운, 고른 항목)·포커스·목록 행의 AI 버튼에만 쓴다.
 
-    아무 데나 유채색을 쓰기 시작하면 '파란 것 = 고른 것, 초록 = 이 화면의 주 동작'이라는 신호가 흐려진다.
+    아무 데나 유채색을 쓰기 시작하면 '파란 것 = 고른 것·주 동작'이라는 신호가 흐려진다.
     """
     # 클래스 이름의 앞부분만 같은 것(.btn-ai-x·.active-x)은 허용 근거가 아니다.
     rules = {
-        "var(--accent": re.compile(r"\.(?:btn-ai|active)(?![\w-])|:focus(?:-visible|-within)?(?![\w-])"),
+        "var(--accent": re.compile(r'\.(?:btn-ai|active|is-open)(?![\w-])|\[aria-selected="true"\]'
+                                   r"|:focus(?:-visible|-within)?(?![\w-])"),
         "var(--primary": re.compile(r"\.btn-primary(?![\w-])"),
     }
     for name, src in css.items():

@@ -20,8 +20,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
 
-  <!-- 서체: 라틴·숫자·코드는 시스템 서체(Primer 스택), 한글은 Pretendard. -->
+  <!-- 서체: Pretendard(한국어 UI) + JetBrains Mono(숫자·코드). -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.6/400.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.6/500.css" />
 
   <!-- 서드파티 CSS 를 먼저 — 앱 스타일이 뒤에 와야 동일 특이도에서 이긴다 -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
@@ -76,9 +78,16 @@
 
   <header>
     <div class="header-inner">
-      <span class="logo">
-        <span class="logo-mark" aria-hidden="true">AR</span><span class="logo-text">Algo Review</span>
-      </span>
+      <span class="logo">Algo Review</span>
+      <nav id="main-nav" role="tablist" aria-label="주요 화면">
+        <button class="tab-btn active" data-tab="review" role="tab" id="tabbtn-review" aria-selected="true" aria-controls="tab-review" tabindex="0">코드 리뷰</button>
+        <button class="tab-btn" data-tab="recommend" role="tab" id="tabbtn-recommend" aria-selected="false" aria-controls="tab-recommend" tabindex="-1">문제 추천</button>
+        <button class="tab-btn" data-tab="themes" role="tab" id="tabbtn-themes" aria-selected="false" aria-controls="tab-themes" tabindex="-1">테마별 문제</button>
+        <button class="tab-btn" data-tab="stats" role="tab" id="tabbtn-stats" aria-selected="false" aria-controls="tab-stats" tabindex="-1">통계</button>
+        <button class="tab-btn" data-tab="report" role="tab" id="tabbtn-report" aria-selected="false" aria-controls="tab-report" tabindex="-1">종합 리포트</button>
+        <button class="tab-btn" data-tab="history" role="tab" id="tabbtn-history" aria-selected="false" aria-controls="tab-history" tabindex="-1">리뷰 기록</button>
+        <button class="tab-btn" data-tab="import" role="tab" id="tabbtn-import" aria-selected="false" aria-controls="tab-import" tabindex="-1">기록 가져오기</button>
+      </nav>
       <div class="header-actions">
         <button type="button" id="scratch-open-btn" class="scratch-open-btn">코드 연습장</button>
         <div class="github-wrap">
@@ -112,15 +121,6 @@
         </button>
       </div>
     </div>
-    <nav id="main-nav" role="tablist" aria-label="주요 화면">
-      <button class="tab-btn active" data-tab="review" role="tab" id="tabbtn-review" aria-selected="true" aria-controls="tab-review" tabindex="0">코드 리뷰</button>
-      <button class="tab-btn" data-tab="recommend" role="tab" id="tabbtn-recommend" aria-selected="false" aria-controls="tab-recommend" tabindex="-1">문제 추천</button>
-      <button class="tab-btn" data-tab="themes" role="tab" id="tabbtn-themes" aria-selected="false" aria-controls="tab-themes" tabindex="-1">테마별 문제</button>
-      <button class="tab-btn" data-tab="stats" role="tab" id="tabbtn-stats" aria-selected="false" aria-controls="tab-stats" tabindex="-1">통계</button>
-      <button class="tab-btn" data-tab="report" role="tab" id="tabbtn-report" aria-selected="false" aria-controls="tab-report" tabindex="-1">종합 리포트</button>
-      <button class="tab-btn" data-tab="history" role="tab" id="tabbtn-history" aria-selected="false" aria-controls="tab-history" tabindex="-1">리뷰 기록</button>
-      <button class="tab-btn" data-tab="import" role="tab" id="tabbtn-import" aria-selected="false" aria-controls="tab-import" tabindex="-1">기록 가져오기</button>
-    </nav>
   </header>
 
   <main>
@@ -220,17 +220,15 @@
 
     <!-- ── 테마별 문제 탭 ── -->
     <section id="tab-themes" class="tab-content hidden measure-list" role="tabpanel" aria-labelledby="tabbtn-themes">
-      <div class="subhead">
-        <div>
-          <h2>테마별 문제</h2>
-          <p class="desc">알고리즘 분야별 대표 문제를 사이트별 난이도로 보여줍니다. 테마를 여러 개 켜면 합쳐서 보여주고,
-            난이도 범위를 고를 수 있습니다. 이미 푼 문제는 제외됩니다.
-            문제를 클릭하면 인앱 뷰어로 열립니다. SQL 테마는 LeetCode 에 있습니다.</p>
-        </div>
-        <div class="platform-toggle" role="group" aria-label="플랫폼" data-platform-toggle="themes-platform"></div>
-      </div>
       <div class="card box">
         <div class="box-header box-filters">
+          <div class="work-head">
+            <h2>테마별 문제</h2>
+            <p class="desc">알고리즘 분야별 대표 문제를 사이트별 난이도로 보여줍니다. 테마를 여러 개 켜면 합쳐서 보여주고,
+              난이도 범위를 고를 수 있습니다. 이미 푼 문제는 제외됩니다.
+              문제를 클릭하면 인앱 뷰어로 열립니다. SQL 테마는 LeetCode 에 있습니다.</p>
+          </div>
+          <div class="platform-toggle" role="group" aria-label="플랫폼" data-platform-toggle="themes-platform"></div>
           <div id="themes-chips" class="theme-chips" role="group" aria-label="테마 (여러 개 선택)"></div>
           <div class="box-toolbar">
             <div class="range-filter">

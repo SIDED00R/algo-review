@@ -71,7 +71,7 @@
 | 파일 | 단일 책임 |
 |------|----------|
 | `server.py` | FastAPI 앱 초기화, 미들웨어·라우터 등록, `lifespan`으로 DB 마이그레이션/데모 시드 + 테마 캐시 예열 기동, `GET /`(index.html 서빙 + `__V__` 자산 캐시 버전 치환 + `__APP_META__` 에 화면용 표 주입), `GET /health`, 전역 예외 핸들러 |
-| `app_meta.py` | 화면이 쓰는 선택지·등급표를 서버 원본에서 만든다(`build_app_meta`) — 플랫폼 목록·난이도 선택지와 그룹(백준 티어·CF 등급·LeetCode 난이도)·기본 범위(`themes.DEFAULT_RANGE`)·리뷰/실행 언어와 에디터 모드·가져오기 개수·페이지 크기·정렬·효율 판정. 화면(HTML·JS)은 이 목록을 다시 적지 않는다 |
+| `app_meta.py` | 화면이 쓰는 선택지·등급표를 서버 원본에서 만든다(`build_app_meta`) — 플랫폼 목록·난이도 선택지와 그룹(백준 티어·CF 등급·LeetCode 난이도)·사이트별 배지 폭(가장 긴 약칭 글자 수로 short·medium·long)·기본 범위(`themes.DEFAULT_RANGE`)·리뷰/실행 언어와 에디터 모드·가져오기 개수·페이지 크기·정렬·효율 판정. 화면(HTML·JS)은 이 목록을 다시 적지 않는다 |
 | `config.py` | 모든 환경변수를 읽는 중앙 설정(pydantic-settings) — DB URL + OpenAI/GitHub/CF/LeetCode 세션/CORS 등 |
 | `constants.py` | 플랫폼 화이트리스트·플랫폼 이름(`PLATFORM_LABELS`, 화면·LLM 프롬프트 공용)·티어 그룹(`TIER_GROUPS`, 티어 이름 `TIER_NAMES` 는 여기서 만든다)·CF 등급(`CF_RANKS`)·리뷰/실행 언어(`REVIEW_LANGUAGES`·`RUN_LANGUAGES`)·효율 판정 이름(`EFFICIENCY_LABELS`, 화면·README 공용)·LeetCode 난이도 라벨(`lc_difficulty_label`)·`normalize_platform()`·`unsupported_platform()` — 레이어 어디서나 참조하는 순수 값. `clients` 에 두면 `import db` 만 해도 `requests`·`bs4` 가 함께 로드되는 레이어 역의존이 생긴다 |
 | `llm_client.py` | OpenAI 호환 클라이언트 싱글턴 + 응답 가드 — LLM 을 부르는 모듈(`analyzer`·`statement_translator`)이 공유한다. 호출마다 클라이언트를 만들면 httpx 커넥션 풀과 TLS 핸드셰이크를 매번 버리고, `max_retries` 를 안 박으면 실효 상한이 3×timeout + 백오프가 된다 |
@@ -179,10 +179,10 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 
 | 파일 | 단일 책임 |
 |------|----------|
-| `css/tokens.css` | 리셋 + 디자인 토큰(GitHub Primer 느낌 — 바탕과 같은 색의 상자를 경계선으로 나눔, 시스템 서체 + 한글 Pretendard 14px 본문). 크기·간격·선 두께·컴포넌트 치수·시간 값은 전부 여기에만 두고 다른 CSS 는 토큰을 불러 쓴다(`test_lengths_and_durations_live_only_in_tokens`, 미디어쿼리 조건만 예외). 크롬은 무채색이고 유채색은 데이터(티어·CF 등급·효율 판정)에만 쓰되, 예외로 강조색(`--accent*`, 파랑)은 선택 상태·포커스·목록 행의 AI 버튼(`.btn-ai`)에, 주 동작색(`--primary*`, 초록)은 주 버튼에, `--accent-nav-line` 은 현재 탭 밑줄에만 쓴다는 규칙의 정의 지점(`test_accent_is_limited_to_actions_selection_and_focus`). 데이터 색 38쌍은 테마별 전경/배경/경계를 짝으로 두고 전부 4.5:1 이상을 만족한다 |
+| `css/tokens.css` | 리셋 + 디자인 토큰(토스 느낌 — 연회색 바탕 위 흰 카드, Pretendard 14px 본문). 크기·간격·선 두께·컴포넌트 치수·시간 값은 전부 여기에만 두고 다른 CSS 는 토큰을 불러 쓴다(`test_lengths_and_durations_live_only_in_tokens`, 미디어쿼리 조건만 예외). 크롬은 무채색이고 유채색은 데이터(티어·CF 등급·효율 판정)에만 쓰되, 예외로 강조색(`--accent*`) 하나를 주 버튼(`--primary*` 가 강조색 채움)·선택 상태(현재 칩·페이지, 펼친 드롭다운, 고른 항목)·포커스·목록 행의 AI 버튼(`.btn-ai`)에만 쓴다는 규칙의 정의 지점(`test_accent_is_limited_to_actions_selection_and_focus`). 데이터 색 38쌍은 테마별 전경/배경/경계를 짝으로 두고 전부 4.5:1 이상을 만족한다 |
 | `css/base.css` | 요소 기본값, 타이포 스케일, 전역 `:focus-visible` 링, `prefers-reduced-motion` |
-| `css/components.css` | 버튼·폼·드롭다운(`.dropdown`)·상자(`.box`·`.subhead`)·문제 목록(`.group-strip`·`.problem-row`)·배지·태그·알림·스피너·코드블록·표·제출 원장(`.ledger`)·페이지네이션 |
-| `css/layout.css` | 두 줄 헤더(로고·동작 줄 + 밑줄 탭 줄), 콘텐츠 성격별 컨테이너 3종(`.measure-work` / `.measure-list` / `.measure-prose`), 목록 행, 반응형 |
+| `css/components.css` | 버튼·폼·드롭다운(`.dropdown`)·카드(`.card`·`.box`)·문제 목록(`.group-strip`·`.problem-row`)·배지(사이트별 폭 `.badge-short`·`-medium`·`-long`)·태그·알림·스피너·코드블록·표·제출 원장(`.ledger`)·페이지네이션 |
+| `css/layout.css` | 한 줄 헤더(로고·탭·동작 버튼, 좁은 폭에서 햄버거), 콘텐츠 성격별 컨테이너 3종(`.measure-work` / `.measure-list` / `.measure-prose`), 목록 행, 반응형 |
 | `css/surfaces.css` | 모달·오버레이·드롭다운·문제 풀기 모달(전체 화면, 3열 grid + 우측 상하 패널·분할 손잡이)·CodeMirror 오버라이드 |
 | `css/scratchpad.css` | 코드 연습장 — 여는 버튼, 떠 있는 창(위치는 JS, 크기는 `resize: both`, 상한은 뷰포트), 에디터·결과 높이 배분. CodeMirror 테두리·포커스 링은 surfaces.css 의 공통 규칙을 쓴다 |
 
@@ -190,7 +190,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | 파일 | 단일 책임 |
 |------|----------|
 | `app-meta.js` | 서버가 페이지에 실은 표(`APP_META`, `app_meta.py`)를 읽고 선택칸을 채운다 — `data-options` 선택칸(`fillDataOptions`·`fillSelect`), `data-platform-toggle` 플랫폼 버튼(`renderPlatformToggle`), 난이도·그룹 조회(`levelsOf`·`levelGroupOf`). 마크업·JS 에 선택지를 적지 않는다(`test_select_options_are_not_written_in_markup`) |
-| `dropdown.js` | 공용 드롭다운 — 문서의 모든 `select`(나중에 그려지는 것 포함)를 누르면 아래로 펼쳐지는 목록(WAI-ARIA select-only combobox)으로 바꾼다. `select` 는 숨긴 채 값의 원본으로 남아 다른 JS 는 `value`·`change`·`fillSelect`·`disabled` 를 그대로 쓴다 |
+| `dropdown.js` | 공용 드롭다운 — 문서의 모든 `select`(나중에 그려지는 것 포함)를 누르면 트리거 바로 아래에 같은 폭으로 붙어 펼쳐지는 목록(WAI-ARIA select-only combobox)으로 바꾼다. 내용 폭으로 놓인 트리거는 가장 긴 선택지보다 좁아지지 않는다. `select` 는 숨긴 채 값의 원본으로 남아 다른 JS 는 `value`·`change`·`fillSelect`·`disabled` 를 그대로 쓴다 |
 | `utils.js` | 공통 유틸 — 플랫폼 표(`PLATFORMS`·`platformSpec`: 입력 규약·URL·난이도 배지·뷰어 주소를 한 곳에, 이름·난이도 구간은 `APP_META`), 순수 함수(tierClass, cfRatingClass, lcDifficultyClass, tierBadgeHtml, problemRowHtml(추천·테마 문제 행), escapeHtml, sanitizeHtml, detectLanguage, cssPx 등) + fetch 골격(fetchJsonOk). 다른 JS 는 플랫폼 문자열을 직접 비교하지 않는다(불변식 테스트) |
 | `editor.js` | CodeMirror 에디터 초기화 및 관리 — 언어별 모드는 `APP_META` 언어 목록에서 읽는다 |
 | `load-submission.js` | 지난 제출을 리뷰 폼에 채워 편집 가능한 상태로 만든다. 진입점 넷(메인 탭 버튼·리뷰 기록 모달·⌘K 팔레트·문제 풀기 모달의 '코드 리뷰 진행')이 이 파일의 `fillReviewForm` 을 쓴다 |
