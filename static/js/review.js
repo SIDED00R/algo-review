@@ -21,13 +21,17 @@ const CODE_CHANGED_CONFIRM =
   '분석 이후 코드나 언어가 바뀌었습니다.\n' +
   'README 에는 분석 당시 코드에 대한 리뷰가 들어갑니다 — 지금 코드로 그대로 올릴까요?\n\n' +
   "취소하고 '분석 시작' 을 다시 누르면 둘이 맞습니다.";
-const LANGUAGE_UNKNOWN_MSG = '코드에서 언어를 알아내지 못했습니다. 언어를 직접 선택해주세요.';
+const LANGUAGE_UNKNOWN_MSG =
+  '코드에서 언어를 알아내지 못했습니다. 언어를 직접 선택해주세요.';
 
 // 코드 에디터 + 언어 선택 값 — 리뷰 요청과 GitHub push 가 함께 쓴다.
 function currentCodeAndLanguage() {
   const code = window.getEditorValue('code-input').trim();
   const langSelect = document.getElementById('code-language');
-  return { code, language: (langSelect && langSelect.value) || detectLanguage(code) };
+  return {
+    code,
+    language: (langSelect && langSelect.value) || detectLanguage(code),
+  };
 }
 
 // 입력 폼 전체를 현재 값으로 읽어 요청 본문을 만든다 — 리뷰 요청과 대기 push 가 공유한다.
@@ -35,13 +39,17 @@ function currentReviewPayload() {
   const platform = platformSelect.value || 'boj';
   const spec = platformSpec(platform);
   const problemId = document.getElementById('problem-id').value.trim();
-  const problemStatement = document.getElementById('problem-statement').value.trim();
+  const problemStatement = document
+    .getElementById('problem-statement')
+    .value.trim();
   const payload = {
-    platform, ...currentCodeAndLanguage(),
+    platform,
+    ...currentCodeAndLanguage(),
     problem_statement: problemStatement || null,
   };
   // BOJ 만 정수 problem_id 를 보낸다. 문자열 식별자를 쓰는 플랫폼은 problem_ref 다.
-  payload[spec.refField] = spec.refField === 'problem_id' ? Number(problemId) : problemId;
+  payload[spec.refField] =
+    spec.refField === 'problem_id' ? Number(problemId) : problemId;
   return payload;
 }
 
@@ -50,20 +58,34 @@ reviewBtn.addEventListener('click', async () => {
   const result = document.getElementById('review-result');
   const payload = currentReviewPayload();
 
-  if (!problemId) { showError(result, '문제 번호를 입력하세요.'); return; }
-  if (!payload.code) { showError(result, '코드를 입력하세요.'); return; }
-  if (!payload.language) { showError(result, LANGUAGE_UNKNOWN_MSG); return; }
+  if (!problemId) {
+    showError(result, '문제 번호를 입력하세요.');
+    return;
+  }
+  if (!payload.code) {
+    showError(result, '코드를 입력하세요.');
+    return;
+  }
+  if (!payload.language) {
+    showError(result, LANGUAGE_UNKNOWN_MSG);
+    return;
+  }
 
   setLoading(reviewBtn, true);
   result.classList.remove('hidden');
-  result.innerHTML = '<div class="alert alert-info"><span class="spinner"></span> 코드를 분석 중입니다... (10~20초 소요)</div>';
+  result.innerHTML =
+    '<div class="alert alert-info"><span class="spinner"></span> 코드를 분석 중입니다... (10~20초 소요)</div>';
 
   try {
-    const data = await fetchJsonOk('/api/review', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    }, '분석 실패');
+    const data = await fetchJsonOk(
+      '/api/review',
+      {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload),
+      },
+      '분석 실패'
+    );
     renderReview(result, data, payload);
   } catch (e) {
     // LLM 토큰이 없어 리뷰가 안 되는 경우가 있다 — 등록 자체가 막히지 않게 대기 push 경로를 준다.
@@ -93,44 +115,56 @@ function renderPendingPushFallback(container) {
     </div>`;
   container.appendChild(box);
 
-  document.getElementById('pending-push-btn').addEventListener('click', async () => {
-    const btn = document.getElementById('pending-push-btn');
-    const msg = document.getElementById('pending-push-msg');
-    setLoading(btn, true);
-    msg.textContent = '';
-    msg.className = 'action-msg';
-    // 입력값은 클릭 시점에 다시 읽는다 — 리뷰 실패 후 문제 번호나 코드를 고쳤을 수 있다.
-    const pendingPayload = currentReviewPayload();
-    if (!pendingPayload.language) {
-      setLoading(btn, false);
-      msg.textContent = LANGUAGE_UNKNOWN_MSG;
-      msg.classList.add('bad');
-      return;
-    }
-    try {
-      const data = await fetchJsonOk('/api/review/pending', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(pendingPayload),
-      }, 'push 실패');
-      btn.disabled = true;
-      btn.textContent = '완료';
-      msg.textContent = `${data.repo || ''}에 push 완료 (리뷰 대기)`;
-      msg.classList.add('ok');
-    } catch (e) {
-      setLoading(btn, false);
-      msg.textContent = e.message;
-      msg.classList.add('bad');
-    }
-  });
+  document
+    .getElementById('pending-push-btn')
+    .addEventListener('click', async () => {
+      const btn = document.getElementById('pending-push-btn');
+      const msg = document.getElementById('pending-push-msg');
+      setLoading(btn, true);
+      msg.textContent = '';
+      msg.className = 'action-msg';
+      // 입력값은 클릭 시점에 다시 읽는다 — 리뷰 실패 후 문제 번호나 코드를 고쳤을 수 있다.
+      const pendingPayload = currentReviewPayload();
+      if (!pendingPayload.language) {
+        setLoading(btn, false);
+        msg.textContent = LANGUAGE_UNKNOWN_MSG;
+        msg.classList.add('bad');
+        return;
+      }
+      try {
+        const data = await fetchJsonOk(
+          '/api/review/pending',
+          {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(pendingPayload),
+          },
+          'push 실패'
+        );
+        btn.disabled = true;
+        btn.textContent = '완료';
+        msg.textContent = `${data.repo || ''}에 push 완료 (리뷰 대기)`;
+        msg.classList.add('ok');
+      } catch (e) {
+        setLoading(btn, false);
+        msg.textContent = e.message;
+        msg.classList.add('bad');
+      }
+    });
 }
 
 // reviewed 는 요청에 실은 코드·언어다 — 응답을 기다리는 사이 입력칸이 바뀔 수 있어, 올릴 때 지금 값과 비교한다.
 function renderReview(container, d, reviewed) {
   const tc = difficultyClass(d.platform, d.tier);
-  const tagsHtml = d.tags.map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('');
-  const strengthsHtml = (d.strengths || []).map(s => `<li>${escapeHtml(s)}</li>`).join('') || '<li>-</li>';
-  const weaknessesHtml = (d.weaknesses || []).map(w => `<li>${escapeHtml(w)}</li>`).join('') || '<li>-</li>';
+  const tagsHtml = d.tags
+    .map(t => `<span class="tag">${escapeHtml(t)}</span>`)
+    .join('');
+  const strengthsHtml =
+    (d.strengths || []).map(s => `<li>${escapeHtml(s)}</li>`).join('') ||
+    '<li>-</li>';
+  const weaknessesHtml =
+    (d.weaknesses || []).map(w => `<li>${escapeHtml(w)}</li>`).join('') ||
+    '<li>-</li>';
   const feedbackHtml = renderMarkdown(d.feedback);
   const label = escapeHtml(problemLabel(d));
   const title = escapeHtml(d.title);
@@ -196,48 +230,58 @@ function renderReview(container, d, reviewed) {
     reviewBtn.click();
   });
 
-  document.getElementById('push-github-btn').addEventListener('click', async () => {
-    const btn = document.getElementById('push-github-btn');
-    const msg = document.getElementById('push-github-msg');
-    const { code, language } = currentCodeAndLanguage();
-    // README 의 리뷰는 분석 당시 코드에 대한 것이다 — 지금 코드를 올리면 저장소 안에서
-    // 코드와 리뷰가 어긋나고, 언어가 바뀌었으면 옛 확장자 파일이 그대로 남는다.
-    const changed = code !== reviewed.code || language !== reviewed.language;
-    if (changed && !confirm(CODE_CHANGED_CONFIRM)) return;
-    setLoading(btn, true);
-    msg.textContent = '';
-    msg.className = 'action-msg';
-    try {
-      // 뷰어가 받아 둔 본문 섹션은 같은 플랫폼의 같은 문제일 때만 쓴다.
-      const viewerSections = (_currentProblem?.platform === d.platform && _currentProblem?.ref === d.problem_ref)
-        ? _currentProblem.sections : null;
-      const pastedStatement = document.getElementById('problem-statement')?.value?.trim() || '';
-      const data = await fetchJsonOk('/api/push-review', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          platform: d.platform,
-          problem_ref: d.problem_ref,
-          title: d.title,
-          tier_name: d.tier_name,
-          tags: d.tags,
-          code,
-          language,
-          url: d.problem_url,
-          // 붙여넣은 본문이 먼저다 — 서버 resolve_statement 와 같은 우선순위여야 한다.
-          description: pastedStatement || viewerSections?.statement || '',
-          input_desc: viewerSections?.input || '',
-          output_desc: viewerSections?.output || '',
-        }),
-      }, 'push 실패');
-      btn.disabled = true;
-      btn.textContent = '완료';
-      msg.textContent = `${data.repo || ''}에 push 완료`;
-      msg.classList.add('ok');
-    } catch (e) {
-      setLoading(btn, false);
-      msg.textContent = e.message;
-      msg.classList.add('bad');
-    }
-  });
+  document
+    .getElementById('push-github-btn')
+    .addEventListener('click', async () => {
+      const btn = document.getElementById('push-github-btn');
+      const msg = document.getElementById('push-github-msg');
+      const {code, language} = currentCodeAndLanguage();
+      // README 의 리뷰는 분석 당시 코드에 대한 것이다 — 지금 코드를 올리면 저장소 안에서
+      // 코드와 리뷰가 어긋나고, 언어가 바뀌었으면 옛 확장자 파일이 그대로 남는다.
+      const changed = code !== reviewed.code || language !== reviewed.language;
+      if (changed && !confirm(CODE_CHANGED_CONFIRM)) return;
+      setLoading(btn, true);
+      msg.textContent = '';
+      msg.className = 'action-msg';
+      try {
+        // 뷰어가 받아 둔 본문 섹션은 같은 플랫폼의 같은 문제일 때만 쓴다.
+        const viewerSections =
+          _currentProblem?.platform === d.platform &&
+          _currentProblem?.ref === d.problem_ref
+            ? _currentProblem.sections
+            : null;
+        const pastedStatement =
+          document.getElementById('problem-statement')?.value?.trim() || '';
+        const data = await fetchJsonOk(
+          '/api/push-review',
+          {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              platform: d.platform,
+              problem_ref: d.problem_ref,
+              title: d.title,
+              tier_name: d.tier_name,
+              tags: d.tags,
+              code,
+              language,
+              url: d.problem_url,
+              // 붙여넣은 본문이 먼저다 — 서버 resolve_statement 와 같은 우선순위여야 한다.
+              description: pastedStatement || viewerSections?.statement || '',
+              input_desc: viewerSections?.input || '',
+              output_desc: viewerSections?.output || '',
+            }),
+          },
+          'push 실패'
+        );
+        btn.disabled = true;
+        btn.textContent = '완료';
+        msg.textContent = `${data.repo || ''}에 push 완료`;
+        msg.classList.add('ok');
+      } catch (e) {
+        setLoading(btn, false);
+        msg.textContent = e.message;
+        msg.classList.add('bad');
+      }
+    });
 }

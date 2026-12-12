@@ -32,10 +32,19 @@ async function openProblemByRef() {
   const token = ++_openProblemToken;
   setLoading(openProblemBtn, true);
   try {
-    const params = new URLSearchParams({ platform, ref });
-    const info = await fetchJsonOk(`/api/problem/lookup?${params}`, undefined, '문제 조회 실패');
+    const params = new URLSearchParams({platform, ref});
+    const info = await fetchJsonOk(
+      `/api/problem/lookup?${params}`,
+      undefined,
+      '문제 조회 실패'
+    );
     if (token !== _openProblemToken) return;
-    openProblemModal(info.platform, info.problem_ref, info.title, info.tier_name);
+    openProblemModal(
+      info.platform,
+      info.problem_ref,
+      info.title,
+      info.tier_name
+    );
   } catch (e) {
     if (token !== _openProblemToken) return;
     openProblemMsg.textContent = e.message;

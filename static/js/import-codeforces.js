@@ -9,34 +9,44 @@ cfImportBtn.addEventListener('click', async () => {
   const apiSecret = document.getElementById('cf-api-secret').value.trim();
   const result = document.getElementById('cf-import-result');
 
-  if (!handle) { showError(result, 'Codeforces handle을 입력하세요.'); return; }
+  if (!handle) {
+    showError(result, 'Codeforces handle을 입력하세요.');
+    return;
+  }
 
   setLoading(cfImportBtn, true);
-  result.innerHTML = '<div class="alert alert-info"><span class="spinner"></span> Codeforces 제출 기록을 가져오는 중입니다...</div>';
+  result.innerHTML =
+    '<div class="alert alert-info"><span class="spinner"></span> Codeforces 제출 기록을 가져오는 중입니다...</div>';
 
   const ghRepo = (document.getElementById('cf-gh-repo')?.value || '').trim();
   const ghToken = (document.getElementById('cf-gh-token')?.value || '').trim();
 
   try {
-    const data = await fetchJsonOk('/api/import-codeforces', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        handle, count,
-        api_key: apiKey || null,
-        api_secret: apiSecret || null,
-        github_repo: ghRepo || null,
-        github_token: ghToken || null,
-      }),
-    }, '가져오기 실패');
+    const data = await fetchJsonOk(
+      '/api/import-codeforces',
+      {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          handle,
+          count,
+          api_key: apiKey || null,
+          api_secret: apiSecret || null,
+          github_repo: ghRepo || null,
+          github_token: ghToken || null,
+        }),
+      },
+      '가져오기 실패'
+    );
 
     const sourceMsg = data.has_source
       ? '<br><span class="hint">소스 코드 포함 항목이 있어 AI 리뷰까지 바로 이어갈 수 있습니다.</span>'
       : '<br><span class="hint">현재는 코드 없이 기록만 가져왔습니다. API Key/Secret을 넣으면 본인 계정 소스 코드도 함께 가져올 수 있습니다.</span>';
 
-    const githubMsg = (data.github_pushed > 0)
-      ? `<br><span class="hint-ok">GitHub <b>${escapeHtml(data.github_repo)}</b>에 <b>${data.github_pushed}</b>개 push 완료 (Codeforces/ 폴더)</span>`
-      : '';
+    const githubMsg =
+      data.github_pushed > 0
+        ? `<br><span class="hint-ok">GitHub <b>${escapeHtml(data.github_repo)}</b>에 <b>${data.github_pushed}</b>개 push 완료 (Codeforces/ 폴더)</span>`
+        : '';
 
     result.innerHTML = `
       <div class="alert alert-ok">

@@ -13,28 +13,35 @@ let _importTotal = 0;
 // per_page 는 DOM select 가 정본이다 — 별도 변수를 두면 change 핸들러가 대입을 놓칠 때
 // 요청 페이지 수와 총 페이지 계산이 서로 다른 값을 본다.
 function importPerPage() {
-  return Number(document.getElementById('import-per-page')?.value) || APP_META.page_sizes.default;
+  return (
+    Number(document.getElementById('import-per-page')?.value) ||
+    APP_META.page_sizes.default
+  );
 }
 
 function importQuery() {
   const tierKey = document.getElementById('import-tier-filter')?.value || '';
   const params = {
     q: document.getElementById('import-search')?.value || '',
-    sort: document.getElementById('import-sort')?.value || APP_META.import_sorts[0].value,
+    sort:
+      document.getElementById('import-sort')?.value ||
+      APP_META.import_sorts[0].value,
     page: _importPage,
     per_page: importPerPage(),
     ...tierGroupParams(tierKey),
   };
   // 난이도 그룹은 BOJ 전용이라 platform 을 고정한다 — 그때는 플랫폼 필터가 덮지 않는다.
   if (!params.platform) {
-    params.platform = document.getElementById('import-platform-filter')?.value || '';
+    params.platform =
+      document.getElementById('import-platform-filter')?.value || '';
   }
   return listQuery(params);
 }
 
 function hasImportFilter() {
-  return ['import-search', 'import-platform-filter', 'import-tier-filter']
-    .some(id => (document.getElementById(id)?.value || ''));
+  return ['import-search', 'import-platform-filter', 'import-tier-filter'].some(
+    id => document.getElementById(id)?.value || ''
+  );
 }
 
 async function loadImportedHistory() {
@@ -68,9 +75,18 @@ function renderImportShell(list) {
   fillDataOptions(list);
 
   // 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
-  const reload = debounce(() => { _importPage = 1; refreshImportList(); });
-  ['import-search', 'import-platform-filter', 'import-tier-filter', 'import-sort']
-    .forEach(id => document.getElementById(id).addEventListener('input', reload));
+  const reload = debounce(() => {
+    _importPage = 1;
+    refreshImportList();
+  });
+  [
+    'import-search',
+    'import-platform-filter',
+    'import-tier-filter',
+    'import-sort',
+  ].forEach(id =>
+    document.getElementById(id).addEventListener('input', reload)
+  );
   document.getElementById('import-per-page').addEventListener('change', () => {
     _importPage = 1;
     refreshImportList();
@@ -84,8 +100,11 @@ async function refreshImportList() {
 
   let data;
   try {
-    data = await fetchJsonOk(`/api/solved-history?${importQuery()}`,
-                             undefined, '가져온 기록 로딩 실패');
+    data = await fetchJsonOk(
+      `/api/solved-history?${importQuery()}`,
+      undefined,
+      '가져온 기록 로딩 실패'
+    );
   } catch (e) {
     if (token !== _importToken) return;
     container.innerHTML = `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
@@ -96,9 +115,15 @@ async function refreshImportList() {
   _importTotal = data.total || 0;
   document.getElementById('import-count').textContent = _importTotal;
   renderImportCards(container, data.problems || []);
-  renderPager(document.getElementById('import-pager'), _importPage,
-              Math.max(1, Math.ceil(_importTotal / importPerPage())),
-              page => { _importPage = page; refreshImportList(); });
+  renderPager(
+    document.getElementById('import-pager'),
+    _importPage,
+    Math.max(1, Math.ceil(_importTotal / importPerPage())),
+    page => {
+      _importPage = page;
+      refreshImportList();
+    }
+  );
 }
 
 function renderImportCards(container, problems) {
@@ -109,15 +134,16 @@ function renderImportCards(container, problems) {
     return;
   }
 
-  container.innerHTML = problems.map(p => {
-    const tc = difficultyClass(p.platform, p.tier);
-    const cardKey = `${p.platform || 'boj'}-${p.problem_ref || p.problem_id}`;
-    const platformBadge = platformSpec(p.platform).label;
-    const actionBtns = p.has_code
-      ? `<button class="btn-sm btn-code btn-view-code" data-platform="${escapeHtml(p.platform || 'boj')}" data-problem-ref="${escapeHtml(p.problem_ref || p.problem_id)}" data-box-key="${escapeHtml(cardKey)}">코드 보기</button>
+  container.innerHTML = problems
+    .map(p => {
+      const tc = difficultyClass(p.platform, p.tier);
+      const cardKey = `${p.platform || 'boj'}-${p.problem_ref || p.problem_id}`;
+      const platformBadge = platformSpec(p.platform).label;
+      const actionBtns = p.has_code
+        ? `<button class="btn-sm btn-code btn-view-code" data-platform="${escapeHtml(p.platform || 'boj')}" data-problem-ref="${escapeHtml(p.problem_ref || p.problem_id)}" data-box-key="${escapeHtml(cardKey)}">코드 보기</button>
          <button class="btn-sm btn-ai btn-review-imported" data-platform="${escapeHtml(p.platform || 'boj')}" data-problem-ref="${escapeHtml(p.problem_ref || p.problem_id)}"${_reviewing.has(cardKey) ? ' disabled' : ''}>AI 리뷰</button>`
-      : `<span class="hint">코드 없음</span>`;
-    return `
+        : `<span class="hint">코드 없음</span>`;
+      return `
       <div class="row row-static">
         <div class="row-main">
           <div class="row-title">
@@ -134,7 +160,8 @@ function renderImportCards(container, problems) {
         </div>
       </div>
       <div id="code-view-${escapeHtml(cardKey)}" class="hidden"></div>`;
-  }).join('');
+    })
+    .join('');
 
   container.querySelectorAll('.btn-view-code').forEach(btn => {
     btn.addEventListener('click', () => toggleCodeView(btn));
@@ -154,15 +181,21 @@ async function toggleCodeView(btn) {
     return;
   }
   btn.textContent = '닫기';
-  if (box.dataset.loaded) { box.classList.remove('hidden'); return; }
+  if (box.dataset.loaded) {
+    box.classList.remove('hidden');
+    return;
+  }
 
-  box.innerHTML = '<div class="hint pad-y"><span class="spinner"></span> 불러오는 중...</div>';
+  box.innerHTML =
+    '<div class="hint pad-y"><span class="spinner"></span> 불러오는 중...</div>';
   box.classList.remove('hidden');
 
   try {
     const data = await fetchJsonOk(
       `/api/solved-history/${encodeURIComponent(platform)}/${encodeURIComponent(problemRef)}`,
-      undefined, '코드 불러오기 실패');
+      undefined,
+      '코드 불러오기 실패'
+    );
     const code = data.code || '';
     // loaded 는 성공했을 때만 세운다 — 실패에도 세우면 오류 상태가 영구 캐시돼
     // 다시 눌러도 재시도되지 않는다.
@@ -189,7 +222,9 @@ async function requestImportedReview(btn) {
   try {
     await fetchJsonOk(
       `/api/review-imported/${encodeURIComponent(platform)}/${encodeURIComponent(problemRef)}`,
-      { method: 'POST' }, 'AI 리뷰 실패');
+      {method: 'POST'},
+      'AI 리뷰 실패'
+    );
   } catch (e) {
     _reviewing.delete(key);
     await refreshImportList();

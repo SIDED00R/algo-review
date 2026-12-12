@@ -26,7 +26,17 @@
    * @returns {{get: function(): number, set: function(number): void}|null}
    */
   function attachPaneSplitter(o) {
-    const { handle, container, orientation, cssVar, storageKey, defaultPct, minPx, minRemainingPx, onResize } = o;
+    const {
+      handle,
+      container,
+      orientation,
+      cssVar,
+      storageKey,
+      defaultPct,
+      minPx,
+      minRemainingPx,
+      onResize,
+    } = o;
     if (!handle || !container) return null;
     const vertical = orientation === 'vertical';
     let pct = defaultPct;
@@ -43,17 +53,23 @@
       if (vertical) {
         const padStart = parseFloat(cs.paddingLeft) || 0;
         const padEnd = parseFloat(cs.paddingRight) || 0;
-        return { start: rect.left + padStart, size: rect.width - padStart - padEnd };
+        return {
+          start: rect.left + padStart,
+          size: rect.width - padStart - padEnd,
+        };
       }
       const padStart = parseFloat(cs.paddingTop) || 0;
       const padEnd = parseFloat(cs.paddingBottom) || 0;
-      return { start: rect.top + padStart, size: rect.height - padStart - padEnd };
+      return {
+        start: rect.top + padStart,
+        size: rect.height - padStart - padEnd,
+      };
     }
 
     function clampPct(value, size) {
       if (!(size > 0)) return value;
-      const low = minPx / size * 100;
-      const high = 100 - minRemainingPx / size * 100;
+      const low = (minPx / size) * 100;
+      const high = 100 - (minRemainingPx / size) * 100;
       // 두 최소 합이 컨테이너보다 크면(낮은 창) 범위가 비어 첫 패널 최소를 택한다 — 100% 는 넘기지 않는다
       // (aria-valuemax 가 100 이다).
       if (high <= low) return Math.min(low, 100);
@@ -99,7 +115,7 @@
       e.preventDefault();
       const m = metrics();
       const pos = vertical ? e.clientX : e.clientY;
-      grabOffset = pos - (m.start + clampPct(pct, m.size) / 100 * m.size);
+      grabOffset = pos - (m.start + (clampPct(pct, m.size) / 100) * m.size);
       handle.setPointerCapture(e.pointerId);
       handle.classList.add('is-dragging');
       container.classList.add('is-resizing');
@@ -109,7 +125,7 @@
       if (!handle.hasPointerCapture(e.pointerId)) return;
       const m = metrics();
       const pos = vertical ? e.clientX : e.clientY;
-      pending = clampPct((pos - grabOffset - m.start) / m.size * 100, m.size);
+      pending = clampPct(((pos - grabOffset - m.start) / m.size) * 100, m.size);
       if (!frame) {
         frame = requestAnimationFrame(() => {
           frame = 0;
@@ -140,7 +156,7 @@
     });
     handle.addEventListener('dblclick', () => apply(clamped(defaultPct), true));
 
-    return { get: () => pct, set: value => apply(clamped(value), true) };
+    return {get: () => pct, set: value => apply(clamped(value), true)};
   }
 
   window.attachPaneSplitter = attachPaneSplitter;

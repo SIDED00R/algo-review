@@ -5,7 +5,12 @@
 const ASK_HISTORY_TURNS = 5;
 const ASK_ANSWER_MAX = 20000;
 const ASK_SECTION_LABELS = {
-  statement: '문제', input: '입력', output: '출력', limit: '제한', note: '노트', hint: '힌트',
+  statement: '문제',
+  input: '입력',
+  output: '출력',
+  limit: '제한',
+  note: '노트',
+  hint: '힌트',
 };
 
 // 대화가 속한 문제(problem-modal.js 의 _currentProblem 객체)와 그 문답 목록.
@@ -35,7 +40,9 @@ function problemContextText(problem) {
     .map(([key, text]) => `### ${ASK_SECTION_LABELS[key] || key}\n${text}`);
   (problem.samples || []).forEach((sample, i) => {
     if (sample.output == null) return;
-    parts.push(`### 예제 ${i + 1}\n입력:\n${sample.input}\n출력:\n${sample.output}`);
+    parts.push(
+      `### 예제 ${i + 1}\n입력:\n${sample.input}\n출력:\n${sample.output}`
+    );
   });
   return parts.join('\n\n');
 }
@@ -58,23 +65,31 @@ async function askAboutProblem() {
   setLoading(btn, true);
 
   try {
-    const data = await fetchJsonOk('/api/problem/ask', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        platform: problem.platform,
-        problem_ref: problem.ref,
-        title: problem.title || '',
-        statement: problemContextText(problem),
-        question,
-        code: document.getElementById('pm-ask-with-code').checked ? window.getEditorValue('pm-code') : '',
-        history: _askTurns.slice(-ASK_HISTORY_TURNS)
-          .map(t => ({ question: t.question, answer: t.answer.slice(0, ASK_ANSWER_MAX) })),
-      }),
-    }, '질문 답변 실패');
+    const data = await fetchJsonOk(
+      '/api/problem/ask',
+      {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          platform: problem.platform,
+          problem_ref: problem.ref,
+          title: problem.title || '',
+          statement: problemContextText(problem),
+          question,
+          code: document.getElementById('pm-ask-with-code').checked
+            ? window.getEditorValue('pm-code')
+            : '',
+          history: _askTurns.slice(-ASK_HISTORY_TURNS).map(t => ({
+            question: t.question,
+            answer: t.answer.slice(0, ASK_ANSWER_MAX),
+          })),
+        }),
+      },
+      '질문 답변 실패'
+    );
     // 기다리는 사이 다른 문제를 열었으면 그 대화에 끼우지 않는다.
     if (_askProblem !== problem) return;
-    _askTurns.push({ question, answer: data.answer });
+    _askTurns.push({question, answer: data.answer});
     input.value = '';
     answerEl.innerHTML = `
       <div class="pm-ask-model">${escapeHtml(data.model)}</div>
@@ -82,8 +97,8 @@ async function askAboutProblem() {
     if (typeof renderMathInElement !== 'undefined') {
       renderMathInElement(answerEl, {
         delimiters: [
-          { left: '$$', right: '$$', display: true },
-          { left: '$', right: '$', display: false },
+          {left: '$$', right: '$$', display: true},
+          {left: '$', right: '$', display: false},
         ],
         throwOnError: false,
       });
@@ -96,7 +111,9 @@ async function askAboutProblem() {
   }
 }
 
-document.getElementById('pm-ask-btn').addEventListener('click', askAboutProblem);
+document
+  .getElementById('pm-ask-btn')
+  .addEventListener('click', askAboutProblem);
 document.getElementById('pm-ask-input').addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();

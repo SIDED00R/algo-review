@@ -13,10 +13,15 @@ async function loadStats() {
   const platform = selectedStatsPlatform;
   const token = ++_statsToken;
   setLoading(statsBtn, true);
-  result.innerHTML = '<div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>';
+  result.innerHTML =
+    '<div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>';
 
   try {
-    const data = await fetchJsonOk(`/api/stats?platform=${platform}`, undefined, '실패');
+    const data = await fetchJsonOk(
+      `/api/stats?platform=${platform}`,
+      undefined,
+      '실패'
+    );
     if (token !== _statsToken) return;
     renderStats(result, data);
   } catch (e) {
@@ -47,40 +52,56 @@ statsBtn.addEventListener('click', loadStats);
 
 function renderStats(container, data) {
   if (!data.tag_stats || data.tag_stats.length === 0) {
-    container.innerHTML = '<div class="alert alert-info">아직 데이터가 없습니다.</div>';
+    container.innerHTML =
+      '<div class="alert alert-info">아직 데이터가 없습니다.</div>';
     return;
   }
 
   const spec = platformSpec(data.platform);
 
-  let barsHtml = data.tag_stats.slice(0, 15).map(s => {
-    const poorRatio = s.total_count > 0 ? s.poor_count / s.total_count : 0;
-    const barColor = poorRatio > 0.6 ? 'var(--bar-high)'
-      : poorRatio > 0.3 ? 'var(--bar-mid)' : 'var(--bar-low)';
-    return `
+  let barsHtml = data.tag_stats
+    .slice(0, 15)
+    .map(s => {
+      const poorRatio = s.total_count > 0 ? s.poor_count / s.total_count : 0;
+      const barColor =
+        poorRatio > 0.6
+          ? 'var(--bar-high)'
+          : poorRatio > 0.3
+            ? 'var(--bar-mid)'
+            : 'var(--bar-low)';
+      return `
       <div class="stat-bar-row">
         <span class="stat-tag-name" title="${escapeHtml(s.tag)}">${escapeHtml(s.tag)}</span>
         <div class="stat-bar-wrap">
-          <div class="stat-bar" style="width:${Math.round(poorRatio*100)}%;background:${barColor}"></div>
+          <div class="stat-bar" style="width:${Math.round(poorRatio * 100)}%;background:${barColor}"></div>
         </div>
         <span class="stat-counts">✓${escapeHtml(String(s.good_count))} ✗${escapeHtml(String(s.poor_count))}</span>
       </div>`;
-  }).join('');
+    })
+    .join('');
 
-  let historyHtml = data.history.map(r => {
-    const tierLabel = tierBadgeHtml(difficultyClass(data.platform, r.tier), escapeHtml(r.tier_name));
-    return `<tr>
+  let historyHtml = data.history
+    .map(r => {
+      const tierLabel = tierBadgeHtml(
+        difficultyClass(data.platform, r.tier),
+        escapeHtml(r.tier_name)
+      );
+      return `<tr>
       <td><a href="${escapeHtml(problemUrl(r))}" target="_blank" rel="noopener noreferrer">${escapeHtml(problemLabel(r))}. ${escapeHtml(r.title)}</a></td>
       <td>${tierLabel}</td>
       <td class="${effClass(r.efficiency)}">${escapeHtml(effLabel(r.efficiency))}</td>
       <td class="td-dim">${escapeHtml(localDate(r.created_at))}</td>
     </tr>`;
-  }).join('');
+    })
+    .join('');
 
   const levelLabel = spec.avgLabel;
   const levelValue = spec.avgMono
     ? `<span class="mono">${escapeHtml(data.avg_tier_name)}</span>`
-    : tierBadgeHtml(difficultyClass(data.platform, spec.avgTier(data.avg_tier)), escapeHtml(data.avg_tier_name));
+    : tierBadgeHtml(
+        difficultyClass(data.platform, spec.avgTier(data.avg_tier)),
+        escapeHtml(data.avg_tier_name)
+      );
 
   container.innerHTML = `
     <div class="result-card">
@@ -97,9 +118,10 @@ function renderStats(container, data) {
       <h3 class="section-title">태그별 취약도 (빨간색일수록 취약)</h3>
       ${barsHtml}
       <h3 class="section-title section-title-gap">최근 풀이 기록</h3>
-      ${data.history.length === 0
-        ? '<p class="hint">최근 기록이 없습니다.</p>'
-        : `<table class="history-table">
+      ${
+        data.history.length === 0
+          ? '<p class="hint">최근 기록이 없습니다.</p>'
+          : `<table class="history-table">
             <thead><tr><th>문제</th><th>난이도</th><th>평가</th><th>날짜</th></tr></thead>
             <tbody>${historyHtml}</tbody>
           </table>`

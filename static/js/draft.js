@@ -20,8 +20,15 @@
 
   function draftState(editorId) {
     if (!_drafts[editorId]) {
-      _drafts[editorId] = { key: null, token: 0, saved: '', loaded: false,
-                            timer: null, dirtySince: 0, blank: '' };
+      _drafts[editorId] = {
+        key: null,
+        token: 0,
+        saved: '',
+        loaded: false,
+        timer: null,
+        dirtySince: 0,
+        blank: '',
+      };
     }
     return _drafts[editorId];
   }
@@ -77,18 +84,25 @@
     const token = st.token;
     setDraftStatus(editorId, '임시 저장 중...');
     try {
-      const data = await fetchJsonOk(`/api/drafts/${encodeURIComponent(key)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, language: draftLanguage(editorId) }),
-      }, '임시 저장 실패');
-      if (token !== st.token) return;   // 그 사이 다른 자리로 옮겼다
+      const data = await fetchJsonOk(
+        `/api/drafts/${encodeURIComponent(key)}`,
+        {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({code, language: draftLanguage(editorId)}),
+        },
+        '임시 저장 실패'
+      );
+      if (token !== st.token) return; // 그 사이 다른 자리로 옮겼다
       st.saved = code;
       st.loaded = true;
       // updated_at 이 없으면 서버가 빈 코드를 받아 저장본을 지운 것이다.
-      setDraftStatus(editorId, data.updated_at
-        ? `임시 저장됨 ${draftTimeLabel(data.updated_at)}`
-        : '저장할 코드가 없어 임시 저장본을 지웠습니다');
+      setDraftStatus(
+        editorId,
+        data.updated_at
+          ? `임시 저장됨 ${draftTimeLabel(data.updated_at)}`
+          : '저장할 코드가 없어 임시 저장본을 지웠습니다'
+      );
     } catch (e) {
       if (token !== st.token) return;
       setDraftStatus(editorId, `임시 저장 실패 — ${e.message}`, true);
@@ -133,12 +147,19 @@
 
     let data;
     try {
-      data = await fetchJsonOk(`/api/drafts/${encodeURIComponent(key)}`, undefined,
-                               '임시 저장본 조회 실패');
+      data = await fetchJsonOk(
+        `/api/drafts/${encodeURIComponent(key)}`,
+        undefined,
+        '임시 저장본 조회 실패'
+      );
     } catch (e) {
       if (token !== st.token) return;
       // loaded 를 세우지 않는다 — 이 자리는 '임시 저장' 버튼으로만 저장된다.
-      setDraftStatus(editorId, `임시 저장본을 불러오지 못했습니다 (자동 저장 꺼짐) — ${e.message}`, true);
+      setDraftStatus(
+        editorId,
+        `임시 저장본을 불러오지 못했습니다 (자동 저장 꺼짐) — ${e.message}`,
+        true
+      );
       return;
     }
     if (token !== st.token) return;
@@ -149,10 +170,16 @@
     if (data.code && !window.getEditorValue(editorId).trim()) {
       applyDraftLanguage(editorId, data.language);
       window.setEditorValue(editorId, data.code);
-      setDraftStatus(editorId, `임시 저장본을 불러왔습니다 (${draftTimeLabel(data.updated_at)})`);
+      setDraftStatus(
+        editorId,
+        `임시 저장본을 불러왔습니다 (${draftTimeLabel(data.updated_at)})`
+      );
       return;
     }
-    setDraftStatus(editorId, data.updated_at ? `임시 저장됨 ${draftTimeLabel(data.updated_at)}` : '');
+    setDraftStatus(
+      editorId,
+      data.updated_at ? `임시 저장됨 ${draftTimeLabel(data.updated_at)}` : ''
+    );
   }
 
   /** 자리를 떠난다 — 대기 중인 변경을 보내고 키를 뗀다. 응답을 기다리지 않는다. */
@@ -174,9 +201,11 @@
     if (!cm) return;
     // CodeMirror 는 setValue 도 change 로 알린다.
     cm.on('change', () => scheduleDraftSave(editorId));
-    document.getElementById(LANG_SELECT[editorId])
+    document
+      .getElementById(LANG_SELECT[editorId])
       ?.addEventListener('change', () => scheduleDraftSave(editorId));
-    document.getElementById(`${editorId}-draft-btn`)
+    document
+      .getElementById(`${editorId}-draft-btn`)
       ?.addEventListener('click', () => saveDraft(editorId, true));
   });
 

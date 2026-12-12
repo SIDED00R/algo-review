@@ -11,7 +11,10 @@ const _shownIds = new Set();
 let _recommendToken = 0;
 
 function _recommendPlatform() {
-  return document.getElementById('recommend-platform')?.value || APP_META.default_platform;
+  return (
+    document.getElementById('recommend-platform')?.value ||
+    APP_META.default_platform
+  );
 }
 
 // 조건(플랫폼·범위)을 바꾸면 이전 결과를 지운다 — 고른 조건과 화면이 다른 걸 가리키면 안 된다.
@@ -28,7 +31,9 @@ function _invalidateRecommend(what) {
 
 // 범위 드롭다운 — 첫 선택지 '자동'(빈 값)은 평균 난이도로 서버가 정한다.
 function renderRecommendRange() {
-  const items = [{ value: '', label: '자동' }].concat(levelItems(_recommendPlatform()));
+  const items = [{value: '', label: '자동'}].concat(
+    levelItems(_recommendPlatform())
+  );
   for (const id of ['recommend-min', 'recommend-max']) {
     fillSelect(document.getElementById(id), items);
   }
@@ -38,20 +43,30 @@ function renderRecommendRange() {
 function changeRecommendRange(end) {
   const minSelect = document.getElementById('recommend-min');
   const maxSelect = document.getElementById('recommend-max');
-  if (minSelect.value && maxSelect.value && Number(minSelect.value) > Number(maxSelect.value)) {
+  if (
+    minSelect.value &&
+    maxSelect.value &&
+    Number(minSelect.value) > Number(maxSelect.value)
+  ) {
     if (end === 'min') maxSelect.value = minSelect.value;
     else minSelect.value = maxSelect.value;
   }
   _invalidateRecommend('난이도 범위를');
 }
 
-document.getElementById('recommend-platform')?.addEventListener('change', () => {
-  _shownIds.clear();   // 세션 캐시도 플랫폼별이다 — CF id 가 BOJ 요청의 exclude 로 나간다
-  renderRecommendRange();
-  _invalidateRecommend('플랫폼을');
-});
-document.getElementById('recommend-min').addEventListener('change', () => changeRecommendRange('min'));
-document.getElementById('recommend-max').addEventListener('change', () => changeRecommendRange('max'));
+document
+  .getElementById('recommend-platform')
+  ?.addEventListener('change', () => {
+    _shownIds.clear(); // 세션 캐시도 플랫폼별이다 — CF id 가 BOJ 요청의 exclude 로 나간다
+    renderRecommendRange();
+    _invalidateRecommend('플랫폼을');
+  });
+document
+  .getElementById('recommend-min')
+  .addEventListener('change', () => changeRecommendRange('min'));
+document
+  .getElementById('recommend-max')
+  .addEventListener('change', () => changeRecommendRange('max'));
 renderRecommendRange();
 
 function rememberShownId(id) {
@@ -65,16 +80,21 @@ async function fetchRecommend(excludeIds = new Set()) {
   const result = document.getElementById('recommend-result');
   const token = ++_recommendToken;
   setLoading(recommendBtn, true);
-  result.innerHTML = '<div class="alert alert-info"><span class="spinner"></span> 추천 문제를 검색 중입니다...</div>';
+  result.innerHTML =
+    '<div class="alert alert-info"><span class="spinner"></span> 추천 문제를 검색 중입니다...</div>';
 
   try {
-    const params = new URLSearchParams({ platform: _recommendPlatform() });
+    const params = new URLSearchParams({platform: _recommendPlatform()});
     if (excludeIds.size > 0) params.set('exclude', [...excludeIds].join(','));
     for (const end of ['min', 'max']) {
       const value = document.getElementById(`recommend-${end}`).value;
       if (value) params.set(end, value);
     }
-    const data = await fetchJsonOk(`/api/recommend?${params}`, undefined, '추천 실패');
+    const data = await fetchJsonOk(
+      `/api/recommend?${params}`,
+      undefined,
+      '추천 실패'
+    );
     if (token !== _recommendToken) return;
     renderRecommend(result, data);
   } catch (e) {
@@ -92,8 +112,7 @@ function renderRecommend(container, data) {
     // 검색 실패 / 범위 안에 안 푼 문제 없음 / 기록 없음을 구분한다. 서버가 error 를 주면
     // 그 이유를 그대로 보인다.
     if (data.error) {
-      container.innerHTML =
-        `<div class="alert alert-error">${escapeHtml(data.error)} 잠시 후 다시 시도해주세요.</div>`;
+      container.innerHTML = `<div class="alert alert-error">${escapeHtml(data.error)} 잠시 후 다시 시도해주세요.</div>`;
     } else if (data.empty_reason === 'no_match') {
       container.innerHTML = `<div class="alert alert-info">
         ${escapeHtml(data.tier_range)} 범위에서 추천할 문제를 찾지 못했습니다. 범위를 넓혀 보세요.
@@ -147,5 +166,7 @@ function renderRecommend(container, data) {
 
   bindProblemClicks(container);
 
-  document.getElementById('recommend-reset-btn').addEventListener('click', () => fetchRecommend(new Set(_shownIds)));
+  document
+    .getElementById('recommend-reset-btn')
+    .addEventListener('click', () => fetchRecommend(new Set(_shownIds)));
 }

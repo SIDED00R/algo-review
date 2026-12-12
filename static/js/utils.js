@@ -10,7 +10,8 @@ function tierClass(tier) {
 
 // CF 레이팅 → 등급 색 클래스. 등급 하한보다 낮은 값(레이팅 없음)은 첫 등급이다.
 function cfRatingClass(rating) {
-  const group = levelGroupOf('codeforces', rating) || levelGroupsOf('codeforces')[0];
+  const group =
+    levelGroupOf('codeforces', rating) || levelGroupsOf('codeforces')[0];
   return `cf-${group.key}`;
 }
 
@@ -28,14 +29,18 @@ function lcDifficultyClass(tier) {
 
 // 난이도 선택지 [{value, label}] — 테마·추천 탭의 범위 드롭다운이 쓴다.
 function levelItems(platform) {
-  return levelsOf(platform).map(level => ({ value: level.value, label: level.label }));
+  return levelsOf(platform).map(level => ({
+    value: level.value,
+    label: level.label,
+  }));
 }
 
 // 플랫폼 표 — 라벨·문제 번호 입력 규약·URL·난이도 배지·인앱 뷰어 주소를 한 곳에 둔다.
 // 렌더 지점은 `platform === 'codeforces'` 로 갈리지 않고 이 표를 읽는다. 없는 플랫폼은
 // throw 한다 — else 로 BOJ 에 떨어지면 새 플랫폼이 boj.kr 링크와 BOJ 티어 배지로 조용히 그려진다.
 // 이름·난이도 선택지·기본 범위·등급 구간은 서버 표(APP_META)에서 온다. 여기에는 화면 규약만 둔다.
-const platformLabel = id => APP_META.platforms.find(p => p.id === id)?.label || id;
+const platformLabel = id =>
+  APP_META.platforms.find(p => p.id === id)?.label || id;
 
 /** 문제 하나의 난이도 그룹 제목. CF 는 레이팅(rating), 나머지는 tier 로 묶는다. */
 function levelGroupTitle(platform, value) {
@@ -46,8 +51,13 @@ function levelGroupTitle(platform, value) {
 
 /** 카드의 data-tier 이름("Silver IV"·"Gold"·"LeetCode Easy")이 가리키는 난이도 그룹. 대소문자는 가리지 않는다. */
 function levelGroupByName(platform, tierName) {
-  const name = String(tierName).replace(/^LeetCode\s+/i, '').split(' ')[0].toLowerCase();
-  return levelGroupsOf(platform).find(g => g.name.toLowerCase() === name) || null;
+  const name = String(tierName)
+    .replace(/^LeetCode\s+/i, '')
+    .split(' ')[0]
+    .toLowerCase();
+  return (
+    levelGroupsOf(platform).find(g => g.name.toLowerCase() === name) || null
+  );
 }
 
 const PLATFORMS = {
@@ -83,15 +93,18 @@ const PLATFORMS = {
     avgTier: avg => Math.floor(avg),
     problemLabel: p => p.problem_ref,
     // 파싱 실패 시에도 BOJ 로 흘려보내지 않는다.
-    problemUrl: p => cfRefToUrl(p.problem_ref) || 'https://codeforces.com/problemset',
+    problemUrl: p =>
+      cfRefToUrl(p.problem_ref) || 'https://codeforces.com/problemset',
     // 서버가 CF 리뷰의 tier 를 항상 0 으로 준다 — 배지에 색이 없다.
     difficultyClass: () => '',
     viewerUrl: ref => `/api/problem/cf/${ref}`,
-    viewerBadgeClass: tierName => cfRatingClass(Number(String(tierName).replace(/[^0-9]/g, ''))),
+    viewerBadgeClass: tierName =>
+      cfRatingClass(Number(String(tierName).replace(/[^0-9]/g, ''))),
     sqlViewer: false,
     levelValue: p => p.rating,
     // 등급 이름만으로는 구간이 안 보여 범위를 붙인다.
-    groupTitle: group => `${group.label} · ${group.lo}${group.hi === null ? '+' : `–${group.hi}`}`,
+    groupTitle: group =>
+      `${group.label} · ${group.lo}${group.hi === null ? '+' : `–${group.hi}`}`,
   },
   leetcode: {
     label: platformLabel('leetcode'),
@@ -104,7 +117,8 @@ const PLATFORMS = {
     avgTier: avg => Math.round(avg),
     // problem_ref 는 slug 라 화면에는 번호를 쓴다. 번호가 없는 행(뷰어에서 넘어온 폼)은 slug 다.
     problemLabel: p => String(p.problem_id || p.problem_ref || ''),
-    problemUrl: p => `https://leetcode.com/problems/${encodeURIComponent(p.problem_ref)}/`,
+    problemUrl: p =>
+      `https://leetcode.com/problems/${encodeURIComponent(p.problem_ref)}/`,
     difficultyClass: tier => lcDifficultyClass(tier),
     viewerUrl: slug => `/api/problem/lc/${encodeURIComponent(slug)}`,
     // 카드의 data-tier 는 "Easy" 또는 "LeetCode Easy" 다.
@@ -150,9 +164,16 @@ function problemLabel(problem) {
 function problemRowHtml(platform, problem, extra = '') {
   const level = levelInfo(platform, platformSpec(platform).levelValue(problem));
   // CF 는 레이팅으로 색이 갈린다 — 표의 difficultyClass 는 리뷰(tier 0)용이라 색이 없다.
-  const badgeClass = problem.rating != null ? cfRatingClass(problem.rating) : difficultyClass(platform, problem.tier);
+  const badgeClass =
+    problem.rating != null
+      ? cfRatingClass(problem.rating)
+      : difficultyClass(platform, problem.tier);
   const tierName = problem.tier_name || `*${problem.rating}`;
-  const label = problemLabel({ platform, problem_id: problem.problem_id, problem_ref: String(problem.id) });
+  const label = problemLabel({
+    platform,
+    problem_id: problem.problem_id,
+    problem_ref: String(problem.id),
+  });
   const badgeTitle = escapeHtml(level?.label ?? tierName);
   return `
     <div class="problem-row is-clickable"
@@ -178,18 +199,23 @@ function renderPager(pager, page, totalPages, onGo) {
   // innerHTML 교체는 포커스를 <body> 로 떨어뜨린다 — 키보드로 페이지를 넘기던 사용자가
   // 매번 다시 Tab 을 눌러야 한다. 교체 전 포커스가 페이저 안에 있었는지 기록해 둔다.
   const hadFocus = pager.contains(document.activeElement);
-  if (totalPages <= 1) { pager.innerHTML = ''; return; }
+  if (totalPages <= 1) {
+    pager.innerHTML = '';
+    return;
+  }
 
   let html = `<button class="page-btn" ${page === 1 ? 'disabled' : ''} data-page="${page - 1}">‹</button>`;
   let start = Math.max(1, page - 3);
   const end = Math.min(totalPages, start + 6);
   if (end - start < 6) start = Math.max(1, end - 6);
 
-  if (start > 1) html += `<button class="page-btn" data-page="1">1</button>${start > 2 ? '<span class="page-ellipsis">…</span>' : ''}`;
+  if (start > 1)
+    html += `<button class="page-btn" data-page="1">1</button>${start > 2 ? '<span class="page-ellipsis">…</span>' : ''}`;
   for (let i = start; i <= end; i++) {
     html += `<button class="page-btn ${i === page ? 'active' : ''}" data-page="${i}">${i}</button>`;
   }
-  if (end < totalPages) html += `${end < totalPages - 1 ? '<span class="page-ellipsis">…</span>' : ''}<button class="page-btn" data-page="${totalPages}">${totalPages}</button>`;
+  if (end < totalPages)
+    html += `${end < totalPages - 1 ? '<span class="page-ellipsis">…</span>' : ''}<button class="page-btn" data-page="${totalPages}">${totalPages}</button>`;
   html += `<button class="page-btn" ${page === totalPages ? 'disabled' : ''} data-page="${page + 1}">›</button>`;
   pager.innerHTML = html;
   if (hadFocus) pager.querySelector('.page-btn.active')?.focus();
@@ -218,7 +244,7 @@ function debounce(fn, ms = 250) {
 function tierGroupParams(key) {
   const group = tierFilterGroups().find(g => g.key === key);
   if (!group) return {};
-  return { tier_min: group.lo, tier_max: group.hi, platform: 'boj' };
+  return {tier_min: group.lo, tier_max: group.hi, platform: 'boj'};
 }
 
 /** 저장된 시각 문자열을 Date 로. 오프셋이 없으면 UTC 로 본다
@@ -249,13 +275,18 @@ function listQuery(params) {
 }
 
 function cfRefToUrl(ref) {
-  const m = String(ref || '').replace(/[^0-9A-Za-z]/g, '').match(/^(\d+)([A-Za-z][A-Za-z0-9]*)$/);
-  return m ? `https://codeforces.com/problemset/problem/${m[1]}/${m[2].toUpperCase()}` : '';
+  const m = String(ref || '')
+    .replace(/[^0-9A-Za-z]/g, '')
+    .match(/^(\d+)([A-Za-z][A-Za-z0-9]*)$/);
+  return m
+    ? `https://codeforces.com/problemset/problem/${m[1]}/${m[2].toUpperCase()}`
+    : '';
 }
 
 function problemUrl(problem) {
   // href 에 들어가므로 http(s) 만 통과시킨다 — escapeHtml 은 `javascript:` 를 막지 못한다.
-  if (/^https?:\/\//i.test(problem.problem_url || '')) return problem.problem_url;
+  if (/^https?:\/\//i.test(problem.problem_url || ''))
+    return problem.problem_url;
   return platformSpec(problem.platform).problemUrl(problem);
 }
 
@@ -271,8 +302,7 @@ function escapeHtml(str) {
 function setLoading(btn, loading) {
   btn.disabled = loading;
   if (loading) {
-    btn.innerHTML =
-      `<span class="spinner spinner-sm"></span> ${escapeHtml(btn.dataset.loadingLabel || '처리 중...')}`;
+    btn.innerHTML = `<span class="spinner spinner-sm"></span> ${escapeHtml(btn.dataset.loadingLabel || '처리 중...')}`;
   } else {
     // dataset.label 은 평문이라 textContent 로 되돌린다.
     btn.textContent = btn.dataset.label;
@@ -302,7 +332,11 @@ async function fetchJsonOk(url, options, fallbackMsg) {
 
 function errorDetail(data) {
   const d = data && data.detail;
-  if (Array.isArray(d)) return d.map(e => (e && e.msg) || '').filter(Boolean).join(' / ');
+  if (Array.isArray(d))
+    return d
+      .map(e => (e && e.msg) || '')
+      .filter(Boolean)
+      .join(' / ');
   return typeof d === 'string' ? d : '';
 }
 
@@ -326,7 +360,9 @@ function markdownParser() {
     _markdownParser = new marked.Marked({
       tokenizer: {
         // false → 기본 del 토크나이저(`~~` 취소선), undefined → del 토큰 없이 다음 규칙이 글자로 읽는다.
-        del(src) { return src.startsWith('~~') ? false : undefined; },
+        del(src) {
+          return src.startsWith('~~') ? false : undefined;
+        },
       },
     });
   }
@@ -348,7 +384,8 @@ function makeRowActivatable(el, onActivate) {
   el.setAttribute('tabindex', '0');
 
   // 행 안의 링크·버튼은 자기 동작을 한다.
-  const fromChildControl = e => e.target !== el && e.target.closest('a, button');
+  const fromChildControl = e =>
+    e.target !== el && e.target.closest('a, button');
 
   el.addEventListener('click', e => {
     if (fromChildControl(e)) return;
@@ -370,18 +407,36 @@ const _LANG_PATTERNS = [
   ['Rust', /\bfn\s+main\s*\(|\blet\s+mut\b|\buse\s+std::/],
   ['Go', /\bpackage\s+main\b|\bfmt\.(?:Print|Scan|Sprint|Fprint)/],
   ['C#', /\busing\s+System\b|\bConsole\s*\.\s*(?:Write|Read)/],
-  ['Java', /\bpublic\s+class\b|\bSystem\s*\.\s*out\b|\bBufferedReader\b|\bScanner\b|\bimport\s+java\./],
-  ['Swift', /\bimport\s+Foundation\b|\breadLine\(\)!(?!!)|\bfunc\s+\w+\s*\([^)]*\)\s*(?:->|\{)/],
+  [
+    'Java',
+    /\bpublic\s+class\b|\bSystem\s*\.\s*out\b|\bBufferedReader\b|\bScanner\b|\bimport\s+java\./,
+  ],
+  [
+    'Swift',
+    /\bimport\s+Foundation\b|\breadLine\(\)!(?!!)|\bfunc\s+\w+\s*\([^)]*\)\s*(?:->|\{)/,
+  ],
   // 2) C 계열 — C++ 고유 마커가 있으면 C++, 없으면 C
-  ['GNU C++17', /\bstd::|\bcout\b|\bcin\b|\busing\s+namespace\s+std\b|\bvector\s*<|\bendl\b/],
+  [
+    'GNU C++17',
+    /\bstd::|\bcout\b|\bcin\b|\busing\s+namespace\s+std\b|\bvector\s*<|\bendl\b/,
+  ],
   ['C', /#include\b|\bprintf\s*\(|\bscanf\s*\(/],
   // 3) Ruby 는 C 뒤. `puts(…)`·`gets(…)` 는 C 표준 함수이기도 해 괄호 없는 관용형만 본다.
-  ['Ruby', /\bputs\s+[^(\s]|\bgets\s*\.|\.to_i\b|\.to_s\b|^\s*(?:def|class|module)\s+\w[\s\S]*?^\s*end\s*$/m],
+  [
+    'Ruby',
+    /\bputs\s+[^(\s]|\bgets\s*\.|\.to_i\b|\.to_s\b|^\s*(?:def|class|module)\s+\w[\s\S]*?^\s*end\s*$/m,
+  ],
   // 4) TypeScript 는 JavaScript 의 상위집합이라 타입 표기로만 구분된다
-  ['TypeScript', /\binterface\s+\w+\s*\{|:\s*(?:string|number|boolean|void|any)\b|\bas\s+(?:string|number)\b/],
+  [
+    'TypeScript',
+    /\binterface\s+\w+\s*\{|:\s*(?:string|number|boolean|void|any)\b|\bas\s+(?:string|number)\b/,
+  ],
   // 5) 여러 언어가 공유하는 마커
   ['JavaScript', /\bconsole\s*\.\s*log\b|\brequire\s*\(|\bdocument\s*\./],
-  ['Python 3', /\bdef\s+\w+\s*\(|\bprint\s*\(|\binput\s*\(|\brange\s*\(|\bimport\s+\w/],
+  [
+    'Python 3',
+    /\bdef\s+\w+\s*\(|\bprint\s*\(|\binput\s*\(|\brange\s*\(|\bimport\s+\w/,
+  ],
   // 6) SQL 은 마지막 — 다른 언어의 문자열 안에 든 SELECT 가 먼저 잡히지 않게. 대소문자를 패턴에
   //    적는다(테스트 파서가 플래그를 옮기지 않는다).
   ['MySQL', /\b(?:SELECT|select)\b[\s\S]*?\b(?:FROM|from)\b/],

@@ -33,10 +33,15 @@ reportBtn.addEventListener('click', async () => {
   const result = document.getElementById('report-result');
   const token = ++_reportToken;
   setLoading(reportBtn, true);
-  result.innerHTML = '<div class="alert alert-info"><span class="spinner"></span> 종합 분석 중입니다... (10~20초 소요)</div>';
+  result.innerHTML =
+    '<div class="alert alert-info"><span class="spinner"></span> 종합 분석 중입니다... (10~20초 소요)</div>';
 
   try {
-    const data = await fetchJsonOk(`/api/report?platform=${selectedReportPlatform}`, undefined, '실패');
+    const data = await fetchJsonOk(
+      `/api/report?platform=${selectedReportPlatform}`,
+      undefined,
+      '실패'
+    );
     if (token !== _reportToken) return;
     result.innerHTML = `
       <div class="result-card">

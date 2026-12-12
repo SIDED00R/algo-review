@@ -2,14 +2,19 @@
 // 모달마다 복제하면 새 모달을 추가할 때 일부가 빠진다.
 (function () {
   const FOCUSABLE = [
-    'a[href]', 'button:not([disabled])', 'input:not([disabled])',
-    'select:not([disabled])', 'textarea:not([disabled])', '[tabindex]:not([tabindex="-1"])',
+    'a[href]',
+    'button:not([disabled])',
+    'input:not([disabled])',
+    'select:not([disabled])',
+    'textarea:not([disabled])',
+    '[tabindex]:not([tabindex="-1"])',
   ].join(',');
 
   /** 컨테이너 안에서 실제로 보이는 포커스 가능 요소. */
   function focusables(root) {
-    return [...root.querySelectorAll(FOCUSABLE)].filter(el =>
-      !el.closest('.hidden') && el.offsetParent !== null);
+    return [...root.querySelectorAll(FOCUSABLE)].filter(
+      el => !el.closest('.hidden') && el.offsetParent !== null
+    );
   }
 
   const restore = new WeakMap();
@@ -17,7 +22,9 @@
   /** 모달이 열릴 때 — 여는 쪽의 포커스를 기억하고 첫 컨트롤로 옮긴다. */
   function onOpen(root, initialSelector) {
     restore.set(root, document.activeElement);
-    const target = (initialSelector && root.querySelector(initialSelector)) || focusables(root)[0];
+    const target =
+      (initialSelector && root.querySelector(initialSelector)) ||
+      focusables(root)[0];
     if (target) target.focus();
   }
 
@@ -28,7 +35,8 @@
     // onOpen 전이면(장부가 비어 있다) 아무것도 하지 않는다 — MutationObserver 가
     // 마이크로태스크라, 그 사이 포커스를 옮기면 onOpen 이 모달 안의 요소를 기억한다.
     if (!restore.has(root)) return;
-    if (document.activeElement && document.activeElement !== document.body) return;
+    if (document.activeElement && document.activeElement !== document.body)
+      return;
     (focusables(root)[0] || root).focus();
   }
 
@@ -56,9 +64,13 @@
     root.tabIndex = -1;
 
     root.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && opts.escapeCloses !== false && !opts.ownsEscape) {
+      if (
+        e.key === 'Escape' &&
+        opts.escapeCloses !== false &&
+        !opts.ownsEscape
+      ) {
         e.preventDefault();
-        e.stopPropagation();   // 겹쳐 열린 상위 모달까지 함께 닫히지 않게 한다
+        e.stopPropagation(); // 겹쳐 열린 상위 모달까지 함께 닫히지 않게 한다
         close();
         return;
       }
@@ -66,7 +78,8 @@
 
       const items = focusables(root);
       if (!items.length) return;
-      const first = items[0], last = items[items.length - 1];
+      const first = items[0],
+        last = items[items.length - 1];
       if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
         last.focus();
@@ -82,7 +95,7 @@
     // 교체하는 쪽이 재렌더 직후 recoverFocus 를 부른다.
     root.addEventListener('focusout', e => {
       if (root.classList.contains('hidden')) return;
-      if (e.relatedTarget) return;   // 갈 곳이 있는 이동이다
+      if (e.relatedTarget) return; // 갈 곳이 있는 이동이다
       // focusout 시점에는 새 포커스가 아직 확정되지 않는다 — 마이크로태스크로 미룬다.
       queueMicrotask(() => recoverFocus(root));
     });
@@ -98,7 +111,7 @@
       wasOpen = isOpen;
       if (isOpen) onOpen(root, opts.initial);
       else onClose(root);
-    }).observe(root, { attributes: true, attributeFilter: ['class'] });
+    }).observe(root, {attributes: true, attributeFilter: ['class']});
   }
 
   window.registerModal = registerModal;

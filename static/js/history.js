@@ -17,14 +17,16 @@ function historyQuery() {
     q: document.getElementById('h-search')?.value || '',
     eff: document.getElementById('h-eff')?.value || '',
     // 첫 조회는 필터 줄을 그리기 전이라 정렬 칸이 없다 — 서버 표의 첫 정렬(기본)을 보낸다.
-    sort: document.getElementById('h-sort')?.value || APP_META.review_sorts[0].value,
+    sort:
+      document.getElementById('h-sort')?.value ||
+      APP_META.review_sorts[0].value,
     page: _historyPage,
     per_page: HISTORY_PER_PAGE,
     ...tierGroupParams(tierKey),
   });
 }
 
-async function loadHistory({ keepControls = false } = {}) {
+async function loadHistory({keepControls = false} = {}) {
   const list = document.getElementById('history-list');
   const token = ++_historyToken;
   setLoading(historyBtn, true);
@@ -35,15 +37,28 @@ async function loadHistory({ keepControls = false } = {}) {
   }
 
   try {
-    const data = await fetchJsonOk(`/api/reviews/grouped?${historyQuery()}`,
-                                   undefined, '기록 로딩 실패');
+    const data = await fetchJsonOk(
+      `/api/reviews/grouped?${historyQuery()}`,
+      undefined,
+      '기록 로딩 실패'
+    );
     if (token !== _historyToken) return;
     _historyTotal = data.total || 0;
     if (!keepControls) renderHistoryControls(list);
-    renderProblemList(document.getElementById('h-rows'), data.problems || [], _historyTotal > 0 || hasHistoryFilter());
-    renderPager(document.getElementById('h-pager'), _historyPage,
-                Math.max(1, Math.ceil(_historyTotal / HISTORY_PER_PAGE)),
-                page => { _historyPage = page; loadHistory({ keepControls: true }); });
+    renderProblemList(
+      document.getElementById('h-rows'),
+      data.problems || [],
+      _historyTotal > 0 || hasHistoryFilter()
+    );
+    renderPager(
+      document.getElementById('h-pager'),
+      _historyPage,
+      Math.max(1, Math.ceil(_historyTotal / HISTORY_PER_PAGE)),
+      page => {
+        _historyPage = page;
+        loadHistory({keepControls: true});
+      }
+    );
   } catch (e) {
     if (token !== _historyToken) return;
     showError(document.getElementById('h-rows') || list, e.message);
@@ -54,7 +69,9 @@ async function loadHistory({ keepControls = false } = {}) {
 
 /** 필터가 하나라도 걸려 있는지 — "기록 없음" 과 "검색 결과 없음" 을 가른다. */
 function hasHistoryFilter() {
-  return ['h-search', 'h-tier', 'h-eff'].some(id => (document.getElementById(id)?.value || ''));
+  return ['h-search', 'h-tier', 'h-eff'].some(
+    id => document.getElementById(id)?.value || ''
+  );
 }
 
 function renderHistoryControls(container) {
@@ -79,12 +96,14 @@ function renderHistoryControls(container) {
   container.appendChild(rows);
 
   // 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
-  const reload = debounce(() => { _historyPage = 1; loadHistory({ keepControls: true }); });
+  const reload = debounce(() => {
+    _historyPage = 1;
+    loadHistory({keepControls: true});
+  });
   ['h-search', 'h-tier', 'h-eff', 'h-sort'].forEach(id => {
     document.getElementById(id).addEventListener('input', reload);
   });
 }
-
 
 function renderProblemList(container, problems, hasAny = true) {
   container.querySelectorAll('.row, .alert').forEach(el => el.remove());
@@ -122,7 +141,9 @@ function renderProblemList(container, problems, hasAny = true) {
         <span class="${effClass(lastEff)}">${escapeHtml(effLabel(lastEff))}</span>
         <span class="row-dim">제출 ${escapeHtml(String(p.submission_count || 0))}회 · ${escapeHtml(localDate(p.last_submitted))}</span>
       </div>`;
-    makeRowActivatable(div, () => openReviewModal(div.dataset.platform, div.dataset.problemRef));
+    makeRowActivatable(div, () =>
+      openReviewModal(div.dataset.platform, div.dataset.problemRef)
+    );
     frag.appendChild(div);
   });
   container.appendChild(frag);
@@ -137,27 +158,38 @@ async function openReviewModal(platform, problemRef) {
   const content = document.getElementById('modal-content');
   const token = ++_modalToken;
   modal.classList.remove('hidden');
-  content.innerHTML = '<div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>';
+  content.innerHTML =
+    '<div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>';
   recoverModalFocus(modal);
 
   try {
-    const data = await fetchJsonOk(`/api/reviews/problem/${encodeURIComponent(platform)}/${encodeURIComponent(problemRef)}`, undefined, '실패');
+    const data = await fetchJsonOk(
+      `/api/reviews/problem/${encodeURIComponent(platform)}/${encodeURIComponent(problemRef)}`,
+      undefined,
+      '실패'
+    );
     if (token !== _modalToken) return;
     const reviews = data.reviews;
     if (!reviews.length) throw new Error('기록이 없습니다.');
 
     const first = reviews[0];
     const tc = difficultyClass(first.platform, first.tier);
-    const tagsHtml = (first.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('');
+    const tagsHtml = (first.tags || [])
+      .map(t => `<span class="tag">${escapeHtml(t)}</span>`)
+      .join('');
 
     // 제출 원장 — 회차·날짜·복잡도·판정을 모노로 정렬한다.
-    const ledgerHtml = reviews.map((r, i) => `
+    const ledgerHtml = reviews
+      .map(
+        (r, i) => `
       <button class="ledger-row ${i === 0 ? 'active' : ''}" ${i === 0 ? 'aria-current="true"' : ''} data-idx="${i}">
         <span class="ledger-seq">#${reviews.length - i}</span>
         <span>${escapeHtml(localDate(r.created_at))}</span>
         <span class="ledger-meta">${escapeHtml(r.complexity || '-')}</span>
         <span class="${effClass(r.efficiency)}">${escapeHtml(effLabel(r.efficiency))}</span>
-      </button>`).join('');
+      </button>`
+      )
+      .join('');
 
     content.innerHTML = `
       <div class="problem-header">
@@ -176,8 +208,12 @@ async function openReviewModal(platform, problemRef) {
     function renderDetail(idx) {
       const r = reviews[idx];
       const isPending = r.efficiency === EFF_PENDING;
-      const sl = (r.strengths || []).map(s => `<li>${escapeHtml(s)}</li>`).join('');
-      const wl = (r.weaknesses || []).map(w => `<li>${escapeHtml(w)}</li>`).join('');
+      const sl = (r.strengths || [])
+        .map(s => `<li>${escapeHtml(s)}</li>`)
+        .join('');
+      const wl = (r.weaknesses || [])
+        .map(w => `<li>${escapeHtml(w)}</li>`)
+        .join('');
       const hasPoints = sl || wl;
       // idx 0 이 최신 회차 — 서버의 재리뷰/재푸시는 문제의 최신 회차를 대상으로 동작한다.
       const actionHtml = buildRereviewAction(r, isPending, idx === 0);
@@ -188,21 +224,33 @@ async function openReviewModal(platform, problemRef) {
             <div class="summary-value ${effClass(r.efficiency)}">${escapeHtml(effLabel(r.efficiency))}</div>
           </div>
           ${r.complexity ? `<div class="summary-item"><div class="summary-label">시간복잡도</div><div class="summary-value">${escapeHtml(r.complexity)}</div></div>` : ''}
-          ${r.space_complexity ? `<div class="summary-item"><div class="summary-label">공간복잡도</div>
-            <div class="summary-value">${escapeHtml(r.space_complexity)}</div></div>` : ''}
+          ${
+            r.space_complexity
+              ? `<div class="summary-item"><div class="summary-label">공간복잡도</div>
+            <div class="summary-value">${escapeHtml(r.space_complexity)}</div></div>`
+              : ''
+          }
           ${r.better_algorithm ? `<div class="summary-item"><div class="summary-label">더 나은 알고리즘</div><div class="summary-value summary-value-sm">${escapeHtml(r.better_algorithm)}</div></div>` : ''}
         </div>
         ${actionHtml}
-        ${hasPoints ? `
+        ${
+          hasPoints
+            ? `
         <div class="points-grid">
           <div class="points-box good"><h4>잘한 점</h4><ul>${sl || '<li>-</li>'}</ul></div>
           <div class="points-box bad"><h4>개선할 점</h4><ul>${wl || '<li>-</li>'}</ul></div>
-        </div>` : ''}
-        ${isPending ? '' : `
+        </div>`
+            : ''
+        }
+        ${
+          isPending
+            ? ''
+            : `
         <div class="feedback-box">
           <h4>피드백</h4>
           <div class="markdown-body">${renderMarkdown(r.feedback)}</div>
-        </div>`}
+        </div>`
+        }
         <div class="code-section">
           <div class="field-head">
             <span class="label">제출 코드</span>
@@ -211,14 +259,18 @@ async function openReviewModal(platform, problemRef) {
           <pre class="code-block">${escapeHtml(r.code)}</pre>
         </div>`;
 
-      document.getElementById('rereview-btn')?.addEventListener('click', runRereview);
+      document
+        .getElementById('rereview-btn')
+        ?.addEventListener('click', runRereview);
       // 모든 회차에 준다 — 재리뷰는 서버가 최신 회차만 다루지만 불러오기는
       // 순수 클라이언트 동작이라 과거 회차에도 유효하다.
-      document.getElementById('reuse-code-btn').addEventListener('click', () => {
-        if (!confirmEditorOverwrite()) return;
-        closeReviewModal();
-        fillReviewForm(r, reviews.length - idx, reviews.length);
-      });
+      document
+        .getElementById('reuse-code-btn')
+        .addEventListener('click', () => {
+          if (!confirmEditorOverwrite()) return;
+          closeReviewModal();
+          fillReviewForm(r, reviews.length - idx, reviews.length);
+        });
     }
 
     content.querySelectorAll('.ledger-row').forEach(btn => {
@@ -275,7 +327,7 @@ async function runRereview(e) {
   const msg = document.getElementById('rereview-msg');
   const platform = btn.dataset.platform;
   const problemRef = btn.dataset.problemRef;
-  const myToken = _modalToken;   // 이 재리뷰를 시작한 모달의 세대
+  const myToken = _modalToken; // 이 재리뷰를 시작한 모달의 세대
   setLoading(btn, true);
   msg.textContent = '';
   msg.className = 'action-msg';
@@ -283,15 +335,21 @@ async function runRereview(e) {
   try {
     const data = await fetchJsonOk(
       `/api/rereview/${encodeURIComponent(platform)}/${encodeURIComponent(problemRef)}`,
-      { method: 'POST' }, '재리뷰 실패');
+      {method: 'POST'},
+      '재리뷰 실패'
+    );
     if (!data.pushed) {
-      alert(`${data.detail || 'GitHub 갱신에 실패했습니다.'}\n\n` +
-            "최신 회차의 'GitHub 문서 다시 올리기' 버튼으로 업로드만 재시도할 수 있습니다 (리뷰는 다시 돌리지 않습니다).");
+      alert(
+        `${data.detail || 'GitHub 갱신에 실패했습니다.'}\n\n` +
+          "최신 회차의 'GitHub 문서 다시 올리기' 버튼으로 업로드만 재시도할 수 있습니다 (리뷰는 다시 돌리지 않습니다)."
+      );
     }
     // 이 재리뷰를 시작한 모달이 그대로일 때만 재렌더한다 — 재리뷰는 10~20초라 그 사이
     // 사용자가 닫거나 다른 문제를 열 수 있다.
-    if (myToken === _modalToken
-        && !document.getElementById('review-modal').classList.contains('hidden')) {
+    if (
+      myToken === _modalToken &&
+      !document.getElementById('review-modal').classList.contains('hidden')
+    ) {
       await openReviewModal(platform, problemRef);
     }
     loadHistory();
@@ -309,9 +367,11 @@ function closeReviewModal() {
   document.getElementById('review-modal').classList.add('hidden');
 }
 
-document.getElementById('modal-close').addEventListener('click', closeReviewModal);
+document
+  .getElementById('modal-close')
+  .addEventListener('click', closeReviewModal);
 // Esc·포커스 트랩·초기 포커스는 공통 모듈이 담당한다.
-registerModal('review-modal', closeReviewModal, { initial: '#modal-close' });
+registerModal('review-modal', closeReviewModal, {initial: '#modal-close'});
 document.getElementById('review-modal').addEventListener('click', e => {
   if (e.target === e.currentTarget) closeReviewModal();
 });

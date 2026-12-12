@@ -38,7 +38,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 // role="tablist" 를 선언했으면 화살표 키 이동이 있어야 한다 — 보조기술 사용자는 그것을
 // 기대한다 — 선언만 있고 동작이 없으면 없는 것보다 나쁘다.
 document.getElementById('main-nav')?.addEventListener('keydown', e => {
-  const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+  const keys = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1};
   const tabs = [...document.querySelectorAll('.tab-btn')];
   const here = tabs.indexOf(document.activeElement);
   if (here === -1) return;

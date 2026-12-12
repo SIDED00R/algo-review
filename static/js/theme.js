@@ -12,7 +12,14 @@ function applyTheme(theme) {
 applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
 
 themeBtn.addEventListener('click', () => {
-  const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+  const next =
+    document.documentElement.getAttribute('data-theme') === 'light'
+      ? 'dark'
+      : 'light';
   applyTheme(next);
-  try { localStorage.setItem('theme', next); } catch (e) { /* 저장소 차단 */ }
+  try {
+    localStorage.setItem('theme', next);
+  } catch (e) {
+    /* 저장소 차단 */
+  }
 });

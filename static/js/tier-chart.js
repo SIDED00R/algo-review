@@ -5,18 +5,18 @@
 //   rating = base + volume + trend
 
 const RATING_TIERS = [
-  { min: 2200, label: 'Master' },
-  { min: 1700, label: 'Ruby' },
-  { min: 1200, label: 'Diamond' },
-  { min: 750,  label: 'Platinum' },
-  { min: 380,  label: 'Gold' },
-  { min: 120,  label: 'Silver' },
-  { min: 30,   label: 'Bronze' },
-  { min: 0,    label: 'Unrated' },
+  {min: 2200, label: 'Master'},
+  {min: 1700, label: 'Ruby'},
+  {min: 1200, label: 'Diamond'},
+  {min: 750, label: 'Platinum'},
+  {min: 380, label: 'Gold'},
+  {min: 120, label: 'Silver'},
+  {min: 30, label: 'Bronze'},
+  {min: 0, label: 'Unrated'},
 ];
 
 function getTierLabel(score) {
-  for (const { min, label } of RATING_TIERS) {
+  for (const {min, label} of RATING_TIERS) {
     if (score >= min) return label;
   }
   return 'Unrated';
@@ -39,7 +39,8 @@ let _defaultEmptyText = null;
 /** 차트를 숨기고 안내 문구를 띄운다. text 를 생략하면 기본 문구로 되돌린다. */
 function showChartMessage(text) {
   const emptyEl = document.getElementById('tier-chart-empty');
-  if (_defaultEmptyText === null) _defaultEmptyText = emptyEl.textContent.trim();
+  if (_defaultEmptyText === null)
+    _defaultEmptyText = emptyEl.textContent.trim();
   document.getElementById('tier-chart').classList.add('hidden');
   emptyEl.textContent = text || _defaultEmptyText;
   emptyEl.classList.remove('hidden');
@@ -58,7 +59,11 @@ async function loadTierChart() {
   try {
     // fetchJsonOk 를 쓴다 — res.ok 를 안 보면 503(온디맨드 DB 정지)이 빈 배열로 흘러
     // "기록이 없습니다"로 표시되고 사용자가 장애를 알 수 없다.
-    const data = await fetchJsonOk('/api/tier-history', undefined, '성장 곡선 로딩 실패');
+    const data = await fetchJsonOk(
+      '/api/tier-history',
+      undefined,
+      '성장 곡선 로딩 실패'
+    );
     if (token !== _chartToken) return;
     const history = data.history || [];
 
@@ -83,13 +88,14 @@ async function loadTierChart() {
 
     const TREND_WINDOW = 10;
     const tiersSorted = []; // 내림차순 정렬, 상위 20% 계산용
-    const lastTiers = [];   // 최근 10문제 큐
+    const lastTiers = []; // 최근 10문제 큐
     const myTierLine = [];
 
     for (const d of uniqueDates) {
       for (const r of byDate[d]) {
         // 내림차순 삽입
-        let lo = 0, hi = tiersSorted.length;
+        let lo = 0,
+          hi = tiersSorted.length;
         while (lo < hi) {
           const mid = (lo + hi) >> 1;
           if (tiersSorted[mid] >= r.tier) lo = mid + 1;
@@ -111,16 +117,21 @@ async function loadTierChart() {
       const volume = Math.round(400 * (1 - Math.pow(0.99, N)));
 
       const avgLast = lastTiers.reduce((s, v) => s + v, 0) / lastTiers.length;
-      const trend = Math.max(-200, Math.min(200, Math.round((avgLast - avgTop20) * 8)));
+      const trend = Math.max(
+        -200,
+        Math.min(200, Math.round((avgLast - avgTop20) * 8))
+      );
 
-      myTierLine.push({ x: d, y: Math.round(base + volume + trend) });
+      myTierLine.push({x: d, y: Math.round(base + volume + trend)});
     }
 
-    const maxScore = myTierLine.length ? Math.max(...myTierLine.map(p => p.y)) : 50;
+    const maxScore = myTierLine.length
+      ? Math.max(...myTierLine.map(p => p.y))
+      : 50;
     const yMax = Math.max(maxScore * 1.2, 50);
 
-    const cssVar = name => getComputedStyle(document.documentElement)
-      .getPropertyValue(name).trim();
+    const cssVar = name =>
+      getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     const gridColor = cssVar('--line');
     const textColor = cssVar('--fg-dim');
     const lineColor = cssVar('--chart-line');
@@ -128,10 +139,14 @@ async function loadTierChart() {
     const fillColor = hexToRgba(lineColor, 0.1);
 
     const tickValues = RATING_TIERS.map(t => t.min);
-    const tickLabels = Object.fromEntries(RATING_TIERS.map(t => [t.min, t.label]));
+    const tickLabels = Object.fromEntries(
+      RATING_TIERS.map(t => [t.min, t.label])
+    );
 
     if (typeof Chart === 'undefined') {
-      showChartMessage('차트 라이브러리를 불러오지 못했습니다. 새로고침해 주세요.');
+      showChartMessage(
+        '차트 라이브러리를 불러오지 못했습니다. 새로고침해 주세요.'
+      );
       return;
     }
 
@@ -139,25 +154,35 @@ async function loadTierChart() {
     tierChartInstance = new Chart(ctx, {
       type: 'line',
       data: {
-        datasets: [{
-          label: '내 레이팅',
-          data: myTierLine,
-          borderColor: lineColor,
-          backgroundColor: fillColor,
-          // 선 두께·점 크기·글자 크기도 토큰(tokens.css)에서 읽는다.
-          borderWidth: cssPx(document.documentElement, '--bw-2'),
-          pointRadius: cssPx(document.documentElement, '--chart-point'),
-          pointHoverRadius: cssPx(document.documentElement, '--chart-point-hover'),
-          fill: true,
-          stepped: 'after',
-        }],
+        datasets: [
+          {
+            label: '내 레이팅',
+            data: myTierLine,
+            borderColor: lineColor,
+            backgroundColor: fillColor,
+            // 선 두께·점 크기·글자 크기도 토큰(tokens.css)에서 읽는다.
+            borderWidth: cssPx(document.documentElement, '--bw-2'),
+            pointRadius: cssPx(document.documentElement, '--chart-point'),
+            pointHoverRadius: cssPx(
+              document.documentElement,
+              '--chart-point-hover'
+            ),
+            fill: true,
+            stepped: 'after',
+          },
+        ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
+        interaction: {mode: 'index', intersect: false},
         plugins: {
-          legend: { labels: { color: textColor, font: { size: cssPx(document.documentElement, '--fs-xs') } } },
+          legend: {
+            labels: {
+              color: textColor,
+              font: {size: cssPx(document.documentElement, '--fs-xs')},
+            },
+          },
           tooltip: {
             callbacks: {
               label: ctx => {
@@ -170,9 +195,9 @@ async function loadTierChart() {
         scales: {
           x: {
             type: 'time',
-            time: { unit: 'day', displayFormats: { day: 'MM/dd' } },
-            ticks: { color: textColor, maxTicksLimit: 10, maxRotation: 0 },
-            grid: { color: gridColor },
+            time: {unit: 'day', displayFormats: {day: 'MM/dd'}},
+            ticks: {color: textColor, maxTicksLimit: 10, maxRotation: 0},
+            grid: {color: gridColor},
           },
           y: {
             min: 0,
@@ -187,13 +212,13 @@ async function loadTierChart() {
                 if (kept.length && v - kept[kept.length - 1] < minGap) continue;
                 kept.push(v);
               }
-              scale.ticks = kept.map(v => ({ value: v }));
+              scale.ticks = kept.map(v => ({value: v}));
             },
             ticks: {
               color: textColor,
               callback: v => tickLabels[v] ?? '',
             },
-            grid: { color: gridColor },
+            grid: {color: gridColor},
           },
         },
       },
@@ -208,8 +233,8 @@ async function loadTierChart() {
 function recolorTierChart() {
   const chart = tierChartInstance;
   if (!chart) return;
-  const cssVar = name => getComputedStyle(document.documentElement)
-    .getPropertyValue(name).trim();
+  const cssVar = name =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const gridColor = cssVar('--line');
   const textColor = cssVar('--fg-dim');
   const lineColor = cssVar('--chart-line');
@@ -226,5 +251,7 @@ function recolorTierChart() {
 
 // 테마 변경을 감시해 축·그리드·범례 **색만** 갱신한다 — loadTierChart() 를 다시 부르면
 // /api/tier-history 를 재요청하고, 탭이 비활성일 때 0×0 canvas 에 차트를 재생성한다.
-new MutationObserver(recolorTierChart)
-  .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+new MutationObserver(recolorTierChart).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme'],
+});

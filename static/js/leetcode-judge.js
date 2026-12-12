@@ -3,7 +3,9 @@
 // 예제는 CF 처럼 케이스마다 요청하지 않고 한 번에 보낸다 — 채점기가 케이스별 결과를 준다.
 
 function lcCaseLabel(index, builtinCount) {
-  return index < builtinCount ? `테스트 ${index + 1}` : `커스텀 ${index - builtinCount + 1}`;
+  return index < builtinCount
+    ? `테스트 ${index + 1}`
+    : `커스텀 ${index - builtinCount + 1}`;
 }
 
 function renderLeetcodeRun(result, builtinCount) {
@@ -15,20 +17,26 @@ function renderLeetcodeRun(result, builtinCount) {
         <div class="tc-detail"><pre>${escapeHtml(result.error || '(상세 없음)')}</pre></div>
       </div>`;
   }
-  const cases = result.cases.map((c, i) => {
-    const detail = c.passed ? '' : `
+  const cases = result.cases
+    .map((c, i) => {
+      const detail = c.passed
+        ? ''
+        : `
       <div class="tc-detail">
         <div><b>입력</b><pre>${escapeHtml(c.input)}</pre></div>
         <div><b>예상 출력</b><pre>${escapeHtml(c.expected)}</pre></div>
         <div><b>실제 출력</b><pre>${escapeHtml(c.actual || '(없음)')}</pre></div>
       </div>`;
-    return `
+      return `
       <div class="test-case ${c.passed ? 'pass' : 'fail'}">
         <span class="tc-badge">${c.passed ? '통과' : '실패'}</span>${lcCaseLabel(i, builtinCount)}
         ${detail}
       </div>`;
-  }).join('');
-  const runtime = result.runtime ? `<p class="hint">LeetCode 채점기 · ${escapeHtml(result.runtime)}</p>` : '';
+    })
+    .join('');
+  const runtime = result.runtime
+    ? `<p class="hint">LeetCode 채점기 · ${escapeHtml(result.runtime)}</p>`
+    : '';
   return cases + runtime;
 }
 
@@ -49,20 +57,26 @@ async function runLeetcodeSamples(allCases, code, language) {
   const runToken = ++_runToken;
   let allPassed = false;
   try {
-    const result = await fetchJsonOk('/api/leetcode/run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        problem_ref: _currentProblem.ref, language, code, cases: allCases.map(c => c.input),
-      }),
-    }, '예제 실행 실패');
+    const result = await fetchJsonOk(
+      '/api/leetcode/run',
+      {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          problem_ref: _currentProblem.ref,
+          language,
+          code,
+          cases: allCases.map(c => c.input),
+        }),
+      },
+      '예제 실행 실패'
+    );
     if (runToken !== _runToken) return;
     allPassed = result.run_success && result.cases.every(c => c.passed);
     resultsEl.innerHTML = renderLeetcodeRun(result, builtinCount);
   } catch (e) {
     if (runToken !== _runToken) return;
-    resultsEl.innerHTML =
-      `<div class="test-case fail"><span class="tc-badge">실패</span> 오류: ${escapeHtml(e.message)}</div>`;
+    resultsEl.innerHTML = `<div class="test-case fail"><span class="tc-badge">실패</span> 오류: ${escapeHtml(e.message)}</div>`;
   } finally {
     if (runToken === _runToken) resetRunButton();
   }
@@ -71,9 +85,14 @@ async function runLeetcodeSamples(allCases, code, language) {
 
 function renderLeetcodeSubmit(result) {
   const link = `<a href="${escapeHtml(result.url)}" target="_blank" rel="noopener noreferrer">제출 기록 보기</a>`;
-  const score = result.total_testcases != null
-    ? `${result.total_correct ?? 0}/${result.total_testcases} 케이스` : '';
-  const perf = [result.runtime, result.memory].filter(Boolean).map(escapeHtml).join(' · ');
+  const score =
+    result.total_testcases != null
+      ? `${result.total_correct ?? 0}/${result.total_testcases} 케이스`
+      : '';
+  const perf = [result.runtime, result.memory]
+    .filter(Boolean)
+    .map(escapeHtml)
+    .join(' · ');
   if (result.accepted) {
     return `
       <div class="test-case pass">
@@ -82,7 +101,9 @@ function renderLeetcodeSubmit(result) {
       </div>`;
   }
   // 오답이면 첫 실패 케이스, 오류면 오류 원문.
-  const detail = result.error ? `<pre>${escapeHtml(result.error)}</pre>` : `
+  const detail = result.error
+    ? `<pre>${escapeHtml(result.error)}</pre>`
+    : `
     <div><b>입력</b><pre>${escapeHtml(result.last_testcase || '(없음)')}</pre></div>
     <div><b>예상 출력</b><pre>${escapeHtml(result.expected_output || '(없음)')}</pre></div>
     <div><b>실제 출력</b><pre>${escapeHtml(result.code_output || '(없음)')}</pre></div>`;
@@ -100,7 +121,8 @@ async function submitToLeetcode() {
   const resultsEl = document.getElementById('pm-test-results');
   // 손대지 않은 기본 코드 스텁도 막는다. 예제 실행은 막지 않는다.
   if (!code || raw === _currentProblem.appliedSnippet) {
-    resultsEl.innerHTML = '<div class="alert alert-info">코드를 먼저 작성해주세요.</div>';
+    resultsEl.innerHTML =
+      '<div class="alert alert-info">코드를 먼저 작성해주세요.</div>';
     return;
   }
   const language = document.getElementById('pm-language').value;
@@ -115,21 +137,30 @@ async function submitToLeetcode() {
 
   const runToken = ++_runToken;
   try {
-    const result = await fetchJsonOk('/api/leetcode/submit', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ problem_ref: _currentProblem.ref, language, code }),
-    }, '제출 실패');
+    const result = await fetchJsonOk(
+      '/api/leetcode/submit',
+      {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          problem_ref: _currentProblem.ref,
+          language,
+          code,
+        }),
+      },
+      '제출 실패'
+    );
     if (runToken !== _runToken) return;
     resultsEl.innerHTML = renderLeetcodeSubmit(result);
     setReviewOutcome(result.accepted);
   } catch (e) {
     if (runToken !== _runToken) return;
-    resultsEl.innerHTML =
-      `<div class="test-case fail"><span class="tc-badge">실패</span> 오류: ${escapeHtml(e.message)}</div>`;
+    resultsEl.innerHTML = `<div class="test-case fail"><span class="tc-badge">실패</span> 오류: ${escapeHtml(e.message)}</div>`;
   } finally {
     if (runToken === _runToken) resetRunButton();
   }
 }
 
-document.getElementById('pm-submit-btn').addEventListener('click', submitToLeetcode);
+document
+  .getElementById('pm-submit-btn')
+  .addEventListener('click', submitToLeetcode);
