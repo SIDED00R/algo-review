@@ -14,6 +14,7 @@ from sqlalchemy.exc import OperationalError, TimeoutError as SQLTimeoutError
 
 import db
 import warmup
+from app_meta import app_meta_script_json
 from config import settings
 from db.connection import session_scope
 from demo_mode import IS_DEMO
@@ -146,7 +147,10 @@ def health():
 _ASSET_VERSION = os.getenv("K_REVISION") or str(int(max(
     p.stat().st_mtime for p in STATIC_DIR.rglob("*") if p.is_file()
 )))
-_INDEX_HTML = (STATIC_DIR / "index.html").read_text(encoding="utf-8").replace("__V__", _ASSET_VERSION)
+# 화면이 쓰는 선택지·등급표(app_meta)도 같은 때 한 번 실어 둔다 — 화면은 이 값을 다시 적지 않는다.
+_INDEX_HTML = ((STATIC_DIR / "index.html").read_text(encoding="utf-8")
+               .replace("__V__", _ASSET_VERSION)
+               .replace("__APP_META__", app_meta_script_json()))
 
 
 @app.get("/")

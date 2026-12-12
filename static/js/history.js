@@ -63,22 +63,10 @@ function renderHistoryControls(container) {
   ctrl.innerHTML = `
     <input id="h-search" class="input filter-grow" type="text" aria-label="리뷰 기록 검색"
            placeholder="제목 또는 태그 검색..." />
-    <select id="h-tier" class="select filter-fixed" aria-label="난이도 필터">
-      ${tierFilterOptionsHtml()}
-    </select>
-    <select id="h-eff" class="select filter-fixed" aria-label="효율 필터">
-      <option value="">전체 효율</option>
-      <option value="good">효율적</option>
-      <option value="ok">보통</option>
-      <option value="poor">비효율적</option>
-      <option value="${EFF_PENDING}">리뷰 대기</option>
-    </select>
-    <select id="h-sort" class="select filter-fixed" aria-label="정렬">
-      <option value="recent">최근순</option>
-      <option value="tier_desc">난이도 높은순</option>
-      <option value="tier_asc">난이도 낮은순</option>
-      <option value="pid_asc">문제 번호순</option>
-    </select>`;
+    <select id="h-tier" class="select filter-fixed" data-options="tier-filter" aria-label="난이도 필터"></select>
+    <select id="h-eff" class="select filter-fixed" data-options="eff-filter" aria-label="효율 필터"></select>
+    <select id="h-sort" class="select filter-fixed" data-options="review-sorts" aria-label="정렬"></select>`;
+  fillDataOptions(ctrl);
   container.innerHTML = '';
   container.appendChild(ctrl);
   const pager = document.createElement('div');

@@ -81,9 +81,17 @@ class GithubImportRequest(BaseModel):
         return repo
 
 
+# 가져올 제출 수 선택지 — 화면의 선택지와 서버 상한이 이 값 하나를 쓴다.
+CF_IMPORT_COUNTS = (100, 200, 500, 1000)
+CF_IMPORT_DEFAULT = 200
+# LeetCode 는 제출마다 코드 조회 1회라 상한을 낮게 둔다.
+LC_IMPORT_COUNTS = (20, 50, 100)
+LC_IMPORT_DEFAULT = 20
+
+
 class CodeforcesImportRequest(BaseModel):
     handle: str
-    count: int = 200
+    count: int = CF_IMPORT_DEFAULT
     api_key: str | None = None
     api_secret: str | None = None
     github_repo: str | None = None
@@ -100,12 +108,12 @@ class CodeforcesImportRequest(BaseModel):
     @field_validator("count")
     @classmethod
     def count_bounds(cls, v):
-        return max(1, min(v, 1000))
+        return max(1, min(v, max(CF_IMPORT_COUNTS)))
 
 
 class LeetcodeImportRequest(BaseModel):
     username: str
-    count: int = 20
+    count: int = LC_IMPORT_DEFAULT
     # 브라우저 쿠키 LEETCODE_SESSION. 비우면 서버 설정값을, 그것도 없으면 공개 API(코드 없음)를 쓴다.
     session: str | None = None
     github_repo: str | None = None
@@ -122,8 +130,7 @@ class LeetcodeImportRequest(BaseModel):
     @field_validator("count")
     @classmethod
     def count_bounds(cls, v):
-        # 제출마다 코드 조회 1회라 상한을 낮게 둔다.
-        return max(1, min(v, 100))
+        return max(1, min(v, max(LC_IMPORT_COUNTS)))
 
 
 class SetRepoRequest(BaseModel):

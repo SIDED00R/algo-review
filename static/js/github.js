@@ -33,13 +33,13 @@ async function loadGithubStatus() {
 
       try {
         const repoData = await fetchJsonOk('/auth/github/repos', undefined, '저장소 목록 로딩 실패');
-        repoSelect.innerHTML = '<option value="">저장소 선택...</option>' +
-          (repoData.repos || []).map(r =>
-            `<option value="${escapeHtml(r.full_name)}" ${r.full_name === data.target_repo ? 'selected' : ''}>${escapeHtml(r.full_name)}${r.private ? ' (비공개)' : ''}</option>`
-          ).join('');
+        const repos = (repoData.repos || []).map(r => ({
+          value: r.full_name, label: `${r.full_name}${r.private ? ' (비공개)' : ''}`,
+        }));
+        fillSelect(repoSelect, [{ value: '', label: '저장소 선택...' }].concat(repos), data.target_repo || '');
       } catch (e) {
         // 실패 이유를 option 으로 보인다 — 삼키면 빈 select 만 남아 원인을 알 수 없다.
-        repoSelect.innerHTML = `<option value="">${escapeHtml(e.message)}</option>`;
+        fillSelect(repoSelect, [{ value: '', label: e.message }]);
       }
 
       if (!repoSelect.dataset.bound) {

@@ -70,9 +70,10 @@
 ### 서버 진입점
 | 파일 | 단일 책임 |
 |------|----------|
-| `server.py` | FastAPI 앱 초기화, 미들웨어·라우터 등록, `lifespan`으로 DB 마이그레이션/데모 시드 + 테마 캐시 예열 기동, `GET /`(index.html 서빙 + `__V__` 자산 캐시 버전 치환), `GET /health`, 전역 예외 핸들러 |
+| `server.py` | FastAPI 앱 초기화, 미들웨어·라우터 등록, `lifespan`으로 DB 마이그레이션/데모 시드 + 테마 캐시 예열 기동, `GET /`(index.html 서빙 + `__V__` 자산 캐시 버전 치환 + `__APP_META__` 에 화면용 표 주입), `GET /health`, 전역 예외 핸들러 |
+| `app_meta.py` | 화면이 쓰는 선택지·등급표를 서버 원본에서 만든다(`build_app_meta`) — 플랫폼 목록·난이도 선택지와 그룹(백준 티어·CF 등급·LeetCode 난이도)·기본 범위(`themes.DEFAULT_RANGE`)·리뷰/실행 언어와 에디터 모드·가져오기 개수·페이지 크기·정렬·효율 판정. 화면(HTML·JS)은 이 목록을 다시 적지 않는다 |
 | `config.py` | 모든 환경변수를 읽는 중앙 설정(pydantic-settings) — DB URL + OpenAI/GitHub/CF/LeetCode 세션/CORS 등 |
-| `constants.py` | 플랫폼 화이트리스트·LLM 프롬프트용 플랫폼 이름(`PLATFORM_LABELS`)·티어 이름·LeetCode 난이도 라벨(`lc_difficulty_label`)·`normalize_platform()`·`unsupported_platform()` — 레이어 어디서나 참조하는 순수 값. `clients` 에 두면 `import db` 만 해도 `requests`·`bs4` 가 함께 로드되는 레이어 역의존이 생긴다 |
+| `constants.py` | 플랫폼 화이트리스트·LLM 프롬프트용 플랫폼 이름(`PLATFORM_LABELS`)·티어 그룹(`TIER_GROUPS`, 티어 이름 `TIER_NAMES` 는 여기서 만든다)·CF 등급(`CF_RANKS`)·리뷰/실행 언어(`REVIEW_LANGUAGES`·`RUN_LANGUAGES`)·LeetCode 난이도 라벨(`lc_difficulty_label`)·`normalize_platform()`·`unsupported_platform()` — 레이어 어디서나 참조하는 순수 값. `clients` 에 두면 `import db` 만 해도 `requests`·`bs4` 가 함께 로드되는 레이어 역의존이 생긴다 |
 | `llm_client.py` | OpenAI 호환 클라이언트 싱글턴 + 응답 가드 — LLM 을 부르는 모듈(`analyzer`·`statement_translator`)이 공유한다. 호출마다 클라이언트를 만들면 httpx 커넥션 풀과 TLS 핸드셰이크를 매번 버리고, `max_retries` 를 안 박으면 실효 상한이 3×timeout + 백오프가 된다 |
 | `claude_client.py` | Claude 구독 원샷 호출 — Claude Agent SDK 가 CLI 를 띄워 답 한 덩어리를 받는다. 도구 0개(`--tools ""`)·프롬프트 글자 그대로(`verbatim_prompts` — `@<경로>` 파일 펼치기 끔)·설정 파일/MCP 미사용·1턴·세션 미저장. 호출마다 CLI 프로세스(약 230MB)가 떠서 동시 호출을 2개로 묶고, 30초 안에 자리가 안 나거나 120초 안에 답이 없으면 `ClaudeUnavailable` |
 | `login_gate.py` | 로그인 게이트 — `LoginGateMiddleware` 가 운영 요청의 세션 쿠키(서명·만료·허용 이메일)를 확인해 미로그인이면 `/` 는 `APP_URL` 의 로그인 주소로 보내고(Cloud Run 주소가 둘이라 state 쿠키 호스트를 콜백 호스트에 맞춘다) 나머지는 401. 세션 쿠키 발급(`make_session`)·검증(`session_email`)·빠진 로그인 설정 목록(`missing_login_settings` — 로그인 흐름 라우트도 같은 기준으로 503). 예외 경로·데모·설정 누락은 보안 경계 16번 |
@@ -178,7 +179,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 
 | 파일 | 단일 책임 |
 |------|----------|
-| `css/tokens.css` | 리셋 + 디자인 토큰(토스 느낌 — 연회색 바탕 위 흰 카드, Pretendard 15·16px 본문). 크롬은 무채색이고 유채색은 데이터(티어·CF 등급·효율 판정)에만 쓰되, 예외로 강조색(`--accent*`) 하나를 동작 버튼·선택 상태·포커스에만 쓴다는 규칙의 정의 지점(`test_accent_is_limited_to_actions_selection_and_focus`). 데이터 색 38쌍은 테마별 전경/배경/경계를 짝으로 두고 전부 4.5:1 이상을 만족한다 |
+| `css/tokens.css` | 리셋 + 디자인 토큰(토스 느낌 — 연회색 바탕 위 흰 카드, Pretendard 14px 본문). 크기·간격·선 두께·컴포넌트 치수·시간 값은 전부 여기에만 두고 다른 CSS 는 토큰을 불러 쓴다(`test_lengths_and_durations_live_only_in_tokens`, 미디어쿼리 조건만 예외). 크롬은 무채색이고 유채색은 데이터(티어·CF 등급·효율 판정)에만 쓰되, 예외로 강조색(`--accent*`) 하나를 동작 버튼·선택 상태·포커스에만 쓴다는 규칙의 정의 지점(`test_accent_is_limited_to_actions_selection_and_focus`). 데이터 색 38쌍은 테마별 전경/배경/경계를 짝으로 두고 전부 4.5:1 이상을 만족한다 |
 | `css/base.css` | 요소 기본값, 타이포 스케일, 전역 `:focus-visible` 링, `prefers-reduced-motion` |
 | `css/components.css` | 버튼·폼·배지·태그·알림·스피너·코드블록·표·제출 원장(`.ledger`)·페이지네이션 |
 | `css/layout.css` | 헤더/탭바, 콘텐츠 성격별 컨테이너 3종(`.measure-work` / `.measure-list` / `.measure-prose`), 목록 행, 반응형 |
@@ -188,8 +189,9 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 ### 프론트엔드 (`static/js/`)
 | 파일 | 단일 책임 |
 |------|----------|
-| `utils.js` | 공통 유틸 — 플랫폼 표(`PLATFORMS`·`platformSpec`: 라벨·입력 규약·URL·난이도 배지·뷰어 주소를 한 곳에), 순수 함수(tierClass, cfRatingClass, lcDifficultyClass, tierBadgeHtml, escapeHtml, sanitizeHtml, detectLanguage 등) + fetch 골격(fetchJsonOk). 다른 JS 는 플랫폼 문자열을 직접 비교하지 않는다(불변식 테스트) |
-| `editor.js` | CodeMirror 에디터 초기화 및 관리 |
+| `app-meta.js` | 서버가 페이지에 실은 표(`APP_META`, `app_meta.py`)를 읽고 선택칸을 채운다 — `data-options` 선택칸(`fillDataOptions`·`fillSelect`), `data-platform-toggle` 플랫폼 버튼(`renderPlatformToggle`), 난이도·그룹 조회(`levelsOf`·`levelGroupOf`). 마크업·JS 에 선택지를 적지 않는다(`test_select_options_are_not_written_in_markup`) |
+| `utils.js` | 공통 유틸 — 플랫폼 표(`PLATFORMS`·`platformSpec`: 입력 규약·URL·난이도 배지·뷰어 주소를 한 곳에, 이름·난이도 구간은 `APP_META`), 순수 함수(tierClass, cfRatingClass, lcDifficultyClass, tierBadgeHtml, escapeHtml, sanitizeHtml, detectLanguage, cssPx 등) + fetch 골격(fetchJsonOk). 다른 JS 는 플랫폼 문자열을 직접 비교하지 않는다(불변식 테스트) |
+| `editor.js` | CodeMirror 에디터 초기화 및 관리 — 언어별 모드는 `APP_META` 언어 목록에서 읽는다 |
 | `load-submission.js` | 지난 제출을 리뷰 폼에 채워 편집 가능한 상태로 만든다. 진입점 넷(메인 탭 버튼·리뷰 기록 모달·⌘K 팔레트·문제 풀기 모달의 '코드 리뷰 진행')이 이 파일의 `fillReviewForm` 을 쓴다 |
 | `command-palette.js` | ⌘K 팔레트 — 탭 이동 + 문제 검색 → 회차 선택 → 불러오기 |
 | `theme.js` | 다크/라이트 테마 토글 (`html[data-theme]`). 첫 페인트 전 확정은 `index.html` `<head>` 인라인 스크립트가 담당 |
@@ -199,7 +201,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬/데모) ↔ PostgreSQL(운영) 은 
 | `draft.js` | 에디터 임시 저장 — 디바운스 자동 저장·복원·'임시 저장' 버튼. 문제 뷰어만 열 때 `{platform}:{ref}` 에 붙는다. 코드 리뷰 탭 에디터는 저장하지 않는다. `setDraftBlank` 로 등록한 내용(문제 스텁)은 빈 코드로 취급한다 |
 | `review.js` | 코드 리뷰 제출 및 결과 표시 |
 | `recommend.js` | 문제 추천 표시 |
-| `themes.js` | 테마별 문제 탭 — 플랫폼 토글, 테마 칩 다중 선택, 난이도 최소~최대 드롭다운(선택지는 `utils.js` 플랫폼 표의 `levelOptions`), 플랫폼별 선택 기억, 티어 계열별 그룹 제목, 3계층 캐시(메모리/localStorage 는 플랫폼마다 마지막 쿼리 하나/서버), 유휴 프리페치 |
+| `themes.js` | 테마별 문제 탭 — 플랫폼 토글, 테마 칩 다중 선택, 난이도 최소~최대 드롭다운(선택지·기본 범위는 `APP_META`), 플랫폼별 선택 기억, 티어 계열별 그룹 제목, 3계층 캐시(메모리/localStorage 는 플랫폼마다 마지막 쿼리 하나/서버), 유휴 프리페치 |
 | `pane-splitter.js` | 분할 손잡이 — `role="separator"` 요소를 포인터 캡처·화살표 키(PageUp/Down·Home/End, 더블클릭은 기본값)로 움직여 첫 패널 비율을 컨테이너 CSS 변수(%)에 쓰고 localStorage(`viewer:split:v1:*`)에 저장한다. 최소 크기는 CSS 가 지키고(clamp() 의 양 끝 — 상하 분할의 아래 패널은 낮은 창에서 min-height 가 지킨다) 여기서는 같은 수치로 aria-valuenow·저장값을 맞춘다. 요소 ID 를 모른다(배선은 problem-modal.js) |
 | `problem-modal.js` | 문제 뷰어 모달(백준·CF·LeetCode, 전체 화면·닫기는 ✕ 버튼) — 조회, 샘플 실행(`samples` 가 있는 응답에서만; `judge: 'leetcode'` 면 `leetcode-judge.js` 로 넘긴다), 리뷰 이동. 샘플 결과는 `sampleVerdict` 가 판정(통과·출력 불일치·런타임 오류·컴파일 오류·시간 초과·실행 불가)하고 `renderSampleResult` 가 그린다 — stderr 는 stdout 과 별개의 블록에 항상 보인다(통과 케이스는 접힘). 본문이 HTML 한 덩어리인 응답(LeetCode)과 섹션별 HTML 응답(백준 `statement_sections_html`, 링크는 새 탭)은 `sanitizeHtml` 로 그린다. `fillCodeSnippet` 이 선택 언어의 공식 스텁을 채운다(에디터가 비었거나 직전 스텁 그대로일 때만). 분할 손잡이 2개(`#pm-split-v`·`#pm-split-h`)를 `attachPaneSplitter` 로 붙이고(최소 px 는 surfaces.css 의 clamp() 와 같다) 패널 크기가 바뀌면 `refreshViewerEditor` 가 CodeMirror 를 refresh 한다 |
 | `problem-open.js` | 추천 탭 '문제 직접 열기' 카드 — 번호·slug·URL 을 `/api/problem/lookup` 으로 정규 ref·제목·난이도로 풀어 추천 카드와 같은 `openProblemModal` 로 뷰어를 연다. 플랫폼 select 는 뷰어가 있는 CF·LeetCode 만 |

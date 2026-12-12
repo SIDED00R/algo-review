@@ -32,8 +32,6 @@ function bindProblemClicks(rootEl) {
   });
 }
 
-// 뷰어 언어 select 값 → 리뷰 폼의 언어 select 값.
-const PM_LANGUAGE_NAMES = { python3: 'Python 3', cpp: 'GNU C++17', mysql: 'MySQL' };
 
 // 예제 실행 영역(실행 버튼·결과·커스텀 예제). samples 가 있는 응답에서만 보인다.
 function setSampleUiVisible(visible) {
@@ -168,9 +166,12 @@ async function openProblemModal(platform, ref, title, tierName) {
 
     // SQL 언어는 SQL 을 받는 플랫폼에서만 고를 수 있고, Database 문제면 기본값이다.
     const langSel = document.getElementById('pm-language');
-    langSel.querySelector('option[value="mysql"]').hidden = !spec.sqlViewer;
-    if (data.category === 'Database') langSel.value = 'mysql';
-    else if (langSel.value === 'mysql') langSel.value = 'python3';
+    const sqlValues = APP_META.run_languages.filter(l => l.sql_only).map(l => l.value);
+    for (const option of langSel.options) {
+      if (sqlValues.includes(option.value)) option.hidden = !spec.sqlViewer;
+    }
+    if (data.category === 'Database') langSel.value = sqlValues[0];
+    else if (sqlValues.includes(langSel.value)) langSel.value = APP_META.run_languages.find(l => !l.sql_only).value;
     // editor.js 가 CodeMirror 모드를 바꾸고, 아래 change 리스너가 기본 코드를 채운다.
     langSel.dispatchEvent(new Event('change'));
 
@@ -459,7 +460,9 @@ function proceedToReview() {
     platform: _currentProblem.platform,
     problem_ref: _currentProblem.ref,
     code: window.getEditorValue('pm-code'),
-    language: PM_LANGUAGE_NAMES[document.getElementById('pm-language').value],
+    // 뷰어 언어 값(python3) → 리뷰 폼의 언어 값(Python 3).
+    language: APP_META.run_languages.find(l => l.value === document.getElementById('pm-language').value)
+      ?.review_language,
   });
 }
 
@@ -478,17 +481,23 @@ document.getElementById('pm-custom-cases').addEventListener('click', e => {
 });
 
 // ── 분할 손잡이 ── 상수(최소 px)는 surfaces.css 의 clamp() 와 같은 값이다. 비율(%)은 localStorage 에 남는다.
+// 끌기 범위는 CSS clamp() 와 같은 토큰(tokens.css 의 --pm-*)에서 읽는다 — 두 곳에 숫자를 따로 두지 않는다.
+const _pmBody = document.querySelector('#problem-modal .pm-body');
+const _pmPx = name => cssPx(_pmBody, name);
 attachPaneSplitter({
   handle: document.getElementById('pm-split-v'),
-  container: document.querySelector('#problem-modal .pm-body'),
+  container: _pmBody,
   orientation: 'vertical', cssVar: '--pm-left-w', storageKey: 'viewer:split:v1:left',
-  defaultPct: 50, minPx: 280, minRemainingPx: 368, onResize: refreshViewerEditor,
+  defaultPct: 50, minPx: _pmPx('--pm-left-min'), minRemainingPx: _pmPx('--pm-right-min') + _pmPx('--pm-split-w'),
+  onResize: refreshViewerEditor,
 });
 attachPaneSplitter({
   handle: document.getElementById('pm-split-h'),
   container: document.querySelector('#problem-modal .pm-right'),
   orientation: 'horizontal', cssVar: '--pm-editor-h', storageKey: 'viewer:split:v1:editor',
-  defaultPct: 55, minPx: 260, minRemainingPx: 164, onResize: refreshViewerEditor,
+  defaultPct: 55, minPx: _pmPx('--pm-top-min'),
+  minRemainingPx: _pmPx('--pm-bottom-min') + _pmPx('--pm-split-w') + 2 * _pmPx('--pm-right-gap'),
+  onResize: refreshViewerEditor,
 });
 // Esc·포커스 트랩·초기 포커스는 공통 모듈이 담당한다. Esc 리스너는 모달 루트에 걸려야
 // 한다 — document 레벨이면 위에 열린 ⌘K 팔레트와 함께 닫힌다.

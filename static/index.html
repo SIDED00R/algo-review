@@ -128,11 +128,7 @@
         <div class="field-row cols-3">
           <div>
             <label class="label" for="problem-platform">플랫폼</label>
-            <select id="problem-platform">
-              <option value="boj">백준</option>
-              <option value="codeforces" selected>Codeforces</option>
-              <option value="leetcode">LeetCode</option>
-            </select>
+            <select id="problem-platform" data-options="platforms"></select>
           </div>
           <div>
             <label class="label" for="problem-id">문제 번호</label>
@@ -142,23 +138,8 @@
           </div>
           <div>
             <label class="label" for="code-language">언어</label>
-            <select id="code-language" aria-describedby="code-language-help">
-              <option value="GNU C++17">C++ (GNU C++17)</option>
-              <option value="Python 3" selected>Python 3</option>
-              <option value="PyPy3">PyPy3</option>
-              <option value="Java">Java</option>
-              <option value="Kotlin">Kotlin</option>
-              <option value="C">C</option>
-              <option value="C#">C#</option>
-              <option value="Rust">Rust</option>
-              <option value="Go">Go</option>
-              <option value="JavaScript">JavaScript</option>
-              <option value="TypeScript">TypeScript</option>
-              <option value="Swift">Swift</option>
-              <option value="Ruby">Ruby</option>
-              <option value="MySQL">MySQL (SQL)</option>
-              <option value="">자동 감지</option>
-            </select>
+            <select id="code-language" data-options="review-languages"
+              aria-describedby="code-language-help"></select>
             <p id="code-language-help" class="hint">GitHub push 시 파일 확장자에 사용됩니다.</p>
           </div>
         </div>
@@ -197,11 +178,7 @@
         <div class="field-row cols-2">
           <div>
             <label class="label" for="open-problem-platform">플랫폼</label>
-            <select id="open-problem-platform">
-              <option value="boj">백준</option>
-              <option value="codeforces" selected>Codeforces</option>
-              <option value="leetcode">LeetCode</option>
-            </select>
+            <select id="open-problem-platform" data-options="platforms"></select>
           </div>
           <div>
             <label class="label" for="open-problem-ref">문제 번호</label>
@@ -220,11 +197,7 @@
         <p class="desc">누적 분석 데이터를 바탕으로 취약점을 보완할 문제를 추천합니다.</p>
         <div class="form-row">
           <label class="label" for="recommend-platform">플랫폼</label>
-          <select id="recommend-platform">
-            <option value="codeforces" selected>Codeforces</option>
-            <option value="boj">백준</option>
-            <option value="leetcode">LeetCode</option>
-          </select>
+          <select id="recommend-platform" data-options="platforms"></select>
         </div>
         <div class="range-filter">
           <span>난이도</span>
@@ -247,11 +220,7 @@
             문제를 클릭하면 인앱 뷰어로 열립니다. SQL 테마는 LeetCode 에 있습니다.</p>
         </div>
         <div class="toolbar">
-          <div class="platform-toggle">
-            <button class="btn-toggle active" data-themes-platform="codeforces" aria-pressed="true">Codeforces</button>
-            <button class="btn-toggle" data-themes-platform="boj" aria-pressed="false">백준</button>
-            <button class="btn-toggle" data-themes-platform="leetcode" aria-pressed="false">LeetCode</button>
-          </div>
+          <div class="platform-toggle" role="group" aria-label="플랫폼" data-platform-toggle="themes-platform"></div>
         </div>
         <div id="themes-chips" class="theme-chips" role="group" aria-label="테마 (여러 개 선택)"></div>
         <div class="range-filter">
@@ -285,11 +254,8 @@
           <p class="desc">태그별 강점 / 취약점 누적 현황입니다.</p>
         </div>
         <div class="toolbar">
-          <div class="platform-toggle">
-            <button class="btn-toggle active" data-platform="boj" aria-pressed="true">백준</button>
-            <button class="btn-toggle" data-platform="codeforces" aria-pressed="false">Codeforces</button>
-            <button class="btn-toggle" data-platform="leetcode" aria-pressed="false">LeetCode</button>
-          </div>
+          <div class="platform-toggle" role="group" aria-label="플랫폼" data-platform-toggle="platform"
+            data-platform-default="stats"></div>
           <button id="stats-btn" class="btn-primary btn-sm">통계 불러오기</button>
         </div>
       </div>
@@ -302,11 +268,8 @@
         <h2>종합 분석 리포트</h2>
         <p class="desc">누적 데이터를 분석해 학습 방향을 제안합니다.</p>
         <div class="toolbar">
-          <div class="platform-toggle">
-            <button class="btn-toggle active" data-report-platform="boj" aria-pressed="true">백준</button>
-            <button class="btn-toggle" data-report-platform="codeforces" aria-pressed="false">Codeforces</button>
-            <button class="btn-toggle" data-report-platform="leetcode" aria-pressed="false">LeetCode</button>
-          </div>
+          <div class="platform-toggle" role="group" aria-label="플랫폼" data-platform-toggle="report-platform"
+            data-platform-default="stats"></div>
           <button id="report-btn" class="btn-primary btn-sm">리포트 생성</button>
         </div>
       </div>
@@ -369,12 +332,7 @@
             </div>
             <div>
               <label class="label" for="cf-count">가져올 제출 수</label>
-              <select id="cf-count">
-                <option value="100">최근 100개</option>
-                <option value="200" selected>최근 200개</option>
-                <option value="500">최근 500개</option>
-                <option value="1000">최근 1000개</option>
-              </select>
+              <select id="cf-count" data-options="cf-import-counts"></select>
             </div>
           </div>
 
@@ -436,11 +394,7 @@
             </div>
             <div>
               <label class="label" for="lc-count">가져올 문제 수</label>
-              <select id="lc-count">
-                <option value="20" selected>최근 20개</option>
-                <option value="50">최근 50개</option>
-                <option value="100">최근 100개</option>
-              </select>
+              <select id="lc-count" data-options="lc-import-counts"></select>
             </div>
           </div>
 
@@ -532,11 +486,7 @@
           <div class="pm-pane pm-pane-top" id="pm-pane-editor">
             <div>
               <label class="label" for="pm-language">언어</label>
-              <select id="pm-language">
-                <option value="python3">Python 3</option>
-                <option value="cpp">C++ (GNU C++17)</option>
-                <option value="mysql" hidden>MySQL</option>
-              </select>
+              <select id="pm-language" data-options="run-languages"></select>
             </div>
             <div id="pm-code" class="pm-code"></div>
             <p id="pm-code-escape-help" class="hint">Esc 를 누르면 에디터 밖으로 나갑니다. 이 창은 Esc 로 닫히지 않습니다.</p>
@@ -573,10 +523,7 @@
   <div id="scratch-window" class="scratch-window hidden" role="dialog" aria-labelledby="scratch-title">
     <div id="scratch-head" class="scratch-head">
       <h2 id="scratch-title">코드 연습장</h2>
-      <select id="scratch-language" aria-label="연습장 언어">
-        <option value="python3">Python 3</option>
-        <option value="cpp">C++ (GNU C++17)</option>
-      </select>
+      <select id="scratch-language" data-options="exec-languages" aria-label="연습장 언어"></select>
       <button type="button" id="scratch-run-btn" class="btn-primary btn-sm">실행</button>
       <button type="button" id="scratch-close-btn" class="pm-close" aria-label="코드 연습장 닫기">
         <svg aria-hidden="true"><use href="#i-close" /></svg>
@@ -636,6 +583,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/comment/comment.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
 
+  <!-- 서버(app_meta.py)가 기동 시 채우는 선택지·등급표. app-meta.js 가 읽어 선택칸을 채운다 — 에디터보다 먼저 -->
+  <script id="app-meta" type="application/json">__APP_META__</script>
+  <script src="/static/js/app-meta.js?v=__V__"></script>
   <!-- 에디터 초기화 (CodeMirror 의존) -->
   <script src="/static/js/editor.js?v=__V__"></script>
   <!-- 공통 유틸 (다른 모듈보다 먼저 로드) -->

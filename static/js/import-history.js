@@ -13,7 +13,7 @@ let _importTotal = 0;
 // per_page 는 DOM select 가 정본이다 — 별도 변수를 두면 change 핸들러가 대입을 놓칠 때
 // 요청 페이지 수와 총 페이지 계산이 서로 다른 값을 본다.
 function importPerPage() {
-  return Number(document.getElementById('import-per-page')?.value) || 20;
+  return Number(document.getElementById('import-per-page')?.value) || APP_META.page_sizes.default;
 }
 
 function importQuery() {
@@ -54,31 +54,18 @@ function renderImportShell(list) {
         </h3>
         <input id="import-search" class="input filter-grow" type="text" aria-label="가져온 기록 검색"
                placeholder="문제번호 또는 제목 검색..." />
-        <select id="import-platform-filter" class="select filter-fixed" aria-label="플랫폼 필터">
-          <option value="">전체 플랫폼</option>
-          <option value="boj">BOJ</option>
-          <option value="codeforces">Codeforces</option>
-          <option value="leetcode">LeetCode</option>
-        </select>
-        <select id="import-tier-filter" class="select filter-fixed" aria-label="난이도 필터">
-          ${tierFilterOptionsHtml()}
-        </select>
-        <select id="import-per-page" class="select filter-fixed" aria-label="페이지당 개수">
-          <option value="10">10개</option>
-          <option value="20" selected>20개</option>
-          <option value="50">50개</option>
-        </select>
-        <select id="import-sort" class="select filter-fixed" aria-label="정렬">
-          <option value="date-desc">최근 가져온 순</option>
-          <option value="id-asc">번호 오름차순</option>
-          <option value="id-desc">번호 내림차순</option>
-          <option value="tier-desc">난이도 높은 순</option>
-          <option value="tier-asc">난이도 낮은 순</option>
-        </select>
+        <select id="import-platform-filter" class="select filter-fixed" data-options="platform-filter"
+                aria-label="플랫폼 필터"></select>
+        <select id="import-tier-filter" class="select filter-fixed" data-options="tier-filter"
+                aria-label="난이도 필터"></select>
+        <select id="import-per-page" class="select filter-fixed" data-options="page-sizes"
+                aria-label="페이지당 개수"></select>
+        <select id="import-sort" class="select filter-fixed" data-options="import-sorts" aria-label="정렬"></select>
       </div>
       <div id="import-cards"></div>
       <div id="import-pager" class="pager"></div>
     </div>`;
+  fillDataOptions(list);
 
   // 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
   const reload = debounce(() => { _importPage = 1; refreshImportList(); });

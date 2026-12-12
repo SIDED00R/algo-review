@@ -144,9 +144,10 @@ async function loadTierChart() {
           data: myTierLine,
           borderColor: lineColor,
           backgroundColor: fillColor,
-          borderWidth: 2,
-          pointRadius: 3,
-          pointHoverRadius: 5,
+          // 선 두께·점 크기·글자 크기도 토큰(tokens.css)에서 읽는다.
+          borderWidth: cssPx(document.documentElement, '--bw-2'),
+          pointRadius: cssPx(document.documentElement, '--chart-point'),
+          pointHoverRadius: cssPx(document.documentElement, '--chart-point-hover'),
           fill: true,
           stepped: 'after',
         }],
@@ -156,7 +157,7 @@ async function loadTierChart() {
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { labels: { color: textColor, font: { size: 12 } } },
+          legend: { labels: { color: textColor, font: { size: cssPx(document.documentElement, '--fs-xs') } } },
           tooltip: {
             callbacks: {
               label: ctx => {
