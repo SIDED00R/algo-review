@@ -162,6 +162,10 @@ function renderReview(container, d, reviewed) {
             <div class="summary-label">시간복잡도</div>
             <div class="summary-value summary-value-mono">${escapeHtml(d.complexity || 'N/A')}</div>
           </div>
+          <div class="summary-item">
+            <div class="summary-label">공간복잡도</div>
+            <div class="summary-value summary-value-mono">${escapeHtml(d.space_complexity || 'N/A')}</div>
+          </div>
           ${betterAlgo}
         </div>
         <div class="points-grid">

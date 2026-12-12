@@ -10,9 +10,10 @@ _INFO = {
     "tier": 1, "tier_name": "LeetCode Easy", "tags": ["Database"],
     "url": "https://leetcode.com/problems/combine-two-tables/",
 }
-_RESULT = {"efficiency": "ok", "complexity": "Person 전체 스캔 1회", "better_algorithm": None,
-           "feedback": "f", "strengths": [], "weaknesses": []}
-_JSON_KEYS = ("efficiency", "complexity", "better_algorithm", "feedback", "strengths", "weaknesses")
+_RESULT = {"efficiency": "ok", "complexity": "Person 전체 스캔 1회", "space_complexity": "조인 해시 테이블",
+           "better_algorithm": None, "feedback": "f", "strengths": [], "weaknesses": []}
+_JSON_KEYS = ("efficiency", "complexity", "space_complexity", "better_algorithm", "feedback", "strengths",
+              "weaknesses")
 
 
 def test_leetcode_review_resolves_by_number_and_saves_the_slug(minimal_app, monkeypatch):
@@ -39,11 +40,13 @@ def test_leetcode_review_resolves_by_number_and_saves_the_slug(minimal_app, monk
     assert (body["platform"], body["problem_ref"], body["problem_id"], body["tier"], body["tier_name"]) == \
         ("leetcode", "combine-two-tables", 175, 1, "LeetCode Easy")
     assert body["problem_url"] == "https://leetcode.com/problems/combine-two-tables/"
+    assert body["space_complexity"] == "조인 해시 테이블"
     assert seen == {"ref": "175", "language": "MySQL", "platform": "leetcode"}
 
     rows = db.get_reviews_by_problem("leetcode", "combine-two-tables")
     assert rows and rows[0]["problem_id"] == 175 and rows[0]["tier_name"] == "LeetCode Easy"
     assert rows[0]["language"] == "MySQL"
+    assert rows[0]["space_complexity"] == "조인 해시 테이블"
 
 
 def test_missing_ref_is_400_before_any_lookup(minimal_app, monkeypatch):

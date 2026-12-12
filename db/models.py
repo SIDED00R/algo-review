@@ -29,6 +29,7 @@ class Review(Base):
     feedback: Mapped[str] = mapped_column(Text, nullable=False)
     efficiency: Mapped[str] = mapped_column(Text, nullable=False)
     complexity: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    space_complexity: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     better_algorithm: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     strengths: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'[]'"))
     weaknesses: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'[]'"))
