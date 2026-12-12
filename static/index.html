@@ -71,7 +71,7 @@
 
   <header>
     <div class="header-inner">
-      <span class="logo">ALGO REVIEW</span>
+      <span class="logo">Algo Review</span>
       <nav id="main-nav" role="tablist" aria-label="주요 화면">
         <button class="tab-btn active" data-tab="review" role="tab" id="tabbtn-review" aria-selected="true" aria-controls="tab-review" tabindex="0">코드 리뷰</button>
         <button class="tab-btn" data-tab="recommend" role="tab" id="tabbtn-recommend" aria-selected="false" aria-controls="tab-recommend" tabindex="-1">문제 추천</button>
@@ -117,71 +117,73 @@
   </header>
 
   <main>
-    <!-- ── 코드 리뷰 탭 — 작업 화면. 카드 래퍼 없이 탭 자체가 작업 표면이다 ── -->
+    <!-- ── 코드 리뷰 탭 — 작업 화면. 입력부 전체가 카드 하나다 ── -->
     <section id="tab-review" class="tab-content active measure-work" role="tabpanel" aria-labelledby="tabbtn-review">
-      <div class="work-head">
-        <h2>코드 리뷰</h2>
-        <p class="desc">백준·Codeforces·LeetCode 문제 번호와 풀이 코드를 입력하면 AI가 분석해드립니다. SQL 풀이도 리뷰합니다.</p>
-      </div>
-
-      <div class="field-row cols-3">
-        <div>
-          <label class="label" for="problem-platform">플랫폼</label>
-          <select id="problem-platform">
-            <option value="boj">백준</option>
-            <option value="codeforces" selected>Codeforces</option>
-            <option value="leetcode">LeetCode</option>
-          </select>
+      <div class="card">
+        <div class="work-head">
+          <h2>코드 리뷰</h2>
+          <p class="desc">백준·Codeforces·LeetCode 문제 번호와 풀이 코드를 입력하면 AI가 분석해드립니다. SQL 풀이도 리뷰합니다.</p>
         </div>
-        <div>
-          <label class="label" for="problem-id">문제 번호</label>
-          <input id="problem-id" type="text" placeholder="예) 1000"
-            aria-describedby="problem-id-help" />
-          <p id="problem-id-help" class="hint">백준: 숫자만 입력하세요. 예) 1000</p>
+
+        <div class="field-row cols-3">
+          <div>
+            <label class="label" for="problem-platform">플랫폼</label>
+            <select id="problem-platform">
+              <option value="boj">백준</option>
+              <option value="codeforces" selected>Codeforces</option>
+              <option value="leetcode">LeetCode</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="problem-id">문제 번호</label>
+            <input id="problem-id" type="text" placeholder="예) 1000"
+              aria-describedby="problem-id-help" />
+            <p id="problem-id-help" class="hint">백준: 숫자만 입력하세요. 예) 1000</p>
+          </div>
+          <div>
+            <label class="label" for="code-language">언어</label>
+            <select id="code-language" aria-describedby="code-language-help">
+              <option value="GNU C++17">C++ (GNU C++17)</option>
+              <option value="Python 3" selected>Python 3</option>
+              <option value="PyPy3">PyPy3</option>
+              <option value="Java">Java</option>
+              <option value="Kotlin">Kotlin</option>
+              <option value="C">C</option>
+              <option value="C#">C#</option>
+              <option value="Rust">Rust</option>
+              <option value="Go">Go</option>
+              <option value="JavaScript">JavaScript</option>
+              <option value="TypeScript">TypeScript</option>
+              <option value="Swift">Swift</option>
+              <option value="Ruby">Ruby</option>
+              <option value="MySQL">MySQL (SQL)</option>
+              <option value="">자동 감지</option>
+            </select>
+            <p id="code-language-help" class="hint">GitHub push 시 파일 확장자에 사용됩니다.</p>
+          </div>
         </div>
-        <div>
-          <label class="label" for="code-language">언어</label>
-          <select id="code-language" aria-describedby="code-language-help">
-            <option value="GNU C++17">C++ (GNU C++17)</option>
-            <option value="Python 3" selected>Python 3</option>
-            <option value="PyPy3">PyPy3</option>
-            <option value="Java">Java</option>
-            <option value="Kotlin">Kotlin</option>
-            <option value="C">C</option>
-            <option value="C#">C#</option>
-            <option value="Rust">Rust</option>
-            <option value="Go">Go</option>
-            <option value="JavaScript">JavaScript</option>
-            <option value="TypeScript">TypeScript</option>
-            <option value="Swift">Swift</option>
-            <option value="Ruby">Ruby</option>
-            <option value="MySQL">MySQL (SQL)</option>
-            <option value="">자동 감지</option>
-          </select>
-          <p id="code-language-help" class="hint">GitHub push 시 파일 확장자에 사용됩니다.</p>
+
+        <!-- 선택 입력이고 대부분 비어 있으므로 접어 둔다 -->
+        <details class="statement-toggle" id="statement-toggle">
+          <summary>
+            <span class="toggle-arrow"><svg aria-hidden="true"><use href="#i-chevron" /></svg></span>
+            문제 설명 직접 붙여넣기 (선택)
+          </summary>
+          <textarea id="problem-statement" rows="6" spellcheck="false" aria-label="문제 설명"
+            placeholder="문제 본문 자동 수집이 실패하면 여기에 직접 붙여 넣을 수 있습니다."></textarea>
+        </details>
+
+        <div class="field-head">
+          <span class="label">풀이 코드</span>
+          <button type="button" id="load-submission-btn" class="btn-ghost">지난 제출 불러오기</button>
+          <span id="load-submission-msg" class="hint" aria-live="polite"></span>
         </div>
-      </div>
+        <div id="code-input" class="cm-wrap"></div>
+        <p id="code-input-escape-help" class="hint">Esc 를 누르면 에디터 밖으로 나갑니다.</p>
 
-      <!-- 선택 입력이고 대부분 비어 있으므로 접어 둔다 -->
-      <details class="statement-toggle" id="statement-toggle">
-        <summary>
-          <span class="toggle-arrow"><svg aria-hidden="true"><use href="#i-chevron" /></svg></span>
-          문제 설명 직접 붙여넣기 (선택)
-        </summary>
-        <textarea id="problem-statement" rows="6" spellcheck="false" aria-label="문제 설명"
-          placeholder="문제 본문 자동 수집이 실패하면 여기에 직접 붙여 넣을 수 있습니다."></textarea>
-      </details>
-
-      <div class="field-head">
-        <span class="label">풀이 코드</span>
-        <button type="button" id="load-submission-btn" class="btn-ghost">지난 제출 불러오기</button>
-        <span id="load-submission-msg" class="hint" aria-live="polite"></span>
-      </div>
-      <div id="code-input" class="cm-wrap"></div>
-      <p id="code-input-escape-help" class="hint">Esc 를 누르면 에디터 밖으로 나갑니다.</p>
-
-      <div class="action-row">
-        <button id="review-btn" class="btn-primary">분석 시작</button>
+        <div class="action-row">
+          <button id="review-btn" class="btn-primary">분석 시작</button>
+        </div>
       </div>
 
       <div id="review-result" class="hidden" aria-live="polite"></div>
@@ -237,53 +239,59 @@
 
     <!-- ── 테마별 문제 탭 ── -->
     <section id="tab-themes" class="tab-content hidden measure-list" role="tabpanel" aria-labelledby="tabbtn-themes">
-      <div class="list-head">
-        <h2>테마별 문제</h2>
-        <p class="desc">알고리즘 분야별 대표 문제를 사이트별 난이도로 보여줍니다. 테마를 여러 개 켜면 합쳐서 보여주고,
-          난이도 범위를 고를 수 있습니다. 이미 푼 문제는 제외됩니다.
-          문제를 클릭하면 인앱 뷰어로 열립니다. SQL 테마는 LeetCode 에 있습니다.</p>
-      </div>
-      <div class="toolbar">
-        <div class="platform-toggle">
-          <button class="btn-toggle active" data-themes-platform="codeforces" aria-pressed="true">Codeforces</button>
-          <button class="btn-toggle" data-themes-platform="boj" aria-pressed="false">백준</button>
-          <button class="btn-toggle" data-themes-platform="leetcode" aria-pressed="false">LeetCode</button>
+      <div class="card">
+        <div class="list-head">
+          <h2>테마별 문제</h2>
+          <p class="desc">알고리즘 분야별 대표 문제를 사이트별 난이도로 보여줍니다. 테마를 여러 개 켜면 합쳐서 보여주고,
+            난이도 범위를 고를 수 있습니다. 이미 푼 문제는 제외됩니다.
+            문제를 클릭하면 인앱 뷰어로 열립니다. SQL 테마는 LeetCode 에 있습니다.</p>
         </div>
-      </div>
-      <div id="themes-chips" class="theme-chips" role="group" aria-label="테마 (여러 개 선택)"></div>
-      <div class="range-filter">
-        <span>난이도</span>
-        <select id="themes-min" class="select" aria-label="최소 난이도"></select>
-        <span aria-hidden="true">~</span>
-        <select id="themes-max" class="select" aria-label="최대 난이도"></select>
+        <div class="toolbar">
+          <div class="platform-toggle">
+            <button class="btn-toggle active" data-themes-platform="codeforces" aria-pressed="true">Codeforces</button>
+            <button class="btn-toggle" data-themes-platform="boj" aria-pressed="false">백준</button>
+            <button class="btn-toggle" data-themes-platform="leetcode" aria-pressed="false">LeetCode</button>
+          </div>
+        </div>
+        <div id="themes-chips" class="theme-chips" role="group" aria-label="테마 (여러 개 선택)"></div>
+        <div class="range-filter">
+          <span>난이도</span>
+          <select id="themes-min" class="select" aria-label="최소 난이도"></select>
+          <span aria-hidden="true">~</span>
+          <select id="themes-max" class="select" aria-label="최대 난이도"></select>
+        </div>
       </div>
       <div id="themes-result" aria-live="polite"></div>
     </section>
 
     <!-- ── 통계 탭 ── -->
     <section id="tab-stats" class="tab-content hidden measure-list" role="tabpanel" aria-labelledby="tabbtn-stats">
-      <div class="list-head">
-        <h2>레이팅 변화</h2>
-        <p class="desc">백준 리뷰 기준 — 상위 20% 문제 평균 난이도 기반 레이팅입니다. 풀이량이 보조 지표로 가산됩니다.</p>
-      </div>
-      <div class="chart-frame">
-        <canvas id="tier-chart"></canvas>
-      </div>
-      <div id="tier-chart-empty" class="empty-note hidden">
-        백준 AI 리뷰 기록이 없습니다. 백준 문제 코드 리뷰를 진행하면 그래프가 표시됩니다.
+      <div class="card">
+        <div class="list-head">
+          <h2>레이팅 변화</h2>
+          <p class="desc">백준 리뷰 기준 — 상위 20% 문제 평균 난이도 기반 레이팅입니다. 풀이량이 보조 지표로 가산됩니다.</p>
+        </div>
+        <div class="chart-frame">
+          <canvas id="tier-chart"></canvas>
+        </div>
+        <div id="tier-chart-empty" class="empty-note hidden">
+          백준 AI 리뷰 기록이 없습니다. 백준 문제 코드 리뷰를 진행하면 그래프가 표시됩니다.
+        </div>
       </div>
 
-      <div class="list-head">
-        <h2>풀이 통계</h2>
-        <p class="desc">태그별 강점 / 취약점 누적 현황입니다.</p>
-      </div>
-      <div class="toolbar">
-        <div class="platform-toggle">
-          <button class="btn-toggle active" data-platform="boj" aria-pressed="true">백준</button>
-          <button class="btn-toggle" data-platform="codeforces" aria-pressed="false">Codeforces</button>
-          <button class="btn-toggle" data-platform="leetcode" aria-pressed="false">LeetCode</button>
+      <div class="card">
+        <div class="list-head">
+          <h2>풀이 통계</h2>
+          <p class="desc">태그별 강점 / 취약점 누적 현황입니다.</p>
         </div>
-        <button id="stats-btn" class="btn-primary btn-sm">통계 불러오기</button>
+        <div class="toolbar">
+          <div class="platform-toggle">
+            <button class="btn-toggle active" data-platform="boj" aria-pressed="true">백준</button>
+            <button class="btn-toggle" data-platform="codeforces" aria-pressed="false">Codeforces</button>
+            <button class="btn-toggle" data-platform="leetcode" aria-pressed="false">LeetCode</button>
+          </div>
+          <button id="stats-btn" class="btn-primary btn-sm">통계 불러오기</button>
+        </div>
       </div>
       <div id="stats-result" aria-live="polite"></div>
     </section>
@@ -293,27 +301,28 @@
       <div class="card">
         <h2>종합 분석 리포트</h2>
         <p class="desc">누적 데이터를 분석해 학습 방향을 제안합니다.</p>
-      </div>
-      <div class="toolbar">
-        <div class="platform-toggle">
-          <button class="btn-toggle active" data-report-platform="boj" aria-pressed="true">백준</button>
-          <button class="btn-toggle" data-report-platform="codeforces" aria-pressed="false">Codeforces</button>
-          <button class="btn-toggle" data-report-platform="leetcode" aria-pressed="false">LeetCode</button>
+        <div class="toolbar">
+          <div class="platform-toggle">
+            <button class="btn-toggle active" data-report-platform="boj" aria-pressed="true">백준</button>
+            <button class="btn-toggle" data-report-platform="codeforces" aria-pressed="false">Codeforces</button>
+            <button class="btn-toggle" data-report-platform="leetcode" aria-pressed="false">LeetCode</button>
+          </div>
+          <button id="report-btn" class="btn-primary btn-sm">리포트 생성</button>
         </div>
-        <button id="report-btn" class="btn-primary btn-sm">리포트 생성</button>
       </div>
       <div id="report-result" aria-live="polite"></div>
     </section>
 
     <!-- ── 리뷰 기록 탭 ── -->
     <section id="tab-history" class="tab-content hidden measure-list" role="tabpanel" aria-labelledby="tabbtn-history">
-      <div class="list-head">
-        <h2>리뷰 기록</h2>
-        <p class="desc">지난 제출의 코드와 피드백을 다시 볼 수 있습니다.</p>
-        <button id="history-btn" class="btn-primary btn-sm push-right">기록 불러오기</button>
+      <div class="card">
+        <div class="list-head">
+          <h2>리뷰 기록</h2>
+          <p class="desc">지난 제출의 코드와 피드백을 다시 볼 수 있습니다.</p>
+          <button id="history-btn" class="btn-primary btn-sm push-right">기록 불러오기</button>
+        </div>
+        <div id="history-list" aria-live="polite"></div>
       </div>
-      <div id="history-list" aria-live="polite"></div>
-
     </section>
 
     <!-- ── 기록 가져오기 탭 ── -->
