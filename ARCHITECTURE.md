@@ -247,7 +247,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/import_github.py` | `clients.get_baekjoonhub_problems` | BaekjoonHub 저장소 트리 파싱 |
 | `routes/import_github.py` | `clients.get_problems_bulk` | 대량 문제 정보 조회 |
 | `routes/import_codeforces.py` | `clients.get_codeforces_user_submissions` | CF 제출 기록 조회 |
-| `routes/themes.py` | `themes.resolve_range` · `themes.build_theme_response` · `themes.merge_theme_problems` | 범위 검증, 테마 풀 합집합에서 푼 문제 제외 후 응답 생성 |
+| `routes/themes.py` | `themes.resolve_range` · `themes.build_theme_response` | 범위 검증, 테마 풀 합집합에서 푼 문제 제외 후 응답 생성 |
 | `themes.py` · `recommender.py` | `problem_pool.get_pool` | 테마·추천 태그의 범위 내 문제 풀 |
 | `themes.py` · `routes/recommend.py` | `problem_pool.check_level_range` | 난이도 범위 검증(끝값·최소 ≤ 최대) |
 | `problem_pool.py` | `clients.search_cf_problems_by_tag` | CF 태그별 문제 풀 조회 |

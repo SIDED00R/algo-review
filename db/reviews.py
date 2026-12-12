@@ -290,16 +290,11 @@ def get_tag_stats() -> list:
     return _read()
 
 
-def get_total_review_count(platform: str | None = None) -> int:
-    """고유 문제 수. platform 을 주지 않으면 두 플랫폼을 합쳐 센다.
-
-    problem_ref 는 플랫폼별 네임스페이스라 platform 을 함께 distinct 한다.
-    """
+def get_total_review_count(platform: str) -> int:
+    """플랫폼 하나에서 리뷰한 고유 문제 수."""
     with session_scope() as session:
-        # `||` 연결 — func.concat 은 SQLite 3.44+ 에만 있다.
-        stmt = select(func.count(distinct(Review.platform + ":" + Review.problem_ref)))
-        if platform:
-            stmt = stmt.where(Review.platform == platform.strip().lower())
+        stmt = (select(func.count(distinct(Review.problem_ref)))
+                .where(Review.platform == platform.strip().lower()))
         return session.scalar(stmt)
 
 

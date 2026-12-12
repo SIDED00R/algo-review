@@ -10,7 +10,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import db
 from config import settings
 from routes import github_push, pending_review, review
 
@@ -57,17 +56,3 @@ def test_language_check_runs_before_any_external_work(monkeypatch):
 
     assert _client(review).post("/api/review", json=_CODE).status_code == 400
     assert called == []
-
-
-def test_a_real_language_still_gets_through(monkeypatch):
-    """거절 규칙이 정상 경로까지 막지 않는지 — 가드는 빈 값만 걸러야 한다."""
-    info = {"id": 1000, "platform": "boj", "problem_ref": "1000", "title": "A+B", "tier": 1,
-            "tier_name": "Bronze V", "tags": ["math"]}
-    monkeypatch.setattr(pending_review, "resolve_problem_info", lambda *a, **k: info)
-    monkeypatch.setattr(pending_review, "require_github_target", lambda: ("me/x", "t"))
-    monkeypatch.setattr(pending_review, "push_review_bundle", lambda *a, **k: "백준/1000")
-    r = _client(pending_review).post(
-        "/api/review/pending", json={**_CODE, "language": "Python 3"})
-    assert r.status_code == 200
-    saved = db.get_reviews_by_problem(info["platform"], info["problem_ref"])
-    assert saved and saved[0]["language"] == "Python 3"

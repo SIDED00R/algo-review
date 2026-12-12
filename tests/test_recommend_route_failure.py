@@ -24,7 +24,7 @@ _BOJ = dict(problem_id=1000, title="A+B", tier=8, tags=["math"],
 
 
 @pytest.fixture
-def minimal_client(monkeypatch, minimal_app):
+def minimal_client(minimal_app):
     return minimal_app(recommend.router)
 
 

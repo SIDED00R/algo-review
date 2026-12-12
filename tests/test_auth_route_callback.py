@@ -9,7 +9,7 @@ from routes import auth
 
 
 @pytest.fixture
-def minimal_client(monkeypatch, minimal_app):
+def minimal_client(minimal_app):
     return minimal_app(auth.router)
 
 

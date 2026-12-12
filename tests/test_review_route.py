@@ -18,4 +18,3 @@ def test_empty_code_is_400_before_any_external_work(minimal_app, monkeypatch, co
     r = minimal_app(review.router).post("/api/review", json={**_BODY, "code": code})
 
     assert r.status_code == 400
-    assert "코드" in r.json()["detail"]

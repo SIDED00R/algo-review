@@ -33,6 +33,7 @@ def _resolved_url():
 # config.sqlalchemy_url 은 DATABASE_URL 을 최우선으로 쓰고 그 값은 .env 에서도 온다.
 IS_POSTGRES = _resolved_url().get_backend_name().startswith("postgresql")
 
+
 def _truncate_all():
     with session_scope(commit=True) as session:
         for table in TABLES:
