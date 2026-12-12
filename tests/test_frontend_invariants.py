@@ -309,13 +309,14 @@ def html():
 
 
 def test_control_borders_use_the_dedicated_token(css):
-    """폼·버튼·칩의 경계선은 WCAG 1.4.11(비텍스트 3:1) 대상이다.
+    """빈 입력칸의 경계선은 WCAG 1.4.11(비텍스트 3:1) 대상이다.
 
-    --line/--line-strong 은 1.15~1.68:1 이라 이 기준에 못 미친다. 배경이 지면과
-    1.03~1.06:1 이라 테두리가 유일한 식별 수단인 컨트롤에만 전용 토큰을 쓴다.
+    입력칸은 테두리가 유일한 식별 수단인데 --line/--line-strong 은 이 기준에 못 미친다.
+    그래서 입력칸에는 세 표면 위에서 3:1 을 넘는 전용 토큰을 쓴다(값별 대비는 tokens.css 주석).
+    글자가 있는 버튼·칩은 글자가 식별 수단이라 대상이 아니다.
     """
     tokens = css["tokens.css"]
-    assert re.search(r"--line-control:\s*#646B73", tokens), "다크 값"
+    assert re.search(r"--line-control:\s*#6E7681", tokens), "다크 값"
     assert re.search(r"--line-control:\s*#848B93", tokens), "라이트 값"
 
     comp = css["components.css"]
@@ -336,6 +337,22 @@ def test_chrome_does_not_consume_verdict_tokens(css):
                 continue
             allowed = line.lstrip().startswith(".eff-") or ".points-box" in line
             assert allowed, f"{name}:{line_no} 이 판정 토큰을 직접 쓴다 — {line.strip()[:70]}"
+
+
+def test_accent_is_limited_to_actions_selection_and_focus(css):
+    """크롬에서 유채색은 강조색 하나이고, 동작 버튼·선택 상태·포커스에만 쓴다.
+
+    아무 데나 강조색을 쓰기 시작하면 '파란 것 = 누를 수 있는 것·고른 것'이라는 신호가 흐려진다.
+    """
+    allowed = ("btn-primary", "btn-review", "btn-ai", ".active", "focus")
+    for name, src in css.items():
+        if name == "tokens.css":
+            continue
+        for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", src):
+            if "var(--accent" not in body:
+                continue
+            selector = " ".join(selector.split())
+            assert any(key in selector for key in allowed), f"{name}: {selector[:70]} 가 강조색을 쓴다"
 
 
 def test_javascript_does_not_consume_verdict_tokens(js):

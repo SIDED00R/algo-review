@@ -1,15 +1,15 @@
 /* ── 코드 연습장 — 화면 위에 떠 있는 창(scratchpad.js) ──
    위치(left/top)는 JS 가 인라인으로 쓴다. 크기는 오른쪽 아래 resize 손잡이로 바꾸고, 상한은 뷰포트다. */
 
-/* 여는 버튼 — 상단 헤더와 문제 뷰어 헤더에 같은 모양으로 둔다. 테두리가 유일한 식별 수단이라 --line-control 이다. */
+/* 여는 버튼 — 상단 헤더와 문제 뷰어 헤더에 같은 모양으로 둔다. 글자가 식별 수단이라 회색 채움이다. */
 .scratch-open-btn {
-  display: inline-flex; align-items: center; height: 32px; flex-shrink: 0;
+  display: inline-flex; align-items: center; height: 36px; flex-shrink: 0;
   padding: 0 var(--s-3); white-space: nowrap; cursor: pointer;
-  font-family: inherit; font-size: var(--fs-xs); color: var(--fg-muted);
-  background: transparent; border: 1px solid var(--line-control); border-radius: var(--r);
-  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  font-family: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--fg-muted);
+  background: var(--surface-2); border: 1px solid transparent; border-radius: var(--r);
+  transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
-.scratch-open-btn:hover { color: var(--fg); border-color: var(--fg); }
+.scratch-open-btn:hover { color: var(--fg); background: var(--line); }
 
 .scratch-window {
   position: fixed;

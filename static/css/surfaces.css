@@ -13,8 +13,8 @@
 .pm-overlay { padding: 0; align-items: stretch; overflow: hidden; }
 .modal-box, .pm-box {
   background: var(--surface-1);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
   width: 100%;
   position: relative;
 }
@@ -228,12 +228,12 @@
    내부 .CodeMirror 에 주면 위 overflow:hidden 에 클리핑된다(자기 overflow 는 자기
    outline 을 자르지 않는다). */
 .scratch-code:focus-within, .cm-wrap:focus-within, .pm-code:focus-within {
-  outline: 2px solid var(--fg);
+  outline: 2px solid var(--accent-text);
   outline-offset: 1px;
 }
 .cm-wrap:focus-within .CodeMirror, .pm-code:focus-within .CodeMirror,
 .scratch-code:focus-within .CodeMirror {
-  border-color: var(--fg);
+  border-color: var(--accent-text);
 }
 
 /* dracula 테마가 자기 배경(#282a36)을 갖고 온다. 구문 강조 색은 그대로 두고 배경·거터·
