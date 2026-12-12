@@ -33,35 +33,11 @@ def _resolved_url():
 # config.sqlalchemy_url 은 DATABASE_URL 을 최우선으로 쓰고 그 값은 .env 에서도 온다.
 IS_POSTGRES = _resolved_url().get_backend_name().startswith("postgresql")
 
-# IS_DEMO 는 모듈 import 시점에 한 번 결정된다 — 환경의 DEMO_MODE=true 가 비-데모를
-# 전제한 테스트를 깨뜨린다. 전제를 코드에 못박고, 데모 테스트는 각자 True 로 되돌린다.
-_DEMO_AWARE_MODULES = [
-    # server 도 넣는다 — client 픽스처가 lifespan 을 실제로 태우므로, 빠뜨리면
-    # DEMO_MODE=true 환경에서 demo_seed.seed() 가 테스트 DB 에 행을 심고 마이그레이션이
-    # 스킵된다.
-    "server", "login_gate",
-    "routes.auth", "routes.execute", "routes.github_push", "routes.google_auth",
-    "routes.import_codeforces", "routes.import_github", "routes.import_leetcode", "routes.leetcode_judge",
-    "routes.pending_review", "routes.problem", "routes.problem_ask", "routes.problem_leetcode",
-    "routes.problem_lookup", "routes.recommend", "routes.report", "routes.rereview",
-    "routes.review", "routes.solved", "routes.themes",
-]
-
 
 def _truncate_all():
     with session_scope(commit=True) as session:
         for table in TABLES:
             session.execute(text(f"DELETE FROM {table}"))
-
-
-@pytest.fixture(autouse=True)
-def not_demo(monkeypatch):
-    """모든 테스트는 비-데모를 전제한다. 데모 경로를 보는 테스트는 스스로 True 로 되돌린다."""
-    import importlib
-    for name in _DEMO_AWARE_MODULES:
-        module = importlib.import_module(name)
-        if hasattr(module, "IS_DEMO"):
-            monkeypatch.setattr(module, "IS_DEMO", False)
 
 
 @pytest.fixture(autouse=True)

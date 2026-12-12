@@ -32,8 +32,7 @@ def captured():
 
     with patch.object(helpers.db, "get_github_settings",
                       return_value={"target_repo": "me/x", "access_token": "t"}), \
-         patch.object(helpers.api_client, "push_files_to_github", _push), \
-         patch.object(github_push, "IS_DEMO", False):
+         patch.object(helpers.api_client, "push_files_to_github", _push):
         yield seen
 
 

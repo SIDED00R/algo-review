@@ -8,7 +8,6 @@ from fastapi import APIRouter, HTTPException
 from routes.helpers import push_review_bundle, require_github_target, require_language
 from routes.models import ReviewRequest
 from routes.problem_resolve import resolve_problem_info
-from demo_mode import IS_DEMO, DEMO_PROBLEM_INFO
 
 router = APIRouter()
 
@@ -21,23 +20,18 @@ def push_without_review(req: ReviewRequest):
         raise HTTPException(status_code=400, detail="코드가 비어있습니다.")
     language = require_language(req.language)
 
-    if IS_DEMO:
-        # 데모는 외부 API·GitHub 를 치지 않는다 — mock 문제 정보로 기록만 남긴다.
-        info = DEMO_PROBLEM_INFO
-        github_repo, folder = "demo_user/algorithm-solutions", f"demo/{info['problem_ref']}"
-    else:
-        info = resolve_problem_info(req.platform, req.problem_id, req.problem_ref)
-        github_repo, github_token = require_github_target()
-        # 문제 본문은 넘기지 않고 push_review_bundle 의 스크래핑에 맡긴다 — 재리뷰 push 도
-        # 같은 방식이라, 붙여 넣은 본문을 실었다가 나중에 조용히 덮어쓰는 일이 없다.
-        folder = push_review_bundle(
-            github_repo, github_token,
-            platform=info["platform"], problem_ref=info["problem_ref"], title=info["title"],
-            tier_name=info["tier_name"], tags=info["tags"], language=language,
-            code=req.code, url=info.get("url", ""), review=_PENDING_REVIEW,
-            # 아직 저장소에 문서가 없는 최초 등록 경로 — 스크래핑이 실패해도 본문 없이 등록을 진행한다.
-            require_sections=False,
-        )
+    info = resolve_problem_info(req.platform, req.problem_id, req.problem_ref)
+    github_repo, github_token = require_github_target()
+    # 문제 본문은 넘기지 않고 push_review_bundle 의 스크래핑에 맡긴다 — 재리뷰 push 도
+    # 같은 방식이라, 붙여 넣은 본문을 실었다가 나중에 조용히 덮어쓰는 일이 없다.
+    folder = push_review_bundle(
+        github_repo, github_token,
+        platform=info["platform"], problem_ref=info["problem_ref"], title=info["title"],
+        tier_name=info["tier_name"], tags=info["tags"], language=language,
+        code=req.code, url=info.get("url", ""), review=_PENDING_REVIEW,
+        # 아직 저장소에 문서가 없는 최초 등록 경로 — 스크래핑이 실패해도 본문 없이 등록을 진행한다.
+        require_sections=False,
+    )
 
     # push 성공 후에만 기록한다 — 저장소에 없는 유령 기록이 남지 않는다.
     db.save_review(

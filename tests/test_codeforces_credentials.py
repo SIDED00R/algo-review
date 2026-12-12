@@ -75,7 +75,6 @@ def test_route_does_not_echo_unknown_exception_text(monkeypatch):
         raise RuntimeError(f"apiKey={_KEY} leaked through an unexpected path")
 
     monkeypatch.setattr(import_codeforces.api_client, "get_codeforces_user_info", _boom)
-    monkeypatch.setattr(import_codeforces, "IS_DEMO", False)
 
     app = FastAPI()
     app.include_router(import_codeforces.router)

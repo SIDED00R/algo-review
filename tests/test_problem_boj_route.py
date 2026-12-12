@@ -1,10 +1,9 @@
-"""/api/problem/boj — 응답 모양·오류 매핑·캐시 공유·데모. 수집은 clients 대역으로 끊는다."""
+"""/api/problem/boj — 응답 모양·오류 매핑·캐시 공유. 수집은 clients 대역으로 끊는다."""
 import pytest
 import requests
 
 import clients as api_client
 from clients import ProblemNotFound
-from demo_mode import DEMO_BOJ_PROBLEM
 from routes import problem_boj as boj_route
 from routes import problem_cache
 
@@ -76,14 +75,3 @@ def test_missing_problem_is_404_and_outage_is_502_and_neither_is_cached(client, 
     assert resp.status_code == 502
     assert "ConnectionError" in resp.json()["detail"]
     assert problem_cache._CACHE == {}
-
-
-def test_demo_returns_the_fixed_problem_without_scraping(client, monkeypatch):
-    monkeypatch.setattr(boj_route, "IS_DEMO", True)
-    monkeypatch.setattr(api_client, "scrape_boj_problem", lambda pid: pytest.fail("데모가 외부 수집을 했다"))
-
-    body = client.get("/api/problem/boj/1000").json()
-
-    assert body == DEMO_BOJ_PROBLEM
-    assert set(body) == {"problem_id", "title", "time_limit", "memory_limit", "statement_sections_html",
-                         "statement_sections_ko", "samples", "url"}

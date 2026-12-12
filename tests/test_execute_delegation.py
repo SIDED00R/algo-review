@@ -104,14 +104,6 @@ def test_unreachable_executor_becomes_502(monkeypatch, delegating, client):
     assert _URL not in resp.json()["detail"]
 
 
-def test_demo_blocks_before_delegating(monkeypatch, delegating, client):
-    monkeypatch.setattr(execute_route, "IS_DEMO", True)
-    monkeypatch.setattr(execute_route.requests, "post",
-                        lambda *a, **k: pytest.fail("데모에서 실행 서비스를 부르면 안 된다"))
-
-    assert client.post("/api/execute", json=_REQ).status_code == 403
-
-
 def test_repeated_calls_from_one_ip_are_throttled(monkeypatch, delegating, client):
     """인증이 없는 엔드포인트라 한 IP 가 실행 서비스를 독점하지 못하게 막는다."""
     monkeypatch.setattr(execute_route.requests, "post",

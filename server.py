@@ -17,7 +17,6 @@ import warmup
 from app_meta import app_meta_script_json
 from config import settings
 from db.connection import session_scope
-from demo_mode import IS_DEMO
 from login_gate import LoginGateMiddleware
 from routes import (
     auth, review, pending_review, rereview, github_push, problem, problem_leetcode, problem_boj, problem_lookup,
@@ -30,20 +29,16 @@ logger = logging.getLogger("uvicorn.error")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if IS_DEMO:
-        import demo_seed
-        demo_seed.seed()
-    else:
-        try:
-            db.run_migrations()
-        except OperationalError as e:
-            # 온디맨드 DB 가 정지 상태여도 기동은 계속한다. **연결 실패만** 흘려보낸다 —
-            # except Exception 으로 넓히면 DDL 오류·upgrade 경합까지 warning 한 줄로 덮인다.
-            logger.warning("DB 연결 실패로 마이그레이션 건너뜀 (온디맨드 정지 상태일 수 있음): %s", e)
-    # 테마 캐시 예열은 기동을 막지 않게 백그라운드로 — 데모는 외부 API를 치지 않는다.
-    warm_task = None if IS_DEMO else asyncio.create_task(warmup.warm_theme_caches())
+    try:
+        db.run_migrations()
+    except OperationalError as e:
+        # 온디맨드 DB 가 정지 상태여도 기동은 계속한다. **연결 실패만** 흘려보낸다 —
+        # except Exception 으로 넓히면 DDL 오류·upgrade 경합까지 warning 한 줄로 덮인다.
+        logger.warning("DB 연결 실패로 마이그레이션 건너뜀 (온디맨드 정지 상태일 수 있음): %s", e)
+    # 테마 캐시 예열은 기동을 막지 않게 백그라운드로 돌린다.
+    warm_task = asyncio.create_task(warmup.warm_theme_caches())
     yield
-    if warm_task and not warm_task.done():
+    if not warm_task.done():
         warm_task.cancel()
 
 
@@ -82,7 +77,7 @@ async def _unhandled_handler(request: Request, exc: Exception):
 # 목록 응답이 커질 수 있다. minimum_size 아래는 그대로 통과한다.
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
-# 운영은 허용한 구글 계정으로 로그인한 요청만 받는다(데모 제외) — 라우터에 닿기 전에 막는다.
+# 운영은 허용한 구글 계정으로 로그인한 요청만 받는다 — 라우터에 닿기 전에 막는다.
 app.add_middleware(LoginGateMiddleware)
 
 

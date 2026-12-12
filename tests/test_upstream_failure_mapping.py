@@ -81,7 +81,6 @@ _REVIEW_BODY = {"platform": "boj", "problem_id": 1000,
 
 
 def test_review_does_not_echo_the_provider_body(monkeypatch, minimal_app):
-    monkeypatch.setattr(review, "IS_DEMO", False)
     monkeypatch.setattr(settings, "openai_api_key", "sk-test")
     monkeypatch.setattr(review, "resolve_problem_info", lambda *a, **k: {
         "id": 1000, "platform": "boj", "problem_ref": "1000", "title": "A+B",
@@ -100,7 +99,6 @@ def test_review_does_not_echo_the_provider_body(monkeypatch, minimal_app):
 
 def test_analyzer_user_message_still_reaches_the_user(monkeypatch, minimal_app):
     """원문 차단이 사용자용 안내까지 삼키면 안 된다 — analyzer 가 직접 만든 ValueError 는 통과."""
-    monkeypatch.setattr(review, "IS_DEMO", False)
     monkeypatch.setattr(settings, "openai_api_key", "sk-test")
     monkeypatch.setattr(review, "resolve_problem_info", lambda *a, **k: {
         "id": 1000, "platform": "boj", "problem_ref": "1000", "title": "A+B",
@@ -133,7 +131,6 @@ def test_review_imported_does_not_echo_the_provider_body(monkeypatch, minimal_ap
     db.save_solved_problem(problem_id=1000, title="A+B", tier=1, tier_name="Bronze V",
                            tags=["math"], code="print(1)", language="Python 3",
                            platform="boj", problem_ref="1000")
-    monkeypatch.setattr(solved, "IS_DEMO", False)
     monkeypatch.setattr(settings, "openai_api_key", "sk-test")
     monkeypatch.setattr(solved, "resolve_statement", lambda *a, **k: "")
     monkeypatch.setattr(solved.analyzer, "analyze_code",

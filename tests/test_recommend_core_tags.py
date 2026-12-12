@@ -240,26 +240,3 @@ def test_chosen_range_reaches_the_search_and_the_response(recommend_client, monk
     assert [p["id"] for p in first["problems"]] == [f"{first['tag_key']}-17", f"{first['tag_key']}-19"]
     assert first["reason"] == "Silver IV 이상에서 푼 문제 없음"
     assert body["weak_tags"] == [rec["tag"] for rec in body["recommendations"]]
-
-
-def test_demo_has_the_real_response_shape_and_its_auto_range(recommend_client, monkeypatch):
-    real = recommend_client.get("/api/recommend?platform=boj").json()
-    monkeypatch.setattr(recommend, "IS_DEMO", True)
-    for platform in ("boj", "codeforces", "leetcode"):
-        body = recommend_client.get(f"/api/recommend?platform={platform}").json()
-        assert body.keys() == real.keys(), platform
-        assert body["recommendations"] and all(rec["reason"] for rec in body["recommendations"])
-        band = recommender.bands(platform, recommend.DEMO_RECOMMEND_AVG[platform])
-        assert body["range"] == {"min": band[0], "max": band[3]}
-        assert body["tier_range"] == recommender.range_description(platform, band)
-
-
-def test_demo_keeps_only_problems_in_the_chosen_range(recommend_client, monkeypatch):
-    monkeypatch.setattr(recommend, "IS_DEMO", True)
-    body = recommend_client.get("/api/recommend?platform=codeforces&min=1400&max=1500").json()
-    ratings = [p["rating"] for rec in body["recommendations"] for p in rec["problems"]]
-    assert ratings and all(1400 <= r <= 1500 for r in ratings)
-    assert body["range"] == {"min": 1400, "max": 1500}
-    empty = recommend_client.get("/api/recommend?platform=boj&min=26").json()
-    assert (empty["recommendations"], empty["empty_reason"]) == ([], "no_match")
-    assert recommend_client.get("/api/recommend?platform=boj&min=31").status_code == 400

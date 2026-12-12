@@ -4,13 +4,8 @@ from clients import ProblemSearchError
 from fastapi import APIRouter, HTTPException, Query
 
 from routes.helpers import average_difficulty, require_platform, unsupported_platform_400
-from demo_mode import (IS_DEMO, DEMO_RECOMMEND_AVG, DEMO_RECOMMENDATIONS, DEMO_RECOMMENDATIONS_BOJ,
-                       DEMO_RECOMMENDATIONS_LC)
 
 router = APIRouter()
-
-_DEMO_BY_PLATFORM = {"boj": DEMO_RECOMMENDATIONS_BOJ, "codeforces": DEMO_RECOMMENDATIONS,
-                     "leetcode": DEMO_RECOMMENDATIONS_LC}
 
 
 @router.get("/api/recommend")
@@ -25,9 +20,6 @@ def get_recommendations(platform: str = Query("codeforces"), exclude: str = Quer
         problem_pool.check_level_range(platform, min_level, max_level)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
-
-    if IS_DEMO:
-        return _demo_recommendations(platform, min_level, max_level)
 
     extra_exclude: set = set()
     if exclude:
@@ -85,21 +77,3 @@ def get_recommendations(platform: str = Query("codeforces"), exclude: str = Quer
     if not recs:
         resp["empty_reason"] = "no_match"
     return resp
-
-
-def _demo_recommendations(platform: str, min_level: int | None, max_level: int | None) -> dict:
-    """데모 데이터로 같은 모양의 응답을 만든다. 범위를 주면 그 안의 문제만 남긴다."""
-    demo = _DEMO_BY_PLATFORM.get(platform)
-    if demo is None:
-        raise unsupported_platform_400(platform)
-    if min_level is None and max_level is None:
-        return {**demo, "platform": platform}
-    band = recommender.bands(platform, DEMO_RECOMMEND_AVG[platform], min_level, max_level)
-    recs = []
-    for rec in demo["recommendations"]:
-        problems = problem_pool.filter_range(platform, rec["problems"], band[0], band[3])
-        if problems:
-            recs.append({**rec, "problems": problems})
-    return {**demo, "platform": platform, "tier_range": recommender.range_description(platform, band),
-            "range": {"min": band[0], "max": band[3]}, "recommendations": recs,
-            "weak_tags": [rec["tag"] for rec in recs], "empty_reason": "" if recs else "no_match"}

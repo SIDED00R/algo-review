@@ -14,7 +14,6 @@ import requests
 from fastapi import APIRouter, HTTPException, Request
 
 from config import settings
-from demo_mode import IS_DEMO, demo_block
 from routes.models import ExecuteRequest
 
 router = APIRouter()
@@ -124,9 +123,6 @@ def _delegate(base_url: str, req: ExecuteRequest) -> dict:
 
 @router.post("/api/execute")
 def execute_code(req: ExecuteRequest, request: Request):
-    # 데모는 mock 데이터만 다룬다 — 실행 서비스도 붙이지 않는다.
-    if IS_DEMO:
-        demo_block("코드 실행은 데모 버전에서 지원되지 않습니다.")
     _enforce_rate_limit(_client_ip(request))
     if settings.executor_url:
         return _delegate(settings.executor_url.rstrip("/"), req)

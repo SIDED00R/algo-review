@@ -1,6 +1,6 @@
 """구글 로그인 흐름 — 구글로 보내고, 돌아온 인가 코드로 이메일을 확인해 세션 쿠키를 심는다.
 
-세션 검증과 미로그인 요청 차단은 login_gate 가 요청마다 한다. 데모는 로그인이 없어 첫 화면으로 보낸다.
+세션 검증과 미로그인 요청 차단은 login_gate 가 요청마다 한다.
 """
 import hmac
 import logging
@@ -12,7 +12,6 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 import clients as api_client
 from config import settings
-from demo_mode import IS_DEMO
 from login_gate import SESSION_COOKIE, SESSION_TTL, allowed_emails, make_session, missing_login_settings
 
 logger = logging.getLogger("uvicorn.error")
@@ -48,8 +47,6 @@ def _missing_settings_page() -> HTMLResponse | None:
 
 @router.get("/auth/google")
 def google_login_start():
-    if IS_DEMO:
-        return RedirectResponse("/")
     if (page := _missing_settings_page()) is not None:
         return page
     state = secrets.token_urlsafe(24)
@@ -62,8 +59,6 @@ def google_login_start():
 
 @router.get("/auth/google/callback")
 def google_login_callback(request: Request, code: str = "", state: str = "", error: str = ""):
-    if IS_DEMO:
-        return RedirectResponse("/")
     if (page := _missing_settings_page()) is not None:
         return page
     expected = request.cookies.get(_STATE_COOKIE, "")

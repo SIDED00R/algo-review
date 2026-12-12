@@ -10,16 +10,12 @@ import clients as api_client
 from fastapi import APIRouter, HTTPException
 from routes import problem_cache
 from routes.helpers import require_problem_ref, upstream_failure
-from demo_mode import IS_DEMO, DEMO_BOJ_PROBLEM
 
 router = APIRouter()
 
 
 @router.get("/api/problem/boj/{problem_id}")
 async def get_boj_problem(problem_id: str):
-    if IS_DEMO:
-        return DEMO_BOJ_PROBLEM
-
     number = int(require_problem_ref("boj", problem_id))
     cache_key = f"boj:{number}"
     return await problem_cache.run_deduplicated(cache_key, lambda: _scrape(cache_key, number))

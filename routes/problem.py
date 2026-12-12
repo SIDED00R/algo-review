@@ -6,7 +6,6 @@ from clients.codeforces import normalize_codeforces_problem_ref
 from fastapi import APIRouter, HTTPException
 from routes import problem_cache
 from routes.helpers import upstream_failure
-from demo_mode import IS_DEMO, DEMO_CF_PROBLEM
 from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
 
 router = APIRouter()
@@ -14,9 +13,6 @@ router = APIRouter()
 
 @router.get("/api/problem/cf/{problem_ref}")
 async def get_cf_problem(problem_ref: str):
-    if IS_DEMO:
-        return DEMO_CF_PROBLEM
-
     # 정규화한 형태를 캐시 키로 쓴다 — `4A`·`4/A`·`4-A` 는 같은 문제인데 대문자화만
     # 하면 항목이 셋으로 갈리고, 404 메시지도 입력에 따라 흔들린다.
     try:

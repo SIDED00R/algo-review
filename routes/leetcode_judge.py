@@ -13,7 +13,6 @@ from clients.leetcode import normalize_leetcode_problem_ref
 from clients.leetcode_judge import (JUDGE_LANGUAGES, LeetCodeRateLimited, LeetCodeSessionError, run_examples,
                                     submit_solution)
 from fastapi import APIRouter, HTTPException
-from demo_mode import IS_DEMO, demo_block
 from routes.models import LeetcodeRunRequest, LeetcodeSubmitRequest
 
 router = APIRouter()
@@ -68,8 +67,6 @@ def _call_judge(action: str, fn, *args) -> dict:
 
 @router.post("/api/leetcode/run")
 def run_leetcode_examples(req: LeetcodeRunRequest):
-    if IS_DEMO:
-        demo_block("LeetCode 예제 실행은 데모 버전에서 지원되지 않습니다.")
     if not req.cases:
         raise HTTPException(status_code=400, detail="실행할 예제가 없습니다.")
     _enforce_rate_limit()
@@ -79,8 +76,6 @@ def run_leetcode_examples(req: LeetcodeRunRequest):
 
 @router.post("/api/leetcode/submit")
 def submit_to_leetcode(req: LeetcodeSubmitRequest):
-    if IS_DEMO:
-        demo_block("LeetCode 제출은 데모 버전에서 지원되지 않습니다.")
     _enforce_rate_limit()
     slug, question_id = _resolve(req.problem_ref, req.language)
     return _call_judge("제출", submit_solution, slug, question_id, req.language, req.code)

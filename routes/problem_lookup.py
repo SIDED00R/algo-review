@@ -10,7 +10,6 @@ import requests
 from fastapi import APIRouter, HTTPException
 
 import clients as api_client
-from demo_mode import IS_DEMO
 from routes.helpers import require_platform, require_problem_ref, upstream_failure
 from routes.problem_resolve import resolve_problem_info
 
@@ -37,10 +36,6 @@ def _lookup_boj(ref: str) -> dict:
 @router.get("/api/problem/lookup")
 async def lookup_problem(platform: str, ref: str = ""):
     platform = require_platform(platform)
-    if IS_DEMO:
-        # 데모 뷰어는 어떤 ref 든 플랫폼별 고정 문제를 보여준다 — 외부 조회 없이 통과시킨다.
-        return {"platform": platform, "problem_ref": ref.strip() or "4A", "problem_id": None,
-                "title": "", "tier_name": "", "url": None}
     # 동기 requests(스냅샷 수 MB·30초) — 이벤트 루프를 막지 않게 스레드로 뺀다.
     # 빈 입력·형식 오류·없는 문제는 400, 상류 장애는 502 다.
     if platform == "boj":

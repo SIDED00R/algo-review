@@ -2,11 +2,6 @@
 
 알고리즘 풀이 코드를 AI로 분석하고, 학습 기록을 바탕으로 약한 태그를 추적하는 웹앱입니다.
 
-**라이브 데모**: https://algo-review-demo-707325519995.asia-northeast3.run.app/
-
-> 데모는 실제 API 없이 샘플 데이터로 동작합니다. 모든 기능을 자유롭게 체험해보세요.
-> 운영 서비스는 허용한 구글 계정으로 로그인해야 들어갈 수 있습니다(데모는 로그인 없이).
-
 현재 지원 범위:
 - `BOJ`: 코드 리뷰, 문제 추천, 통계
 - `Codeforces`: 코드 리뷰, 문제 추천, 통계, 제출 기록 import, 인앱 문제 뷰어
@@ -143,7 +138,7 @@ ruff check .                 # 린트
 bash scripts/check_js.sh     # JS 구문·전역 충돌·index.html 로드 누락 검사
 ```
 
-CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR·push 마다 lint(ruff) · lint-js · test(SQLite/PostgreSQL 두 방언)를 돌리고, 셋이 통과해야 배포한다. deploy(세 서비스) → smoke(서비스별 `/health`·`/run` 확인) · verify-execute(운영 앱의 예제 실행 확인)는 PR 이 아닌 main 실행에서만 돈다.
+CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR·push 마다 lint(ruff) · lint-js · test(SQLite/PostgreSQL 두 방언)를 돌리고, 셋이 통과해야 배포한다. deploy(두 서비스) → smoke(서비스별 `/health`·`/run` 확인) · verify-execute(운영 앱의 예제 실행 확인)는 PR 이 아닌 main 실행에서만 돈다.
 
 ## Codeforces 관련 주의사항
 
@@ -164,7 +159,7 @@ CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR·push 마
 
 ### 자동 배포 (CI/CD)
 
-`main` 브랜치에 머지되면 GitHub Actions(`.github/workflows/deploy.yml`)가 Cloud Run 세 서비스(`algo-review`, `algo-review-demo`, `algo-executor`)에 자동 배포합니다. 아래 명령들은 수동 배포가 필요할 때 사용합니다.
+`main` 브랜치에 머지되면 GitHub Actions(`.github/workflows/deploy.yml`)가 Cloud Run 두 서비스(`algo-review`, `algo-executor`)에 자동 배포합니다. 아래 명령들은 수동 배포가 필요할 때 사용합니다.
 
 ### Cloud Run (SQLite)
 
@@ -215,24 +210,6 @@ CODEFORCES_API_KEY=...
 CODEFORCES_API_SECRET=...
 ```
 
-### 데모 서버 배포
-
-실제 API 없이 샘플 데이터로 동작하는 데모 서버를 별도로 배포할 수 있습니다.
-
-```bash
-gcloud run deploy algo-review-demo \
-  --source . \
-  --region asia-northeast3 \
-  --set-env-vars "DEMO_MODE=true,DB_PATH=/tmp/demo.db,APP_URL=https://algo-review-demo-dqrvxahm6a-du.a.run.app"
-```
-
-`--set-env-vars` 는 치환이라 세 값을 함께 준다. `DB_PATH` 를 빼면 위 「Cloud Run (SQLite)」 절의 경고대로 모든 DB 호출이 503 이 된다.
-
-`DEMO_MODE=true` 설정 시:
-- LLM·GitHub·외부 API 호출 없이 mock 응답 반환
-- 시딩된 샘플 데이터로 통계·히스토리 표시
-- SQLite 사용 (Cloud SQL 불필요)
-
 ### 실행 전용 서비스 배포
 
 '예제 실행'은 앱이 아니라 격리된 실행 서비스가 담당합니다(이유는 `ARCHITECTURE.md` 보안 경계 1·11번).
@@ -266,8 +243,6 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 ├── themes.py               # 테마 목록 + 고른 테마들의 범위 내 문제 합집합 응답
 ├── problem_pool.py         # 플랫폼×태그×난이도 그룹 문제 풀 조회 + DB 캐시
 ├── statement_translator.py # OpenAI를 이용한 문제 본문 한국어 번역 (뷰어)
-├── demo_mode.py            # 데모 모드 플래그 및 mock 데이터
-├── demo_seed.py            # 데모용 SQLite 샘플 데이터 시딩
 ├── warmup.py               # 기동 직후 테마 문제 풀(기본 범위) 백그라운드 예열
 ├── constants.py            # 플랫폼·티어 상수
 ├── llm_client.py           # OpenAI 클라이언트 싱글턴·응답 가드
@@ -286,7 +261,7 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 ├── .env.example            # 환경변수 템플릿
 ├── Dockerfile              # Cloud Run 컨테이너 이미지 (uvicorn, 8080 포트)
 ├── .dockerignore
-├── .github/workflows/deploy.yml  # main 머지 시 Cloud Run 자동 배포 (prod + demo + executor)
+├── .github/workflows/deploy.yml  # main 머지 시 Cloud Run 자동 배포 (prod + executor)
 ├── LICENSE                 # MIT
 │
 ├── clients/                # 외부 API 클라이언트 (플랫폼별 분리) — 파일별 책임은 ARCHITECTURE.md 참조
@@ -318,19 +293,19 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 - **BOJ 데이터**: solved.ac API
 - **Codeforces 데이터**: Codeforces API + 크롤링
 - **LeetCode 데이터**: LeetCode GraphQL(공개) + 구 REST 문제 목록, 내 제출은 세션 쿠키
-- **DB**: SQLAlchemy 2.0 ORM + Alembic 마이그레이션 — SQLite (로컬 / 데모) / PostgreSQL (배포)
+- **DB**: SQLAlchemy 2.0 ORM + Alembic 마이그레이션 — SQLite (로컬) / PostgreSQL (배포)
 - **배포**: GCP Cloud Run
 
 ## 환경변수 전체 목록
 
 | 변수 | 필수 | 설명 |
 |------|------|------|
-| `OPENAI_API_KEY` | ✅ (DEMO_MODE=false 일 때) | AI 코드 리뷰·리포트 및 문제 번역(CF·LeetCode) |
+| `OPENAI_API_KEY` | ✅ | AI 코드 리뷰·리포트 및 문제 번역(CF·LeetCode) |
 | `GITHUB_CLIENT_ID` | 선택 | GitHub OAuth 앱 Client ID |
 | `GITHUB_CLIENT_SECRET` | 선택 | GitHub OAuth 앱 Client Secret |
 | `APP_URL` | 운영 필수 | 서버 공개 https 주소. 구글 로그인·GitHub OAuth 콜백 주소, 미로그인 `/` 를 보내는 로그인 주소, 쿠키 Secure 판정의 기준이다. 설정하지 않으면 기본값 `http://localhost:8080` 이 쓰인다 — Cloud Run 에서 https 주소가 아니면 로그인 게이트가 예외 경로(`/health` 등) 밖의 모든 요청을 503 으로 막는다 |
-| `SOLVED_AC_CLIENT_ID` | ✅ (DEMO_MODE=false 일 때) | solved.ac v4 앱 Client ID([Backstage](https://backstage.solved.ac/developer/apps)에서 등록). 백준 추천·테마·문제 직접 열기·BaekjoonHub 가져오기와 리뷰의 문제 메타(제목·티어·태그) 조회가 쓴다. 없으면 백준 직접 열기는 실패하고, 추천과 테마는 캐시가 남아 있을 때만 보이며, BaekjoonHub 가져오기는 전부 실패로 끝나고, 리뷰는 자리표시 메타(`문제 N`, Unrated)로 저장된다(나중에 조회가 성공하면 복구) |
-| `SOLVED_AC_CLIENT_SECRET` | ✅ (DEMO_MODE=false 일 때) | 위 앱의 Client Secret |
+| `SOLVED_AC_CLIENT_ID` | ✅ | solved.ac v4 앱 Client ID([Backstage](https://backstage.solved.ac/developer/apps)에서 등록). 백준 추천·테마·문제 직접 열기·BaekjoonHub 가져오기와 리뷰의 문제 메타(제목·티어·태그) 조회가 쓴다. 없으면 백준 직접 열기는 실패하고, 추천과 테마는 캐시가 남아 있을 때만 보이며, BaekjoonHub 가져오기는 전부 실패로 끝나고, 리뷰는 자리표시 메타(`문제 N`, Unrated)로 저장된다(나중에 조회가 성공하면 복구) |
+| `SOLVED_AC_CLIENT_SECRET` | ✅ | 위 앱의 Client Secret |
 | `CODEFORCES_API_KEY` | 선택 | CF 소스코드 import용 |
 | `CODEFORCES_API_SECRET` | 선택 | CF 소스코드 import용 |
 | `LEETCODE_SESSION` | 선택 | LeetCode 브라우저 로그인 쿠키. 내 제출 코드 import(없으면 최근 AC 목록만, 코드 없음)와 뷰어의 예제 실행·제출(LeetCode 채점기)에 쓴다 |
@@ -344,12 +319,11 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 | `OPENAI_MAX_RETRIES` | 선택 | LLM 호출 재시도 횟수 (기본값: `1`) |
 | `GOOGLE_CLIENT_ID` | 운영 필수 | 구글 로그인 OAuth 클라이언트 ID(웹 애플리케이션, 리디렉션 URI `<APP_URL>/auth/google/callback`) |
 | `GOOGLE_CLIENT_SECRET` | 운영 필수 | 구글 로그인 OAuth 클라이언트 보안 비밀. 세션 쿠키 서명 키도 여기서 파생한다 — 바꾸면 모든 로그인이 풀린다 |
-| `AUTH_ALLOWED_EMAILS` | 운영 필수 | 로그인을 허용할 구글 이메일(쉼표 구분). 위 셋이 모두 있어야 로그인이 켜진다 — 로컬에서 비우면 로그인 없이 열리고, Cloud Run 에서 비면 모든 요청이 503 으로 막힌다. 데모(`DEMO_MODE=true`)는 로그인 없이 |
+| `AUTH_ALLOWED_EMAILS` | 운영 필수 | 로그인을 허용할 구글 이메일(쉼표 구분). 위 셋이 모두 있어야 로그인이 켜진다 — 로컬에서 비우면 로그인 없이 열리고, Cloud Run 에서 비면 모든 요청이 503 으로 막힌다 |
 | `CLAUDE_CODE_OAUTH_TOKEN` | 선택 | `claude setup-token` 으로 발급한 Claude 구독 장기 토큰. 설정하면 모든 LLM 호출이 Claude 를 먼저 쓰고, 실패하면(사용량 한도·토큰 만료 등) OpenAI 호환 경로로 넘어간다. 서비스에 들어올 수 있는 누구의 요청이든 이 구독으로 처리된다 |
 | `CLAUDE_MODEL` | 선택 | Claude CLI 모델 별칭(`sonnet`·`opus` 등) — 비우면 구독 계정의 기본 모델 |
 | `EXECUTOR_URL` | 선택 | 격리된 실행 전용 서비스(`executor/`)의 URL. `/api/execute` 는 이 서비스로 위임한다 — 비워 두면 403 이다 |
 | `CORS_ORIGINS` | 선택 | 허용 CORS 출처 (기본값: `http://localhost:8080`) |
-| `DEMO_MODE` | 선택 | `true` 설정 시 mock 데이터로 동작 (API 키 불필요) |
 | `DATABASE_URL` | 선택 | SQLAlchemy 접속 URL 직접 지정 (설정 시 아래 `DB_*` 무시) |
 | `DB_TYPE` | 선택 | `postgres` 설정 시 PostgreSQL 사용 (기본: SQLite) |
 | `DB_PATH` | 선택 | SQLite 파일 경로 (기본값: 프로젝트 루트 `coding_recommend.db`) |

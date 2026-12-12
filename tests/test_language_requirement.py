@@ -10,7 +10,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import db
 from config import settings
 from routes import github_push, pending_review, review
 
@@ -31,8 +30,7 @@ def _client(module):
     (pending_review, "/api/review/pending", _CODE),
     (github_push, "/api/push-review", _PUSH),
 ])
-def test_blank_language_is_rejected(monkeypatch, module, path, payload, language):
-    monkeypatch.setattr(module, "IS_DEMO", False)
+def test_blank_language_is_rejected(module, path, payload, language):
     r = _client(module).post(path, json={**payload, "language": language})
     assert r.status_code == 400
     assert "언어를 선택해주세요" in r.json()["detail"]
@@ -43,9 +41,8 @@ def test_blank_language_is_rejected(monkeypatch, module, path, payload, language
     (pending_review, "/api/review/pending", _CODE),
     (github_push, "/api/push-review", _PUSH),
 ])
-def test_missing_language_field_is_rejected(monkeypatch, module, path, payload):
+def test_missing_language_field_is_rejected(module, path, payload):
     """모델 기본값이 "" 이라 필드를 아예 빼도 같은 경로로 들어온다."""
-    monkeypatch.setattr(module, "IS_DEMO", False)
     r = _client(module).post(path, json=payload)
     assert r.status_code == 400
 
@@ -53,21 +50,9 @@ def test_missing_language_field_is_rejected(monkeypatch, module, path, payload):
 def test_language_check_runs_before_any_external_work(monkeypatch):
     """거절이 늦으면 이미 유료 호출·스크래핑을 한 뒤가 된다."""
     called = []
-    monkeypatch.setattr(review, "IS_DEMO", False)
     monkeypatch.setattr(settings, "openai_api_key", "test-key")
     monkeypatch.setattr(review, "resolve_problem_info",
                         lambda *a, **k: called.append("resolve") or {})
 
     assert _client(review).post("/api/review", json=_CODE).status_code == 400
     assert called == []
-
-
-def test_a_real_language_still_gets_through(monkeypatch):
-    """거절 규칙이 정상 경로까지 막지 않는지 — 가드는 빈 값만 걸러야 한다."""
-    monkeypatch.setattr(pending_review, "IS_DEMO", True)
-    info = pending_review.DEMO_PROBLEM_INFO
-    r = _client(pending_review).post(
-        "/api/review/pending", json={**_CODE, "language": "Python 3"})
-    assert r.status_code == 200
-    saved = db.get_reviews_by_problem(info["platform"], info["problem_ref"])
-    assert saved and saved[0]["language"] == "Python 3"

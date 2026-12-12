@@ -1,12 +1,11 @@
-"""/api/review-imported 의 본문 해석과 데모 가드.
+"""/api/review-imported 의 본문 해석.
 
 가져온 기록 AI 리뷰는 리뷰·재리뷰와 **같은 해석기**로 문제 본문을 얻어야 한다.
 수집 함수를 직접 부르면 실패 시 반환되는 문자열(`"크롤링 실패: 404 …"`)이 그대로 LLM
 프롬프트의 문제 설명 자리에 박히고, 그 결과가 DB 에 영구 저장된다.
 """
 import pytest
-from fastapi import FastAPI, HTTPException
-from fastapi.testclient import TestClient
+from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
 import db
@@ -27,7 +26,6 @@ _RESULT = {
 
 @pytest.fixture
 def minimal_client(monkeypatch, minimal_app):
-    monkeypatch.setattr(solved_route, "IS_DEMO", False)
     monkeypatch.setattr(settings, "openai_api_key", "sk-test")
     return minimal_app(solved_route.router)
 
@@ -77,31 +75,6 @@ def test_successful_scrape_reaches_the_llm(minimal_client, monkeypatch):
 
     assert resp.status_code == 200
     assert "A+B를 출력" in seen["statement"]
-
-
-def test_demo_mode_blocks_the_route(monkeypatch):
-    """LLM 을 쓰는 라우터는 전부 데모 가드가 필요하다 — 키가 있으면 방문자가 과금을 발생시킨다."""
-    monkeypatch.setattr(solved_route, "IS_DEMO", True)
-    monkeypatch.setattr(solved_route.analyzer, "analyze_code",
-                        lambda *a, **k: pytest.fail("데모에서 LLM 이 호출되면 안 된다"))
-    app = FastAPI()
-    app.include_router(solved_route.router)
-
-    resp = TestClient(app).post("/api/review-imported/boj/1000")
-
-    assert resp.status_code == 403
-
-
-def test_demo_mode_blocks_history_clear(monkeypatch):
-    monkeypatch.setattr(solved_route, "IS_DEMO", True)
-    _seed_boj()
-
-    app = FastAPI()
-    app.include_router(solved_route.router)
-    resp = TestClient(app).delete("/api/solved-history")
-
-    assert resp.status_code == 403
-    assert db.get_solved_problem("boj", "1000") is not None  # 데모 시드가 지워지면 안 된다
 
 
 def test_empty_solved_title_does_not_overwrite_resolved_title(minimal_client, monkeypatch):

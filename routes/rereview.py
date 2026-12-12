@@ -7,7 +7,6 @@ from fastapi import APIRouter, HTTPException
 from routes.helpers import (merged_github_target, push_review_bundle, require_openai_key,
                             require_platform, require_reviewable_code, run_llm)
 from routes.problem_resolve import resolve_statement
-from demo_mode import IS_DEMO, DEMO_REVIEW_RESULT
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
@@ -15,8 +14,6 @@ logger = logging.getLogger("uvicorn.error")
 
 def _run_review(platform: str, review: dict) -> dict:
     """대기 행의 코드로 AI 리뷰를 돌린다. 문제 메타는 저장된 행에 이미 있어 재조회하지 않는다."""
-    if IS_DEMO:
-        return DEMO_REVIEW_RESULT
     # 대기 행은 DB 에 남아 있어 나중에 다시 시도할 수 있다 — 다른 라우터에 없는 안내를 덧붙인다.
     require_openai_key(" LLM을 쓸 수 있을 때 다시 시도해주세요.")
 
@@ -37,8 +34,6 @@ def _run_review(platform: str, review: dict) -> dict:
 
 def _repush_bundle(platform: str, problem_ref: str, review: dict) -> tuple[bool, str | None]:
     """리뷰 내용을 담은 README + 코드를 다시 올린다. 실패해도 리뷰 저장은 유지하고 이유만 돌려준다."""
-    if IS_DEMO:
-        return True, None
     github_repo, github_token = merged_github_target()
     if not github_repo or not github_token:
         return False, "GitHub 연결·저장소 선택이 필요합니다. 리뷰는 저장되었습니다."

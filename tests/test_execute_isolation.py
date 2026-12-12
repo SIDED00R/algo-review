@@ -91,16 +91,6 @@ def test_endpoint_is_disabled_without_an_executor(monkeypatch):
     assert resp.status_code == 403
 
 
-def test_demo_mode_blocks_even_with_an_executor(monkeypatch):
-    """데모 가드가 위임보다 먼저다 — 실행 서비스가 붙어 있어도 막힌다."""
-    monkeypatch.setattr(execute_route, "IS_DEMO", True)
-    monkeypatch.setattr(execute_route.settings, "executor_url", "https://executor.example")
-    monkeypatch.setattr(execute_route, "_delegate",
-                        lambda *a, **k: pytest.fail("데모에서 실행하면 안 된다"))
-
-    assert _client().post("/api/execute", json=_REQ).status_code == 403
-
-
 # ── UTF-8 출력 ──
 #
 # `-I`(isolated)는 모든 PYTHON* 환경변수를 무시한다 — PYTHONIOENCODING 은 env 가 아니라

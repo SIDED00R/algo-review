@@ -10,7 +10,6 @@ from fastapi.responses import RedirectResponse
 from config import settings
 from routes.models import SetRepoRequest
 from routes.helpers import upstream_failure
-from demo_mode import IS_DEMO, DEMO_GITHUB_STATUS, DEMO_REPOS, demo_block
 
 _logger = logging.getLogger("uvicorn.error")
 
@@ -67,8 +66,6 @@ def _github_oauth_settings():
 
 @router.get("/auth/github")
 def github_oauth_start():
-    if IS_DEMO:
-        return RedirectResponse(f"{settings.app_url}/?github=connected&user=demo_user")
     client_id, _, app_url = _github_oauth_settings()
     if not client_id:
         raise HTTPException(status_code=500, detail="GITHUB_CLIENT_ID가 설정되지 않았습니다.")
@@ -130,8 +127,6 @@ def github_oauth_callback(request: Request, code: str = "", error: str = "", sta
 
 @router.get("/auth/github/status")
 def github_status():
-    if IS_DEMO:
-        return DEMO_GITHUB_STATUS
     gh_settings = db.get_github_settings()
     if not gh_settings:
         return {"connected": False}
@@ -144,8 +139,6 @@ def github_status():
 
 @router.post("/auth/github/repo")
 def set_github_repo(req: SetRepoRequest):
-    if IS_DEMO:
-        demo_block("GitHub 설정 변경은 데모 버전에서 지원되지 않습니다.")
     if not db.get_github_settings():
         raise HTTPException(status_code=400, detail="GitHub 연결 먼저 해주세요.")
     db.update_github_target_repo(req.repo)
@@ -154,16 +147,12 @@ def set_github_repo(req: SetRepoRequest):
 
 @router.delete("/auth/github")
 def github_disconnect():
-    if IS_DEMO:
-        demo_block("GitHub 연결 해제는 데모 버전에서 지원되지 않습니다.")
     db.delete_github_settings()
     return {"ok": True}
 
 
 @router.get("/auth/github/repos")
 def get_github_repos():
-    if IS_DEMO:
-        return {"repos": DEMO_REPOS}
     gh_settings = db.get_github_settings()
     if not gh_settings:
         raise HTTPException(status_code=400, detail="GitHub 연결이 필요합니다.")

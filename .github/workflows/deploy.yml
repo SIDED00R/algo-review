@@ -1,6 +1,6 @@
 name: CI & Deploy
 
-# PR·push 에서 lint+test 를 돌리고, main 에 머지될 때만 세 서비스(앱·데모·실행)를 배포한다.
+# PR·push 에서 lint+test 를 돌리고, main 에 머지될 때만 두 서비스(앱·실행)를 배포한다.
 # 배포는 lint·test 통과에 의존한다(needs). 인증: Workload Identity Federation(장기 키 없음).
 on:
   push:
@@ -111,11 +111,6 @@ jobs:
           - service: algo-review           # 운영: 공개, 기존 env 유지
             source: "."
             extra_args: "--allow-unauthenticated"
-          - service: algo-review-demo      # 데모: 공개, mock 모드
-            source: "."
-            # --set-env-vars 는 치환이다. DB_PATH: 컨테이너가 non-root 라 /app 에 못 쓴다.
-            # APP_URL 이 없으면 GitHub OAuth redirect 가 http://localhost:8080 으로 간다.
-            extra_args: "--allow-unauthenticated --set-env-vars DEMO_MODE=true,DB_PATH=/tmp/demo.db,APP_URL=https://algo-review-demo-dqrvxahm6a-du.a.run.app"
           # 실행 전용: 앱만 호출할 수 있고, 권한이 없는 전용 SA 로 돌며, VPC 로만 나가는
           # 서브넷(NAT 없음)이라 제출 코드가 외부로 나가지 못한다. env 는 비운다 —
           # 이 컨테이너에 값이 있으면 제출 코드가 /proc/1/environ 으로 읽는다.
@@ -160,8 +155,6 @@ jobs:
         include:
           - service: algo-review
             smoke: db
-          - service: algo-review-demo
-            smoke: db
           - service: algo-executor
             smoke: execute
     steps:
@@ -201,12 +194,11 @@ jobs:
         # warning 으로 넘기고 /health 는 DB 가 죽어도 200 을 준다. db 필드로 그것을 가른다.
         # 실행 서비스는 /health 가 아무것도 증명하지 못한다(의존성이 없다) — 실제로 코드를
         # 한 번 돌려 본다. algo-review(운영)의 db:ok 미달은 온디맨드 Cloud SQL 정지가 정상
-        # 상태이므로 warning 으로만 남기고 실패시키지 않는다 — 나머지 서비스는 하드 실패.
+        # 상태이므로 warning 으로만 남기고 실패시키지 않는다.
         env:
           URL: ${{ steps.url.outputs.url }}
           ID_TOKEN: ${{ steps.idtoken.outputs.id_token }}
           SMOKE: ${{ matrix.smoke }}
-          SERVICE: ${{ matrix.service }}
         run: |
           if [ "$SMOKE" = "execute" ]; then
             CODE=$(curl -sS -m 90 -o /tmp/run.json -w '%{http_code}' -X POST \
@@ -237,15 +229,8 @@ jobs:
               echo "::error::$URL/run 이 코드를 실행하지 못했습니다"
               exit 1
             }
-          else
-            if echo "$BODY" | grep -q '"db":"ok"'; then
-              :
-            elif [ "$SERVICE" = "algo-review" ]; then
-              echo "::warning::$URL/health 가 db:ok 를 주지 않습니다 — 온디맨드 Cloud SQL 정지 중이면 정상입니다"
-            else
-              echo "::error::$URL/health 가 db:ok 를 주지 않습니다 — DB 연결·env 를 확인하세요"
-              exit 1
-            fi
+          elif ! echo "$BODY" | grep -q '"db":"ok"'; then
+            echo "::warning::$URL/health 가 db:ok 를 주지 않습니다 — 온디맨드 Cloud SQL 정지 중이면 정상입니다"
           fi
 
   verify-execute:

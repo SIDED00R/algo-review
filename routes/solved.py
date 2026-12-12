@@ -1,7 +1,6 @@
 import db
 import analyzer
 from fastapi import APIRouter, HTTPException, Query
-from demo_mode import IS_DEMO, demo_block
 from routes.helpers import (require_openai_key, require_platform, require_reviewable_code, run_llm,
                             unsupported_platform_400)
 from routes.problem_resolve import resolve_problem_info, resolve_statement
@@ -12,8 +11,6 @@ router = APIRouter()
 
 @router.post("/api/review-imported/{platform}/{problem_ref}")
 def review_imported(platform: str, problem_ref: str):
-    if IS_DEMO:
-        demo_block("가져온 기록 AI 리뷰는 데모 버전에서 지원되지 않습니다.")
     platform = require_platform(platform)
     require_openai_key()
 
@@ -82,8 +79,6 @@ def review_imported(platform: str, problem_ref: str):
 
 @router.delete("/api/solved-history")
 def clear_solved_history():
-    if IS_DEMO:
-        demo_block("가져온 기록 삭제는 데모 버전에서 지원되지 않습니다.")
     db.clear_solved_history()
     return {"ok": True}
 
