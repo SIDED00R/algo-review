@@ -7,15 +7,15 @@ from urllib.parse import urlencode
 
 import requests
 
-_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+_AUTHORIZATION_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 _TOKEN_URL = "https://oauth2.googleapis.com/token"
 _ISSUERS = ("https://accounts.google.com", "accounts.google.com")
 
 
-def google_auth_url(client_id: str, redirect_uri: str, state: str) -> str:
+def build_google_authorization_url(client_id: str, redirect_uri: str, state: str) -> str:
     """이메일만 받는 인가 URL. prompt=select_account 로 매번 계정을 고르게 한다."""
     return (
-        _AUTH_URL
+        _AUTHORIZATION_URL
         + "?"
         + urlencode(
             {

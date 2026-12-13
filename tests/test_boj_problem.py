@@ -52,7 +52,7 @@ def _scrape(page: str = _PAGE) -> dict:
         return boj_problem.scrape_boj_problem(3015)
 
 
-def test_scrape_boj_problem_info_table_returns_title_and_limits():
+def test_scrape_boj_problem_information_table_returns_title_and_limits():
     raw = _scrape()
 
     assert (raw["title"], raw["time_limit"], raw["memory_limit"]) == ("오아시스 재결합", "1 초", "256 MB")

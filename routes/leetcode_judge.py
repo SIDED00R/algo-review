@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException
 
 import clients as api_client
 from clients import ProblemNotFoundError, UpstreamUnavailableError
-from clients.leetcode import normalize_leetcode_problem_ref
+from clients.leetcode import normalize_leetcode_problem_reference
 from clients.leetcode_judge import (
     JUDGE_LANGUAGES,
     LeetCodeRateLimitedError,
@@ -39,12 +39,12 @@ def _enforce_rate_limit() -> None:
         _recent_calls.append(now)
 
 
-def _resolve(problem_ref: str, language: str) -> tuple[str, str]:
+def _resolve(problem_reference: str, language: str) -> tuple[str, str]:
     """(slug, question_id). 형식 오류 400, 없는 문제 404, 채점기가 모르는 언어 400."""
     if language not in JUDGE_LANGUAGES:
         raise HTTPException(status_code=400, detail=f"LeetCode 채점기가 지원하지 않는 언어: {language}")
     try:
-        slug = normalize_leetcode_problem_ref(problem_ref)
+        slug = normalize_leetcode_problem_reference(problem_reference)
         raw = api_client.scrape_lc_problem(slug)
     except ProblemNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e)) from None
@@ -77,12 +77,12 @@ def run_leetcode_examples(req: LeetcodeRunRequest):
     if not req.cases:
         raise HTTPException(status_code=400, detail="실행할 예제가 없습니다.")
     _enforce_rate_limit()
-    slug, question_id = _resolve(req.problem_ref, req.language)
+    slug, question_id = _resolve(req.problem_reference, req.language)
     return _call_judge("예제 실행", run_examples, slug, question_id, req.language, req.code, req.cases)
 
 
 @router.post("/api/leetcode/submit")
 def submit_to_leetcode(req: LeetcodeSubmitRequest):
     _enforce_rate_limit()
-    slug, question_id = _resolve(req.problem_ref, req.language)
+    slug, question_id = _resolve(req.problem_reference, req.language)
     return _call_judge("제출", submit_solution, slug, question_id, req.language, req.code)

@@ -20,11 +20,11 @@ def import_leetcode_history(req: LeetcodeImportRequest):
     submissions = _fetch_leetcode_history(req.username, req.count, session)
 
     existing_keys = db.get_solved_problem_keys()
-    new_subs = [s for s in submissions if ("leetcode", s["problem_ref"]) not in existing_keys]
+    new_subs = [s for s in submissions if ("leetcode", s["problem_reference"]) not in existing_keys]
     skipped = len(submissions) - len(new_subs)
 
-    github_repo, github_token = merged_github_target(req.github_repo or "", req.github_token or "")
-    github_pushed = _save_and_push_submissions(new_subs, github_repo, github_token)
+    github_repository, github_token = merged_github_target(req.github_repository or "", req.github_token or "")
+    github_pushed = _save_and_push_submissions(new_subs, github_repository, github_token)
 
     return {
         "username": req.username,
@@ -33,7 +33,7 @@ def import_leetcode_history(req: LeetcodeImportRequest):
         "skipped": skipped,
         "has_source": any(bool(s.get("code")) for s in submissions),
         "github_pushed": github_pushed,
-        "github_repo": github_repo or "",
+        "github_repository": github_repository or "",
     }
 
 
@@ -53,9 +53,9 @@ def _fetch_leetcode_history(username: str, count: int, session: str | None) -> l
         raise HTTPException(status_code=502, detail=f"LeetCode 기록 조회 실패 ({type(e).__name__})") from None
 
 
-def _save_and_push_submissions(new_subs: list[dict], github_repo: str, github_token: str) -> int:
+def _save_and_push_submissions(new_subs: list[dict], github_repository: str, github_token: str) -> int:
     """새 제출을 저장하고, 저장소가 연결돼 있으면 코드가 있는 제출을 push 한다. push 성공 수를 돌려준다."""
-    github_push_enabled = bool(github_repo and github_token)
+    github_push_enabled = bool(github_repository and github_token)
     github_pushed = 0
 
     for sub in new_subs:
@@ -68,13 +68,13 @@ def _save_and_push_submissions(new_subs: list[dict], github_repo: str, github_to
             code=sub["code"],
             language=sub["language"],
             platform="leetcode",
-            problem_ref=sub["problem_ref"],
+            problem_reference=sub["problem_reference"],
         )
         if github_push_enabled and sub.get("code"):
             ext = api_client.get_file_extension(sub["language"])
-            ref = sub["problem_ref"]
+            ref = sub["problem_reference"]
             folder, msg = build_solution_target("leetcode", ref, sub["title"], sub["tier_name"])
             readme = build_readme(ref, sub["title"], sub["tier_name"], sub["tags"], sub["language"], sub["problem_url"])
-            if push_solution(github_repo, github_token, folder, ref, ext, sub["code"], readme, msg):
+            if push_solution(github_repository, github_token, folder, ref, ext, sub["code"], readme, msg):
                 github_pushed += 1
     return github_pushed

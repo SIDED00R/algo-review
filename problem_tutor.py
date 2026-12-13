@@ -19,7 +19,7 @@ _SYSTEM_PROMPT = """당신은 경쟁 프로그래밍 튜터입니다. 사용자�
 
 def build_user_prompt(
     platform: str,
-    problem_ref: str,
+    problem_reference: str,
     title: str,
     statement: str,
     question: str,
@@ -30,7 +30,7 @@ def build_user_prompt(
     parts = [
         "## 문제",
         f"- 플랫폼: {PLATFORM_LABELS[platform]}",
-        f"- 문제 식별자: {problem_ref}",
+        f"- 문제 식별자: {problem_reference}",
         f"- 제목: {title or '미상'}",
         "",
         statement.strip() or "(본문 없음 — 제목과 식별자로만 판단하세요)",
@@ -45,7 +45,7 @@ def build_user_prompt(
 
 def answer_question(
     platform: str,
-    problem_ref: str,
+    problem_reference: str,
     title: str,
     statement: str,
     question: str,
@@ -53,7 +53,7 @@ def answer_question(
     history: list[dict] | None = None,
 ) -> tuple[str, str]:
     """(답, 답한 모델 표시 이름). 빈 답은 사람이 읽을 수 있는 ValueError 로 알린다."""
-    user_prompt = build_user_prompt(platform, problem_ref, title, statement, question, code, history)
+    user_prompt = build_user_prompt(platform, problem_reference, title, statement, question, code, history)
 
     claude_text = claude_answer(_SYSTEM_PROMPT, user_prompt)
     if claude_text is not None:

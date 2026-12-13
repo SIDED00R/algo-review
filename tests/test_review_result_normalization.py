@@ -27,7 +27,7 @@ _BASE = dict(
     tags=["math"],
     code="print(1)",
     platform="boj",
-    problem_ref="1000",
+    problem_reference="1000",
     tier_name="Bronze V",
     language="Python 3",
 )

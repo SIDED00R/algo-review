@@ -19,8 +19,8 @@ _EMAIL = "you@gmail.com"
 def login_on(monkeypatch):
     monkeypatch.setattr(login_gate.settings, "google_client_id", "cid")
     monkeypatch.setattr(login_gate.settings, "google_client_secret", "secret")
-    monkeypatch.setattr(login_gate.settings, "auth_allowed_emails", _EMAIL)
-    monkeypatch.setattr(login_gate.settings, "app_url", "https://app.example")
+    monkeypatch.setattr(login_gate.settings, "login_allowed_emails", _EMAIL)
+    monkeypatch.setattr(login_gate.settings, "application_url", "https://app.example")
 
 
 @pytest.fixture
@@ -39,10 +39,10 @@ def test_google_login_start_sets_http_only_state_cookie_matching_redirect_state(
     assert "Secure" in cookie
 
 
-def test_google_callback_cloud_run_http_app_url_returns_503(auth_client, login_on, monkeypatch):
-    """APP_URL 은 콜백 주소와 쿠키 Secure 판정의 기준이다 — Cloud Run 에서 https 가 아니면 콜백을 막는다."""
+def test_google_callback_cloud_run_http_application_url_returns_503(auth_client, login_on, monkeypatch):
+    """APPLICATION_URL 은 콜백 주소와 쿠키 Secure 판정의 기준이다 — Cloud Run 에서 https 가 아니면 콜백을 막는다."""
     monkeypatch.setenv("K_SERVICE", "algo-review")
-    monkeypatch.setattr(login_gate.settings, "app_url", "http://localhost:8080")
+    monkeypatch.setattr(login_gate.settings, "application_url", "http://localhost:8080")
 
     assert auth_client.get("/auth/google/callback").status_code == 503
 

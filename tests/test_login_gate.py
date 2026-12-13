@@ -12,8 +12,8 @@ _EMAIL = "me@gmail.com"
 def login_on(monkeypatch):
     monkeypatch.setattr(login_gate.settings, "google_client_id", "cid")
     monkeypatch.setattr(login_gate.settings, "google_client_secret", "secret")
-    monkeypatch.setattr(login_gate.settings, "auth_allowed_emails", f" {_EMAIL.upper()} , other@gmail.com")
-    monkeypatch.setattr(login_gate.settings, "app_url", "https://app.example")
+    monkeypatch.setattr(login_gate.settings, "login_allowed_emails", f" {_EMAIL.upper()} , other@gmail.com")
+    monkeypatch.setattr(login_gate.settings, "application_url", "https://app.example")
 
 
 def test_session_email_fresh_session_returns_email(login_on):
@@ -41,7 +41,7 @@ def test_session_email_past_expiry_returns_none(login_on, monkeypatch):
 
 def test_session_email_email_removed_from_allow_list_returns_none(login_on, monkeypatch):
     session = make_session(_EMAIL)
-    monkeypatch.setattr(login_gate.settings, "auth_allowed_emails", "other@gmail.com")
+    monkeypatch.setattr(login_gate.settings, "login_allowed_emails", "other@gmail.com")
 
     assert session_email(session) is None
 
@@ -58,10 +58,10 @@ def _no_redirect(client):
     return client
 
 
-def test_login_gate_signed_out_shell_redirects_to_app_url_login(client, login_on):
+def test_login_gate_signed_out_shell_redirects_to_application_url_login(client, login_on):
     r = _no_redirect(client).get("/")
 
-    # 요청이 들어온 호스트가 아니라 APP_URL 로 보낸다(콜백이 APP_URL 로 오므로 state 쿠키도 그 호스트에).
+    # 요청이 들어온 호스트가 아니라 APPLICATION_URL 로 보낸다(콜백이 APPLICATION_URL 로 오므로 state 쿠키도 그 호스트에).
     assert r.status_code == 307
     assert r.headers["location"] == "https://app.example/auth/google"
 
@@ -86,10 +86,10 @@ def test_login_gate_cloud_run_without_login_settings_returns_503(client, monkeyp
     assert _no_redirect(client).get("/api/stats?platform=boj").status_code == 503
 
 
-def test_login_gate_cloud_run_http_app_url_blocks_signed_in_request(client, login_on, monkeypatch):
-    """APP_URL 이 기본값(http://localhost:8080)이면 콜백이 localhost 로 간다 — 세션이 있어도 막는다."""
+def test_login_gate_cloud_run_http_application_url_blocks_signed_in_request(client, login_on, monkeypatch):
+    """APPLICATION_URL 이 기본값(http://localhost:8080)이면 콜백이 localhost 로 간다 — 세션이 있어도 막는다."""
     monkeypatch.setenv("K_SERVICE", "algo-review")
-    monkeypatch.setattr(login_gate.settings, "app_url", "http://localhost:8080")
+    monkeypatch.setattr(login_gate.settings, "application_url", "http://localhost:8080")
     c = _no_redirect(client)
     c.cookies.set(SESSION_COOKIE, make_session(_EMAIL))
 

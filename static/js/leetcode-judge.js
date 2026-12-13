@@ -13,7 +13,7 @@ function renderLeetcodeRun(result, builtinCount) {
     // 컴파일 오류·런타임 오류는 케이스별 결과가 없다 — 상태와 오류 원문만 보인다.
     return `
       <div class="test-case fail">
-        <span class="tc-badge">${escapeHtml(result.status_msg || '실패')}</span>
+        <span class="tc-badge">${escapeHtml(result.status_message || '실패')}</span>
         <div class="tc-detail"><pre>${escapeHtml(result.error || '(상세 없음)')}</pre></div>
       </div>`;
   }
@@ -84,7 +84,7 @@ async function runLeetcodeSamples(allCases, code, language) {
     const result = await postToLeetcodeJudge(
       '/api/leetcode/run',
       {
-        problem_ref: _currentProblem.reference,
+        problem_reference: _currentProblem.reference,
         language,
         code,
         cases: allCases.map(testCase => testCase.input),
@@ -130,7 +130,7 @@ function renderLeetcodeSubmit(result) {
     <div><b>실제 출력</b><pre>${escapeHtml(result.code_output || '(없음)')}</pre></div>`;
   return `
     <div class="test-case fail">
-      <span class="tc-badge">${escapeHtml(result.status_msg || '실패')}</span>${score} ${link}
+      <span class="tc-badge">${escapeHtml(result.status_message || '실패')}</span>${score} ${link}
       <div class="tc-detail">${detail}</div>
     </div>`;
 }
@@ -158,7 +158,7 @@ async function submitToLeetcode() {
   try {
     const result = await postToLeetcodeJudge(
       '/api/leetcode/submit',
-      {problem_ref: _currentProblem.reference, language, code},
+      {problem_reference: _currentProblem.reference, language, code},
       '제출 실패'
     );
     if (runToken !== _runToken) return;

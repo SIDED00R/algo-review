@@ -78,12 +78,12 @@ def _credentials() -> list[tuple[str, str]]:
         stored = None
     if isinstance(stored, dict) and stored.get("session") and stored.get("csrf"):
         candidates.append((stored["session"], stored["csrf"]))
-    env = ((settings.leetcode_session or "").strip(), (settings.leetcode_csrftoken or "").strip())
-    if all(env) and env not in candidates:
-        candidates.append(env)
+    configured = ((settings.leetcode_session or "").strip(), (settings.leetcode_csrf_token or "").strip())
+    if all(configured) and configured not in candidates:
+        candidates.append(configured)
     if not candidates:
         raise LeetCodeSessionError(
-            "LeetCode 세션이 설정되지 않았습니다. LEETCODE_SESSION·LEETCODE_CSRFTOKEN 을 넣어주세요."
+            "LeetCode 세션이 설정되지 않았습니다. LEETCODE_SESSION·LEETCODE_CSRF_TOKEN 을 넣어주세요."
         )
     return candidates
 
@@ -218,7 +218,7 @@ def run_examples(slug: str, question_id: str, language: str, code: str, cases: l
             }
         )
     return {
-        "status_msg": result.get("status_msg") or "",
+        "status_message": result.get("status_msg") or "",
         "run_success": bool(result.get("run_success")),
         "runtime": result.get("status_runtime") or "",
         "error": error,
@@ -249,7 +249,7 @@ def submit_solution(slug: str, question_id: str, language: str, code: str) -> di
     return {
         "submission_id": submission_id,
         "url": url,
-        "status_msg": result.get("status_msg") or "",
+        "status_message": result.get("status_msg") or "",
         "accepted": result.get("status_msg") == "Accepted",
         "total_correct": result.get("total_correct"),
         "total_testcases": result.get("total_testcases"),

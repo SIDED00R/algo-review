@@ -10,7 +10,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from db.connection import session_scope
 from db.normalize import normalize_common_row
 from db.paging import DEFAULT_PAGE_SIZE, paging_bounds, search_filter
-from db.tables import Review, SolvedHistory, TagStat
+from db.tables import Review, SolvedHistory, TagStatistic
 from timestamps import utc_now_iso
 
 logger = logging.getLogger("uvicorn.error")
@@ -34,27 +34,27 @@ def _normalize_review_row(row: dict) -> dict:
     return row
 
 
-def _bump_tag_stats(session, tags: list, efficiency: str) -> None:
+def _bump_tag_statistics(session, tags: list, efficiency: str) -> None:
     """태그별 good/poor 카운트를 누적한다. BOJ 첫 리뷰에서만 호출한다.
 
     없는 태그는 savepoint 안에서 만든다 — PK 중복이 바깥 트랜잭션을 롤백시키면 안 된다.
     """
     for tag in tags:
-        stat = session.get(TagStat, tag)
+        stat = session.get(TagStatistic, tag)
         if stat is None:
             try:
                 with session.begin_nested():
-                    stat = TagStat(tag=tag, good_count=0, poor_count=0, total_count=0)
+                    stat = TagStatistic(tag=tag, good_count=0, poor_count=0, total_count=0)
                     session.add(stat)
                     session.flush()
             except IntegrityError:
                 # 다른 트랜잭션이 먼저 만들었다 — 그 행을 읽어 이어서 센다.
                 session.expunge_all()
-                stat = session.get(TagStat, tag)
+                stat = session.get(TagStatistic, tag)
                 if stat is None:
                     # 커밋되지 않은 상대의 INSERT 였다면 여기서도 안 보인다.
                     # 건너뛴다 — 60초 주기 전면 재계산이 맞춘다.
-                    logger.info("tag_stats 동시 생성 경합 — 재계산이 맞춘다 (tag=%s)", tag)
+                    logger.info("tag_statistics 동시 생성 경합 — 재계산이 맞춘다 (tag=%s)", tag)
                     continue
         stat.total_count += 1
         if efficiency == "good":
@@ -63,12 +63,16 @@ def _bump_tag_stats(session, tags: list, efficiency: str) -> None:
             stat.poor_count += 1
 
 
-def _count_judged_reviews(session, platform: str, problem_ref: str) -> int:
+def _count_judged_reviews(session, platform: str, problem_reference: str) -> int:
     """그 문제의 판정이 있는(대기 행이 아닌) 리뷰 수."""
     return session.scalar(
         select(func.count())
         .select_from(Review)
-        .where(Review.platform == platform, Review.problem_ref == problem_ref, Review.efficiency != PENDING_EFFICIENCY)
+        .where(
+            Review.platform == platform,
+            Review.problem_reference == problem_reference,
+            Review.efficiency != PENDING_EFFICIENCY,
+        )
     )
 
 
@@ -86,7 +90,7 @@ def save_review(
     strengths: list = None,
     weaknesses: list = None,
     platform: str = "boj",
-    problem_ref: str | None = None,
+    problem_reference: str | None = None,
     tier_name: str = "",
     language: str = "",
     problem_statement: str = "",
@@ -95,17 +99,17 @@ def save_review(
     strengths = strengths or []
     weaknesses = weaknesses or []
     platform = (platform or "boj").strip().lower()
-    problem_ref = (problem_ref or str(problem_id)).strip()
+    problem_reference = (problem_reference or str(problem_id)).strip()
 
     with session_scope(commit=True) as session:
         # 대기 행은 첫 제출 판정에서 뺀다(update_pending_review 의 기준과 같아야 한다).
-        is_first_submission = _count_judged_reviews(session, platform, problem_ref) == 0
+        is_first_submission = _count_judged_reviews(session, platform, problem_reference) == 0
 
         session.add(
             Review(
                 problem_id=problem_id,
                 platform=platform,
-                problem_ref=problem_ref,
+                problem_reference=problem_reference,
                 title=title,
                 tier=tier,
                 tier_name=tier_name,
@@ -127,29 +131,29 @@ def save_review(
 
         # tag_stats 는 BOJ 첫 제출에서만, 판정이 있는 행만 집계한다.
         if is_first_submission and platform == "boj" and efficiency != PENDING_EFFICIENCY:
-            _bump_tag_stats(session, tags, efficiency)
+            _bump_tag_statistics(session, tags, efficiency)
 
 
-def update_pending_review(platform: str, problem_ref: str, result: dict, *, review_id: int) -> bool:
+def update_pending_review(platform: str, problem_reference: str, result: dict, *, review_id: int) -> bool:
     """`review_id` 회차를 리뷰 결과로 채운다. 그 행이 대기 상태가 아니면 False.
 
     대상은 호출부가 지정한다 — 여기서 "최신 대기 행" 을 찾으면 다른 회차에 결과가 붙는다.
-    행을 새로 쌓지 않으므로 제출 회차는 늘지 않는다. 이 문제의 첫 리뷰면 tag_stats 도 센다.
+    행을 새로 쌓지 않으므로 제출 회차는 늘지 않는다. 이 문제의 첫 리뷰면 tag_statistics 도 센다.
     """
     platform = (platform or "boj").strip().lower()
-    problem_ref = (problem_ref or "").strip()
+    problem_reference = (problem_reference or "").strip()
 
     efficiency = result["efficiency"]
     with session_scope(commit=True) as session:
         # UPDATE 보다 먼저 센다 — 뒤면 방금 채운 자기 행이 포함된다.
-        reviewed_before = _count_judged_reviews(session, platform, problem_ref)
+        reviewed_before = _count_judged_reviews(session, platform, problem_reference)
 
         claimed = session.execute(
             update(Review)
             .where(
                 Review.id == review_id,
                 Review.platform == platform,
-                Review.problem_ref == problem_ref,
+                Review.problem_reference == problem_reference,
                 # 선점 조건 — 동시 요청 중 한쪽만 rowcount 1 을 받는다.
                 Review.efficiency == PENDING_EFFICIENCY,
             )
@@ -171,11 +175,11 @@ def update_pending_review(platform: str, problem_ref: str, result: dict, *, revi
 
         if platform == "boj" and reviewed_before == 0:
             tags = session.scalar(select(Review.tags).where(Review.id == review_id))
-            _bump_tag_stats(session, json.loads(tags), efficiency)
+            _bump_tag_statistics(session, json.loads(tags), efficiency)
         return True
 
 
-def get_stored_problem_statement(platform: str, problem_ref: str) -> str:
+def get_stored_problem_statement(platform: str, problem_reference: str) -> str:
     """그 문제의 회차 중 비어 있지 않은 가장 최근 본문.
 
     problem_statement 는 회차마다 저장되지만 의미는 문제의 속성이다.
@@ -187,7 +191,7 @@ def get_stored_problem_statement(platform: str, problem_ref: str) -> str:
                 select(Review.problem_statement)
                 .where(
                     Review.platform == platform,
-                    Review.problem_ref == str(problem_ref).strip(),
+                    Review.problem_reference == str(problem_reference).strip(),
                     Review.problem_statement != "",
                 )
                 .order_by(Review.created_at.desc())
@@ -197,37 +201,42 @@ def get_stored_problem_statement(platform: str, problem_ref: str) -> str:
         )
 
 
-def refresh_unresolved_problem_metadata(problem_id: int, info: dict) -> int:
+def refresh_unresolved_problem_metadata(problem_id: int, information: dict) -> int:
     """자리표시 메타로 저장된 BOJ 행을 실제 문제 메타로 갱신하고 갱신한 행 수를 돌려준다.
 
     자리표시 행은 제목이 "문제 {번호}", 티어 0, 태그 없음이다(solved.ac 장애 중 저장).
     제목·티어·태그만 갱신한다 — 코드·판정·피드백은 제출의 속성이라 건드리지 않는다.
     """
     placeholder = f"문제 {problem_id}"
-    tags_json = json.dumps(info.get("tags") or [], ensure_ascii=False)
+    tags_json = json.dumps(information.get("tags") or [], ensure_ascii=False)
     with session_scope(commit=True) as session:
         return session.execute(
             update(Review)
             .where(
                 Review.platform == "boj", Review.problem_id == problem_id, Review.title == placeholder, Review.tier == 0
             )
-            .values(title=info["title"], tier=info["tier"], tier_name=info.get("tier_name") or "", tags=tags_json)
+            .values(
+                title=information["title"],
+                tier=information["tier"],
+                tier_name=information.get("tier_name") or "",
+                tags=tags_json,
+            )
         ).rowcount
 
 
 def _first_judged_rows(rows: list) -> list:
     """문제당 첫 판정 행만 남긴다. 입력은 created_at 오름차순이어야 한다.
 
-    기준은 첫 non-pending 행 — `_bump_tag_stats` 호출부와 같다.
+    기준은 첫 non-pending 행 — `_bump_tag_statistics` 호출부와 같다.
     """
     seen = set()
     firsts = []
     for row in rows:
         if row.get("efficiency") == PENDING_EFFICIENCY:
             continue
-        if row["problem_ref"] in seen:
+        if row["problem_reference"] in seen:
             continue
-        seen.add(row["problem_ref"])
+        seen.add(row["problem_reference"])
         firsts.append(row)
     return firsts
 
@@ -236,7 +245,7 @@ def _first_submission_tag_counts(session, platform: str) -> dict:
     """한 플랫폼의 리뷰에서 문제당 첫 판정 행만 세어 태그별 good/poor 를 만든다."""
     rows = (
         session.execute(
-            select(Review.problem_ref, Review.tags, Review.efficiency)
+            select(Review.problem_reference, Review.tags, Review.efficiency)
             .where(Review.platform == platform, Review.efficiency != PENDING_EFFICIENCY)
             .order_by(Review.created_at.asc())
         )
@@ -246,23 +255,23 @@ def _first_submission_tag_counts(session, platform: str) -> dict:
     return _tally_tag_efficiency(_first_judged_rows([dict(r) for r in rows]))
 
 
-# 전면 재계산 주기. 그 사이는 `_bump_tag_stats` 가 증분으로 메우므로 표는 최대 이만큼
+# 전면 재계산 주기. 그 사이는 `_bump_tag_statistics` 가 증분으로 메우므로 표는 최대 이만큼
 # 뒤처진다.
-_TAG_STATS_RECONCILE_SEC = 60
-_tag_stats_reconciled_at: float | None = None
+_TAG_STATISTICS_RECONCILE_SECONDS = 60
+_tag_statistics_reconciled_at: float | None = None
 # 쿨다운 확인과 갱신 사이를 보호한다.
-_tag_stats_lock = threading.Lock()
+_tag_statistics_lock = threading.Lock()
 # 표가 비어 있을 때만 이만큼 기다린다.
-_TAG_STATS_LOCK_WAIT_SEC = 5
+_TAG_STATISTICS_LOCK_WAIT_SECONDS = 5
 
 
-def reset_tag_stats_rebuild_flag() -> None:
+def reset_tag_statistics_rebuild_flag() -> None:
     """프로세스 로컬 재계산 쿨다운을 되돌린다. 테스트에서 DB 를 갈아끼울 때 쓴다."""
-    global _tag_stats_reconciled_at
-    _tag_stats_reconciled_at = None
+    global _tag_statistics_reconciled_at
+    _tag_statistics_reconciled_at = None
 
 
-def _reconcile_tag_stats() -> None:
+def _reconcile_tag_statistics() -> None:
     """tag_stats 를 reviews 에서 통째로 다시 계산해 덮어쓴다.
 
     tag_stats 는 `_first_submission_tag_counts(session, "boj")` 의 캐시다. 증분 갱신은
@@ -272,69 +281,75 @@ def _reconcile_tag_stats() -> None:
     with session_scope(commit=True) as session:
         counts = _first_submission_tag_counts(session, "boj")
         # tag 순으로 읽는다 — 아래 delete 순서가 실행마다 같아진다.
-        existing = {row.tag: row for row in session.scalars(select(TagStat).order_by(TagStat.tag)).all()}
-        for tag, c in counts.items():
+        existing = {row.tag: row for row in session.scalars(select(TagStatistic).order_by(TagStatistic.tag)).all()}
+        for tag, count in counts.items():
             row = existing.pop(tag, None)
             if row is None:
                 session.add(
-                    TagStat(
-                        tag=tag, good_count=c["good_count"], poor_count=c["poor_count"], total_count=c["total_count"]
+                    TagStatistic(
+                        tag=tag,
+                        good_count=count["good_count"],
+                        poor_count=count["poor_count"],
+                        total_count=count["total_count"],
                     )
                 )
             else:
-                row.good_count = c["good_count"]
-                row.poor_count = c["poor_count"]
-                row.total_count = c["total_count"]
+                row.good_count = count["good_count"]
+                row.poor_count = count["poor_count"]
+                row.total_count = count["total_count"]
         for row in existing.values():
             # reviews 에서 사라진 태그의 잔재를 지운다.
             session.delete(row)
 
 
-def get_tag_stats() -> list:
+def get_tag_statistics() -> list:
     """BOJ 태그별 good/poor 집계.
 
-    tag_stats 는 `_bump_tag_stats` 가 증분으로 채우는 비정규화 표다. 그 경로를 타지 않고
+    tag_stats 는 `_bump_tag_statistics` 가 증분으로 채우는 비정규화 표다. 그 경로를 타지 않고
     들어온 행(백필·직접 INSERT)은 빠져 있다. 이 경로가 주기적으로 전면 재계산한다.
     """
-    global _tag_stats_reconciled_at
+    global _tag_statistics_reconciled_at
 
     def _read():
         with session_scope() as session:
             return [
                 {"tag": r.tag, "good_count": r.good_count, "poor_count": r.poor_count, "total_count": r.total_count}
-                for r in session.scalars(select(TagStat).order_by(TagStat.total_count.desc())).all()
+                for r in session.scalars(select(TagStatistic).order_by(TagStatistic.total_count.desc())).all()
             ]
 
     rows = _read()
     # 재계산은 한 번에 하나만 돈다. 표가 차 있으면 기다리지 않고, 비어 있으면
-    # _TAG_STATS_LOCK_WAIT_SEC 만큼 기다린다.
+    # _TAG_STATISTICS_LOCK_WAIT_SECONDS 만큼 기다린다.
     if rows:
-        acquired = _tag_stats_lock.acquire(blocking=False)
+        acquired = _tag_statistics_lock.acquire(blocking=False)
     else:
-        acquired = _tag_stats_lock.acquire(timeout=_TAG_STATS_LOCK_WAIT_SEC)
+        acquired = _tag_statistics_lock.acquire(timeout=_TAG_STATISTICS_LOCK_WAIT_SECONDS)
     if not acquired:
         return rows
     try:
         now = time.monotonic()
-        if _tag_stats_reconciled_at is not None and now - _tag_stats_reconciled_at < _TAG_STATS_RECONCILE_SEC:
+        if (
+            _tag_statistics_reconciled_at is not None
+            and now - _tag_statistics_reconciled_at < _TAG_STATISTICS_RECONCILE_SECONDS
+        ):
             # 대기 중 다른 스레드가 채웠을 수 있다 — 지금 값을 읽는다.
             return _read()
         try:
-            _reconcile_tag_stats()
+            _reconcile_tag_statistics()
         except DBAPIError as e:
             # 재계산은 멱등이라 다음 주기가 맞춘다. OperationalError 도 DBAPIError 라
             # 버리지 않고 남긴다.
-            logger.warning("tag_stats 재계산 실패 — 다음 주기에 다시 맞춘다: %s", e)
-        _tag_stats_reconciled_at = now
+            logger.warning("tag_statistics 재계산 실패 — 다음 주기에 다시 맞춘다: %s", e)
+        _tag_statistics_reconciled_at = now
     finally:
-        _tag_stats_lock.release()
+        _tag_statistics_lock.release()
     return _read()
 
 
 def get_total_review_count(platform: str) -> int:
     """플랫폼 하나에서 리뷰한 고유 문제 수."""
     with session_scope() as session:
-        stmt = select(func.count(distinct(Review.problem_ref))).where(Review.platform == platform.strip().lower())
+        stmt = select(func.count(distinct(Review.problem_reference))).where(Review.platform == platform.strip().lower())
         return session.scalar(stmt)
 
 
@@ -342,24 +357,24 @@ def _tally_tag_efficiency(rows: list) -> dict:
     """행 목록을 태그별로 순회해 good/poor/total 카운트를 누적한 dict를 반환."""
     counts: dict[str, dict] = {}
     for row in rows:
-        eff = row["efficiency"]
-        if eff == PENDING_EFFICIENCY:
+        efficiency = row["efficiency"]
+        if efficiency == PENDING_EFFICIENCY:
             continue  # 리뷰 대기 행은 good/poor 판정이 없다
         tags = json.loads(row["tags"]) if isinstance(row["tags"], str) else (row["tags"] or [])
         for tag in tags:
             if tag not in counts:
                 counts[tag] = {"tag": tag, "good_count": 0, "poor_count": 0, "total_count": 0}
             counts[tag]["total_count"] += 1
-            if eff == "good":
+            if efficiency == "good":
                 counts[tag]["good_count"] += 1
             else:
                 counts[tag]["poor_count"] += 1
     return counts
 
 
-def get_platform_tag_stats(platform: str) -> list:
+def get_platform_tag_statistics(platform: str) -> list:
     """그 플랫폼 리뷰 전 회차의 태그별 판정 집계. BOJ 는 첫 판정 행만 세는 tag_stats
-    테이블(get_tag_stats)을 따로 쓴다."""
+    테이블(get_tag_statistics)을 따로 쓴다."""
     with session_scope() as session:
         rows = [
             dict(r)
@@ -372,7 +387,7 @@ def get_platform_tag_stats(platform: str) -> list:
     return sorted(counts.values(), key=lambda x: x["total_count"], reverse=True)
 
 
-_AVG_TIER_WINDOW = 30  # UI 표시("최근 30개")와 일치
+_AVERAGE_TIER_WINDOW = 30  # UI 표시("최근 30개")와 일치
 
 
 def get_average_tier(platform: str = "boj") -> float:
@@ -384,7 +399,7 @@ def get_average_tier(platform: str = "boj") -> float:
     rn = (
         func.row_number()
         .over(
-            partition_by=(Review.platform, Review.problem_ref),
+            partition_by=(Review.platform, Review.problem_reference),
             order_by=Review.created_at.desc(),
         )
         .label("rn")
@@ -392,7 +407,7 @@ def get_average_tier(platform: str = "boj") -> float:
     with session_scope() as session:
         sub = select(Review.tier, Review.created_at, rn).where(Review.platform == platform, Review.tier > 0).subquery()
         tiers = session.scalars(
-            select(sub.c.tier).where(sub.c.rn == 1).order_by(sub.c.created_at.desc()).limit(_AVG_TIER_WINDOW)
+            select(sub.c.tier).where(sub.c.rn == 1).order_by(sub.c.created_at.desc()).limit(_AVERAGE_TIER_WINDOW)
         ).all()
 
     if not tiers:
@@ -410,26 +425,26 @@ def has_graded_tier(platform: str = "boj") -> bool:
         )
 
 
-# 'Codeforces N' 라벨이 붙은 CF 리뷰 행의 술어. has_cf_rating() 과 get_average_cf_rating() 이 공유한다.
-_CF_RATED = (
+# 'Codeforces N' 라벨이 붙은 CF 리뷰 행의 술어. has_codeforces_rating() 과 get_average_codeforces_rating() 이 공유한다.
+_CODEFORCES_RATED = (
     Review.platform == "codeforces",
     Review.tier_name.like("Codeforces %"),
     Review.tier_name != "Codeforces Unrated",
 )
 
 
-def has_cf_rating() -> bool:
+def has_codeforces_rating() -> bool:
     """파싱 가능한 레이팅이 있는 CF 리뷰가 하나라도 있는지."""
     with session_scope() as session:
-        return session.scalar(select(Review.id).where(*_CF_RATED).limit(1)) is not None
+        return session.scalar(select(Review.id).where(*_CODEFORCES_RATED).limit(1)) is not None
 
 
 def get_problems_grouped(
-    q: str = "",
+    query: str = "",
     platform: str = "",
     tier_min: int | None = None,
     tier_max: int | None = None,
-    eff: str = "",
+    efficiency: str = "",
     sort: str = "recent",
     page: int = 1,
     per_page: int = DEFAULT_PAGE_SIZE,
@@ -444,18 +459,18 @@ def get_problems_grouped(
     """
     page, per_page = paging_bounds(page, per_page)
     ranked = _build_ranked_reviews()
-    stmt = _filter_latest_rounds(ranked, q, platform, tier_min, tier_max, eff)
+    stmt = _filter_latest_rounds(ranked, query, platform, tier_min, tier_max, efficiency)
     order = {
-        "tier_desc": (ranked.c.tier.desc(), ranked.c.problem_ref.asc()),
-        "tier_asc": (ranked.c.tier.asc(), ranked.c.problem_ref.asc()),
-        # 번호순은 problem_id(정수)로 — problem_ref 는 문자열이라 `1000` 이 `999` 보다 앞선다.
-        "pid_asc": (ranked.c.problem_id.asc(), ranked.c.problem_ref.asc()),
-    }.get(sort, (ranked.c.last_submitted.desc(), ranked.c.problem_ref.asc()))
+        "tier_desc": (ranked.c.tier.desc(), ranked.c.problem_reference.asc()),
+        "tier_asc": (ranked.c.tier.asc(), ranked.c.problem_reference.asc()),
+        # 번호순은 problem_id(정수)로 — problem_reference 는 문자열이라 `1000` 이 `999` 보다 앞선다.
+        "pid_asc": (ranked.c.problem_id.asc(), ranked.c.problem_reference.asc()),
+    }.get(sort, (ranked.c.last_submitted.desc(), ranked.c.problem_reference.asc()))
 
     with session_scope() as session:
-        if not (platform or eff or (q or "").strip() or tier_min is not None or tier_max is not None):
+        if not (platform or efficiency or (query or "").strip() or tier_min is not None or tier_max is not None):
             # 필터가 없으면 문제 수가 곧 전체 수다 — 싼 DISTINCT 로 센다.
-            total = session.scalar(select(func.count(distinct(Review.platform + ":" + Review.problem_ref))))
+            total = session.scalar(select(func.count(distinct(Review.platform + ":" + Review.problem_reference))))
         else:
             # 필터는 최신 회차의 값에 걸린다 — DISTINCT 로 세면 수가 달라진다.
             total = session.scalar(select(func.count()).select_from(stmt.subquery()))
@@ -470,8 +485,8 @@ def get_problems_grouped(
 
 def _build_ranked_reviews():
     """문제별 최신 회차 순위(rn)·회차 수·마지막 제출 시각을 붙인 리뷰 서브쿼리."""
-    # (platform, problem_ref) 로 묶는다 — 재제출 사이 제목/태그가 바뀌어도 한 문제다.
-    part = (Review.platform, Review.problem_ref)
+    # (platform, problem_reference) 로 묶는다 — 재제출 사이 제목/태그가 바뀌어도 한 문제다.
+    part = (Review.platform, Review.problem_reference)
     latest = func.row_number().over(partition_by=part, order_by=Review.created_at.desc()).label("rn")
     total_rounds = func.count().over(partition_by=part).label("submission_count")
     last_at = func.max(Review.created_at).over(partition_by=part).label("last_submitted")
@@ -479,7 +494,7 @@ def _build_ranked_reviews():
     return select(
         Review.problem_id,
         Review.platform,
-        Review.problem_ref,
+        Review.problem_reference,
         Review.title,
         Review.tier,
         Review.tier_name,
@@ -491,7 +506,9 @@ def _build_ranked_reviews():
     ).subquery()
 
 
-def _filter_latest_rounds(ranked, q: str, platform: str, tier_min: int | None, tier_max: int | None, eff: str):
+def _filter_latest_rounds(
+    ranked, query: str, platform: str, tier_min: int | None, tier_max: int | None, efficiency: str
+):
     """문제별 최신 회차만 남기고 필터를 건 select."""
     stmt = select(ranked).where(ranked.c.rn == 1)
     if platform:
@@ -500,14 +517,14 @@ def _filter_latest_rounds(ranked, q: str, platform: str, tier_min: int | None, t
         stmt = stmt.where(ranked.c.tier >= tier_min)
     if tier_max is not None:
         stmt = stmt.where(ranked.c.tier <= tier_max)
-    if eff:
-        stmt = stmt.where(ranked.c.last_efficiency == eff)
-    if (q or "").strip():
-        stmt = stmt.where(search_filter((ranked.c.title, ranked.c.problem_ref, ranked.c.tags), q))
+    if efficiency:
+        stmt = stmt.where(ranked.c.last_efficiency == efficiency)
+    if (query or "").strip():
+        stmt = stmt.where(search_filter((ranked.c.title, ranked.c.problem_reference, ranked.c.tags), query))
     return stmt
 
 
-def get_reviews_by_problem(platform: str, problem_ref: str) -> list:
+def get_reviews_by_problem(platform: str, problem_reference: str) -> list:
     with session_scope() as session:
         rows = (
             session.execute(
@@ -515,7 +532,7 @@ def get_reviews_by_problem(platform: str, problem_ref: str) -> list:
                     Review.id,
                     Review.problem_id,
                     Review.platform,
-                    Review.problem_ref,
+                    Review.problem_reference,
                     Review.title,
                     Review.tier,
                     Review.tier_name,
@@ -532,7 +549,7 @@ def get_reviews_by_problem(platform: str, problem_ref: str) -> list:
                     Review.problem_statement,
                     Review.created_at,
                 )
-                .where(Review.platform == platform, Review.problem_ref == problem_ref)
+                .where(Review.platform == platform, Review.problem_reference == problem_reference)
                 .order_by(Review.created_at.desc())
             )
             .mappings()
@@ -545,13 +562,13 @@ def get_reviews_by_problem(platform: str, problem_ref: str) -> list:
 
 
 def get_problems_missing_statement(platform: str | None = None) -> list:
-    """problem_statement 가 빈 행이 있는 문제를 (platform, problem_ref) 단위로 모은다.
+    """problem_statement 가 빈 행이 있는 문제를 (platform, problem_reference) 단위로 모은다.
 
     `empty_rows` 는 채울 행 수다. 최근 회차 순을 유지한다.
     """
     with session_scope() as session:
         stmt = (
-            select(Review.platform, Review.problem_ref)
+            select(Review.platform, Review.problem_reference)
             .where(Review.problem_statement == "")
             .order_by(Review.created_at.desc())
         )
@@ -561,12 +578,12 @@ def get_problems_missing_statement(platform: str | None = None) -> list:
 
     grouped: dict[tuple[str, str], dict] = {}
     for r in rows:
-        key = (r["platform"], r["problem_ref"])
+        key = (r["platform"], r["problem_reference"])
         g = grouped.setdefault(
             key,
             {
                 "platform": r["platform"],
-                "problem_ref": r["problem_ref"],
+                "problem_reference": r["problem_reference"],
                 "empty_rows": 0,
             },
         )
@@ -574,14 +591,18 @@ def get_problems_missing_statement(platform: str | None = None) -> list:
     return list(grouped.values())
 
 
-def set_problem_statement(platform: str, problem_ref: str, statement: str) -> int:
+def set_problem_statement(platform: str, problem_reference: str, statement: str) -> int:
     """해당 문제의 problem_statement 가 빈 행만 채우고 갱신 행 수를 반환한다."""
     if not statement:
         return 0
     with session_scope(commit=True) as session:
         result = session.execute(
             update(Review)
-            .where(Review.platform == platform, Review.problem_ref == problem_ref, Review.problem_statement == "")
+            .where(
+                Review.platform == platform,
+                Review.problem_reference == problem_reference,
+                Review.problem_statement == "",
+            )
             .values(problem_statement=statement)
         )
         return result.rowcount or 0
@@ -595,14 +616,14 @@ def get_tier_history() -> list:
     """
     rn = (
         func.row_number()
-        .over(partition_by=(Review.platform, Review.problem_ref), order_by=Review.created_at.asc())
+        .over(partition_by=(Review.platform, Review.problem_reference), order_by=Review.created_at.asc())
         .label("rn")
     )
     ranked = (
         select(
             Review.problem_id,
             Review.platform,
-            Review.problem_ref,
+            Review.problem_reference,
             Review.title,
             Review.tier,
             Review.tier_name,
@@ -618,7 +639,7 @@ def get_tier_history() -> list:
                 select(
                     ranked.c.problem_id,
                     ranked.c.platform,
-                    ranked.c.problem_ref,
+                    ranked.c.problem_reference,
                     ranked.c.title,
                     ranked.c.tier,
                     ranked.c.tier_name,
@@ -639,7 +660,7 @@ def get_review_history(limit: int = 10, platform: str | None = None) -> list:
             Review.id,
             Review.problem_id,
             Review.platform,
-            Review.problem_ref,
+            Review.problem_reference,
             Review.title,
             Review.tier,
             Review.tier_name,
@@ -657,14 +678,14 @@ def get_review_history(limit: int = 10, platform: str | None = None) -> list:
     return result
 
 
-def get_average_cf_rating() -> float:
+def get_average_codeforces_rating() -> float:
     """최근 30개 고유 문제 중 **레이팅 있는** 최신 회차의 CF 레이팅 평균 — get_average_tier 와
     동일한 윈도우(static/js/recommend.js 라벨과 일치)."""
-    rn = func.row_number().over(partition_by=Review.problem_ref, order_by=Review.created_at.desc()).label("rn")
+    rn = func.row_number().over(partition_by=Review.problem_reference, order_by=Review.created_at.desc()).label("rn")
     with session_scope() as session:
-        sub = select(Review.tier_name, Review.created_at, rn).where(*_CF_RATED).subquery()
+        sub = select(Review.tier_name, Review.created_at, rn).where(*_CODEFORCES_RATED).subquery()
         names = session.scalars(
-            select(sub.c.tier_name).where(sub.c.rn == 1).order_by(sub.c.created_at.desc()).limit(_AVG_TIER_WINDOW)
+            select(sub.c.tier_name).where(sub.c.rn == 1).order_by(sub.c.created_at.desc()).limit(_AVERAGE_TIER_WINDOW)
         ).all()
 
     ratings = []
@@ -683,7 +704,7 @@ def get_tag_weakness_data(
     """추천이 쓰는 태그별 (풀이 수, 수준 근처 풀이 수, 마지막 풀이일, poor 비율).
 
     poor 비율은 tag_stats 를 읽지 않고 reviews 에서 직접 센다 — 그 표의 재계산은
-    get_tag_stats() 만 트리거하므로 추천 경로에서는 낡은 값이 남는다.
+    get_tag_statistics() 만 트리거하므로 추천 경로에서는 낡은 값이 남는다.
     모집단은 통계 화면과 같다: BOJ 는 문제당 첫 판정 행, CF 는 전 회차.
     solve_count 는 회차가 아니라 문제 수다(리뷰 + 가져온 기록 합집합).
     near_count 는 그중 tier >= min_tier 인 문제 수다 — 쉬운 문제를 많이 푼 태그가 지금 수준에서도
@@ -718,12 +739,12 @@ def _read_tag_rows(platform: str, tag_key: Callable[[str], str] | None) -> tuple
     """(리뷰 행, 가져온 기록 행). tags 는 파싱해 두고, tag_key 가 있으면 그 값으로 바꾼다."""
     with session_scope() as session:
         rstmt = (
-            select(Review.problem_ref, Review.tags, Review.efficiency, Review.created_at, Review.tier)
+            select(Review.problem_reference, Review.tags, Review.efficiency, Review.created_at, Review.tier)
             .where(Review.platform == platform)
             .order_by(Review.created_at.asc())
         )  # _first_judged_rows 가 순서를 요구한다
         sstmt = select(
-            SolvedHistory.problem_ref, SolvedHistory.tags, SolvedHistory.imported_at, SolvedHistory.tier
+            SolvedHistory.problem_reference, SolvedHistory.tags, SolvedHistory.imported_at, SolvedHistory.tier
         ).where(SolvedHistory.platform == platform)
         review_rows = [dict(r) for r in session.execute(rstmt).mappings().all()]
         solved_rows = [dict(r) for r in session.execute(sstmt).mappings().all()]
@@ -757,7 +778,7 @@ def _count_tag_solves(review_rows: list[dict], solved_rows: list[dict], min_tier
                 tag_data[tag]["last_date"] = date
 
     for row in review_rows:
-        _tally(row["tags"], row["problem_ref"], row.get("created_at", ""), row["tier"])
+        _tally(row["tags"], row["problem_reference"], row.get("created_at", ""), row["tier"])
     for row in solved_rows:
-        _tally(row["tags"], row["problem_ref"], row.get("imported_at", ""), row["tier"])
+        _tally(row["tags"], row["problem_reference"], row.get("imported_at", ""), row["tier"])
     return tag_data

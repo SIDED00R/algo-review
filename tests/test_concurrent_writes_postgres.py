@@ -12,8 +12,8 @@ from conftest import IS_POSTGRES
 
 import db
 from db.connection import session_scope
-from db.reviews import _bump_tag_stats
-from db.tables import TagStat
+from db.reviews import _bump_tag_statistics
+from db.tables import TagStatistic
 
 pytestmark = pytest.mark.skipif(
     not IS_POSTGRES, reason="SQLite 는 쓰기를 직렬화해 이 경합이 재현되지 않는다 (CI postgres 다리 전용)"
@@ -44,7 +44,7 @@ def _run_concurrently(fn, count):
     return results, errors
 
 
-def test_bump_tag_stats_same_new_tag_from_two_transactions_does_not_raise():
+def test_bump_tag_statistics_same_new_tag_from_two_transactions_does_not_raise():
     """두 트랜잭션이 둘 다 "없음" 을 본 뒤 flush 하면 뒤엣것이 PK 중복으로 진다.
 
     그 예외가 `save_review` 를 빠져나가면 이미 과금된 리뷰 행까지 롤백된다.
@@ -55,17 +55,17 @@ def test_bump_tag_stats_same_new_tag_from_two_transactions_does_not_raise():
 
     def bump(_i):
         with session_scope(commit=True) as session:
-            # `_bump_tag_stats` 의 첫 동작과 같다 — 여기서 둘 다 "없음" 을 본다.
-            assert session.get(TagStat, tag) is None
+            # `_bump_tag_statistics` 의 첫 동작과 같다 — 여기서 둘 다 "없음" 을 본다.
+            assert session.get(TagStatistic, tag) is None
             gate.wait(timeout=30)
-            _bump_tag_stats(session, [tag], "good")
+            _bump_tag_statistics(session, [tag], "good")
         return True
 
     _, errors = _run_concurrently(bump, 2)
     assert errors == []
 
     with session_scope() as session:
-        stat = session.get(TagStat, tag)
+        stat = session.get(TagStatistic, tag)
     assert stat.total_count == 2
 
 
@@ -80,8 +80,8 @@ def test_save_review_concurrent_first_reviews_of_new_tag_all_saved():
     assert errors == []
     assert len(results) == 8
 
-    db.reset_tag_stats_rebuild_flag()  # 재계산 쿨다운이 지난 상태를 만든다
-    assert db.get_tag_stats() == [{"tag": "동시성태그", "good_count": 8, "poor_count": 0, "total_count": 8}]
+    db.reset_tag_statistics_rebuild_flag()  # 재계산 쿨다운이 지난 상태를 만든다
+    assert db.get_tag_statistics() == [{"tag": "동시성태그", "good_count": 8, "poor_count": 0, "total_count": 8}]
 
 
 def test_claim_solved_problem_concurrent_claims_only_one_succeeds():
@@ -94,7 +94,7 @@ def test_claim_solved_problem_concurrent_claims_only_one_succeeds():
         code="print(1)",
         language="Python 3",
         platform="boj",
-        problem_ref="4000",
+        problem_reference="4000",
         tier_name="Silver I",
     )
 
@@ -116,7 +116,7 @@ def test_update_pending_review_concurrent_fills_only_one_succeeds():
         code="print(1)",
         feedback="",
         efficiency=db.PENDING_EFFICIENCY,
-        problem_ref="1",
+        problem_reference="1",
         language="Python 3",
     )
     target = db.get_reviews_by_problem("boj", "1")[0]["id"]

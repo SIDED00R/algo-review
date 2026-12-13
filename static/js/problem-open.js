@@ -32,7 +32,7 @@ async function openProblemByReference() {
   const token = ++_openProblemToken;
   setLoading(openProblemButton, true);
   try {
-    const parameters = new URLSearchParams({platform, ref: reference});
+    const parameters = new URLSearchParams({platform, reference});
     const problem = await fetchJsonOk(
       `/api/problem/lookup?${parameters}`,
       undefined,
@@ -41,7 +41,7 @@ async function openProblemByReference() {
     if (token !== _openProblemToken) return;
     openProblemModal(
       problem.platform,
-      problem.problem_ref,
+      problem.problem_reference,
       problem.title,
       problem.tier_name
     );

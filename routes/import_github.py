@@ -13,9 +13,9 @@ logger = logging.getLogger("uvicorn.error")
 
 
 @router.post("/api/import-github")
-def import_from_github(req: GithubImportRequest):
-    repo = req.repo
-    problems = _fetch_baekjoonhub_problems(repo, req.token)
+def import_from_github(request: GithubImportRequest):
+    repository = request.repository
+    problems = _fetch_baekjoonhub_problems(repository, request.token)
 
     if not problems:
         raise HTTPException(
@@ -23,12 +23,12 @@ def import_from_github(req: GithubImportRequest):
         )
 
     existing_ids = db.get_solved_problem_ids()
-    new_problems = [p for p in problems if p["problem_id"] not in existing_ids]
+    new_problems = [problem for problem in problems if problem["problem_id"] not in existing_ids]
     skipped = len(problems) - len(new_problems)
     imported, failed = 0, []
 
     if new_problems:
-        imported, failed = _import_problems(repo, req.token, new_problems)
+        imported, failed = _import_problems(repository, request.token, new_problems)
 
     return {
         "total_found": len(problems),
@@ -38,10 +38,10 @@ def import_from_github(req: GithubImportRequest):
     }
 
 
-def _fetch_baekjoonhub_problems(repo: str, token: str | None) -> list[dict]:
+def _fetch_baekjoonhub_problems(repository: str, token: str | None) -> list[dict]:
     """저장소의 BaekjoonHub 풀이 목록. 실패는 HTTPException 으로 바꾼다."""
     try:
-        return api_client.get_baekjoonhub_problems(repo, token)
+        return api_client.get_baekjoonhub_problems(repository, token)
     except requests.exceptions.HTTPError as e:
         status = e.response.status_code if e.response is not None else 502
         if status == 404:
@@ -61,36 +61,36 @@ def _fetch_baekjoonhub_problems(repo: str, token: str | None) -> list[dict]:
         raise upstream_failure("GitHub API 오류", e) from e
 
 
-def _import_problems(repo: str, token: str | None, new_problems: list[dict]) -> tuple[int, list[int]]:
+def _import_problems(repository: str, token: str | None, new_problems: list[dict]) -> tuple[int, list[int]]:
     """새 문제의 메타와 코드를 받아 저장한다. (저장한 수, 실패한 문제 번호 목록)."""
     imported, failed = 0, []
-    new_ids = [p["problem_id"] for p in new_problems]
-    info_map = api_client.get_problems_bulk(new_ids)
+    new_ids = [problem["problem_id"] for problem in new_problems]
+    information_by_id = api_client.get_problems_bulk(new_ids)
 
-    for p in new_problems:
-        problem_id = p["problem_id"]
-        info = info_map.get(problem_id)
-        if not info:
+    for problem in new_problems:
+        problem_id = problem["problem_id"]
+        information = information_by_id.get(problem_id)
+        if not information:
             failed.append(problem_id)
             continue
 
         try:
-            code = api_client.get_raw_github_content(repo, p["path"], token)
+            code = api_client.get_raw_github_content(repository, problem["path"], token)
         except Exception as e:  # noqa: BLE001 항목별 처리
-            logger.warning("파일 내용 다운로드 실패 (problem_id=%s, path=%s): %s", problem_id, p["path"], e)
+            logger.warning("파일 내용 다운로드 실패 (problem_id=%s, path=%s): %s", problem_id, problem["path"], e)
             failed.append(problem_id)
             continue
 
         db.save_solved_problem(
             problem_id=problem_id,
-            title=info["title"],
-            tier=info["tier"],
-            tier_name=info["tier_name"],
-            tags=info["tags"],
+            title=information["title"],
+            tier=information["tier"],
+            tier_name=information["tier_name"],
+            tags=information["tags"],
             code=code,
-            language=p.get("language", ""),
+            language=problem.get("language", ""),
             platform="boj",
-            problem_ref=str(problem_id),
+            problem_reference=str(problem_id),
         )
         imported += 1
     return imported, failed

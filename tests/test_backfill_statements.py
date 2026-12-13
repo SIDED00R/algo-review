@@ -38,15 +38,15 @@ def _baekjoonhub_readme(title, number, description):
 def test_parse_readme_sections_build_readme_output_returns_statement_sections_only():
     """리뷰 섹션과 머리말은 문제 본문이 아니다. 섞이면 LLM 프롬프트가 오염된다."""
     readme = build_readme(
-        problem_ref="1000",
+        problem_reference="1000",
         title="A+B",
         tier_name="Bronze V",
         tags=["수학", "구현"],
         language="Python 3",
         url="https://boj.kr/1000",
         description="두 정수 A와 B를 입력받은 다음, A+B를 출력하는 프로그램을 작성하시오.",
-        input_desc="첫째 줄에 A와 B가 주어진다. (0 < A, B < 10)",
-        output_desc="첫째 줄에 A+B를 출력한다.",
+        input_description="첫째 줄에 A와 B가 주어진다. (0 < A, B < 10)",
+        output_description="첫째 줄에 A+B를 출력한다.",
         review={
             "efficiency": "good",
             "complexity": "O(1)",
@@ -77,7 +77,12 @@ def test_parse_readme_sections_baekjoonhub_html_readme_returns_plain_statement()
 def test_parse_readme_sections_readme_without_statement_returns_empty():
     """본문 없이 올라간 README 는 빈 문자열이어야 백필이 건너뛴다."""
     readme = build_readme(
-        problem_ref="1000", title="A+B", tier_name="Bronze V", tags=[], language="Python 3", url="https://boj.kr/1000"
+        problem_reference="1000",
+        title="A+B",
+        tier_name="Bronze V",
+        tags=[],
+        language="Python 3",
+        url="https://boj.kr/1000",
     )
 
     assert backfill.parse_readme_sections(readme) == ""
@@ -102,14 +107,14 @@ def test_fetch_boj_statement_first_candidate_without_body_uses_next(monkeypatch)
     good = "백준/Silver/1182." + FOUR_PER_EM + "부분수열의" + FOUR_PER_EM + "합/README.md"
     readme_by_path = {
         empty: build_readme(
-            problem_ref="1182", title="부분수열의 합", tier_name="Unrated", tags=[], language="Python 3", url=""
+            problem_reference="1182", title="부분수열의 합", tier_name="Unrated", tags=[], language="Python 3", url=""
         ),
         good: _baekjoonhub_readme("부분수열의 합", 1182, "합이 S가 되는 경우의 수를 구하시오."),
     }
     monkeypatch.setattr(github_client.requests, "get", _github_get([], readme_by_path))
 
     statement, source = backfill.fetch_boj_statement(
-        {"problem_ref": "1182"}, "me/solutions", "tok", {1182: [empty, good]}
+        {"problem_reference": "1182"}, "me/solutions", "tok", {1182: [empty, good]}
     )
 
     assert (statement, source) == (
@@ -120,9 +125,9 @@ def test_fetch_boj_statement_first_candidate_without_body_uses_next(monkeypatch)
     )
 
 
-def _seed(problem_ref, platform="boj", title="A+B", tier_name="Bronze V", statement=""):
+def _seed(problem_reference, platform="boj", title="A+B", tier_name="Bronze V", statement=""):
     db.save_review(
-        problem_id=int(problem_ref) if problem_ref.isdigit() else 0,
+        problem_id=int(problem_reference) if problem_reference.isdigit() else 0,
         title=title,
         tier=1,
         tags=["수학"],
@@ -130,7 +135,7 @@ def _seed(problem_ref, platform="boj", title="A+B", tier_name="Bronze V", statem
         feedback="f",
         efficiency="good",
         platform=platform,
-        problem_ref=problem_ref,
+        problem_reference=problem_reference,
         tier_name=tier_name,
         language="Python 3",
         problem_statement=statement,
@@ -166,7 +171,7 @@ def test_resolve_statement_boj_scrape_failure_returns_empty(monkeypatch):
     """수집 실패 문자열이 LLM 프롬프트의 문제 설명 자리로 흘러가면 안 된다."""
     monkeypatch.setattr(requests, "get", _blocked_get)
 
-    assert problem_resolve.resolve_statement("boj", {"problem_ref": "1000"}) == ""
+    assert problem_resolve.resolve_statement("boj", {"problem_reference": "1000"}) == ""
 
 
 def test_get_boj_readme_paths_repo_tree_returns_readmes_by_problem_number(monkeypatch):
@@ -201,7 +206,7 @@ def test_get_boj_readme_paths_repo_tree_returns_readmes_by_problem_number(monkey
     }
 
 
-def test_fetch_repo_tree_truncated_tree_raises(monkeypatch):
+def test_fetch_repository_tree_truncated_tree_raises(monkeypatch):
     """GitHub 가 잘라 준 트리를 성공으로 취급하면 가져오기와 백필이 조용히 일부 문제를 누락한다."""
     resp = MagicMock()
     resp.raise_for_status.return_value = None
@@ -209,7 +214,7 @@ def test_fetch_repo_tree_truncated_tree_raises(monkeypatch):
     monkeypatch.setattr(github_client.requests, "get", lambda *a, **k: resp)
 
     with pytest.raises(ValueError):
-        github_client.fetch_repo_tree("me/solutions", "tok")
+        github_client.fetch_repository_tree("me/solutions", "tok")
 
 
 _README_PATH = "백준/Silver/1000. A+B/README.md"

@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 
 import analyzer
 from routes.api_schemas import ReviewRequest, ReviewResponse
-from routes.problem_resolve import resolve_problem_info, resolve_statement
+from routes.problem_resolve import resolve_problem_information, resolve_statement
 from routes.request_validation import require_language, require_openai_key
 from routes.review_response import save_and_build_response
 from routes.upstream_failures import run_llm
@@ -17,11 +17,13 @@ def review_code(req: ReviewRequest):
     language = require_language(req.language)
     require_openai_key()
 
-    problem_info = resolve_problem_info(req.platform, req.problem_id, req.problem_ref)
-    statement = resolve_statement(req.platform, problem_info, req.problem_statement)
+    problem_information = resolve_problem_information(req.platform, req.problem_id, req.problem_reference)
+    statement = resolve_statement(req.platform, problem_information, req.problem_statement)
 
-    result = run_llm("코드 분석 실패", analyzer.analyze_code, problem_info, statement, req.code, language=language)
+    result = run_llm(
+        "코드 분석 실패", analyzer.analyze_code, problem_information, statement, req.code, language=language
+    )
 
     # 저장하는 것은 사용자가 붙여 넣은 원문(req.problem_statement)이다 — 위 statement 는
     # 스크래핑 결과가 섞여 있고, 재제출 때 resolve_statement 가 다시 해석한다.
-    return save_and_build_response(problem_info, req.code, result, language, req.problem_statement or "")
+    return save_and_build_response(problem_information, req.code, result, language, req.problem_statement or "")

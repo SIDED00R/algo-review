@@ -1,6 +1,6 @@
 import json
 
-from sqlalchemy import case, delete, func, select
+from sqlalchemy import case, delete, func, inspect, select
 from sqlalchemy.exc import IntegrityError
 
 from db.connection import session_scope
@@ -9,9 +9,14 @@ from db.paging import DEFAULT_PAGE_SIZE, paging_bounds, search_filter
 from db.tables import Review, SolvedHistory
 from timestamps import utc_now_iso
 
+# 속성 이름으로 읽는다 — DB 컬럼 이름(problem_ref)과 속성 이름(problem_reference)이 다르다.
+_SOLVED_HISTORY_ATTRIBUTES = tuple(
+    getattr(SolvedHistory, attribute.key) for attribute in inspect(SolvedHistory).column_attrs
+)
 
-def _row_to_dict(obj) -> dict:
-    return {col.name: getattr(obj, col.name) for col in obj.__table__.columns}
+
+def _convert_row_to_dict(row_object) -> dict:
+    return {attribute.key: getattr(row_object, attribute.key) for attribute in inspect(SolvedHistory).column_attrs}
 
 
 def save_solved_problem(
@@ -22,20 +27,20 @@ def save_solved_problem(
     code: str = "",
     language: str = "",
     platform: str = "boj",
-    problem_ref: str | None = None,
+    problem_reference: str | None = None,
     tier_name: str = "",
     imported_at: str = "",
 ):
     platform = (platform or "boj").strip().lower()
-    problem_ref = (problem_ref or str(problem_id)).strip()
+    problem_reference = (problem_reference or str(problem_id)).strip()
     with session_scope() as session:
-        if session.get(SolvedHistory, {"platform": platform, "problem_ref": problem_ref}) is not None:
-            return  # (platform, problem_ref) 중복 — 최초 값 유지
+        if session.get(SolvedHistory, {"platform": platform, "problem_reference": problem_reference}) is not None:
+            return  # (platform, problem_reference) 중복 — 최초 값 유지
         session.add(
             SolvedHistory(
                 problem_id=problem_id,
                 platform=platform,
-                problem_ref=problem_ref,
+                problem_reference=problem_reference,
                 title=title,
                 tier=tier,
                 tier_name=tier_name,
@@ -51,7 +56,7 @@ def save_solved_problem(
             session.rollback()  # 동시 삽입 경합 — 이미 존재하면 무시
 
 
-def claim_solved_problem(platform: str, problem_ref: str) -> dict | None:
+def claim_solved_problem(platform: str, problem_reference: str) -> dict | None:
     """가져온 기록 하나를 **선점**한다 — 성공하면 그 행을 돌려주고 표에서 지운다.
 
     조회와 삭제를 한 트랜잭션의 단일 DELETE 로 묶는다. 나누면 여러 요청이 전부 조회를
@@ -62,15 +67,15 @@ def claim_solved_problem(platform: str, problem_ref: str) -> dict | None:
     호출부가 `save_solved_problem` 으로 되돌린다.
     """
     platform = (platform or "boj").strip().lower()
-    problem_ref = str(problem_ref).strip()
+    problem_reference = str(problem_reference).strip()
     with session_scope(commit=True) as session:
         # RETURNING 으로 조회와 삭제를 한 문장에 묶는다 — 나누면 여러 요청이 전부 조회를
         # 통과한다. SQLite 3.35+ 와 PostgreSQL 모두 DELETE ... RETURNING 을 지원한다.
         row = (
             session.execute(
                 delete(SolvedHistory)
-                .where(SolvedHistory.platform == platform, SolvedHistory.problem_ref == problem_ref)
-                .returning(*SolvedHistory.__table__.columns)
+                .where(SolvedHistory.platform == platform, SolvedHistory.problem_reference == problem_reference)
+                .returning(*_SOLVED_HISTORY_ATTRIBUTES)
             )
             .mappings()
             .first()
@@ -85,7 +90,7 @@ def clear_solved_history():
         session.execute(delete(SolvedHistory))
 
 
-def get_cached_problem_info(problem_id: int) -> dict | None:
+def get_cached_problem_information(problem_id: int) -> dict | None:
     with session_scope() as session:
         row = session.execute(
             select(Review.title, Review.tier, Review.tier_name, Review.tags)
@@ -114,17 +119,17 @@ def get_cached_problem_info(problem_id: int) -> dict | None:
     }
 
 
-def get_solved_problem(platform: str, problem_ref: str) -> dict | None:
+def get_solved_problem(platform: str, problem_reference: str) -> dict | None:
     with session_scope() as session:
-        obj = session.get(SolvedHistory, {"platform": platform, "problem_ref": problem_ref})
-        if obj is None:
+        solved = session.get(SolvedHistory, {"platform": platform, "problem_reference": problem_reference})
+        if solved is None:
             return None
-        row = _row_to_dict(obj)
+        row = _convert_row_to_dict(solved)
     return normalize_common_row(row)
 
 
 def get_solved_history(
-    q: str = "",
+    query: str = "",
     platform: str = "",
     tier_min: int | None = None,
     tier_max: int | None = None,
@@ -138,15 +143,15 @@ def get_solved_history(
     tier_min/tier_max 로 풀어서 보낸다. `code` 는 싣지 않고 `has_code` 만 준다.
     """
     page, per_page = paging_bounds(page, per_page)
-    stmt = _filter_solved_history(q, platform, tier_min, tier_max)
+    stmt = _filter_solved_history(query, platform, tier_min, tier_max)
     order = {
-        # 번호순은 problem_id(정수)로 센다 — problem_ref 는 문자열이라 `1000` 이 `999`
+        # 번호순은 problem_id(정수)로 센다 — problem_reference 는 문자열이라 `1000` 이 `999`
         # 보다 앞선다(`get_problems_grouped` 의 pid_asc 와 같은 규약).
-        "id-asc": (SolvedHistory.problem_id.asc(), SolvedHistory.problem_ref.asc()),
-        "id-desc": (SolvedHistory.problem_id.desc(), SolvedHistory.problem_ref.desc()),
-        "tier-desc": (SolvedHistory.tier.desc(), SolvedHistory.problem_ref.asc()),
-        "tier-asc": (SolvedHistory.tier.asc(), SolvedHistory.problem_ref.asc()),
-    }.get(sort, (SolvedHistory.imported_at.desc(), SolvedHistory.problem_ref.asc()))
+        "id-asc": (SolvedHistory.problem_id.asc(), SolvedHistory.problem_reference.asc()),
+        "id-desc": (SolvedHistory.problem_id.desc(), SolvedHistory.problem_reference.desc()),
+        "tier-desc": (SolvedHistory.tier.desc(), SolvedHistory.problem_reference.asc()),
+        "tier-asc": (SolvedHistory.tier.asc(), SolvedHistory.problem_reference.asc()),
+    }.get(sort, (SolvedHistory.imported_at.desc(), SolvedHistory.problem_reference.asc()))
 
     with session_scope() as session:
         total = session.scalar(select(func.count()).select_from(stmt.subquery()))
@@ -161,14 +166,14 @@ def get_solved_history(
     return {"problems": problems, "total": total or 0}
 
 
-def _filter_solved_history(q: str, platform: str, tier_min: int | None, tier_max: int | None):
+def _filter_solved_history(query: str, platform: str, tier_min: int | None, tier_max: int | None):
     """가져온 기록 목록 컬럼(code 대신 has_code)에 필터를 건 select."""
     has_code = case((SolvedHistory.code != "", 1), else_=0).label("has_code")
 
     stmt = select(
         SolvedHistory.problem_id,
         SolvedHistory.platform,
-        SolvedHistory.problem_ref,
+        SolvedHistory.problem_reference,
         SolvedHistory.title,
         SolvedHistory.tier,
         SolvedHistory.tier_name,
@@ -182,17 +187,23 @@ def _filter_solved_history(q: str, platform: str, tier_min: int | None, tier_max
         stmt = stmt.where(SolvedHistory.tier >= tier_min)
     if tier_max is not None:
         stmt = stmt.where(SolvedHistory.tier <= tier_max)
-    if (q or "").strip():
-        stmt = stmt.where(search_filter((SolvedHistory.title, SolvedHistory.problem_ref, SolvedHistory.tags), q))
+    if (query or "").strip():
+        stmt = stmt.where(
+            search_filter((SolvedHistory.title, SolvedHistory.problem_reference, SolvedHistory.tags), query)
+        )
     return stmt
 
 
-def get_solved_refs(platform: str) -> set:
-    """리뷰·가져온 기록에 있는 그 플랫폼의 problem_ref 집합."""
+def get_solved_references(platform: str) -> set:
+    """리뷰·가져온 기록에 있는 그 플랫폼의 problem_reference 집합."""
     with session_scope() as session:
-        refs = set(session.scalars(select(Review.problem_ref).where(Review.platform == platform).distinct()).all())
-        refs |= set(session.scalars(select(SolvedHistory.problem_ref).where(SolvedHistory.platform == platform)).all())
-    return refs
+        references = set(
+            session.scalars(select(Review.problem_reference).where(Review.platform == platform).distinct()).all()
+        )
+        references |= set(
+            session.scalars(select(SolvedHistory.problem_reference).where(SolvedHistory.platform == platform)).all()
+        )
+    return references
 
 
 def get_solved_problem_ids() -> set:
@@ -206,8 +217,11 @@ def get_solved_problem_ids() -> set:
 
 def get_solved_problem_keys() -> set[tuple[str, str]]:
     with session_scope() as session:
-        keys = {(p, str(r)) for p, r in session.execute(select(Review.platform, Review.problem_ref).distinct()).all()}
+        keys = {
+            (p, str(r)) for p, r in session.execute(select(Review.platform, Review.problem_reference).distinct()).all()
+        }
         keys |= {
-            (p, str(r)) for p, r in session.execute(select(SolvedHistory.platform, SolvedHistory.problem_ref)).all()
+            (p, str(r))
+            for p, r in session.execute(select(SolvedHistory.platform, SolvedHistory.problem_reference)).all()
         }
     return keys

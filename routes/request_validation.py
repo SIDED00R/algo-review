@@ -61,26 +61,26 @@ def require_language(language: str) -> str:
     return value
 
 
-def require_problem_ref(platform: str, problem_ref) -> str:
+def require_problem_reference(platform: str, problem_reference) -> str:
     """저장소 경로·URL 에 쓸 문제 번호를 플랫폼 형식으로 검증한다.
 
     통과시키면 `get_problem_url` 이 던지는 ValueError 가 라우터를 그대로 빠져나가
     500 "서버 내부 오류" 가 된다.
     """
-    ref = str(problem_ref or "").strip()
+    ref = str(problem_reference or "").strip()
     if platform == "boj":
         if not ref.isdigit():
             raise HTTPException(status_code=400, detail="BOJ 문제 번호는 숫자여야 합니다.")
         return ref
     if platform == "codeforces":
         try:
-            contest_id, index = api_client.normalize_codeforces_problem_ref(ref)
+            contest_id, index = api_client.normalize_codeforces_problem_reference(ref)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from None
         return f"{contest_id}{index}"
     if platform == "leetcode":
         try:
-            return api_client.normalize_leetcode_problem_ref(ref)
+            return api_client.normalize_leetcode_problem_reference(ref)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from None
     raise unsupported_platform_400(platform)

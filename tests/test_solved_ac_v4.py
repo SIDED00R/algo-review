@@ -81,7 +81,7 @@ def fake_api(monkeypatch):
 @pytest.mark.parametrize(
     "request_problems",
     [
-        pytest.param(lambda: solved_ac.get_problem_info(1000), id="problem_info"),
+        pytest.param(lambda: solved_ac.get_problem_information(1000), id="problem_information"),
         pytest.param(lambda: solved_ac.get_problems_bulk([1000]), id="bulk"),
         pytest.param(lambda: solved_ac.search_problems_by_tag("math", 1, 5, exclude_ids=set()), id="tag_search"),
     ],
@@ -93,8 +93,8 @@ def test_solved_ac_request_any_endpoint_sends_app_credentials(fake_api, request_
     assert (headers["x-client-id"], headers["x-client-secret"]) == ("test-client-id", "test-client-secret")
 
 
-def test_get_problem_info_v4_response_returns_korean_title_and_tag_names(fake_api):
-    assert solved_ac.get_problem_info(1000) == {
+def test_get_problem_information_v4_response_returns_korean_title_and_tag_names(fake_api):
+    assert solved_ac.get_problem_information(1000) == {
         "id": 1000,
         "title": "에이 더하기 비",
         "tier": 1,
@@ -103,7 +103,7 @@ def test_get_problem_info_v4_response_returns_korean_title_and_tag_names(fake_ap
     }
 
 
-def test_get_problem_info_other_judge_korean_title_returns_boj_title(fake_api):
+def test_get_problem_information_other_judge_korean_title_returns_boj_title(fake_api):
     """2884 실측 순서: 백준 영어 원문 → 정올 한국어 원문 → 백준 한국어 번역. 백준 제목은 `알람 시계`."""
     fake_api["problems"][2884] = _problem(
         2884,
@@ -115,18 +115,18 @@ def test_get_problem_info_other_judge_korean_title_returns_boj_title(fake_api):
         ],
     )
 
-    assert solved_ac.get_problem_info(2884)["title"] == "알람 시계"
+    assert solved_ac.get_problem_information(2884)["title"] == "알람 시계"
 
 
-def test_get_problem_info_number_only_on_other_judge_raises_not_found(fake_api):
+def test_get_problem_information_number_only_on_other_judge_raises_not_found(fake_api):
     """v4 는 정올·doj 문제(번호 100022~)도 200 으로 준다. 받으면 그 메타가 백준 문제로 리뷰에 저장된다."""
     fake_api["problems"][101001] = _problem(101001, judges=("doj",))
 
     with pytest.raises(solved_ac.ProblemNotFoundError):
-        solved_ac.get_problem_info(101001)
+        solved_ac.get_problem_information(101001)
 
 
-def test_get_problem_info_no_korean_title_returns_original_title(fake_api):
+def test_get_problem_information_no_korean_title_returns_original_title(fake_api):
     fake_api["problems"][1000] = _problem(
         1000,
         titles=[
@@ -135,30 +135,30 @@ def test_get_problem_info_no_korean_title_returns_original_title(fake_api):
         ],
     )
 
-    assert solved_ac.get_problem_info(1000)["title"] == "Original"
+    assert solved_ac.get_problem_information(1000)["title"] == "Original"
 
 
-def test_get_problem_info_no_titles_returns_placeholder_title(fake_api):
+def test_get_problem_information_no_titles_returns_placeholder_title(fake_api):
     fake_api["problems"][1000] = _problem(1000, titles=[])
 
-    assert solved_ac.get_problem_info(1000)["title"] == "문제 1000"
+    assert solved_ac.get_problem_information(1000)["title"] == "문제 1000"
 
 
-def test_get_problem_info_tag_missing_from_catalog_returns_key(fake_api):
+def test_get_problem_information_tag_missing_from_catalog_returns_key(fake_api):
     fake_api["problems"][1000] = _problem(1000, tags=("math", "hidden_tag"))
 
-    assert solved_ac.get_problem_info(1000)["tags"] == ["수학", "hidden_tag"]
+    assert solved_ac.get_problem_information(1000)["tags"] == ["수학", "hidden_tag"]
 
 
-def test_get_problem_info_tag_catalog_failure_raises(fake_api):
+def test_get_problem_information_tag_catalog_failure_raises(fake_api):
     """key(`math`)를 이름 대신 돌려주면 같은 태그가 DB 에서 `math`·`수학` 으로 갈라진다."""
     fake_api["tags_status"] = 503
 
     with pytest.raises(requests.HTTPError):
-        solved_ac.get_problem_info(1000)
+        solved_ac.get_problem_information(1000)
 
 
-def test_get_problem_info_catalog_broken_midway_fetches_whole_catalog_next_time(fake_api):
+def test_get_problem_information_catalog_broken_midway_fetches_whole_catalog_next_time(fake_api):
     """태그 캐시는 목록을 다 읽은 뒤 한 번에 반영한다.
 
     한 항목씩 채우면 순회가 중간에 멈췄을 때 캐시가 비지 않은 채 남아, 다음 조회가 목록을 다시 받지 않고
@@ -166,12 +166,12 @@ def test_get_problem_info_catalog_broken_midway_fetches_whole_catalog_next_time(
     """
     fake_api["tags_payload"] = {"tags": [{"key": "math", "names": {"ko": "수학"}}, {"key": "impl", "names": "깨진 값"}]}
     with pytest.raises(AttributeError):
-        solved_ac.get_problem_info(1000)
+        solved_ac.get_problem_information(1000)
 
     fake_api["tags_payload"] = _TAGS
     fake_api["problems"][1001] = _problem(1001, tags=("math", "impl"))
 
-    assert solved_ac.get_problem_info(1001)["tags"] == ["수학", "구현"]
+    assert solved_ac.get_problem_information(1001)["tags"] == ["수학", "구현"]
 
 
 def test_get_problems_bulk_nine_ids_searches_eight_then_one(fake_api):

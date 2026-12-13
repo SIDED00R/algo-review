@@ -43,5 +43,5 @@ function buildListQuery(parameters) {
 function getTierGroupParameters(key) {
   const group = getTierFilterGroups().find(tierGroup => tierGroup.key === key);
   if (!group) return {};
-  return {tier_min: group.lo, tier_max: group.hi, platform: 'boj'};
+  return {tier_min: group.low, tier_max: group.high, platform: 'boj'};
 }

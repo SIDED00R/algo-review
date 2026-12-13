@@ -21,13 +21,13 @@ def paging_bounds(page, per_page) -> tuple[int, int]:
     return page, per_page
 
 
-def search_filter(columns, q: str):
+def search_filter(columns, query: str):
     """제목·문제번호·태그를 한 덩어리로 보는 검색 술어.
 
     검색 판정은 여기 한 곳에만 둔다 — 프론트가 받은 목록을 다시 거르면 같은 검색어가
     화면과 서버에서 다른 결과를 준다. 대소문자 무시는 `lower()` 로 방언 차이를 없앤다
     (Postgres 의 ILIKE 는 SQLite 에 없다).
     """
-    raw = (q or "").strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    raw = (query or "").strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     needle = f"%{raw}%"
-    return or_(*[func.lower(col).like(needle, escape="\\") for col in columns])
+    return or_(*[func.lower(column).like(needle, escape="\\") for column in columns])

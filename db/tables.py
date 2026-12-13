@@ -5,6 +5,8 @@
   ISO 는 사전순=시간순이라 정렬이 유효하다. DateTime 으로 바꾸면 기존 행 파싱이 깨진다.
 - tags/strengths/weaknesses 는 Text + json 문자열로 유지한다(운영 컬럼이 TEXT).
 - 인덱스명은 기존과 정확히 일치시켜야 향후 autogenerate 가 drop/create 노이즈를 내지 않는다.
+- 속성 이름과 DB 컬럼 이름이 다른 것(problem_reference ← problem_ref, target_repository ← target_repo)은
+  컬럼 이름을 명시한다. 운영 스키마의 컬럼 이름은 그대로다.
 """
 
 from sqlalchemy import Index, Integer, Text, text
@@ -21,7 +23,7 @@ class Review(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     problem_id: Mapped[int] = mapped_column(Integer, nullable=False)
     platform: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'boj'"))
-    problem_ref: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, nullable=False, server_default=text("''"))
     title: Mapped[str] = mapped_column(Text, nullable=False)
     tier: Mapped[int] = mapped_column(Integer, nullable=False)
     tier_name: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
@@ -50,7 +52,7 @@ class Review(Base):
     )
 
 
-class TagStat(Base):
+class TagStatistic(Base):
     __tablename__ = "tag_stats"
 
     tag: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -64,7 +66,7 @@ class SolvedHistory(Base):
 
     problem_id: Mapped[int] = mapped_column(Integer, nullable=False)
     platform: Mapped[str] = mapped_column(Text, primary_key=True, server_default=text("'boj'"))
-    problem_ref: Mapped[str] = mapped_column(Text, primary_key=True, server_default=text("''"))
+    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True, server_default=text("''"))
     title: Mapped[str] = mapped_column(Text, nullable=False)
     tier: Mapped[int] = mapped_column(Integer, nullable=False)
     tier_name: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
@@ -85,7 +87,7 @@ class GithubSetting(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     access_token: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     github_username: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
-    target_repo: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    target_repository: Mapped[str] = mapped_column("target_repo", Text, nullable=False, server_default=text("''"))
 
 
 class ApiCache(Base):

@@ -12,7 +12,7 @@ import openai
 from fastapi import APIRouter, HTTPException
 
 import clients as api_client
-from clients.leetcode import lc_html_to_text, normalize_leetcode_problem_ref
+from clients.leetcode import lc_html_to_text, normalize_leetcode_problem_reference
 from clients.leetcode_judge import JUDGE_LANGUAGES, split_example_cases
 from routes import problem_cache
 from routes.upstream_failures import upstream_failure
@@ -21,10 +21,10 @@ from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
 router = APIRouter()
 
 
-@router.get("/api/problem/lc/{problem_ref}")
-async def get_lc_problem(problem_ref: str):
+@router.get("/api/problem/lc/{problem_reference}")
+async def get_lc_problem(problem_reference: str):
     try:
-        slug = normalize_leetcode_problem_ref(problem_ref)
+        slug = normalize_leetcode_problem_reference(problem_reference)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
     cache_key = f"lc:{slug}"

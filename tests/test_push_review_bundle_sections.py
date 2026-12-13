@@ -13,7 +13,7 @@ from routes import repository_upload
 
 _CF_KW = dict(
     platform="codeforces",
-    problem_ref="4A",
+    problem_reference="4A",
     title="Watermelon",
     tier_name="Codeforces 800",
     tags=["math"],
@@ -22,7 +22,7 @@ _CF_KW = dict(
 )
 _BOJ_KW = dict(
     platform="boj",
-    problem_ref="1000",
+    problem_reference="1000",
     title="A+B",
     tier_name="Bronze V",
     tags=["arithmetic"],

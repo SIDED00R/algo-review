@@ -5,20 +5,20 @@ from urllib.parse import quote
 
 import requests
 
-from clients.file_extensions import _ext_to_language
+from clients.file_extensions import convert_extension_to_language
 
 logger = logging.getLogger("uvicorn.error")
 
 
 def exchange_github_code(code: str, client_id: str, client_secret: str) -> str:
-    resp = requests.post(
+    response = requests.post(
         "https://github.com/login/oauth/access_token",
         json={"client_id": client_id, "client_secret": client_secret, "code": code},
         headers={"Accept": "application/json"},
         timeout=10,
     )
-    resp.raise_for_status()
-    data = resp.json()
+    response.raise_for_status()
+    data = response.json()
     token = data.get("access_token", "")
     if not token:
         raise ValueError(data.get("error_description") or "GitHub 토큰 발급 실패")
@@ -26,30 +26,32 @@ def exchange_github_code(code: str, client_id: str, client_secret: str) -> str:
 
 
 def get_github_user(token: str) -> dict:
-    resp = requests.get(
+    response = requests.get(
         "https://api.github.com/user",
         headers={"Authorization": f"token {token}", "Accept": "application/vnd.github.v3+json"},
         timeout=10,
     )
-    resp.raise_for_status()
-    return resp.json()
+    response.raise_for_status()
+    return response.json()
 
 
-def get_github_user_repos(token: str) -> list[dict]:
-    repos = []
+def get_github_user_repositories(token: str) -> list[dict]:
+    repositories = []
     for page in range(1, 4):
-        resp = requests.get(
+        response = requests.get(
             "https://api.github.com/user/repos",
             params={"per_page": 100, "page": page, "sort": "updated", "affiliation": "owner"},
             headers={"Authorization": f"token {token}", "Accept": "application/vnd.github.v3+json"},
             timeout=10,
         )
-        resp.raise_for_status()
-        batch = resp.json()
+        response.raise_for_status()
+        batch = response.json()
         if not batch:
             break
-        repos.extend({"full_name": r["full_name"], "private": r["private"]} for r in batch)
-    return repos
+        repositories.extend(
+            {"full_name": repository["full_name"], "private": repository["private"]} for repository in batch
+        )
+    return repositories
 
 
 def _url_path(path: str) -> str:
@@ -64,38 +66,38 @@ def _url_path(path: str) -> str:
     return quote(path, safe="/")
 
 
-def get_github_file_sha(repo: str, path: str, token: str) -> str | None:
+def get_github_file_sha(repository: str, path: str, token: str) -> str | None:
     """파일이 없으면(404) None. 그 외 실패(타임아웃 등)는 전파한다 —
     삼키면 호출부가 sha 없이 PUT해 새 파일로 오인, GitHub 422로 이어진다."""
     headers = {
         "Accept": "application/vnd.github.v3+json",
         "Authorization": f"token {token}",
     }
-    url = f"https://api.github.com/repos/{repo}/contents/{_url_path(path)}"
-    resp = requests.get(url, headers=headers, timeout=10)
-    if resp.status_code == 404:
+    url = f"https://api.github.com/repos/{repository}/contents/{_url_path(path)}"
+    response = requests.get(url, headers=headers, timeout=10)
+    if response.status_code == 404:
         return None
-    resp.raise_for_status()
-    return resp.json().get("sha")
+    response.raise_for_status()
+    return response.json().get("sha")
 
 
-def push_file_to_github(repo: str, token: str, path: str, content: str, commit_message: str) -> bool:
+def push_file_to_github(repository: str, token: str, path: str, content: str, commit_message: str) -> bool:
     headers = {
         "Accept": "application/vnd.github.v3+json",
         "Authorization": f"token {token}",
     }
-    url = f"https://api.github.com/repos/{repo}/contents/{_url_path(path)}"
+    url = f"https://api.github.com/repos/{repository}/contents/{_url_path(path)}"
     encoded = base64.b64encode(content.encode("utf-8")).decode("ascii")
     try:
-        sha = get_github_file_sha(repo, path, token)
+        sha = get_github_file_sha(repository, path, token)
         body = {"message": commit_message, "content": encoded}
         if sha:
             body["sha"] = sha
-        resp = requests.put(url, json=body, headers=headers, timeout=15)
-        resp.raise_for_status()
+        response = requests.put(url, json=body, headers=headers, timeout=15)
+        response.raise_for_status()
         return True
     except (requests.RequestException, ValueError, AttributeError) as e:
-        logger.warning("GitHub 파일 push 실패 (repo=%s, path=%s): %s", repo, path, e)
+        logger.warning("GitHub 파일 push 실패 (repo=%s, path=%s): %s", repository, path, e)
         return False
 
 
@@ -104,70 +106,72 @@ def _resolve_branch_head(base: str, headers: dict) -> tuple[str, str]:
     # 기본 브랜치를 여기서 확정해 아래 PATCH 까지 그대로 쓴다 — 다시 추측하면 실패 PATCH 를
     # 낭비하고, 폴백 조건에 걸리지 않는 응답에서 tree·commit 객체가 고아로 남는다.
     branch = "main"
-    ref_resp = requests.get(f"{base}/git/ref/heads/main", headers=headers, timeout=10)
-    if ref_resp.status_code == 404:
+    ref_response = requests.get(f"{base}/git/ref/heads/main", headers=headers, timeout=10)
+    if ref_response.status_code == 404:
         # main 이 없으면 저장소에 직접 물어본다 — main/master 만 가정하면 develop 등
         # 다른 기본 브랜치에서 두 GET 이 모두 404 가 되어 원인 불명 실패로 끝난다.
-        repo_resp = requests.get(base, headers=headers, timeout=10)
-        repo_resp.raise_for_status()
-        branch = repo_resp.json().get("default_branch") or "master"
-        ref_resp = requests.get(f"{base}/git/ref/heads/{branch}", headers=headers, timeout=10)
-    ref_resp.raise_for_status()
-    return branch, ref_resp.json()["object"]["sha"]
+        repository_response = requests.get(base, headers=headers, timeout=10)
+        repository_response.raise_for_status()
+        branch = repository_response.json().get("default_branch") or "master"
+        ref_response = requests.get(f"{base}/git/ref/heads/{branch}", headers=headers, timeout=10)
+    ref_response.raise_for_status()
+    return branch, ref_response.json()["object"]["sha"]
 
 
 def _create_commit(base: str, headers: dict, head_sha: str, files: list[dict], commit_message: str) -> str:
     """head_sha 위에 files 를 얹은 커밋을 만들고 그 sha 를 돌려준다. 브랜치는 옮기지 않는다."""
-    commit_resp = requests.get(f"{base}/git/commits/{head_sha}", headers=headers, timeout=10)
-    commit_resp.raise_for_status()
-    base_tree_sha = commit_resp.json()["tree"]["sha"]
+    commit_response = requests.get(f"{base}/git/commits/{head_sha}", headers=headers, timeout=10)
+    commit_response.raise_for_status()
+    base_tree_sha = commit_response.json()["tree"]["sha"]
 
-    tree_items = [{"path": f["path"], "mode": "100644", "type": "blob", "content": f["content"]} for f in files]
-    tree_resp = requests.post(
+    tree_items = [
+        {"path": file["path"], "mode": "100644", "type": "blob", "content": file["content"]} for file in files
+    ]
+    tree_response = requests.post(
         f"{base}/git/trees",
         json={"base_tree": base_tree_sha, "tree": tree_items},
         headers=headers,
         timeout=15,
     )
-    tree_resp.raise_for_status()
-    new_tree_sha = tree_resp.json()["sha"]
+    tree_response.raise_for_status()
+    new_tree_sha = tree_response.json()["sha"]
 
-    new_commit_resp = requests.post(
+    new_commit_response = requests.post(
         f"{base}/git/commits",
         json={"message": commit_message, "tree": new_tree_sha, "parents": [head_sha]},
         headers=headers,
         timeout=15,
     )
-    new_commit_resp.raise_for_status()
-    return new_commit_resp.json()["sha"]
+    new_commit_response.raise_for_status()
+    return new_commit_response.json()["sha"]
 
 
-def push_files_to_github(repo: str, token: str, files: list[dict], commit_message: str) -> bool:
+def push_files_to_github(repository: str, token: str, files: list[dict], commit_message: str) -> bool:
     headers = {
         "Accept": "application/vnd.github.v3+json",
         "Authorization": f"token {token}",
     }
-    base = f"https://api.github.com/repos/{repo}"
+    base = f"https://api.github.com/repos/{repository}"
     try:
         branch, head_sha = _resolve_branch_head(base, headers)
         new_commit_sha = _create_commit(base, headers, head_sha, files, commit_message)
-        update_resp = requests.patch(
+        update_response = requests.patch(
             f"{base}/git/refs/heads/{branch}",
             json={"sha": new_commit_sha},
             headers=headers,
             timeout=10,
         )
-        update_resp.raise_for_status()
+        update_response.raise_for_status()
         return True
     except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as e:
-        logger.warning("GitHub 번들 push 실패 (repo=%s, files=%s): %s", repo, [f["path"] for f in files], e)
+        logger.warning("GitHub 번들 push 실패 (repo=%s, files=%s): %s", repository, [file["path"] for file in files], e)
         return False
 
 
 BOJ_ROOT_NAMES = {"백준", "boj", "BOJ", "baekjoon", "Baekjoon"}
 
 
-def fetch_repo_tree(repo: str, token: str | None = None) -> list[dict]:
+def fetch_repository_tree(repository: str, token: str | None = None) -> list[dict]:
     """저장소 트리를 한 번에 받는다(재귀). BaekjoonHub import 와 백필이 공유한다.
 
     GitHub 는 항목 10 만 개 / 7MB 를 넘기면 truncated=true 와 함께 트리를 자른다. 부분 결과를
@@ -176,10 +180,10 @@ def fetch_repo_tree(repo: str, token: str | None = None) -> list[dict]:
     if token:
         headers["Authorization"] = f"token {token}"
 
-    url = f"https://api.github.com/repos/{repo}/git/trees/HEAD?recursive=1"
-    resp = requests.get(url, headers=headers, timeout=30)
-    resp.raise_for_status()
-    payload = resp.json()
+    url = f"https://api.github.com/repos/{repository}/git/trees/HEAD?recursive=1"
+    response = requests.get(url, headers=headers, timeout=30)
+    response.raise_for_status()
+    payload = response.json()
     tree = payload.get("tree", [])
     if payload.get("truncated"):
         raise ValueError(
@@ -194,11 +198,11 @@ def _leading_problem_number(folder: str) -> int | None:
 
     숫자 뒤에 `.` 이 와야 하고 그 앞의 `번` 은 있어도 된다.
     """
-    m = re.match(r"(\d+)(번)?\s*\.", folder.strip())
-    return int(m.group(1)) if m else None
+    match = re.match(r"(\d+)(번)?\s*\.", folder.strip())
+    return int(match.group(1)) if match else None
 
 
-def get_boj_readme_paths(repo: str, token: str | None = None) -> dict[int, list[str]]:
+def get_boj_readme_paths(repository: str, token: str | None = None) -> dict[int, list[str]]:
     """BOJ 문제 번호 → README.md 경로 후보 목록.
 
     BaekjoonHub 경로는 공백을 U+2005 로, 특수문자를 전각으로 바꾸고 `번` 을 붙이지 않으며,
@@ -208,7 +212,7 @@ def get_boj_readme_paths(repo: str, token: str | None = None) -> dict[int, list[
     호출자가 본문이 나오는 것을 고르게 한다.
     """
     paths: dict[int, list[str]] = {}
-    for item in fetch_repo_tree(repo, token):
+    for item in fetch_repository_tree(repository, token):
         if item.get("type") != "blob":
             continue
         parts = item["path"].split("/")
@@ -221,8 +225,8 @@ def get_boj_readme_paths(repo: str, token: str | None = None) -> dict[int, list[
     return paths
 
 
-def get_baekjoonhub_problems(repo: str, token: str | None = None) -> list[dict]:
-    tree = fetch_repo_tree(repo, token)
+def get_baekjoonhub_problems(repository: str, token: str | None = None) -> list[dict]:
+    tree = fetch_repository_tree(repository, token)
     problems = {}
 
     for item in tree:
@@ -249,17 +253,17 @@ def get_baekjoonhub_problems(repo: str, token: str | None = None) -> list[dict]:
             problems[problem_id] = {
                 "problem_id": problem_id,
                 "path": path,
-                "language": _ext_to_language(filename),
+                "language": convert_extension_to_language(filename),
             }
 
     return list(problems.values())
 
 
-def get_raw_github_content(repo: str, path: str, token: str | None = None) -> str:
-    url = f"https://raw.githubusercontent.com/{repo}/HEAD/{_url_path(path)}"
+def get_raw_github_content(repository: str, path: str, token: str | None = None) -> str:
+    url = f"https://raw.githubusercontent.com/{repository}/HEAD/{_url_path(path)}"
     headers = {}
     if token:
         headers["Authorization"] = f"token {token}"
-    resp = requests.get(url, headers=headers, timeout=10)
-    resp.raise_for_status()
-    return resp.text
+    response = requests.get(url, headers=headers, timeout=10)
+    response.raise_for_status()
+    return response.text

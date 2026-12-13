@@ -9,8 +9,8 @@ import requests
 from routes import execute as execute_route
 
 _URL = "https://executor.example.run.app"
-_REQ = {"code": "print(1)", "language": "Python 3", "stdin": "", "timeout_sec": 5}
-_RUN_RESULT = {"stdout": "1\n", "stderr": "", "exit_code": 0, "time_ms": 12}
+_REQ = {"code": "print(1)", "language": "Python 3", "stdin": "", "timeout_seconds": 5}
+_RUN_RESULT = {"stdout": "1\n", "stderr": "", "exit_code": 0, "elapsed_milliseconds": 12}
 
 
 class _Response:

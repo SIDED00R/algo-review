@@ -22,7 +22,7 @@ def _leetcode_review(slug, tags, efficiency):
         feedback="",
         efficiency=efficiency,
         platform="leetcode",
-        problem_ref=slug,
+        problem_reference=slug,
         tier_name="LeetCode Medium",
     )
 
@@ -89,8 +89,12 @@ def test_weak_core_tags_leetcode_old_and_new_tag_names_counted_as_one_tag():
     한 행의 두 이름은 판정 1건이며, 리뷰와 가져온 기록에 같은 문제가 있으면 한 문제다."""
     _leetcode_review("p0", ["Graph", "Graph Theory"], "poor")
     _leetcode_review("p1", ["Graph Theory"], "good")
-    db.save_solved_problem(problem_id=0, title="p1", tier=2, tags=["Graph"], platform="leetcode", problem_ref="p1")
-    db.save_solved_problem(problem_id=0, title="p2", tier=2, tags=["Graph"], platform="leetcode", problem_ref="p2")
+    db.save_solved_problem(
+        problem_id=0, title="p1", tier=2, tags=["Graph"], platform="leetcode", problem_reference="p1"
+    )
+    db.save_solved_problem(
+        problem_id=0, title="p2", tier=2, tags=["Graph"], platform="leetcode", problem_reference="p2"
+    )
 
     candidates = recommender.weak_core_tags("leetcode", 2.0)
 
@@ -114,10 +118,10 @@ def test_get_recommendations_tags_without_unsolved_problems_skipped_until_three_
     )
     candidates = [_candidate("a"), _candidate("b"), _candidate("c"), _candidate("d"), _candidate("e"), _candidate("f")]
 
-    recs = recommender.get_recommendations(candidates, "boj", (9, 12, 13, 15), avg=10)
+    recommendations = recommender.get_recommendations(candidates, "boj", (9, 12, 13, 15), average=10)
 
-    assert len(recs) == 3
-    assert (recs[0]["tag"], recs[1]["tag"], recs[2]["tag"]) == ("b", "d", "e")
+    assert len(recommendations) == 3
+    assert (recommendations[0]["tag"], recommendations[1]["tag"], recommendations[2]["tag"]) == ("b", "d", "e")
 
 
 def test_get_recommendations_only_seventh_tag_has_problems_returns_empty(monkeypatch):
@@ -132,7 +136,7 @@ def test_get_recommendations_only_seventh_tag_has_problems_returns_empty(monkeyp
         _candidate("g"),
     ]
 
-    assert recommender.get_recommendations(candidates, "boj", (9, 12, 13, 15), avg=10) == []
+    assert recommender.get_recommendations(candidates, "boj", (9, 12, 13, 15), average=10) == []
 
 
 def test_get_recommendations_solved_and_excluded_problems_skipped_one_easy_two_hard(monkeypatch):
@@ -145,9 +149,9 @@ def test_get_recommendations_solved_and_excluded_problems_skipped_one_easy_two_h
     )
     _boj_solved(1, 9, ["x"])
 
-    recs = recommender.get_recommendations([_candidate("dp")], "boj", (9, 12, 13, 15), {3}, avg=10)
+    recommendations = recommender.get_recommendations([_candidate("dp")], "boj", (9, 12, 13, 15), {3}, average=10)
 
-    assert recs[0]["problems"] == [_boj(2, 10), _boj(4, 14), _boj(5, 15)]
+    assert recommendations[0]["problems"] == [_boj(2, 10), _boj(4, 14), _boj(5, 15)]
 
 
 def test_get_recommendations_problem_shared_by_two_tags_recommended_once(monkeypatch):
@@ -162,10 +166,12 @@ def test_get_recommendations_problem_shared_by_two_tags_recommended_once(monkeyp
         },
     )
 
-    recs = recommender.get_recommendations([_candidate("greedy"), _candidate("dp")], "boj", (9, 12, 13, 15), avg=10)
+    recommendations = recommender.get_recommendations(
+        [_candidate("greedy"), _candidate("dp")], "boj", (9, 12, 13, 15), average=10
+    )
 
-    assert recs[0]["problems"] == [_boj(1, 10), _boj(2, 13), _boj(3, 14)]
-    assert recs[1]["problems"] == [_boj(6, 9), _boj(7, 13)]
+    assert recommendations[0]["problems"] == [_boj(1, 10), _boj(2, 13), _boj(3, 14)]
+    assert recommendations[1]["problems"] == [_boj(6, 9), _boj(7, 13)]
 
 
 def test_get_recommendations_problem_cached_in_two_tier_groups_picked_once(monkeypatch):
@@ -178,9 +184,9 @@ def test_get_recommendations_problem_cached_in_two_tier_groups_picked_once(monke
         },
     )
 
-    recs = recommender.get_recommendations([_candidate("dp")], "boj", (11, 14, 15, 17), avg=12)
+    recommendations = recommender.get_recommendations([_candidate("dp")], "boj", (11, 14, 15, 17), average=12)
 
-    assert recs[0]["problems"] == [_boj(90, 14), _boj(100, 15), _boj(101, 16)]
+    assert recommendations[0]["problems"] == [_boj(90, 14), _boj(100, 15), _boj(101, 16)]
 
 
 # ── 범위 ──

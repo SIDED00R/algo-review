@@ -67,12 +67,12 @@ def isolated_execute_route(monkeypatch):
 def no_login_gate(monkeypatch):
     """로그인 게이트를 끈 상태를 전제로 한다.
 
-    개발자 `.env` 에 GOOGLE_*·AUTH_ALLOWED_EMAILS 가 있거나 K_SERVICE 가 잡혀 있으면 앱 전체가
+    개발자 `.env` 에 GOOGLE_*·LOGIN_ALLOWED_EMAILS 가 있거나 K_SERVICE 가 잡혀 있으면 앱 전체가
     401·503 이 된다. 게이트를 보는 테스트는 스스로 설정을 넣는다.
     """
     monkeypatch.setattr(settings, "google_client_id", "")
     monkeypatch.setattr(settings, "google_client_secret", "")
-    monkeypatch.setattr(settings, "auth_allowed_emails", "")
+    monkeypatch.setattr(settings, "login_allowed_emails", "")
     monkeypatch.delenv("K_SERVICE", raising=False)
 
 
@@ -117,7 +117,7 @@ def clean_process_caches():
     DB 는 테스트마다 갈아끼우는데 이 값들은 모듈 전역이라 남는다 — 앞 테스트가 심은
     상태가 뒤 테스트의 판정을 바꾼다.
     """
-    db.reset_tag_stats_rebuild_flag()
+    db.reset_tag_statistics_rebuild_flag()
     problem_pool._failed_at.clear()
     solved_ac._TAG_NAME_BY_KEY.clear()
     codeforces._snapshot = None
@@ -158,7 +158,7 @@ def fresh_db(tmp_path, monkeypatch):
 def minimal_app():
     """라우터만 얹은 최소 앱 팩토리 — `client` 와 **다른 것**임을 이름으로 구분한다.
 
-    아래 `client` 는 server.app 전체라 전역 예외 핸들러가 걸려 있다(OperationalError
+    아래 `client` 는 server.application 전체라 전역 예외 핸들러가 걸려 있다(OperationalError
     → 503, 미처리 예외 → 500 + 고정 문구). 최소 앱에는 그것이 없다. 두 픽스처가 같은
     이름이면 테스트 본문만 보고는 어느 쪽인지 알 수 없다.
     """
@@ -174,14 +174,14 @@ def minimal_app():
 
 @pytest.fixture
 def client(monkeypatch):
-    """server.app 전체를 얹은 TestClient. lifespan 의 warmup 백그라운드 태스크(외부 API)를
+    """server.application 전체를 얹은 TestClient. lifespan 의 warmup 백그라운드 태스크(외부 API)를
     no-op 으로 막는다."""
 
     async def _noop():
         return None
 
     monkeypatch.setattr(warmup, "warm_theme_caches", _noop)
-    with TestClient(server.app) as c:
+    with TestClient(server.application) as c:
         yield c
 
 

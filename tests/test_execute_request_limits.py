@@ -22,4 +22,4 @@ def test_execute_request_stdin_over_limit_raises():
 
 
 def test_execute_request_timeout_over_max_clamps_to_max():
-    assert ExecuteRequest(**{**_BASE, "timeout_sec": 11}).timeout_sec == 10
+    assert ExecuteRequest(**{**_BASE, "timeout_seconds": 11}).timeout_seconds == 10

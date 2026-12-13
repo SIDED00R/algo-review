@@ -39,7 +39,7 @@ def _save(efficiency, **kw):
         "code": "print(1)",
         "feedback": "",
         "efficiency": efficiency,
-        "problem_ref": "1000",
+        "problem_reference": "1000",
         "language": "Python 3",
     }
     args.update(kw)

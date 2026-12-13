@@ -193,7 +193,7 @@ function renderProblemHeader(platform, reference, data) {
   _currentProblem.title = data.title;
   const linkUrl = getProblemUrl({
     platform,
-    problem_ref: reference,
+    problem_reference: reference,
     problem_url: data.url,
   });
   document.getElementById('pm-link').innerHTML =
@@ -479,7 +479,7 @@ function renderSampleResult(sample, label, result) {
   const html = `
       <div class="test-case ${passed ? 'pass' : 'fail'}" data-verdict="${verdict}" data-exit-code="${result.exit_code}">
         <span class="tc-badge">${SAMPLE_VERDICT_LABELS[verdict]}</span>${label}
-        <span class="tc-time">${result.time_ms}ms</span>${exitHtml}
+        <span class="tc-time">${result.elapsed_milliseconds}ms</span>${exitHtml}
         ${detailHtml}${errorOutputHtml}
       </div>`;
   return {passed, html};
@@ -510,7 +510,7 @@ async function runSampleCase(sample, label, code, language) {
           code,
           language,
           stdin: sample.input,
-          timeout_sec: 5,
+          timeout_seconds: 5,
         }),
       },
       '실행 실패'
@@ -602,7 +602,7 @@ function proceedToReview() {
   closeProblemModal();
   fillReviewForm({
     platform: _currentProblem.platform,
-    problem_ref: _currentProblem.reference,
+    problem_reference: _currentProblem.reference,
     code: window.getEditorValue('pm-code'),
     // 뷰어 언어 값(python3) → 리뷰 폼의 언어 값(Python 3).
     language: APPLICATION_METADATA.run_languages.find(

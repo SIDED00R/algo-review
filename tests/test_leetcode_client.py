@@ -159,15 +159,15 @@ def fake_api(monkeypatch):
     monkeypatch.setattr(lc.requests, "get", _respond_to_get)
 
 
-def test_get_leetcode_problem_info_number_on_second_page_is_found(fake_api):
-    assert lc.get_leetcode_problem_info("1099")["problem_ref"] == "filler-1099"
+def test_get_leetcode_problem_information_number_on_second_page_is_found(fake_api):
+    assert lc.get_leetcode_problem_information("1099")["problem_reference"] == "filler-1099"
 
 
-def test_get_leetcode_problem_info_question_list_item_maps_to_problem_meta(fake_api):
-    assert lc.get_leetcode_problem_info("175") == {
+def test_get_leetcode_problem_information_question_list_item_maps_to_problem_meta(fake_api):
+    assert lc.get_leetcode_problem_information("175") == {
         "id": 175,
         "platform": "leetcode",
-        "problem_ref": "combine-two-tables",
+        "problem_reference": "combine-two-tables",
         "title": "Combine Two Tables",
         "tier": 1,
         "tier_name": "LeetCode Easy",
@@ -176,14 +176,14 @@ def test_get_leetcode_problem_info_question_list_item_maps_to_problem_meta(fake_
     }
 
 
-def test_get_leetcode_problem_info_fresh_fetch_stores_snapshot_in_day_cache(fake_api):
-    lc.get_leetcode_problem_info("two-sum")
+def test_get_leetcode_problem_information_fresh_fetch_stores_snapshot_in_day_cache(fake_api):
+    lc.get_leetcode_problem_information("two-sum")
     cached = db.cache_get(lc.SNAPSHOT_CACHE_KEY, lc.SNAPSHOT_TTL_SEC)
     assert cached is not None
     assert len(cached) == 106
 
 
-def test_get_leetcode_problem_info_failed_second_page_caches_nothing(fake_api, monkeypatch):
+def test_get_leetcode_problem_information_failed_second_page_caches_nothing(fake_api, monkeypatch):
     problemset_post = lc.requests.post
 
     def _second_page_down(url, json=None, **kwargs):
@@ -193,7 +193,7 @@ def test_get_leetcode_problem_info_failed_second_page_caches_nothing(fake_api, m
 
     monkeypatch.setattr(lc.requests, "post", _second_page_down)
     with pytest.raises(UpstreamUnavailableError):
-        lc.get_leetcode_problem_info("two-sum")
+        lc.get_leetcode_problem_information("two-sum")
     assert db.cache_get_stale(lc.SNAPSHOT_CACHE_KEY) is None
 
 
@@ -262,7 +262,7 @@ def test_search_lc_problems_by_tag_solved_problem_is_excluded(fake_api):
 def test_get_leetcode_user_submissions_public_list_keeps_latest_submission_per_problem(fake_api):
     assert lc.get_leetcode_user_submissions("someone", 20) == [
         {
-            "problem_ref": "two-sum",
+            "problem_reference": "two-sum",
             "problem_id": 1,
             "title": "Two Sum",
             "tier": 1,
@@ -273,7 +273,7 @@ def test_get_leetcode_user_submissions_public_list_keeps_latest_submission_per_p
             "problem_url": "https://leetcode.com/problems/two-sum/",
         },
         {
-            "problem_ref": "add-two-numbers",
+            "problem_reference": "add-two-numbers",
             "problem_id": 2,
             "title": "Add Two Numbers",
             "tier": 2,
@@ -289,7 +289,7 @@ def test_get_leetcode_user_submissions_public_list_keeps_latest_submission_per_p
 def test_get_leetcode_user_submissions_session_reads_accepted_code_across_pages(fake_api):
     assert lc.get_leetcode_user_submissions("me", 20, session="good") == [
         {
-            "problem_ref": "two-sum",
+            "problem_reference": "two-sum",
             "problem_id": 1,
             "title": "Two Sum",
             "tier": 1,
@@ -300,7 +300,7 @@ def test_get_leetcode_user_submissions_session_reads_accepted_code_across_pages(
             "problem_url": "https://leetcode.com/problems/two-sum/",
         },
         {
-            "problem_ref": "combine-two-tables",
+            "problem_reference": "combine-two-tables",
             "problem_id": 175,
             "title": "Combine Two Tables",
             "tier": 1,

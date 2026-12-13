@@ -39,27 +39,27 @@ def _fake_get(*outcomes):
     return get
 
 
-def test_get_codeforces_problem_info_failed_refresh_keeps_previous_snapshot(monkeypatch):
+def test_get_codeforces_problem_information_failed_refresh_keeps_previous_snapshot(monkeypatch):
     monkeypatch.setattr(codeforces.requests, "get", _fake_get([_problem(4, "A")], requests.ConnectionError("CF 장애")))
-    codeforces.get_codeforces_problem_info("4A")
+    codeforces.get_codeforces_problem_information("4A")
     # 없는 문제 조회가 강제 갱신을 시도하고 실패한다.
     with pytest.raises(ValueError):
-        codeforces.get_codeforces_problem_info("9999Z")
+        codeforces.get_codeforces_problem_information("9999Z")
 
-    assert codeforces.get_codeforces_problem_info("4A")["problem_ref"] == "4A"
+    assert codeforces.get_codeforces_problem_information("4A")["problem_reference"] == "4A"
 
 
-def test_get_codeforces_problem_info_successful_refresh_finds_new_problem(monkeypatch):
+def test_get_codeforces_problem_information_successful_refresh_finds_new_problem(monkeypatch):
     """스냅샷은 기동 시점에 고정되므로 그 뒤 열린 대회의 문제는 갱신 후 재조회로 찾는다."""
     monkeypatch.setattr(
         codeforces.requests, "get", _fake_get([_problem(4, "A")], [_problem(4, "A"), _problem(1900, "B")])
     )
-    codeforces.get_codeforces_problem_info("4A")
+    codeforces.get_codeforces_problem_information("4A")
 
-    assert codeforces.get_codeforces_problem_info("1900B")["problem_ref"] == "1900B"
+    assert codeforces.get_codeforces_problem_information("1900B")["problem_reference"] == "1900B"
 
 
-def test_get_codeforces_problem_info_read_during_snapshot_install_finds_problem(monkeypatch):
+def test_get_codeforces_problem_information_read_during_snapshot_install_finds_problem(monkeypatch):
     """스냅샷 대입이 "준비 완료" 신호라 lookup 을 다 만든 뒤에 해야 한다.
 
     빠른 경로는 락을 잡지 않으므로, 스냅샷을 먼저 공개하면 그 사이 들어온 요청이 아직 None 인 lookup 을 받아
@@ -79,9 +79,9 @@ def test_get_codeforces_problem_info_read_during_snapshot_install_finds_problem(
 
     def read():
         entered.wait(2)
-        seen.append(codeforces.get_codeforces_problem_info("4A")["problem_ref"])
+        seen.append(codeforces.get_codeforces_problem_information("4A")["problem_reference"])
 
-    writer = threading.Thread(target=codeforces.get_codeforces_problem_info, args=("4A",))
+    writer = threading.Thread(target=codeforces.get_codeforces_problem_information, args=("4A",))
     reader = threading.Thread(target=read)
     writer.start()
     reader.start()

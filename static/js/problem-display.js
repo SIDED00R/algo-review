@@ -75,9 +75,9 @@ const PLATFORMS = {
     // 서버 라벨(TIER_NAMES[int(avg)])과 같은 내림이어야 배지 색과 글자가 맞는다.
     roundAverageTier: average => Math.floor(average),
     getProblemLabel: problem =>
-      String(problem.problem_id ?? problem.problem_ref ?? ''),
+      String(problem.problem_id ?? problem.problem_reference ?? ''),
     getProblemUrl: problem =>
-      `https://boj.kr/${problem.problem_id ?? problem.problem_ref}`,
+      `https://boj.kr/${problem.problem_id ?? problem.problem_reference}`,
     getDifficultyClass: tier => getTierClass(tier),
     getViewerUrl: reference =>
       `/api/problem/boj/${encodeURIComponent(reference)}`,
@@ -92,16 +92,16 @@ const PLATFORMS = {
   },
   codeforces: {
     label: getPlatformLabel('codeforces'),
-    referenceField: 'problem_ref',
+    referenceField: 'problem_reference',
     placeholder: '예) 4A 또는 4/A',
     help: 'Codeforces: contestId + index 형식. 예) 4A, 4/A',
     averageLabel: '평균 레이팅',
     averageMonospace: true,
     roundAverageTier: average => Math.floor(average),
-    getProblemLabel: problem => problem.problem_ref,
+    getProblemLabel: problem => problem.problem_reference,
     // 파싱 실패 시에도 BOJ 로 흘려보내지 않는다.
     getProblemUrl: problem =>
-      getCodeforcesProblemUrl(problem.problem_ref) ||
+      getCodeforcesProblemUrl(problem.problem_reference) ||
       'https://codeforces.com/problemset',
     // 서버가 CF 리뷰의 tier 를 항상 0 으로 준다 — 배지에 색이 없다.
     getDifficultyClass: () => '',
@@ -112,22 +112,22 @@ const PLATFORMS = {
     getLevelValue: problem => problem.rating,
     // 등급 이름만으로는 구간이 안 보여 범위를 붙인다.
     formatGroupTitle: group =>
-      `${group.label} · ${group.lo}${group.hi === null ? '+' : `–${group.hi}`}`,
+      `${group.label} · ${group.low}${group.high === null ? '+' : `–${group.high}`}`,
   },
   leetcode: {
     label: getPlatformLabel('leetcode'),
-    referenceField: 'problem_ref',
+    referenceField: 'problem_reference',
     placeholder: '예) 175, two-sum 또는 문제 URL',
     help: 'LeetCode: 번호, slug, 문제 URL 중 하나. 예) 175, two-sum',
     averageLabel: '평균 난이도',
     averageMonospace: false,
     // 서버 라벨(lc_difficulty_label(int(avg + 0.5)))과 같은 half-up 반올림 — 2.5 는 양쪽 다 Hard 다.
     roundAverageTier: average => Math.round(average),
-    // problem_ref 는 slug 라 화면에는 번호를 쓴다. 번호가 없는 행(뷰어에서 넘어온 폼)은 slug 다.
+    // problem_reference 는 slug 라 화면에는 번호를 쓴다. 번호가 없는 행(뷰어에서 넘어온 폼)은 slug 다.
     getProblemLabel: problem =>
-      String(problem.problem_id || problem.problem_ref || ''),
+      String(problem.problem_id || problem.problem_reference || ''),
     getProblemUrl: problem =>
-      `https://leetcode.com/problems/${encodeURIComponent(problem.problem_ref)}/`,
+      `https://leetcode.com/problems/${encodeURIComponent(problem.problem_reference)}/`,
     getDifficultyClass: tier => getLeetcodeDifficultyClass(tier),
     getViewerUrl: slug => `/api/problem/lc/${encodeURIComponent(slug)}`,
     // 카드의 data-tier 는 "Easy" 또는 "LeetCode Easy" 다.
@@ -185,7 +185,7 @@ function buildProblemRowHtml(platform, problem, extraHtml = '') {
   const label = getProblemLabel({
     platform,
     problem_id: problem.problem_id,
-    problem_ref: String(problem.id),
+    problem_reference: String(problem.id),
   });
   const badgeTitle = escapeHtml(level?.label ?? tierName);
   return `

@@ -45,7 +45,7 @@ class ReviewRequest(BaseModel):
     # gt=0 — 프론트의 `if (!problemId)` 가드는 문자열 "0" 을 통과시키므로(!"0" === false)
     # 이 하한이 없으면 problem_id=0 이 서버까지 도달해 "문제 0" 리뷰 행이 저장된다.
     problem_id: int | None = Field(default=None, gt=0)
-    problem_ref: str | None = None
+    problem_reference: str | None = None
     problem_statement: str | None = None
     code: str
     # 저장소 파일 확장자에 쓰인다 — 나중에 재업로드할 때 같은 파일명을 재현하려면 기록해 두어야 한다.
@@ -68,32 +68,32 @@ class ReviewRequest(BaseModel):
 
 
 class GithubImportRequest(BaseModel):
-    repo: str
+    repository: str
     token: str | None = None
 
-    @field_validator("repo")
+    @field_validator("repository")
     @classmethod
-    def github_repo_format(cls, v):
-        repo = (v or "").strip()
-        if not repo or "/" not in repo:
+    def validate_repository_format(cls, value):
+        repository = (value or "").strip()
+        if not repository or "/" not in repository:
             raise ValueError("저장소를 owner/repo 형식으로 입력해주세요.")
-        return repo
+        return repository
 
 
 # 가져올 제출 수 선택지 — 화면의 선택지와 서버 상한이 이 값 하나를 쓴다.
-CF_IMPORT_COUNTS = (100, 200, 500, 1000)
-CF_IMPORT_DEFAULT = 200
+CODEFORCES_IMPORT_COUNTS = (100, 200, 500, 1000)
+CODEFORCES_IMPORT_DEFAULT = 200
 # LeetCode 는 제출마다 코드 조회 1회라 상한을 낮게 둔다.
-LC_IMPORT_COUNTS = (20, 50, 100)
-LC_IMPORT_DEFAULT = 20
+LEETCODE_IMPORT_COUNTS = (20, 50, 100)
+LEETCODE_IMPORT_DEFAULT = 20
 
 
 class CodeforcesImportRequest(BaseModel):
     handle: str
-    count: int = CF_IMPORT_DEFAULT
+    count: int = CODEFORCES_IMPORT_DEFAULT
     api_key: str | None = None
     api_secret: str | None = None
-    github_repo: str | None = None
+    github_repository: str | None = None
     github_token: str | None = None
 
     @field_validator("handle")
@@ -107,15 +107,15 @@ class CodeforcesImportRequest(BaseModel):
     @field_validator("count")
     @classmethod
     def count_bounds(cls, v):
-        return max(1, min(v, max(CF_IMPORT_COUNTS)))
+        return max(1, min(v, max(CODEFORCES_IMPORT_COUNTS)))
 
 
 class LeetcodeImportRequest(BaseModel):
     username: str
-    count: int = LC_IMPORT_DEFAULT
+    count: int = LEETCODE_IMPORT_DEFAULT
     # 브라우저 쿠키 LEETCODE_SESSION. 비우면 서버 설정값을, 그것도 없으면 공개 API(코드 없음)를 쓴다.
     session: str | None = None
-    github_repo: str | None = None
+    github_repository: str | None = None
     github_token: str | None = None
 
     @field_validator("username")
@@ -129,24 +129,24 @@ class LeetcodeImportRequest(BaseModel):
     @field_validator("count")
     @classmethod
     def count_bounds(cls, v):
-        return max(1, min(v, max(LC_IMPORT_COUNTS)))
+        return max(1, min(v, max(LEETCODE_IMPORT_COUNTS)))
 
 
-class SetRepoRequest(BaseModel):
-    repo: str
+class SetRepositoryRequest(BaseModel):
+    repository: str
 
-    @field_validator("repo")
+    @field_validator("repository")
     @classmethod
-    def target_repo_format(cls, v):
-        repo = (v or "").strip()
-        if not repo or "/" not in repo:
+    def validate_repository_format(cls, value):
+        repository = (value or "").strip()
+        if not repository or "/" not in repository:
             raise ValueError("저장소를 owner/repo 형식으로 입력해주세요.")
-        return repo
+        return repository
 
 
 class PushReviewRequest(BaseModel):
     platform: str
-    problem_ref: str
+    problem_reference: str
     title: str
     tier_name: str
     tags: list[str] = Field(default_factory=list)
@@ -154,15 +154,15 @@ class PushReviewRequest(BaseModel):
     language: str = ""
     url: str = ""
     description: str = ""
-    input_desc: str = ""
-    output_desc: str = ""
+    input_description: str = ""
+    output_description: str = ""
 
     @field_validator("platform")
     @classmethod
     def _validate_platform(cls, v):
         return validate_platform(v)
 
-    @field_validator("problem_ref", "title", "code")
+    @field_validator("problem_reference", "title", "code")
     @classmethod
     def required_text_fields(cls, v):
         value = (v or "").strip()
@@ -210,7 +210,7 @@ class PushReviewRequest(BaseModel):
                 raise ValueError(f"태그는 {MAX_TAG_LENGTH}자를 초과할 수 없습니다.")
         return tags
 
-    @field_validator("description", "input_desc", "output_desc")
+    @field_validator("description", "input_description", "output_description")
     @classmethod
     def statement_max_length(cls, v):
         return validate_statement_length(v)
@@ -220,7 +220,7 @@ class ExecuteRequest(BaseModel):
     code: str
     language: str = "python3"
     stdin: str = ""
-    timeout_sec: int = 5
+    timeout_seconds: int = 5
 
     @field_validator("code")
     @classmethod
@@ -234,7 +234,7 @@ class ExecuteRequest(BaseModel):
             raise ValueError("입력은 10,000자를 초과할 수 없습니다.")
         return v
 
-    @field_validator("timeout_sec")
+    @field_validator("timeout_seconds")
     @classmethod
     def timeout_bounds(cls, v):
         return max(1, min(v, 10))
@@ -243,7 +243,7 @@ class ExecuteRequest(BaseModel):
 class LeetcodeRunRequest(BaseModel):
     """뷰어 '예제 실행'(LeetCode 채점기). cases 는 케이스별 입력 문자열(인자 한 줄씩)이다."""
 
-    problem_ref: str
+    problem_reference: str
     language: str = "python3"
     code: str
     cases: list[str] = Field(default_factory=list, max_length=20)
@@ -264,7 +264,7 @@ class LeetcodeRunRequest(BaseModel):
 class LeetcodeSubmitRequest(BaseModel):
     """뷰어 'LeetCode 에 제출'. 계정의 제출 목록에 기록이 남는다."""
 
-    problem_ref: str
+    problem_reference: str
     language: str = "python3"
     code: str
 
@@ -303,7 +303,7 @@ class ProblemAskRequest(BaseModel):
     """문제 뷰어의 질문. 본문은 뷰어가 이미 받아 그린 번역본이다 — 서버가 다시 긁지 않는다."""
 
     platform: str
-    problem_ref: str = Field(min_length=1, max_length=100)
+    problem_reference: str = Field(min_length=1, max_length=100)
     title: str = Field(default="", max_length=MAX_TITLE_LENGTH)
     statement: str = ""
     question: str = Field(max_length=MAX_QUESTION_LENGTH)
@@ -336,7 +336,7 @@ class ProblemAskRequest(BaseModel):
 class ReviewResponse(BaseModel):
     problem_id: int
     platform: str
-    problem_ref: str
+    problem_reference: str
     problem_url: str
     title: str
     tier: int

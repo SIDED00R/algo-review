@@ -148,14 +148,16 @@ def normalize_review_result(result: dict) -> dict:
     return result
 
 
-def build_review_prompts(problem_info: dict, problem_statement: str, code: str, language: str = "") -> tuple[str, str]:
+def build_review_prompts(
+    problem_information: dict, problem_statement: str, code: str, language: str = ""
+) -> tuple[str, str]:
     """(system, user) 프롬프트. SQL 언어면 쿼리 리뷰 판을, 아니면 알고리즘 판을 쓴다 — JSON 키는 같다."""
-    tags_str = ", ".join(problem_info["tags"]) if problem_info["tags"] else "태그 없음"
-    platform = (problem_info.get("platform") or "boj").lower()
+    tags_str = ", ".join(problem_information["tags"]) if problem_information["tags"] else "태그 없음"
+    platform = (problem_information.get("platform") or "boj").lower()
     if platform not in PLATFORM_LABELS:
         raise unsupported_platform(platform)
     platform_label = PLATFORM_LABELS[platform]
-    problem_label = problem_info.get("problem_ref") or problem_info.get("id")
+    problem_label = problem_information.get("problem_reference") or problem_information.get("id")
     sql = is_sql_language(language)
     kind = "SQL 문제와 쿼리" if sql else "문제와 풀이 코드"
 
@@ -164,8 +166,8 @@ def build_review_prompts(problem_info: dict, problem_statement: str, code: str, 
 ## 문제 정보
 - 플랫폼: {platform_label}
 - 문제 식별자: {problem_label}
-- 제목: {problem_info["title"]}
-- 난이도: {problem_info["tier_name"]} (티어 {problem_info["tier"]})
+- 제목: {problem_information["title"]}
+- 난이도: {problem_information["tier_name"]} (티어 {problem_information["tier"]})
 - 알고리즘 태그: {tags_str}
 - 제출 언어: {language or "미상"}
 
@@ -181,8 +183,8 @@ def build_review_prompts(problem_info: dict, problem_statement: str, code: str, 
     return (_SYSTEM_PROMPT_SQL if sql else _SYSTEM_PROMPT_ALGORITHM), user_prompt
 
 
-def analyze_code(problem_info: dict, problem_statement: str, code: str, language: str = "") -> dict:
-    system_prompt, user_prompt = build_review_prompts(problem_info, problem_statement, code, language)
+def analyze_code(problem_information: dict, problem_statement: str, code: str, language: str = "") -> dict:
+    system_prompt, user_prompt = build_review_prompts(problem_information, problem_statement, code, language)
 
     claude_raw = claude_answer(system_prompt, user_prompt)
     if claude_raw is not None:
@@ -217,21 +219,21 @@ def analyze_code(problem_info: dict, problem_statement: str, code: str, language
     return normalize_review_result(parse_review_json(raw))
 
 
-def get_cumulative_analysis(tag_stats: list[dict], review_history: list[dict]) -> str:
+def get_cumulative_analysis(tag_statistics: list[dict], review_history: list[dict]) -> str:
     # 빈 입력 안내는 라우터(routes/report.py)가 400 으로 낸다.
 
-    prompt = _build_cumulative_prompt(tag_stats, review_history)
+    prompt = _build_cumulative_prompt(tag_statistics, review_history)
     claude_text = claude_answer("", prompt)
     if claude_text is not None:
         return claude_text
     return _ask_cumulative_report(prompt)
 
 
-def _build_cumulative_prompt(tag_stats: list[dict], review_history: list[dict]) -> str:
+def _build_cumulative_prompt(tag_statistics: list[dict], review_history: list[dict]) -> str:
     """태그 통계 상위 20개와 최근 풀이 10개로 누적 분석 프롬프트를 만든다."""
     stats_text = "\n".join(
         f"- {s['tag']}: 총 {s['total_count']}회 (잘함 {s['good_count']}회, 부족 {s['poor_count']}회)"
-        for s in tag_stats[:20]
+        for s in tag_statistics[:20]
     )
 
     recent_problems = "\n".join(

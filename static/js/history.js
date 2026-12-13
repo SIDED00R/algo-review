@@ -14,8 +14,8 @@ const HISTORY_PER_PAGE = APPLICATION_METADATA.page_sizes.default;
 function buildHistoryQuery() {
   const tierKey = document.getElementById('h-tier')?.value || '';
   return buildListQuery({
-    q: document.getElementById('h-search')?.value || '',
-    eff: document.getElementById('h-eff')?.value || '',
+    query: document.getElementById('h-search')?.value || '',
+    efficiency: document.getElementById('h-eff')?.value || '',
     // 첫 조회는 필터 줄을 그리기 전이라 정렬 칸이 없다 — 서버 표의 첫 정렬(기본)을 보낸다.
     sort:
       document.getElementById('h-sort')?.value ||
@@ -112,7 +112,7 @@ function createHistoryRow(problem) {
   row.className = 'row';
   row.dataset.platform = problem.platform || 'boj';
   row.dataset.problemRef =
-    problem.problem_ref || String(problem.problem_id || '');
+    problem.problem_reference || String(problem.problem_id || '');
   row.innerHTML = `
       <div class="row-main">
         <div class="row-title">
@@ -332,7 +332,7 @@ function buildRereviewActionHtml(review, isPending, isLatest) {
   return `${notice}
     <div class="action-row">
       <button id="rereview-btn" class="btn-primary btn-sm"
-        data-platform="${escapeHtml(review.platform)}" data-problem-ref="${escapeHtml(review.problem_ref)}"
+        data-platform="${escapeHtml(review.platform)}" data-problem-ref="${escapeHtml(review.problem_reference)}"
         data-label="${escapeHtml(label)}" data-loading-label="처리 중... (리뷰는 10~20초)">
         ${label}
       </button>

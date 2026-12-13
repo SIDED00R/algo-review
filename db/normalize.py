@@ -12,7 +12,7 @@ def resolve_tier_name(tier, tier_name) -> str:
 
 def normalize_common_row(row: dict) -> dict:
     row["platform"] = normalize_platform(row.get("platform"))
-    row["problem_ref"] = row.get("problem_ref") or str(row.get("problem_id", ""))
+    row["problem_reference"] = row.get("problem_reference") or str(row.get("problem_id", ""))
     if isinstance(row.get("tags"), str):
         row["tags"] = json.loads(row["tags"])
     row["tier_name"] = resolve_tier_name(row.get("tier", 0), row.get("tier_name"))

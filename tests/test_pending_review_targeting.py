@@ -23,7 +23,7 @@ def _save_pending(code, at_time, when):
         feedback="",
         efficiency=db.PENDING_EFFICIENCY,
         platform="boj",
-        problem_ref="1000",
+        problem_reference="1000",
         tier_name="",
         language="Python 3",
     )

@@ -17,7 +17,7 @@ def ask_about_problem(req: ProblemAskRequest):
         "질문 답변 실패",
         problem_tutor.answer_question,
         req.platform,
-        req.problem_ref,
+        req.problem_reference,
         req.title,
         req.statement,
         req.question,

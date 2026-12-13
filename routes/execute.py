@@ -22,7 +22,7 @@ logger = logging.getLogger("uvicorn.error")
 
 _METADATA_IDENTITY_URL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
 # ID 토큰 수명은 1시간이다. 만료 판정을 JWT 파싱에 맡기지 않고 넉넉히 짧게 잡아 재발급한다.
-_TOKEN_TTL_SEC = 1800
+_TOKEN_TTL_SECONDS = 1800
 _token_lock = threading.Lock()
 # (audience, 토큰, 만료 시각). audience 를 함께 들고 있어야 설정이 바뀌었을 때 옛 대상의
 # 토큰을 새 대상에 보내지 않는다 — 그 경우 실행 서비스가 401 을 준다.
@@ -40,7 +40,7 @@ _recent_calls: dict[str, list[float]] = {}
 _global_calls: list[float] = []
 
 
-def _client_ip(request: Request) -> str:
+def _get_client_ip(request: Request) -> str:
     # Cloud Run 은 GFE 를 거치므로 request.client 는 프록시 주소다. XFF 첫 항목은 앞단이
     # 버리지 않아 요청자가 정할 수 있다 — 개별 한도용 키일 뿐 신뢰 경계가 아니다.
     forwarded = request.headers.get("x-forwarded-for", "")
@@ -54,26 +54,26 @@ def _enforce_rate_limit(ip: str) -> None:
     cutoff = now - 60
     with _rate_lock:
         # 조용해진 IP 는 지운다 — 지우지 않으면 dict 가 요청한 IP 수만큼 계속 자란다.
-        for key in [k for k, hits in _recent_calls.items() if not hits or hits[-1] <= cutoff]:
+        for key in [key for key, hits in _recent_calls.items() if not hits or hits[-1] <= cutoff]:
             del _recent_calls[key]
-        hits = [t for t in _recent_calls.get(ip, []) if t > cutoff]
+        hits = [called_at for called_at in _recent_calls.get(ip, []) if called_at > cutoff]
         if len(hits) >= _RATE_LIMIT_PER_MINUTE:
             raise HTTPException(status_code=429, detail="실행 요청이 너무 잦습니다. 잠시 후 다시 시도해주세요.")
         # Cloud Run 은 클라이언트가 보낸 X-Forwarded-For 를 버리지 않는다 — 이 키는 요청자가 정할 수 있다.
         # 개별 한도는 프록시 뒤 사용자를 위한 것이고, 비용 상한은 아래 전역 한도가 담당한다.
-        _global_calls[:] = [t for t in _global_calls if t > cutoff]
+        _global_calls[:] = [called_at for called_at in _global_calls if called_at > cutoff]
         if len(_global_calls) >= _GLOBAL_LIMIT:
             raise HTTPException(status_code=429, detail="실행 요청이 너무 잦습니다. 잠시 후 다시 시도해주세요.")
         _global_calls.append(now)
         hits.append(now)
         _recent_calls[ip] = hits
         if len(_recent_calls) > _MAX_BUCKETS:
-            oldest_first = sorted(_recent_calls, key=lambda k: _recent_calls[k][-1])
+            oldest_first = sorted(_recent_calls, key=lambda key: _recent_calls[key][-1])
             for key in oldest_first[: len(_recent_calls) - _MAX_BUCKETS]:
                 del _recent_calls[key]
 
 
-def _identity_token(audience: str) -> str:
+def _get_identity_token(audience: str) -> str:
     """실행 서비스 호출용 ID 토큰. Cloud Run 메타데이터 서버에서 받는다."""
     global _cached_token
     now = time.time()
@@ -89,27 +89,32 @@ def _identity_token(audience: str) -> str:
     response.raise_for_status()
     token = response.text.strip()
     with _token_lock:
-        _cached_token = (audience, token, now + _TOKEN_TTL_SEC)
+        _cached_token = (audience, token, now + _TOKEN_TTL_SECONDS)
     return token
 
 
-def _delegate(base_url: str, req: ExecuteRequest) -> dict:
-    payload = {"code": req.code, "language": req.language, "stdin": req.stdin, "timeout_sec": req.timeout_sec}
+def _delegate_to_executor(base_url: str, execute_request: ExecuteRequest) -> dict:
+    payload = {
+        "code": execute_request.code,
+        "language": execute_request.language,
+        "stdin": execute_request.stdin,
+        "timeout_seconds": execute_request.timeout_seconds,
+    }
     try:
-        token = _identity_token(base_url)
+        token = _get_identity_token(base_url)
         response = requests.post(
             f"{base_url}/run",
             json=payload,
             headers={"Authorization": f"Bearer {token}"},
             # 실행 자체의 상한(10초)에 컴파일·콜드스타트 몫을 더한다.
-            timeout=req.timeout_sec + 60,
+            timeout=execute_request.timeout_seconds + 60,
         )
     except requests.RequestException as e:
         # 예외 원문에는 요청 URL 과 토큰 헤더가 실릴 수 있다 — 타입만 로그로 보낸다.
         logger.warning("실행 서비스 호출 실패: %s", type(e).__name__)
         raise HTTPException(status_code=502, detail="코드 실행 서비스에 연결할 수 없습니다.") from None
     if response.status_code == 400:
-        raise HTTPException(status_code=400, detail=f"지원하지 않는 언어: {req.language}")
+        raise HTTPException(status_code=400, detail=f"지원하지 않는 언어: {execute_request.language}")
     if response.status_code != 200:
         logger.warning("실행 서비스가 %s 응답: %s", response.status_code, response.text[:200])
         raise HTTPException(status_code=502, detail="코드 실행 서비스가 오류를 반환했습니다.")
@@ -122,8 +127,8 @@ def _delegate(base_url: str, req: ExecuteRequest) -> dict:
 
 
 @router.post("/api/execute")
-def execute_code(req: ExecuteRequest, request: Request):
-    _enforce_rate_limit(_client_ip(request))
+def execute_code(execute_request: ExecuteRequest, request: Request):
+    _enforce_rate_limit(_get_client_ip(request))
     if settings.executor_url:
-        return _delegate(settings.executor_url.rstrip("/"), req)
+        return _delegate_to_executor(settings.executor_url.rstrip("/"), execute_request)
     raise HTTPException(status_code=403, detail="코드 실행이 비활성화되어 있습니다.")

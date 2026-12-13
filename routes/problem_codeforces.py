@@ -5,7 +5,7 @@ import requests
 from fastapi import APIRouter, HTTPException
 
 import clients as api_client
-from clients.codeforces import normalize_codeforces_problem_ref
+from clients.codeforces import normalize_codeforces_problem_reference
 from routes import problem_cache
 from routes.upstream_failures import upstream_failure
 from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
@@ -13,22 +13,22 @@ from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
 router = APIRouter()
 
 
-@router.get("/api/problem/cf/{problem_ref}")
-async def get_cf_problem(problem_ref: str):
+@router.get("/api/problem/cf/{problem_reference}")
+async def get_cf_problem(problem_reference: str):
     # 정규화한 형태를 캐시 키로 쓴다 — `4A`·`4/A`·`4-A` 는 같은 문제인데 대문자화만
     # 하면 항목이 셋으로 갈리고, 404 메시지도 입력에 따라 흔들린다.
     try:
-        ref_key = "".join(str(part) for part in normalize_codeforces_problem_ref(problem_ref))
+        ref_key = "".join(str(part) for part in normalize_codeforces_problem_reference(problem_reference))
     except ValueError:
         raise HTTPException(status_code=400, detail="잘못된 문제 번호 형식 (예: 4A, 1234B)") from None
     cache_key = f"cf:{ref_key}"
     return await problem_cache.run_deduplicated(
-        cache_key, lambda: _scrape_and_translate(cache_key, ref_key, problem_ref)
+        cache_key, lambda: _scrape_and_translate(cache_key, ref_key, problem_reference)
     )
 
 
-async def _scrape_and_translate(cache_key: str, ref_key: str, problem_ref: str) -> dict:
-    raw = await _scrape(ref_key, problem_ref)
+async def _scrape_and_translate(cache_key: str, ref_key: str, problem_reference: str) -> dict:
+    raw = await _scrape(ref_key, problem_reference)
     title = raw["title"]
     (statement_ko, s_ok), (input_ko, i_ok), (output_ko, o_ok), (note_ko, n_ok) = await asyncio.gather(
         _translate_section(raw["statement"], title),
@@ -58,10 +58,10 @@ async def _scrape_and_translate(cache_key: str, ref_key: str, problem_ref: str) 
     return result
 
 
-async def _scrape(ref_key: str, problem_ref: str) -> dict:
+async def _scrape(ref_key: str, problem_reference: str) -> dict:
     try:
         # 동기 HTTP 호출(최대 10초)이라 이벤트 루프를 막지 않게 스레드로 뺀다 — 아래 번역과 같은 이유.
-        return await asyncio.to_thread(api_client.scrape_cf_problem, problem_ref)
+        return await asyncio.to_thread(api_client.scrape_cf_problem, problem_reference)
     except ValueError as e:
         raise HTTPException(400, "잘못된 문제 번호 형식 (예: 4A, 1234B)") from e
     except requests.HTTPError as e:

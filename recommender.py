@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import db
 import problem_pool
 from clients import ProblemSearchError
-from difficulty_levels import LC_DIFFICULTY_NAMES, TIER_NAMES
+from difficulty_levels import LEETCODE_DIFFICULTY_NAMES, TIER_NAMES
 from platforms import unsupported_platform
 from timestamps import parse_stored
 
@@ -15,11 +15,11 @@ TIER_RANGE_HARD_HIGH = 5
 SAME_PER_TAG = 1
 HARD_PER_TAG = 2
 
-CF_RANGE_LOW = 100
-CF_RANGE_SAME_HIGH = 100
-CF_RANGE_HARD_HIGH = 500
+CODEFORCES_RANGE_LOW = 100
+CODEFORCES_RANGE_SAME_HIGH = 100
+CODEFORCES_RANGE_HARD_HIGH = 500
 
-LC_TIER_MIN, LC_TIER_MAX = 1, 3  # Easy ~ Hard
+LEETCODE_TIER_MIN, LEETCODE_TIER_MAX = 1, 3  # Easy ~ Hard
 
 WANT_TAGS = 3  # 추천을 채울 태그 수
 TRY_TAGS = 6  # 문제가 없는 태그를 건너뛰며 시도하는 최대 태그 수
@@ -122,9 +122,9 @@ CORE_TAGS = {
 }
 
 
-def _boj_bands(avg_tier: float) -> tuple[int, int, int, int]:
+def _boj_bands(average_tier: float) -> tuple[int, int, int, int]:
     """(same_min, same_max, hard_min, hard_max) — 검색 밴드와 표시 문구가 같은 값을 쓴다."""
-    tier = int(avg_tier)
+    tier = int(average_tier)
     return (
         max(1, tier - TIER_RANGE_LOW),
         min(30, tier + TIER_RANGE_SAME_HIGH),
@@ -133,31 +133,31 @@ def _boj_bands(avg_tier: float) -> tuple[int, int, int, int]:
     )
 
 
-def _cf_bands(avg_rating: float) -> tuple[int, int, int, int]:
+def _codeforces_bands(average_rating: float) -> tuple[int, int, int, int]:
     """(same_min, same_max, hard_min, hard_max) — 검색 밴드와 표시 문구가 같은 값을 쓴다.
 
     hard 구간은 same_max 다음 레이팅부터 시작한다 — 경계값이 양쪽에 걸리면 같은 문제가
-    중복 추천된다. (avg_rating 이 상한 근처면 same_max·hard_min 이 둘 다 3500 으로
+    중복 추천된다. (average_rating 이 상한 근처면 same_max·hard_min 이 둘 다 3500 으로
     클램프되어 경계가 겹칠 수 있다.)
     """
-    rating = int(avg_rating)
+    rating = int(average_rating)
     return (
-        max(800, rating - CF_RANGE_LOW),
-        min(3500, rating + CF_RANGE_SAME_HIGH),
-        min(3500, rating + CF_RANGE_SAME_HIGH + 1),
-        min(3500, rating + CF_RANGE_HARD_HIGH),
+        max(800, rating - CODEFORCES_RANGE_LOW),
+        min(3500, rating + CODEFORCES_RANGE_SAME_HIGH),
+        min(3500, rating + CODEFORCES_RANGE_SAME_HIGH + 1),
+        min(3500, rating + CODEFORCES_RANGE_HARD_HIGH),
     )
 
 
-def _lc_bands(avg_tier: float) -> tuple[int, int, int, int]:
+def _leetcode_bands(average_tier: float) -> tuple[int, int, int, int]:
     """(same_min, same_max, hard_min, hard_max) — 난이도가 3단계라 same 은 평균 난이도 하나,
     hard 는 한 단계 위부터 Hard 까지다. Hard 평균이면 둘이 같은 밴드가 된다(id 로 중복 제거).
     반올림은 half-up — routes.average_difficulty 의 라벨·프런트 배지와 같은 규칙이다."""
-    level = min(LC_TIER_MAX, max(LC_TIER_MIN, int(avg_tier + 0.5)))
-    return level, level, min(LC_TIER_MAX, level + 1), LC_TIER_MAX
+    level = min(LEETCODE_TIER_MAX, max(LEETCODE_TIER_MIN, int(average_tier + 0.5)))
+    return level, level, min(LEETCODE_TIER_MAX, level + 1), LEETCODE_TIER_MAX
 
 
-def bands(platform: str, avg: float, lo: int | None = None, hi: int | None = None) -> tuple[int, int, int, int]:
+def bands(platform: str, average: float, low: int | None = None, high: int | None = None) -> tuple[int, int, int, int]:
     """(same_min, same_max, hard_min, hard_max). 범위를 안 주면 평균 난이도로 자동으로 정한다.
 
     범위를 주면 아래 절반이 same(쉬운 쪽), 위 절반이 hard 다. 한쪽 끝만 주면 다른 끝은 자동 범위의 끝을 쓰되,
@@ -166,36 +166,36 @@ def bands(platform: str, avg: float, lo: int | None = None, hi: int | None = Non
     끝값 검증은 호출부(problem_pool.check_level_range)가 한다.
     """
     if platform == "boj":
-        auto = _boj_bands(avg)
+        auto = _boj_bands(average)
     elif platform == "codeforces":
-        auto = _cf_bands(avg)
+        auto = _codeforces_bands(average)
     elif platform == "leetcode":
-        auto = _lc_bands(avg)
+        auto = _leetcode_bands(average)
     else:
         raise unsupported_platform(platform)
-    if lo is None and hi is None:
+    if low is None and high is None:
         return auto
-    limit_lo, limit_hi = problem_pool.LEVEL_LIMITS[platform]
+    limit_low, limit_high = problem_pool.LEVEL_LIMITS[platform]
     width = auto[3] - auto[0]
-    if lo is None:
-        lo = max(limit_lo, min(auto[0], hi - width))
-    if hi is None:
-        hi = min(limit_hi, max(auto[3], lo + width))
-    if lo == hi:
-        return lo, lo, lo, lo
-    mid = (lo + hi) // 2
-    return lo, mid, mid + 1, hi
+    if low is None:
+        low = max(limit_low, min(auto[0], high - width))
+    if high is None:
+        high = min(limit_high, max(auto[3], low + width))
+    if low == high:
+        return low, low, low, low
+    middle = (low + high) // 2
+    return low, middle, middle + 1, high
 
 
 def range_description(platform: str, band: tuple[int, int, int, int]) -> str:
     """화면의 '추천 난이도 범위' — same_min ~ hard_max."""
-    lo, hi = band[0], band[3]
+    low, high = band[0], band[3]
     if platform == "boj":
-        return f"{TIER_NAMES.get(lo, '?')} ~ {TIER_NAMES.get(hi, '?')}"
+        return f"{TIER_NAMES.get(low, '?')} ~ {TIER_NAMES.get(high, '?')}"
     if platform == "codeforces":
-        return f"CF {lo} ~ CF {hi}"
+        return f"CF {low} ~ CF {high}"
     if platform == "leetcode":
-        return f"{LC_DIFFICULTY_NAMES[lo]} ~ {LC_DIFFICULTY_NAMES[hi]}"
+        return f"{LEETCODE_DIFFICULTY_NAMES[low]} ~ {LEETCODE_DIFFICULTY_NAMES[high]}"
     raise unsupported_platform(platform)
 
 
@@ -204,28 +204,28 @@ def _score_tags(tag_data: list) -> list:
         return []
 
     now = datetime.now(UTC)
-    max_count = max(d["solve_count"] for d in tag_data) or 1
+    max_count = max(row["solve_count"] for row in tag_data) or 1
 
-    for d in tag_data:
+    for row in tag_data:
         # parse_stored 로 aware 로 맞춘다. naive 로 두면 TypeError 가 난다.
         try:
             # 미래 시각(시계 되돌림·수동 편집)은 0 으로 깎는다. 음수 recency 점수는
             # 그 태그를 순위 밑으로 민다.
-            d["days_since"] = max(0, (now - parse_stored(d["last_solved_at"])).days)
+            row["days_since"] = max(0, (now - parse_stored(row["last_solved_at"])).days)
         except (TypeError, ValueError):
             # 값이 없거나(첫 집계 전) 형식이 깨진 경우만 — '아주 오래 전' 으로 둔다.
-            d["days_since"] = 365
+            row["days_since"] = 365
 
     # 0 으로 나누지 않는다. 전부 오늘이면 최신성으로는 우열이 없다는 뜻이라 값은 0 이 된다.
-    max_days = max(1, max(d["days_since"] for d in tag_data))
+    max_days = max(1, max(row["days_since"] for row in tag_data))
 
-    for d in tag_data:
-        count_score = 1 - (d["solve_count"] / max_count)
-        poor_score = d["poor_ratio"]
-        recency_score = d["days_since"] / max_days
-        d["weakness_score"] = count_score * 0.5 + poor_score * 0.3 + recency_score * 0.2
+    for row in tag_data:
+        count_score = 1 - (row["solve_count"] / max_count)
+        poor_score = row["poor_ratio"]
+        recency_score = row["days_since"] / max_days
+        row["weakness_score"] = count_score * 0.5 + poor_score * 0.3 + recency_score * 0.2
 
-    tag_data.sort(key=lambda x: x["weakness_score"], reverse=True)
+    tag_data.sort(key=lambda row: row["weakness_score"], reverse=True)
     return tag_data
 
 
@@ -243,12 +243,12 @@ def _core_search_tag(platform: str, stored_tag: str) -> str | None:
     return next((search for search, name in CORE_TAGS[platform] if lowered == name.lower() or slug == search), None)
 
 
-def near_level_floor(platform: str, avg: float) -> int | None:
+def near_level_floor(platform: str, average: float) -> int | None:
     """'지금 수준의 풀이'로 셀 최저 티어. 백준만 — CF 기록은 tier 가 0 이고, LC 는 난이도가 셋뿐이다."""
-    return max(1, int(avg) - NEAR_LEVEL_BELOW) if platform == "boj" else None
+    return max(1, int(average) - NEAR_LEVEL_BELOW) if platform == "boj" else None
 
 
-def weak_core_tags(platform: str, avg: float) -> list[dict]:
+def weak_core_tags(platform: str, average: float) -> list[dict]:
     """취약한 순서의 핵심 태그 후보. 태그 달린 기록이 하나도 없으면 빈 목록이다.
 
     점수는 _score_tags 그대로(수준 근처 풀이 수 0.5 · 비효율 비율 0.3 · 마지막 기록 경과 0.2)이고,
@@ -260,7 +260,7 @@ def weak_core_tags(platform: str, avg: float) -> list[dict]:
     # 핵심 태그는 검색 키로 묶어 센다 — 옛 이름과 새 이름이 같은 핵심 태그면 한 태그다. 나머지는 이름 그대로.
     tag_data = db.get_tag_weakness_data(
         platform=platform,
-        min_tier=near_level_floor(platform, avg),
+        min_tier=near_level_floor(platform, average),
         tag_key=lambda name: _core_search_tag(platform, name) or name,
     )
     if not tag_data:
@@ -281,9 +281,9 @@ def weak_core_tags(platform: str, avg: float) -> list[dict]:
     return _score_tags(candidates)
 
 
-def reason_text(platform: str, candidate: dict, avg: float) -> str:
+def reason_text(platform: str, candidate: dict, average: float) -> str:
     """추천 이유 한 줄 — 예: 'Silver IV 이상에서 2문제 · 마지막 기록 45일 전 · 비효율 판정 50%'."""
-    floor = near_level_floor(platform, avg)
+    floor = near_level_floor(platform, average)
     where = f"{TIER_NAMES.get(floor, '?')} 이상에서 " if floor is not None else ""
     count = candidate["solve_count"]
     parts = [f"{where}{count}문제" if count else f"{where}푼 문제 없음"]
@@ -294,10 +294,10 @@ def reason_text(platform: str, candidate: dict, avg: float) -> str:
     return " · ".join(parts)
 
 
-def _solved_refs(platform: str) -> set:
+def _get_solved_references(platform: str) -> set:
     if platform == "boj":
         return db.get_solved_problem_ids()
-    return db.get_solved_refs(platform)
+    return db.get_solved_references(platform)
 
 
 def _for_display(platform: str, problem: dict) -> dict:
@@ -328,7 +328,7 @@ def get_recommendations(
     band: tuple[int, int, int, int],
     extra_exclude: set | None = None,
     *,
-    avg: float,
+    average: float,
 ) -> list[dict]:
     """취약한 후보부터 태그마다 쉬운 쪽(same) SAME_PER_TAG 개, 어려운 쪽(hard) HARD_PER_TAG 개를 고른다.
 
@@ -336,16 +336,16 @@ def get_recommendations(
     태그가 여럿인 문제가 두 태그에 같이 나오지 않게, 앞 태그에서 고른 문제는 뒤 태그에서 뺀다.
     문제 풀은 problem_pool(그룹 캐시)에서 가져온다. 시도한 태그의 풀을 하나도 못 가져왔으면 ProblemSearchError.
     """
-    same_lo, same_hi, hard_lo, hard_hi = band
-    exclude = _solved_refs(platform) | (extra_exclude or set())  # 고른 문제를 더해 간다
+    same_low, same_high, hard_low, hard_high = band
+    exclude = _get_solved_references(platform) | (extra_exclude or set())  # 고른 문제를 더해 간다
     recommendations = []
     tried = failed = 0
     for candidate in candidates[:TRY_TAGS]:
         if len(recommendations) >= WANT_TAGS:
             break
         tried += 1
-        same_pool = problem_pool.get_pool(platform, candidate["search_tag"], same_lo, same_hi)
-        hard_pool = problem_pool.get_pool(platform, candidate["search_tag"], hard_lo, hard_hi)
+        same_pool = problem_pool.get_pool(platform, candidate["search_tag"], same_low, same_high)
+        hard_pool = problem_pool.get_pool(platform, candidate["search_tag"], hard_low, hard_high)
         if same_pool is None and hard_pool is None:
             failed += 1
             continue
@@ -357,8 +357,8 @@ def get_recommendations(
             {
                 "tag": candidate["tag"],
                 "tag_key": candidate["search_tag"],
-                "reason": reason_text(platform, candidate, avg),
-                "problems": [_for_display(platform, p) for p in same + hard],
+                "reason": reason_text(platform, candidate, average),
+                "problems": [_for_display(platform, problem) for problem in same + hard],
             }
         )
     if tried and failed == tried:

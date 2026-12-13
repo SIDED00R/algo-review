@@ -51,7 +51,7 @@ function fillReviewForm(review, attempt, attemptCount) {
   // change 를 직접 발생시켜야 review.js 가 placeholder·안내문을 갱신한다.
   problemPlatformSelect.dispatchEvent(new Event('change'));
 
-  // getProblemLabel 이 CF 는 problem_ref, BOJ 는 problem_id 를 준다 — 분기를 새로 쓰지 않는다.
+  // getProblemLabel 이 CF 는 problem_reference, BOJ 는 problem_id 를 준다 — 분기를 새로 쓰지 않는다.
   document.getElementById('problem-id').value = getProblemLabel(review);
 
   // 조건 없이 대입한다. resolve_statement 는 요청에 본문이 있으면 무조건 그것을 쓴다.

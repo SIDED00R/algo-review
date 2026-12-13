@@ -133,7 +133,7 @@
     render();
     try {
       const data = await fetchJsonOk(
-        `/api/reviews/grouped?${buildListQuery({q: query, per_page: PALETTE_RESULT_LIMIT})}`,
+        `/api/reviews/grouped?${buildListQuery({query, per_page: PALETTE_RESULT_LIMIT})}`,
         undefined,
         '기록 조회 실패'
       );
@@ -176,7 +176,7 @@
     mode = 'ledger';
     const platform = problem.platform || 'boj';
     const problemReference =
-      problem.problem_ref || String(problem.problem_id || '');
+      problem.problem_reference || String(problem.problem_id || '');
     setCrumb(`${getProblemLabel(problem)}. ${problem.title} — 회차 선택`);
     input.value = '';
     input.placeholder = '회차를 고르세요';

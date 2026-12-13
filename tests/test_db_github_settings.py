@@ -3,11 +3,15 @@
 import db
 
 
-def test_save_github_settings_empty_target_repo_keeps_existing_repo():
+def test_save_github_settings_empty_target_repository_keeps_existing_repository():
     db.save_github_settings("tok", "user", "owner/repo")
     db.save_github_settings("tok2", "user2", "")
 
-    assert db.get_github_settings() == {"access_token": "tok2", "github_username": "user2", "target_repo": "owner/repo"}
+    assert db.get_github_settings() == {
+        "access_token": "tok2",
+        "github_username": "user2",
+        "target_repository": "owner/repo",
+    }
 
 
 def test_get_github_settings_empty_access_token_returns_none():

@@ -7,8 +7,8 @@
 로그인 없이 통과하는 경로: /health(배포 스모크), /api/execute(배포 워크플로가 무인증으로 예제
 실행을 확인한다), 로그인 흐름(/auth/google, /auth/google/callback), 정적 자산(/static/).
 
-Cloud Run(K_SERVICE) 위에서는 로그인에 필요한 설정이 빠지거나 APP_URL 이 https 주소가 아니면
-열리는 대신 503 으로 막는다(APP_URL 은 콜백 주소와 쿠키 Secure 판정의 기준).
+Cloud Run(K_SERVICE) 위에서는 로그인에 필요한 설정이 빠지거나 APPLICATION_URL 이 https 주소가 아니면
+열리는 대신 503 으로 막는다(APPLICATION_URL 은 콜백 주소와 쿠키 Secure 판정의 기준).
 """
 
 import base64
@@ -24,14 +24,14 @@ from starlette.responses import JSONResponse, RedirectResponse
 from config import settings
 
 SESSION_COOKIE = "session"
-SESSION_TTL = 30 * 24 * 3600
+SESSION_TTL_SECONDS = 30 * 24 * 3600
 
 _PUBLIC_PATHS = ("/health", "/api/execute", "/auth/google", "/auth/google/callback")
 _PUBLIC_PREFIXES = ("/static/",)
 
 
 def allowed_emails() -> set[str]:
-    return {e.strip().lower() for e in settings.auth_allowed_emails.split(",") if e.strip()}
+    return {email.strip().lower() for email in settings.login_allowed_emails.split(",") if email.strip()}
 
 
 def login_configured() -> bool:
@@ -49,10 +49,10 @@ def missing_login_settings() -> list[str]:
         if not value
     ]
     if not allowed_emails():
-        missing.append("AUTH_ALLOWED_EMAILS")
+        missing.append("LOGIN_ALLOWED_EMAILS")
     # 기본값(http://localhost:8080)이 남으면 구글이 콜백을 localhost 로 보내 아무도 로그인하지 못한다.
-    if os.getenv("K_SERVICE") and not settings.app_url.startswith("https://"):
-        missing.append("APP_URL(https 주소)")
+    if os.getenv("K_SERVICE") and not settings.application_url.startswith("https://"):
+        missing.append("APPLICATION_URL(https 주소)")
     return missing
 
 
@@ -72,7 +72,7 @@ def _signature(payload: str) -> str:
 def make_session(email: str) -> str:
     # 패딩(=)을 뺀다 — `=` 가 든 값은 Set-Cookie 에서 따옴표로 감싸진다.
     encoded = base64.urlsafe_b64encode(email.lower().encode()).decode().rstrip("=")
-    payload = f"{encoded}.{int(time.time()) + SESSION_TTL}"
+    payload = f"{encoded}.{int(time.time()) + SESSION_TTL_SECONDS}"
     return f"{payload}.{_signature(payload)}"
 
 
@@ -117,9 +117,9 @@ class LoginGateMiddleware:
             await self.app(scope, receive, send)
             return
         elif scope["path"] == "/":
-            # APP_URL 주소로 보낸다 — Cloud Run 주소가 둘이라 다른 주소에서 시작하면 state 쿠키가
-            # 그 호스트에 심기고, APP_URL 로 오는 콜백에는 실리지 않는다.
-            response = RedirectResponse(f"{settings.app_url}/auth/google")
+            # APPLICATION_URL 주소로 보낸다 — Cloud Run 주소가 둘이라 다른 주소에서 시작하면 state 쿠키가
+            # 그 호스트에 심기고, APPLICATION_URL 로 오는 콜백에는 실리지 않는다.
+            response = RedirectResponse(f"{settings.application_url}/auth/google")
         else:
             response = JSONResponse(
                 status_code=401, content={"detail": "로그인이 필요합니다. 페이지를 새로고침해 다시 로그인해주세요."}

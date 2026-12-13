@@ -1,27 +1,27 @@
 """통계·추천 화면의 플랫폼별 평균 난이도 표기."""
 
 import db
-from difficulty_levels import TIER_NAMES, lc_difficulty_label
+from difficulty_levels import TIER_NAMES, get_leetcode_difficulty_label
 from platforms import unsupported_platform
 
 
-def average_difficulty(platform: str) -> tuple[float, bool, str]:
+def get_average_difficulty(platform: str) -> tuple[float, bool, str]:
     """(평균 난이도, 등급 있는 기록 존재 여부, 표시 라벨).
 
     두 번째 값이 False 면 평균은 추천용 기본값이라 화면에 그대로 쓰지 않는다.
     """
     if platform == "codeforces":
-        avg = db.get_average_cf_rating()
-        graded = db.has_cf_rating()
-        return avg, graded, f"CF {int(avg)}" if graded else "N/A"
+        average = db.get_average_codeforces_rating()
+        graded = db.has_codeforces_rating()
+        return average, graded, f"CF {int(average)}" if graded else "N/A"
     if platform == "boj":
-        avg = db.get_average_tier("boj")
+        average = db.get_average_tier("boj")
         graded = db.has_graded_tier("boj")
-        return avg, graded, TIER_NAMES.get(int(avg), "N/A") if graded else "N/A"
+        return average, graded, TIER_NAMES.get(int(average), "N/A") if graded else "N/A"
     if platform == "leetcode":
         graded = db.has_graded_tier("leetcode")
         # 등급 있는 기록이 없을 때의 추천 기본값은 Medium(2) — get_average_tier 의 기본값 10.0 은 BOJ 척도다.
-        avg = db.get_average_tier("leetcode") if graded else 2.0
+        average = db.get_average_tier("leetcode") if graded else 2.0
         # half-up — 프런트 배지(Math.round)와 같은 규칙이다(round() 는 2.5 를 2 로 낸다).
-        return avg, graded, lc_difficulty_label(int(avg + 0.5)) if graded else "N/A"
+        return average, graded, get_leetcode_difficulty_label(int(average + 0.5)) if graded else "N/A"
     raise unsupported_platform(platform)

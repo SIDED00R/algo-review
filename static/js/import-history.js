@@ -22,7 +22,7 @@ function getImportPageSize() {
 function buildImportQuery() {
   const tierKey = document.getElementById('import-tier-filter')?.value || '';
   const parameters = {
-    q: document.getElementById('import-search')?.value || '',
+    query: document.getElementById('import-search')?.value || '',
     sort:
       document.getElementById('import-sort')?.value ||
       APPLICATION_METADATA.import_sorts[0].value,
@@ -130,7 +130,7 @@ function buildImportActionButtonsHtml(problem, cardKey) {
   if (!problem.has_code) return `<span class="hint">코드 없음</span>`;
   const platform = escapeHtml(problem.platform || 'boj');
   const problemReference = escapeHtml(
-    problem.problem_ref || problem.problem_id
+    problem.problem_reference || problem.problem_id
   );
   return `<button class="btn-sm btn-code btn-view-code" data-platform="${platform}" data-problem-ref="${problemReference}" data-box-key="${escapeHtml(cardKey)}">코드 보기</button>
          <button class="btn-sm btn-ai btn-review-imported" data-platform="${platform}" data-problem-ref="${problemReference}"${_reviewingKeys.has(cardKey) ? ' disabled' : ''}>AI 리뷰</button>`;
@@ -138,7 +138,7 @@ function buildImportActionButtonsHtml(problem, cardKey) {
 
 function buildImportCardHtml(problem) {
   const badgeClass = getDifficultyClass(problem.platform, problem.tier);
-  const cardKey = `${problem.platform || 'boj'}-${problem.problem_ref || problem.problem_id}`;
+  const cardKey = `${problem.platform || 'boj'}-${problem.problem_reference || problem.problem_id}`;
   const platformLabel = getPlatformSpecification(problem.platform).label;
   return `
       <div class="row row-static">

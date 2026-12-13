@@ -38,7 +38,7 @@ def test_api_execute_without_executor_url_returns_403(minimal_app, monkeypatch):
     monkeypatch.setattr(execute_route.settings, "executor_url", None)
 
     resp = minimal_app(execute_route.router).post(
-        "/api/execute", json={"code": "print(1)", "language": "Python 3", "stdin": "", "timeout_sec": 5}
+        "/api/execute", json={"code": "print(1)", "language": "Python 3", "stdin": "", "timeout_seconds": 5}
     )
 
     assert resp.status_code == 403

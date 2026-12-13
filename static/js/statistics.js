@@ -1,4 +1,5 @@
-let selectedStatisticsPlatform = APPLICATION_METADATA.default_stats_platform;
+let selectedStatisticsPlatform =
+  APPLICATION_METADATA.default_statistics_platform;
 
 const statisticsButton = document.getElementById('stats-btn');
 statisticsButton.dataset.label = '통계 불러오기';
@@ -99,18 +100,18 @@ function buildRecentHistoryRowsHtml(platform, history) {
 function buildAverageLevelHtml(data) {
   const specification = getPlatformSpecification(data.platform);
   return specification.averageMonospace
-    ? `<span class="mono">${escapeHtml(data.avg_tier_name)}</span>`
+    ? `<span class="mono">${escapeHtml(data.average_tier_name)}</span>`
     : buildTierBadgeHtml(
         getDifficultyClass(
           data.platform,
-          specification.roundAverageTier(data.avg_tier)
+          specification.roundAverageTier(data.average_tier)
         ),
-        escapeHtml(data.avg_tier_name)
+        escapeHtml(data.average_tier_name)
       );
 }
 
 function renderStatistics(container, data) {
-  if (!data.tag_stats || data.tag_stats.length === 0) {
+  if (!data.tag_statistics || data.tag_statistics.length === 0) {
     container.innerHTML =
       '<div class="alert alert-info">아직 데이터가 없습니다.</div>';
     return;
@@ -130,7 +131,7 @@ function renderStatistics(container, data) {
         </div>
       </div>
       <h3 class="section-title">태그별 취약도 (빨간색일수록 취약)</h3>
-      ${buildTagBarsHtml(data.tag_stats)}
+      ${buildTagBarsHtml(data.tag_statistics)}
       <h3 class="section-title section-title-gap">최근 풀이 기록</h3>
       ${
         data.history.length === 0

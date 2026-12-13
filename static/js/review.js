@@ -47,7 +47,7 @@ function readReviewPayload() {
     ...readCodeAndLanguage(),
     problem_statement: problemStatement || null,
   };
-  // BOJ 만 정수 problem_id 를 보낸다. 문자열 식별자를 쓰는 플랫폼은 problem_ref 다.
+  // BOJ 만 정수 problem_id 를 보낸다. 문자열 식별자를 쓰는 플랫폼은 problem_reference 다.
   payload[specification.referenceField] =
     specification.referenceField === 'problem_id'
       ? Number(problemId)
@@ -143,7 +143,7 @@ async function pushPendingReview() {
     );
     button.disabled = true;
     button.textContent = '완료';
-    messageElement.textContent = `${data.repo || ''}에 push 완료 (리뷰 대기)`;
+    messageElement.textContent = `${data.repository || ''}에 push 완료 (리뷰 대기)`;
     messageElement.classList.add('ok');
   } catch (e) {
     setLoading(button, false);
@@ -245,7 +245,7 @@ function buildReviewResultHtml(review) {
 // 뷰어가 받아 둔 본문 섹션은 같은 플랫폼의 같은 문제일 때만 쓴다.
 function findViewerSections(review) {
   return _currentProblem?.platform === review.platform &&
-    _currentProblem?.reference === review.problem_ref
+    _currentProblem?.reference === review.problem_reference
     ? _currentProblem.sections
     : null;
 }
@@ -256,7 +256,7 @@ function buildPushReviewBody(review, code, language) {
     document.getElementById('problem-statement')?.value?.trim() || '';
   return JSON.stringify({
     platform: review.platform,
-    problem_ref: review.problem_ref,
+    problem_reference: review.problem_reference,
     title: review.title,
     tier_name: review.tier_name,
     tags: review.tags,
@@ -265,8 +265,8 @@ function buildPushReviewBody(review, code, language) {
     url: review.problem_url,
     // 붙여넣은 본문이 먼저다 — 서버 resolve_statement 와 같은 우선순위여야 한다.
     description: pastedStatement || viewerSections?.statement || '',
-    input_desc: viewerSections?.input || '',
-    output_desc: viewerSections?.output || '',
+    input_description: viewerSections?.input || '',
+    output_description: viewerSections?.output || '',
   });
 }
 
@@ -293,7 +293,7 @@ async function pushReviewToGithub(review, reviewed) {
     );
     button.disabled = true;
     button.textContent = '완료';
-    messageElement.textContent = `${data.repo || ''}에 push 완료`;
+    messageElement.textContent = `${data.repository || ''}에 push 완료`;
     messageElement.classList.add('ok');
   } catch (e) {
     setLoading(button, false);

@@ -128,7 +128,7 @@ function buildRecommendationSummaryHtml(data) {
   const specification = getPlatformSpecification(data.platform);
   const badgeClass = getDifficultyClass(
     data.platform,
-    specification.roundAverageTier(data.avg_tier)
+    specification.roundAverageTier(data.average_tier)
   );
   return `
       <div class="box-header box-summary">

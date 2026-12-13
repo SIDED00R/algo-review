@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 import db
-from routes.average_difficulty import average_difficulty
+from routes.average_difficulty import get_average_difficulty
 from routes.request_validation import require_platform, unsupported_platform_400
 
 router = APIRouter()
@@ -29,39 +29,39 @@ def get_stats(platform: str | None = "boj"):
 
 
 def _build_codeforces_statistics(history: list[dict], total_reviews: int) -> dict:
-    _, _, avg_tier_name = average_difficulty("codeforces")
-    tag_stats = db.get_platform_tag_stats("codeforces")
+    _, _, average_tier_name = get_average_difficulty("codeforces")
+    tag_statistics = db.get_platform_tag_statistics("codeforces")
     return {
         "platform": "codeforces",
-        "avg_tier_name": avg_tier_name,
+        "average_tier_name": average_tier_name,
         "total_reviews": total_reviews,
-        "tag_stats": tag_stats,
+        "tag_statistics": tag_statistics,
         "history": history,
     }
 
 
 def _build_boj_statistics(history: list[dict], total_reviews: int) -> dict:
-    avg_tier, graded, avg_tier_name = average_difficulty("boj")
-    tag_stats = db.get_tag_stats()
+    average_tier, graded, average_tier_name = get_average_difficulty("boj")
+    tag_statistics = db.get_tag_statistics()
     return {
         "platform": "boj",
-        # 등급 있는 기록이 없으면 avg_tier 는 추천용 기본값(10.0)이다 — 그대로 내보내면
+        # 등급 있는 기록이 없으면 average_tier 는 추천용 기본값(10.0)이다 — 그대로 내보내면
         # 기록이 없는 사용자에게 "Silver I" 가 뜬다.
-        "avg_tier": avg_tier if graded else 0,
-        "avg_tier_name": avg_tier_name,
+        "average_tier": average_tier if graded else 0,
+        "average_tier_name": average_tier_name,
         "total_reviews": total_reviews,
-        "tag_stats": tag_stats,
+        "tag_statistics": tag_statistics,
         "history": history,
     }
 
 
 def _build_leetcode_statistics(history: list[dict], total_reviews: int) -> dict:
-    avg_tier, graded, avg_tier_name = average_difficulty("leetcode")
+    average_tier, graded, average_tier_name = get_average_difficulty("leetcode")
     return {
         "platform": "leetcode",
-        "avg_tier": avg_tier if graded else 0,
-        "avg_tier_name": avg_tier_name,
+        "average_tier": average_tier if graded else 0,
+        "average_tier_name": average_tier_name,
         "total_reviews": total_reviews,
-        "tag_stats": db.get_platform_tag_stats("leetcode"),
+        "tag_statistics": db.get_platform_tag_statistics("leetcode"),
         "history": history,
     }

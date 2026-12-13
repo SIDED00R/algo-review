@@ -58,7 +58,7 @@ def fake(monkeypatch):
     monkeypatch.setattr(judge.requests, "Session", _FakeSession)
     monkeypatch.setattr(judge.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(judge.settings, "leetcode_session", "env-session")
-    monkeypatch.setattr(judge.settings, "leetcode_csrftoken", "env-csrf")
+    monkeypatch.setattr(judge.settings, "leetcode_csrf_token", "env-csrf")
     return _FakeSession
 
 
@@ -172,7 +172,7 @@ def test_submit_solution_wrong_answer_returns_failing_case(fake):
     assert judge.submit_solution("two-sum", "1", "cpp", "code") == {
         "submission_id": "78",
         "url": "https://leetcode.com/submissions/detail/78/",
-        "status_msg": "Wrong Answer",
+        "status_message": "Wrong Answer",
         "accepted": False,
         "total_correct": 3,
         "total_testcases": 65,

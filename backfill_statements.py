@@ -86,7 +86,7 @@ def fetch_boj_statement(problem: dict, repo: str, token: str, readme_paths: dict
     폴더가 둘 있을 수 있고(앱이 올린 것 + BaekjoonHub 것) 본문이 나오는 첫 번째를 쓴다.
     """
     try:
-        problem_id = int(problem["problem_ref"])
+        problem_id = int(problem["problem_reference"])
     except (TypeError, ValueError):
         return "", "BOJ 문제 번호가 숫자가 아니다"
 
@@ -106,7 +106,7 @@ def fetch_boj_statement(problem: dict, repo: str, token: str, readme_paths: dict
 
 
 def fetch_cf_statement(problem: dict) -> tuple[str, str]:
-    scraped = api_client.get_codeforces_problem_statement(problem["problem_ref"])
+    scraped = api_client.get_codeforces_problem_statement(problem["problem_reference"])
     if is_scrape_failure(scraped):
         return "", "codeforces.com 수집 실패"
     return scraped, "codeforces.com"
@@ -143,7 +143,7 @@ def _load_boj_readme_source(problems: list[dict]) -> tuple[str, str, dict[int, l
     readme_paths: dict[int, list[str]] = {}
     if any(p["platform"] == "boj" for p in problems):
         gh_settings = db.get_github_settings() or {}
-        repo = gh_settings.get("target_repo") or ""
+        repo = gh_settings.get("target_repository") or ""
         token = gh_settings.get("access_token") or ""
         if not (repo and token):
             print("경고: GitHub 연결·저장소가 없어 BOJ 는 건너뜁니다 (이 스크립트의 BOJ 소스는 README 뿐입니다).\n")
@@ -187,7 +187,7 @@ def _fetch_statement(problem: dict, repo: str, token: str, readme_paths: dict[in
 def _store_statement(problem: dict, label: str, statement: str, source: str, apply: bool) -> int:
     """apply 면 DB 에 쓰고, 아니면 쓸 행 수만 출력한다. 쓴 행 수를 돌려준다."""
     if apply:
-        n = db.set_problem_statement(problem["platform"], problem["problem_ref"], statement)
+        n = db.set_problem_statement(problem["platform"], problem["problem_reference"], statement)
         print(
             "  OK    " + label.ljust(24) + " " + str(len(statement)).rjust(5) + "자 · 행 " + str(n) + "개 · " + source
         )
@@ -241,7 +241,7 @@ def main() -> int:
     reasons: dict[str, int] = {}
 
     for problem in problems:
-        label = problem["platform"] + "/" + problem["problem_ref"]
+        label = problem["platform"] + "/" + problem["problem_reference"]
         statement, source = _fetch_statement(problem, repo, token, readme_paths)
 
         if not statement:

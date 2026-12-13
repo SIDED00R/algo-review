@@ -50,7 +50,8 @@ function findLevelGroup(platform, value) {
   const number = Number(value);
   return (
     getLevelGroups(platform).find(
-      group => number >= group.lo && (group.hi === null || number <= group.hi)
+      group =>
+        number >= group.low && (group.high === null || number <= group.high)
     ) || null
   );
 }
@@ -162,7 +163,7 @@ fillDataOptions(document);
 document.querySelectorAll('[data-platform-toggle]').forEach(container => {
   const activePlatform =
     container.dataset.platformDefault === 'stats'
-      ? APPLICATION_METADATA.default_stats_platform
+      ? APPLICATION_METADATA.default_statistics_platform
       : APPLICATION_METADATA.default_platform;
   renderPlatformToggle(
     container,

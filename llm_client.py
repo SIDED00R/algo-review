@@ -12,7 +12,7 @@ from config import settings
 
 # openai SDK 기본값은 read 600s·재시도 2회 — 제공자가 멎으면 워커가 수십 분 잡힌다.
 # 실효 상한이 3×timeout + 백오프라 재시도 횟수도 함께 못박고, 둘 다 설정으로 노출한다.
-_API_TIMEOUT = settings.openai_timeout
+_API_TIMEOUT_SECONDS = settings.openai_timeout_seconds
 _MAX_RETRIES = settings.openai_max_retries
 
 # 클라이언트는 프로세스에 하나만 둔다 — 호출마다 새로 만들면 httpx 커넥션 풀과 TLS
@@ -30,7 +30,7 @@ def get_client() -> OpenAI:
             _client = OpenAI(
                 api_key=settings.openai_api_key,
                 base_url=settings.openai_base_url or None,
-                timeout=_API_TIMEOUT,
+                timeout=_API_TIMEOUT_SECONDS,
                 max_retries=_MAX_RETRIES,
             )
     return _client

@@ -22,7 +22,7 @@ _SOLVED_BOJ = dict(
     code="print(1)",
     language="Python 3",
     platform="boj",
-    problem_ref="1000",
+    problem_reference="1000",
 )
 _LLM_ANSWER = json.dumps(
     {

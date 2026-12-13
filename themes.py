@@ -85,20 +85,20 @@ def resolve_range(platform: str, lo: int | None, hi: int | None) -> tuple[int, i
 
 
 # 이미 푼 문제 집합의 짧은 메모.
-# TTL(_SOLVED_TTL_SEC) 안에서는 방금 리뷰한 문제가 테마 목록에 남을 수 있다.
-_SOLVED_TTL_SEC = 30
+# TTL(_SOLVED_TTL_SECONDS) 안에서는 방금 리뷰한 문제가 테마 목록에 남을 수 있다.
+_SOLVED_TTL_SECONDS = 30
 _solved_cache: dict[str, tuple[set, float]] = {}
 
 
 def _solved_set(platform: str) -> set:
     hit = _solved_cache.get(platform)
     now = time.monotonic()
-    if hit is not None and now - hit[1] < _SOLVED_TTL_SEC:
+    if hit is not None and now - hit[1] < _SOLVED_TTL_SECONDS:
         return hit[0]
     if platform == "boj":
         fresh = db.get_solved_problem_ids()
     elif platform in ("codeforces", "leetcode"):
-        fresh = db.get_solved_refs(platform)
+        fresh = db.get_solved_references(platform)
     else:
         raise unsupported_platform(platform)
     _solved_cache[platform] = (fresh, now)

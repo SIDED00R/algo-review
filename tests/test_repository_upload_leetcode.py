@@ -17,7 +17,7 @@ def test_push_review_bundle_leetcode_commits_readme_and_sql_file_to_difficulty_f
         "u/r",
         "t",
         platform="leetcode",
-        problem_ref="combine-two-tables",
+        problem_reference="combine-two-tables",
         title="Combine Two Tables",
         tier_name="LeetCode Easy",
         tags=["Database"],

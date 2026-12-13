@@ -27,8 +27,8 @@ def _fake_get(url, **kwargs):
     return resp
 
 
-def test_get_problem_info_null_key_in_tag_catalog_still_names_later_tags(monkeypatch):
+def test_get_problem_information_null_key_in_tag_catalog_still_names_later_tags(monkeypatch):
     """`"key": null` 항목은 그 항목만 건너뛴다. 목록 순회가 멈추면 뒤 태그가 key 로 저장된다."""
     monkeypatch.setattr(solved_ac.requests, "get", _fake_get)
 
-    assert solved_ac.get_problem_info(1000)["tags"] == ["그리디"]
+    assert solved_ac.get_problem_information(1000)["tags"] == ["그리디"]

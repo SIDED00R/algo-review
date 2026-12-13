@@ -32,9 +32,9 @@ def test_api_leetcode_submit_unexpected_error_hides_exception_text(minimal_app, 
     monkeypatch.setattr(leetcode.requests, "post", lambda *a, **k: _Resp({"data": {"question": question}}))
     monkeypatch.setattr(leetcode_judge.requests, "Session", _LeakySession)
     monkeypatch.setattr(leetcode_judge.settings, "leetcode_session", "owner-session")
-    monkeypatch.setattr(leetcode_judge.settings, "leetcode_csrftoken", "owner-csrf")
+    monkeypatch.setattr(leetcode_judge.settings, "leetcode_csrf_token", "owner-csrf")
 
-    r = minimal_app(route.router).post("/api/leetcode/submit", json={"problem_ref": "two-sum", "code": "x"})
+    r = minimal_app(route.router).post("/api/leetcode/submit", json={"problem_reference": "two-sum", "code": "x"})
 
     assert r.status_code == 502
     assert "owner-session" not in r.text
@@ -51,7 +51,7 @@ def test_api_leetcode_submit_21st_call_in_a_minute_returns_429(minimal_app, monk
     monkeypatch.setattr(route.time, "time", lambda: 10.0**10)
     client = minimal_app(route.router)
     # 채점기가 모르는 언어라 상한을 센 뒤 400 으로 끝난다 — LeetCode 를 부르지 않는다.
-    body = {"problem_ref": "two-sum", "language": "java", "code": "x"}
+    body = {"problem_reference": "two-sum", "language": "java", "code": "x"}
     _submit_repeatedly(client, 20, body)
 
     assert client.post("/api/leetcode/submit", json=body).status_code == 429

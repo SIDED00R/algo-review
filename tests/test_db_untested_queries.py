@@ -1,10 +1,10 @@
-"""성장 곡선(`get_tier_history`)과 CF 추천 난이도(`get_average_cf_rating`)의 집계 규칙."""
+"""성장 곡선(`get_tier_history`)과 CF 추천 난이도(`get_average_codeforces_rating`)의 집계 규칙."""
 
 import db
 
 
-def _save(problem_id, ref, platform="boj", **kw):
-    args = {
+def _save(problem_id, reference, platform="boj", **overrides):
+    arguments = {
         "problem_id": problem_id,
         "title": f"문제 {problem_id}",
         "tier": 10,
@@ -13,12 +13,12 @@ def _save(problem_id, ref, platform="boj", **kw):
         "feedback": "",
         "efficiency": "good",
         "platform": platform,
-        "problem_ref": ref,
+        "problem_reference": reference,
         "tier_name": "Silver I",
         "language": "Python 3",
     }
-    args.update(kw)
-    db.save_review(**args)
+    arguments.update(overrides)
+    db.save_review(**arguments)
 
 
 def test_get_tier_history_resubmitted_problem_keeps_first_date(at_time):
@@ -43,10 +43,10 @@ def test_get_tier_history_other_platforms_and_unrated_excluded():
     rows = db.get_tier_history()
 
     assert len(rows) == 1
-    assert rows[0]["problem_ref"] == "1000"
+    assert rows[0]["problem_reference"] == "1000"
 
 
-def test_get_average_cf_rating_resubmitted_problem_uses_latest_rating(at_time):
+def test_get_average_codeforces_rating_resubmitted_problem_uses_latest_rating(at_time):
     at_time("2026-01-01T10:00:00")
     _save(0, "1A", platform="codeforces", tier=0, tier_name="Codeforces 800")
     at_time("2026-02-01T10:00:00")
@@ -54,4 +54,4 @@ def test_get_average_cf_rating_resubmitted_problem_uses_latest_rating(at_time):
     at_time("2026-03-01T10:00:00")
     _save(0, "2B", platform="codeforces", tier=0, tier_name="Codeforces 1000")
 
-    assert db.get_average_cf_rating() == 1500.0
+    assert db.get_average_codeforces_rating() == 1500.0

@@ -16,7 +16,7 @@ from bs4 import BeautifulSoup
 import db
 from clients.errors import ProblemNotFoundError, ProblemSearchError, UpstreamUnavailableError
 from clients.http_headers import BROWSER_USER_AGENT
-from difficulty_levels import lc_difficulty_label
+from difficulty_levels import get_leetcode_difficulty_label
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -96,21 +96,21 @@ _Q_SUBMISSIONS = (
 _Q_SUBMISSION_DETAIL = "query($id:Int!){submissionDetails(submissionId:$id){code lang{name}}}"
 
 
-def normalize_leetcode_problem_ref(problem_ref: str) -> str:
+def normalize_leetcode_problem_reference(problem_reference: str) -> str:
     """slug 또는 문제 URL → 소문자 slug. 번호는 여기서 받지 않는다(스냅샷이 필요하다)."""
-    value = (problem_ref or "").strip()
+    value = (problem_reference or "").strip()
     match = _URL_RE.match(value)
     if match:
         value = match.group(1)
     value = value.strip("/").lower()
-    # slug 는 숫자만으로 이뤄지지 않는다 — 번호는 get_leetcode_problem_info 가 스냅샷으로 푼다.
+    # slug 는 숫자만으로 이뤄지지 않는다 — 번호는 get_leetcode_problem_information 가 스냅샷으로 푼다.
     if value.isdigit() or not _SLUG_RE.match(value):
         raise ValueError("LeetCode 문제는 번호, slug, 문제 URL 로 입력해주세요. 예: 175 또는 two-sum")
     return value
 
 
-def build_leetcode_problem_url(problem_ref: str) -> str:
-    return f"https://leetcode.com/problems/{normalize_leetcode_problem_ref(problem_ref)}/"
+def build_leetcode_problem_url(problem_reference: str) -> str:
+    return f"https://leetcode.com/problems/{normalize_leetcode_problem_reference(problem_reference)}/"
 
 
 def _lc_graphql(query: str, variables: dict | None = None, *, cookies: dict | None = None) -> dict:
@@ -263,30 +263,30 @@ def _lookup(ref: str) -> dict | None:
     _get_lc_snapshot()
     if ref.strip().isdigit():
         return _by_id.get(int(ref))
-    return _by_slug.get(normalize_leetcode_problem_ref(ref))
+    return _by_slug.get(normalize_leetcode_problem_reference(ref))
 
 
-def _problem_info(item: dict) -> dict:
+def _problem_information(item: dict) -> dict:
     return {
         "id": item["id"],
         "platform": "leetcode",
-        "problem_ref": item["slug"],
+        "problem_reference": item["slug"],
         "title": item["title"],
         "tier": item["tier"],
-        "tier_name": lc_difficulty_label(item["tier"]),
+        "tier_name": get_leetcode_difficulty_label(item["tier"]),
         "tags": list(item["tags"]),
         "url": build_leetcode_problem_url(item["slug"]),
     }
 
 
-def get_leetcode_problem_info(problem_ref: str) -> dict:
+def get_leetcode_problem_information(problem_reference: str) -> dict:
     """번호·slug·URL 어느 형식이든 받아 문제 메타를 돌려준다. 없으면 ValueError."""
-    item = _lookup(problem_ref)
+    item = _lookup(problem_reference)
     if item is None and _try_refresh_snapshot():
-        item = _lookup(problem_ref)
+        item = _lookup(problem_reference)
     if item is None:
-        raise ValueError(f"LeetCode 문제를 찾을 수 없습니다: {problem_ref.strip()}")
-    return _problem_info(item)
+        raise ValueError(f"LeetCode 문제를 찾을 수 없습니다: {problem_reference.strip()}")
+    return _problem_information(item)
 
 
 def _fetch_lc_question(slug: str) -> dict | None:
@@ -342,33 +342,33 @@ def lc_html_to_text(html: str) -> str:
 _STATEMENT_FAILURE = "문제 설명 자동 수집에 실패했습니다. 제목, 난이도, 태그 기준으로 제한적으로 분석합니다."
 
 
-def get_leetcode_problem_statement(problem_ref: str) -> str:
+def get_leetcode_problem_statement(problem_reference: str) -> str:
     """LLM 리뷰용 본문 텍스트. 실패·유료(content 없음)는 실패 문자열을 돌려준다(CF 와 같은 계약)."""
     try:
-        question = _fetch_lc_question(normalize_leetcode_problem_ref(problem_ref))
+        question = _fetch_lc_question(normalize_leetcode_problem_reference(problem_reference))
     except (ValueError, AttributeError, KeyError, RuntimeError) as e:
-        logger.warning("LeetCode 문제 본문 수집 실패 (%s): %s", problem_ref, e)
+        logger.warning("LeetCode 문제 본문 수집 실패 (%s): %s", problem_reference, e)
         return _STATEMENT_FAILURE
     if not question or not question.get("content"):
         return _STATEMENT_FAILURE
     return lc_html_to_text(question["content"])
 
 
-def get_lc_problem_sections(problem_ref: str) -> dict | None:
+def get_lc_problem_sections(problem_reference: str) -> dict | None:
     """README 용 섹션. LeetCode 는 입력·출력 절이 따로 없다. 실패·유료는 None (get_cf_problem_sections 계약)."""
-    text = get_leetcode_problem_statement(problem_ref)
+    text = get_leetcode_problem_statement(problem_reference)
     if text == _STATEMENT_FAILURE:
         return None
     return {"description": text, "input": "", "output": ""}
 
 
-def scrape_lc_problem(problem_ref: str) -> dict:
+def scrape_lc_problem(problem_reference: str) -> dict:
     """뷰어용 원본. 형식 오류 ValueError, 없는 문제 ProblemNotFoundError. 유료 문제는 content_html 이 빈 문자열이다.
 
     question_id 는 채점기 호출용 내부 번호(문제 번호 problem_id 와 다르다). example_testcases 는 예제
     인자 한 줄씩, meta_data 는 함수 시그니처 JSON — clients.leetcode_judge.split_example_cases 가 쓴다.
     code_snippets 는 LeetCode langSlug → 공식 코드 스텁(에디터 초기 코드)이다."""
-    slug = normalize_leetcode_problem_ref(problem_ref)
+    slug = normalize_leetcode_problem_reference(problem_reference)
     question = _fetch_lc_question(slug)
     if question is None:
         raise ProblemNotFoundError(f"LeetCode 에 없는 문제입니다: {slug}")
@@ -416,7 +416,7 @@ def search_lc_problems_by_tag(tag: str, min_tier: int, max_tier: int, exclude_re
                 "problem_id": item["id"],
                 "title": item["title"],
                 "tier": item["tier"],
-                # 배지 표시 전용 짧은 라벨. 저장 경로에는 lc_difficulty_label 을 쓴다.
+                # 배지 표시 전용 짧은 라벨. 저장 경로에는 get_leetcode_difficulty_label 을 쓴다.
                 "tier_name": item["difficulty"],
                 "url": build_leetcode_problem_url(item["slug"]),
             }
@@ -500,11 +500,11 @@ def _build_submission_rows(latest: dict[str, dict], count: int) -> list[dict]:
         lang_slug = row.get("lang") or ""
         submissions.append(
             {
-                "problem_ref": slug,
+                "problem_reference": slug,
                 "problem_id": meta["problem_id"],
                 "title": meta["title"] or row.get("title") or slug,
                 "tier": meta["tier"],
-                "tier_name": lc_difficulty_label(meta["tier"]),
+                "tier_name": get_leetcode_difficulty_label(meta["tier"]),
                 "tags": meta["tags"],
                 "language": _LC_LANG_NAMES.get(lang_slug, lang_slug),
                 "code": row.get("code") or "",

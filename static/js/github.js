@@ -35,10 +35,12 @@ async function loadGithubRepositories(repositorySelect, targetRepository) {
       undefined,
       '저장소 목록 로딩 실패'
     );
-    const repositories = (repositoryData.repos || []).map(repository => ({
-      value: repository.full_name,
-      label: `${repository.full_name}${repository.private ? ' (비공개)' : ''}`,
-    }));
+    const repositories = (repositoryData.repositories || []).map(
+      repository => ({
+        value: repository.full_name,
+        label: `${repository.full_name}${repository.private ? ' (비공개)' : ''}`,
+      })
+    );
     fillSelect(
       repositorySelect,
       [{value: '', label: '저장소 선택...'}].concat(repositories),
@@ -58,7 +60,7 @@ async function saveGithubRepository(repository) {
       {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({repo: repository}),
+        body: JSON.stringify({repository}),
       },
       '저장소 변경 실패'
     );
@@ -90,7 +92,7 @@ async function loadGithubStatus() {
     }
     showConnectedGithubUi(iconButton, statusBadge, connectInner, data.username);
     const repositorySelect = document.getElementById('github-repo-select');
-    await loadGithubRepositories(repositorySelect, data.target_repo);
+    await loadGithubRepositories(repositorySelect, data.target_repository);
     if (!repositorySelect.dataset.bound) {
       // 데이터 로딩 함수 안에서 리스너를 걸면 재호출 시 누적된다.
       repositorySelect.dataset.bound = '1';

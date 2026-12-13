@@ -15,7 +15,7 @@ function readCodeforcesImportRequest() {
     count: Number(document.getElementById('cf-count').value),
     api_key: document.getElementById('cf-api-key').value.trim() || null,
     api_secret: document.getElementById('cf-api-secret').value.trim() || null,
-    github_repo: githubRepository || null,
+    github_repository: githubRepository || null,
     github_token: githubToken || null,
   };
 }
@@ -27,7 +27,7 @@ function buildCodeforcesImportResultHtml(data) {
 
   const githubNoticeHtml =
     data.github_pushed > 0
-      ? `<br><span class="hint-ok">GitHub <b>${escapeHtml(data.github_repo)}</b>에 <b>${data.github_pushed}</b>개 push 완료 (Codeforces/ 폴더)</span>`
+      ? `<br><span class="hint-ok">GitHub <b>${escapeHtml(data.github_repository)}</b>에 <b>${data.github_pushed}</b>개 push 완료 (Codeforces/ 폴더)</span>`
       : '';
 
   return `

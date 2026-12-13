@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException
 
 import clients as api_client
 from routes import problem_cache
-from routes.request_validation import require_problem_ref
+from routes.request_validation import require_problem_reference
 from routes.upstream_failures import upstream_failure
 
 router = APIRouter()
@@ -19,7 +19,7 @@ router = APIRouter()
 
 @router.get("/api/problem/boj/{problem_id}")
 async def get_boj_problem(problem_id: str):
-    number = int(require_problem_ref("boj", problem_id))
+    number = int(require_problem_reference("boj", problem_id))
     cache_key = f"boj:{number}"
     return await problem_cache.run_deduplicated(cache_key, lambda: _scrape(cache_key, number))
 

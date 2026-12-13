@@ -17,7 +17,7 @@ import db
 from markdown_escape import escape_single_tildes
 from platforms import unsupported_platform
 from review_efficiency import EFFICIENCY_LABELS
-from routes.request_validation import require_problem_ref
+from routes.request_validation import require_problem_reference
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -46,22 +46,22 @@ def safe_path_segment(text: str) -> str:
     return " ".join(text.translate(_PATH_SEPARATORS).split()).strip(". ") or "제목 없음"
 
 
-def build_solution_target(platform: str, problem_ref, title: str, tier_name: str = "") -> tuple[str, str]:
+def build_solution_target(platform: str, problem_reference, title: str, tier_name: str = "") -> tuple[str, str]:
     """플랫폼별 저장소 폴더명과 커밋 메시지를 조립해 (folder, msg) 반환."""
     name = safe_path_segment(str(title))
     if platform == "boj":
         # `" "` 는 truthy 지만 split() 이 [] 라 그대로 인덱싱하면 IndexError 다.
         tier_cat = safe_path_segment((tier_name.split() or ["Unrated"])[0])
-        folder = f"백준/{tier_cat}/{problem_ref}번. {name}"
-        msg = f"[BOJ] {problem_ref}번. {name}"
+        folder = f"백준/{tier_cat}/{problem_reference}번. {name}"
+        msg = f"[BOJ] {problem_reference}번. {name}"
     elif platform == "codeforces":
-        folder = f"Codeforces/{problem_ref}. {name}"
-        msg = f"[Codeforces] {problem_ref}. {name}"
+        folder = f"Codeforces/{problem_reference}. {name}"
+        msg = f"[Codeforces] {problem_reference}. {name}"
     elif platform == "leetcode":
         # tier_name 은 "LeetCode Easy" — 마지막 단어가 난이도 폴더가 된다.
         difficulty = safe_path_segment((tier_name.split() or ["Unrated"])[-1])
-        folder = f"LeetCode/{difficulty}/{problem_ref}. {name}"
-        msg = f"[LeetCode] {problem_ref}. {name}"
+        folder = f"LeetCode/{difficulty}/{problem_reference}. {name}"
+        msg = f"[LeetCode] {problem_reference}. {name}"
     else:
         raise unsupported_platform(platform)
     return folder, msg
@@ -87,7 +87,7 @@ def merged_github_target(repo_override: str = "", token_override: str = "") -> t
     gh_settings = db.get_github_settings()
     if not gh_settings:
         return "", ""
-    return gh_settings["target_repo"], gh_settings["access_token"]
+    return gh_settings["target_repository"], gh_settings["access_token"]
 
 
 def _review_section_lines(review: dict) -> list[str]:
@@ -124,15 +124,15 @@ def _readme_exists(repo: str, token: str, folder: str) -> bool:
 
 
 def _scrape_statement_sections(
-    repo: str, token: str, folder: str, platform: str, problem_ref: str, require_sections: bool
+    repo: str, token: str, folder: str, platform: str, problem_reference: str, require_sections: bool
 ) -> tuple[str, str, str]:
     """플랫폼별 문제 본문을 스크래핑해 (문제 설명, 입력, 출력) 을 돌려준다."""
     if platform == "boj":
-        sections = api_client.get_boj_problem_sections(int(problem_ref))
+        sections = api_client.get_boj_problem_sections(int(problem_reference))
     elif platform == "codeforces":
-        sections = api_client.get_cf_problem_sections(problem_ref)
+        sections = api_client.get_cf_problem_sections(problem_reference)
     elif platform == "leetcode":
-        sections = api_client.get_lc_problem_sections(problem_ref)
+        sections = api_client.get_lc_problem_sections(problem_reference)
     else:
         raise unsupported_platform(platform)
     if not sections or not any(sections.values()):
@@ -155,7 +155,7 @@ def push_review_bundle(
     token: str,
     *,
     platform: str,
-    problem_ref: str,
+    problem_reference: str,
     title: str,
     tier_name: str,
     tags: list,
@@ -164,8 +164,8 @@ def push_review_bundle(
     url: str = "",
     review: dict | None = None,
     description: str = "",
-    input_desc: str = "",
-    output_desc: str = "",
+    input_description: str = "",
+    output_description: str = "",
     submitted_at: str = "",
     require_sections: bool = True,
 ) -> str:
@@ -183,26 +183,36 @@ def push_review_bundle(
     ext = api_client.get_file_extension(language)
     # 스크래핑 분기 밖에서 확인한다 — 안에 두면 본문을 함께 보낸 요청이 검증을 건너뛰어
     # `백준/Codeforces/abc번. …` 같은 경로가 저장소에 실제로 커밋된다.
-    problem_ref = require_problem_ref(platform, problem_ref)
-    url = url or api_client.get_problem_url(platform, problem_ref)
-    folder, msg = build_solution_target(platform, problem_ref, title, tier_name)
+    problem_reference = require_problem_reference(platform, problem_reference)
+    url = url or api_client.get_problem_url(platform, problem_reference)
+    folder, msg = build_solution_target(platform, problem_reference, title, tier_name)
 
     # 호출자가 섹션을 하나라도 직접 줬으면 스크래핑하지 않는다. description 만 보고 분기하면
-    # description="" + input_desc/output_desc 조합에서 호출자 값이 덮인다.
-    if not (description or input_desc or output_desc):
-        description, input_desc, output_desc = _scrape_statement_sections(
-            repo, token, folder, platform, problem_ref, require_sections
+    # description="" + input_description/output_description 조합에서 호출자 값이 덮인다.
+    if not (description or input_description or output_description):
+        description, input_description, output_description = _scrape_statement_sections(
+            repo, token, folder, platform, problem_reference, require_sections
         )
 
     readme = build_readme(
-        problem_ref, title, tier_name, tags, language, url, description, input_desc, output_desc, review, submitted_at
+        problem_reference,
+        title,
+        tier_name,
+        tags,
+        language,
+        url,
+        description,
+        input_description,
+        output_description,
+        review,
+        submitted_at,
     )
     ok = api_client.push_files_to_github(
         repo,
         token,
         [
             {"path": f"{folder}/README.md", "content": readme},
-            {"path": f"{folder}/{problem_ref}{ext}", "content": code},
+            {"path": f"{folder}/{problem_reference}{ext}", "content": code},
         ],
         msg,
     )
@@ -215,14 +225,14 @@ def push_review_bundle(
 
 def require_github_target() -> tuple[str, str]:
     """연결된 저장소/토큰을 반환한다. 미연결·미선택이면 400 으로 안내한다."""
-    github_repo, github_token = merged_github_target()
+    github_repository, github_token = merged_github_target()
     if not github_token:
         raise HTTPException(
             status_code=400, detail="GitHub 연결이 필요합니다. 헤더의 '🐙 GitHub 연결' 버튼을 눌러주세요."
         )
-    if not github_repo:
+    if not github_repository:
         raise HTTPException(status_code=400, detail="GitHub 저장소를 선택해주세요.")
-    return github_repo, github_token
+    return github_repository, github_token
 
 
 def _submitted_at_str(submitted_at: str) -> str:
@@ -268,26 +278,26 @@ def split_statement_markers(description: str) -> tuple[str, str, str]:
 
 
 def build_readme(
-    problem_ref: str,
+    problem_reference: str,
     title: str,
     tier_name: str,
     tags: list,
     language: str,
     url: str,
     description: str = "",
-    input_desc: str = "",
-    output_desc: str = "",
+    input_description: str = "",
+    output_description: str = "",
     review: dict | None = None,
     submitted_at: str = "",
 ) -> str:
     # 호출자가 입력/출력을 따로 주지 않았고 본문에 마커가 있으면 되쪼갠다.
-    if description and not (input_desc or output_desc):
-        description, input_desc, output_desc = split_statement_markers(description)
+    if description and not (input_description or output_description):
+        description, input_description, output_description = split_statement_markers(description)
     date_str = _submitted_at_str(submitted_at)
     tags_str = ", ".join(f"`{t}`" for t in tags) if tags else "없음"
 
     lines = [
-        f"# [{tier_name}] {title} - {problem_ref}",
+        f"# [{tier_name}] {title} - {problem_reference}",
         "",
         f"[문제 링크]({url})",
         "",
@@ -307,10 +317,10 @@ def build_readme(
     # 마크다운 이미지로 바꾼다. 마커가 없는 BOJ 본문에는 아무 영향이 없다.
     if description:
         lines += ["", "## 문제 설명", "", api_client.tex_markers_to_markdown(description)]
-    if input_desc:
-        lines += ["", "## 입력", "", api_client.tex_markers_to_markdown(input_desc)]
-    if output_desc:
-        lines += ["", "## 출력", "", api_client.tex_markers_to_markdown(output_desc)]
+    if input_description:
+        lines += ["", "## 입력", "", api_client.tex_markers_to_markdown(input_description)]
+    if output_description:
+        lines += ["", "## 출력", "", api_client.tex_markers_to_markdown(output_description)]
     if review is not None:
         lines += _review_section_lines(review)
     return "\n".join(lines) + "\n"

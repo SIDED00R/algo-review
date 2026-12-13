@@ -27,8 +27,8 @@ CODEFORCES_HEADERS = {
 _CF_PROBLEM_BASE_XPATH = '//*[@id="pageContent"]/div[3]/div[2]/div'
 
 
-def normalize_codeforces_problem_ref(problem_ref: str) -> tuple[int, str]:
-    match = re.match(r"^\s*(\d+)\s*[-/_ ]?\s*([A-Za-z][A-Za-z0-9]*)\s*$", problem_ref or "")
+def normalize_codeforces_problem_reference(problem_reference: str) -> tuple[int, str]:
+    match = re.match(r"^\s*(\d+)\s*[-/_ ]?\s*([A-Za-z][A-Za-z0-9]*)\s*$", problem_reference or "")
     if not match:
         raise ValueError("Codeforces 문제는 '4A' 또는 '4/A' 형식으로 입력해주세요.")
     contest_id = int(match.group(1))
@@ -36,12 +36,12 @@ def normalize_codeforces_problem_ref(problem_ref: str) -> tuple[int, str]:
     return contest_id, index
 
 
-def build_codeforces_problem_url(problem_ref: str) -> str:
-    contest_id, index = normalize_codeforces_problem_ref(problem_ref)
+def build_codeforces_problem_url(problem_reference: str) -> str:
+    contest_id, index = normalize_codeforces_problem_reference(problem_reference)
     return f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
 
 
-def cf_rating_label(rating) -> str:
+def get_codeforces_rating_label(rating) -> str:
     """저장·파싱되는 CF 난이도 표준 라벨: 있으면 'Codeforces {rating}', 없으면 'Codeforces Unrated'."""
     return f"Codeforces {rating}" if rating else "Codeforces Unrated"
 
@@ -57,8 +57,8 @@ _snapshot: tuple[list[dict], dict] | None = None
 _lookup: dict[tuple[int, str], dict] | None = None
 
 
-def get_codeforces_problem_info(problem_ref: str) -> dict:
-    contest_id, index = normalize_codeforces_problem_ref(problem_ref)
+def get_codeforces_problem_information(problem_reference: str) -> dict:
+    contest_id, index = normalize_codeforces_problem_reference(problem_reference)
     problem = _get_codeforces_problem_lookup().get((contest_id, index))
     if not problem:
         if _try_refresh_snapshot():
@@ -67,11 +67,11 @@ def get_codeforces_problem_info(problem_ref: str) -> dict:
         raise ValueError(f"Codeforces 문제를 찾을 수 없습니다: {contest_id}{index}")
 
     rating = problem.get("rating")
-    rating_label = cf_rating_label(rating)
+    rating_label = get_codeforces_rating_label(rating)
     return {
         "id": 0,
         "platform": "codeforces",
-        "problem_ref": f"{contest_id}{index}",
+        "problem_reference": f"{contest_id}{index}",
         "title": problem.get("name", f"Problem {contest_id}{index}"),
         "tier": 0,
         "tier_name": rating_label,
@@ -80,8 +80,8 @@ def get_codeforces_problem_info(problem_ref: str) -> dict:
     }
 
 
-def get_codeforces_problem_statement(problem_ref: str) -> str:
-    contest_id, index = normalize_codeforces_problem_ref(problem_ref)
+def get_codeforces_problem_statement(problem_reference: str) -> str:
+    contest_id, index = normalize_codeforces_problem_reference(problem_reference)
     urls = [
         f"https://codeforces.com/problemset/problem/{contest_id}/{index}",
         f"https://codeforces.com/contest/{contest_id}/problem/{index}",
@@ -96,7 +96,7 @@ def get_codeforces_problem_statement(problem_ref: str) -> str:
             if statement:
                 return statement.get_text(separator="\n", strip=True)
         except Exception as e:  # noqa: BLE001 재시도 루프
-            logger.warning("CF 문제 본문 수집 실패 (%s): %s", problem_ref, e)
+            logger.warning("CF 문제 본문 수집 실패 (%s): %s", problem_reference, e)
             continue
 
     return "문제 설명 자동 수집에 실패했습니다. 제목, 난이도, 태그 기준으로 제한적으로 분석합니다."
@@ -244,31 +244,31 @@ def _extract_cf_sections(tree) -> dict:
     }
 
 
-def _fetch_cf_tree(problem_ref: str):
+def _fetch_cf_tree(problem_reference: str):
     """CF 문제 페이지 → (lxml 트리, url, contest_id, index). 실패는 예외 전파.
 
     호출마다 새 트리를 만든다 — cf_xpath_text 가 트리를 in-place 로 바꾸므로 공유할 수 없다.
     """
-    contest_id, index = normalize_codeforces_problem_ref(problem_ref)
+    contest_id, index = normalize_codeforces_problem_reference(problem_reference)
     url = f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
     resp = requests.get(url, headers=CODEFORCES_HEADERS, timeout=15)
     resp.raise_for_status()
     return etree.fromstring(resp.content, etree.HTMLParser()), url, contest_id, index
 
 
-def get_cf_problem_sections(problem_ref: str) -> dict | None:
+def get_cf_problem_sections(problem_reference: str) -> dict | None:
     """실패 시 None — 호출부가 빈 섹션으로 착각해 기존 README 본문을 지우지 않도록 구분한다."""
     try:
-        tree, _url, _contest_id, _index = _fetch_cf_tree(problem_ref)
+        tree, _url, _contest_id, _index = _fetch_cf_tree(problem_reference)
         return _extract_cf_sections(tree)
     except (ValueError, requests.RequestException, AttributeError, etree.LxmlError) as e:
-        logger.warning("CF 문제 섹션 수집 실패 (%s): %s", problem_ref, e)
+        logger.warning("CF 문제 섹션 수집 실패 (%s): %s", problem_reference, e)
         return None
 
 
-def scrape_cf_problem(problem_ref: str) -> dict:
+def scrape_cf_problem(problem_reference: str) -> dict:
     """CF 문제 페이지에서 제목/제한/본문/예제/노트를 raw(미번역)로 추출. 형식 오류 시 ValueError."""
-    tree, url, contest_id, index = _fetch_cf_tree(problem_ref)
+    tree, url, contest_id, index = _fetch_cf_tree(problem_reference)
 
     def _limit_value(xpath_expr: str) -> str:
         nodes = tree.xpath(xpath_expr)
@@ -288,7 +288,7 @@ def scrape_cf_problem(problem_ref: str) -> dict:
     sections = _extract_cf_sections(tree)
 
     return {
-        "title": cf_xpath_text(tree, '//div[@class="title"]') or f"CF {problem_ref}",
+        "title": cf_xpath_text(tree, '//div[@class="title"]') or f"CF {problem_reference}",
         "time_limit": _limit_value('//div[contains(@class,"time-limit")]'),
         "memory_limit": _limit_value('//div[contains(@class,"memory-limit")]'),
         "statement": sections["description"],
@@ -452,7 +452,7 @@ def _try_refresh_snapshot() -> bool:
         _snapshot_lock.release()
 
 
-def get_codeforces_user_info(handle: str) -> dict:
+def get_codeforces_user_information(handle: str) -> dict:
     users = _codeforces_api_request("user.info", {"handles": handle})
     if not users:
         raise ValueError("Codeforces 유저를 찾을 수 없습니다.")
@@ -478,19 +478,19 @@ def get_codeforces_user_submissions(
         index = str(problem.get("index", "")).upper()
         if not contest_id or not index:
             continue
-        problem_ref = f"{contest_id}{index}"
-        if problem_ref in seen:
+        problem_reference = f"{contest_id}{index}"
+        if problem_reference in seen:
             continue
-        seen.add(problem_ref)
+        seen.add(problem_reference)
         submissions.append(
             {
-                "problem_ref": problem_ref,
-                "title": problem.get("name", problem_ref),
-                "tier_name": cf_rating_label(problem.get("rating")),
+                "problem_reference": problem_reference,
+                "title": problem.get("name", problem_reference),
+                "tier_name": get_codeforces_rating_label(problem.get("rating")),
                 "tags": problem.get("tags", []),
                 "language": sub.get("programmingLanguage", ""),
                 "code": sub.get("source", "") or "",
-                "problem_url": build_codeforces_problem_url(problem_ref),
+                "problem_url": build_codeforces_problem_url(problem_reference),
             }
         )
     return submissions
@@ -525,7 +525,7 @@ def search_cf_problems_by_tag(tag: str, min_rating: int, max_rating: int, exclud
                 "title": p.get("name", ref),
                 "tier": 0,
                 # 배지 표시 전용 짧은 라벨. 저장 경로로 흘리면 안 된다 —
-                # 리뷰에 남는 라벨은 cf_rating_label('Codeforces N')이고 평균 레이팅 파서가 그 접두사를 읽는다.
+                # 리뷰에 남는 라벨은 get_codeforces_rating_label('Codeforces N')이고 평균 레이팅 파서가 그 접두사를 읽는다.
                 "tier_name": f"CF {rating}",
                 "rating": rating,
                 "url": f"https://codeforces.com/problemset/problem/{contest_id}/{index}",

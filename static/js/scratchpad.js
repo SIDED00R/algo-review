@@ -80,7 +80,7 @@
     return `
       <div class="test-case ${verdict === 'pass' ? 'pass' : 'fail'}" data-verdict="${verdict}">
         <span class="tc-badge">${VERDICT_LABELS[verdict]}</span>
-        <span class="tc-time">${result.time_ms}ms</span>${exitHtml}
+        <span class="tc-time">${result.elapsed_milliseconds}ms</span>${exitHtml}
       </div>
       <span class="label">출력 (stdout)</span>
       ${standardOutputHtml}${errorOutputHtml}`;
@@ -111,7 +111,7 @@
             code,
             language: languageSelect.value,
             stdin: standardInputField.value,
-            timeout_sec: 5,
+            timeout_seconds: 5,
           }),
         },
         '실행 실패'

@@ -14,7 +14,7 @@ function readLeetcodeImportRequest() {
     username: document.getElementById('lc-username').value.trim(),
     count: Number(document.getElementById('lc-count').value),
     session: document.getElementById('lc-session').value.trim() || null,
-    github_repo: githubRepository || null,
+    github_repository: githubRepository || null,
     github_token: githubToken || null,
   };
 }
@@ -27,7 +27,7 @@ function buildLeetcodeImportResultHtml(data) {
 
   const githubNoticeHtml =
     data.github_pushed > 0
-      ? `<br><span class="hint-ok">GitHub <b>${escapeHtml(data.github_repo)}</b>에 ` +
+      ? `<br><span class="hint-ok">GitHub <b>${escapeHtml(data.github_repository)}</b>에 ` +
         `<b>${data.github_pushed}</b>개 push 완료 (LeetCode/ 폴더)</span>`
       : '';
 

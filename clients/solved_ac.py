@@ -97,7 +97,7 @@ def get_problems_bulk(problem_ids: list[int]) -> dict[int, dict]:
     return result
 
 
-def get_problem_info(problem_id: int) -> dict:
+def get_problem_information(problem_id: int) -> dict:
     """없는 문제는 404 HTTPError, 다른 OJ(정올 등)에만 있는 번호는 ProblemNotFoundError, 그 밖의 실패도 예외 전파.
 
     v4 는 다른 OJ 문제(번호 100022~)도 200 으로 돌려준다 — 걸러내지 않으면 그 문제의 메타가 백준 문제로 저장된다."""

@@ -63,7 +63,7 @@ async function importFromGithub() {
       {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({repo: repository, token: token || null}),
+        body: JSON.stringify({repository, token: token || null}),
       },
       '실패'
     );

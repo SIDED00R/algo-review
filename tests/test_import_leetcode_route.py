@@ -7,7 +7,7 @@ import db
 from routes import import_leetcode
 
 _SUB = {
-    "problem_ref": "two-sum",
+    "problem_reference": "two-sum",
     "problem_id": 1,
     "title": "Two Sum",
     "tier": 1,
@@ -17,7 +17,7 @@ _SUB = {
     "code": "print(1)",
     "problem_url": "https://leetcode.com/problems/two-sum/",
 }
-_IMPORT_TO_GITHUB = {"username": "me", "github_repo": "u/r", "github_token": "t"}
+_IMPORT_TO_GITHUB = {"username": "me", "github_repository": "u/r", "github_token": "t"}
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ def test_api_import_leetcode_already_imported_problem_is_not_committed_again(min
         code="old",
         language="Python 3",
         platform="leetcode",
-        problem_ref="two-sum",
+        problem_reference="two-sum",
         tier_name="LeetCode Easy",
     )
 

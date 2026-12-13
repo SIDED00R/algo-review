@@ -61,7 +61,7 @@ function appendAskTurn(question) {
 function buildAskRequestBody(problem, question) {
   return JSON.stringify({
     platform: problem.platform,
-    problem_ref: problem.reference,
+    problem_reference: problem.reference,
     title: problem.title || '',
     statement: buildProblemContextText(problem),
     question,
