@@ -26,7 +26,7 @@ python -m uvicorn server:application --reload --port 8080
   - 대기 상태는 태그 통계에 섞이지 않고, 실제 리뷰가 채워질 때 처음 집계됩니다.
 - **인앱 문제 뷰어 (백준, Codeforces, LeetCode)**
   - 문제를 앱 내에서 바로 보고, Codeforces 와 LeetCode 는 한국어 번역까지 제공합니다. 백준은 원문(그림과 수식 포함)을 그대로 보여 주고 시간 제한, 메모리 제한과 힌트, 제한 섹션도 함께 표시합니다.
-  - 백준과 Codeforces 는 예제 입출력 직접 실행 (Python / C++) 을 지원합니다. 결과는 통과 / 출력 불일치 / 런타임 오류(exit 코드) / 컴파일 오류 / 시간 초과 / 실행 불가(실행 환경 없음)로 표시되고, stderr(트레이스백, 컴파일러 메시지)는 부분 출력과 함께 별도 블록에 보입니다(통과한 케이스는 접힘). LeetCode 는 **LeetCode 채점기**로 예제 실행(Python 3 / C++ / MySQL 전부, 기대 출력은 LeetCode 가 계산)과 **실제 제출**(`LeetCode 에 제출` 버튼을 누르면 Accepted/오답, 통과 케이스 수, 실행 시간, 제출 기록 링크를 보여 줌)을 지원합니다. 커스텀 예제는 입력만(인자당 한 줄) 넣습니다. 유료(Premium) 문제는 본문 없이 링크만 보여줍니다. Database 문제는 에디터 언어가 MySQL 로 시작합니다. LeetCode 문제를 처음 열면 에디터에 LeetCode 공식 코드 스텁(알고리즘 문제는 `class Solution` 시그니처, Database 문제는 SQL 주석 한 줄)이 채워지고, 언어를 바꾸면 그 언어 스텁으로 바뀝니다. 임시 저장본이 있으면 스텁 대신 그 코드가 복원되며, 손대지 않은 스텁은 저장되거나 제출되지 않습니다.
+  - 백준과 Codeforces 는 예제 입출력 직접 실행 (Python / C++) 을 지원합니다. 결과는 통과 / 출력 불일치 / 런타임 오류(exit 코드) / 컴파일 오류 / 시간 초과 / 실행 불가(실행 환경 없음)로 표시되고, stderr(트레이스백, 컴파일러 메시지)는 부분 출력과 함께 별도 블록에 보입니다(통과한 케이스는 접힘). LeetCode 는 **LeetCode 채점기**로 예제 실행(Python 3 / C++ / MySQL 전부, 기대 출력은 LeetCode 가 계산)과 **실제 제출**(`LeetCode 에 제출` 버튼을 누르면 Accepted/오답, 통과 케이스 수, 실행 시간, 제출 기록 링크를 보여 줌)을 지원합니다. 커스텀 예제는 입력만(인자당 한 줄) 넣습니다. 유료 문제는 본문 없이 링크만 보여줍니다. Database 문제는 에디터 언어가 MySQL 로 시작합니다. LeetCode 문제를 처음 열면 에디터에 LeetCode 공식 코드 스텁(알고리즘 문제는 `class Solution` 시그니처, Database 문제는 SQL 주석 한 줄)이 채워지고, 언어를 바꾸면 그 언어 스텁으로 바뀝니다. 임시 저장본이 있으면 스텁 대신 그 코드가 복원되며, 손대지 않은 스텁은 저장되거나 제출되지 않습니다.
   - 뷰어는 화면 전체로 열립니다. 문제문과 에디터 사이, 에디터와 실행 결과 사이의 손잡이를 끌거나(포커스 후 화살표 키, 더블클릭은 기본값) 칸 크기를 바꿀 수 있고, 비율은 브라우저에 저장됩니다. 좁은 화면(860px 이하)에서는 한 열이고 손잡이가 없습니다.
   - 코드를 쓰는 창이라 `Esc` 로는 닫히지 않습니다 (닫기는 ✕ 버튼). 에디터 안에서 `Esc` 는 포커스만 빼냅니다.
   - 문제 추천 탭의 **문제 직접 열기** 카드에서 백준 번호(`1000`), Codeforces 번호(`1530D`, `4/A`)나 LeetCode 번호, slug, URL 을 입력하면 추천 목록에 없는 문제도 뷰어로 바로 엽니다.
@@ -91,7 +91,9 @@ python backfill_statements.py --apply             # 실제 기록
 - Python 3.13
 - OpenAI API 키
 
-### 2. 설치
+### 2. 가상환경
+
+맨 위의 설치와 실행 명령은 아래처럼 가상환경을 켠 뒤에 실행합니다. 포트 8080 은 CORS 기본 허용 출처, 컨테이너 포트와 같습니다.
 
 ```bash
 git clone https://github.com/SIDED00R/algo-review.git
@@ -104,37 +106,15 @@ python -m venv venv
 
 # macOS / Linux
 source venv/bin/activate
-
-pip install -r requirements.txt
 ```
-
-### 3. 환경변수 설정
-
-`.env.example` 을 `.env` 로 복사해 값을 채웁니다 (전체 변수 목록과 기본값은 `.env.example` 참고).
-
-```bash
-cp .env.example .env
-```
-
-필수 항목만 예시:
-
-```env
-OPENAI_API_KEY=your_openai_key
-```
-
-나머지 선택 항목(GitHub OAuth, Codeforces import, CORS, PostgreSQL 등)은 `.env.example` 참조.
-
-### 4. 실행
-
-```bash
-python -m uvicorn server:application --reload --port 8080
-```
-
-브라우저에서 `http://localhost:8080` 접속 (CORS 기본 허용 출처, 컨테이너 포트와 같은 8080 사용)
 
 헬스체크: `GET /health` 는 `{"status": "ok", "db": "ok"|"unavailable"}` 를 돌려줍니다(상태코드는 항상 200, 온디맨드 DB 정지와 무관).
 
-### 5. 테스트 / 린트 (개발)
+### 3. 선택 환경변수
+
+선택 항목(GitHub OAuth, Codeforces import, CORS, PostgreSQL 등)과 기본값은 `.env.example` 과 아래 「환경변수 전체 목록」에 있습니다.
+
+### 4. 테스트 / 린트 (개발)
 
 ```bash
 pip install -r requirements-dev.txt
@@ -157,7 +137,7 @@ CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR 과 push 
 
 - 문제 목록, 본문, 태그는 공개 GraphQL 로 받습니다. 전체 목록(약 4,000문제)은 42회 요청으로 받아 하루 동안 `api_cache` 에 두므로, 하루 첫 LeetCode 요청은 1분 가까이 걸릴 수 있습니다(기동 시 백그라운드 예열이 대신 받습니다).
 - 내 제출 코드 import 는 로그인 세션 쿠키 `LEETCODE_SESSION` 이 필요합니다. 브라우저에서 leetcode.com 로그인 후 개발자 도구의 Application, Cookies 에서 복사해 `.env` 에 두거나 가져오기 폼에 넣습니다. 쿠키는 주기적으로 만료됩니다. 쿠키가 없으면 최근 AC 20개 목록만(코드 없이) 가져옵니다.
-- 유료(Premium) 문제는 본문을 받을 수 없어 리뷰는 제목, 난이도, 태그로만 진행되고, 추천과 테마 목록에서는 제외됩니다.
+- 유료 문제는 본문을 받을 수 없어 리뷰는 제목, 난이도, 태그로만 진행되고, 추천과 테마 목록에서는 제외됩니다.
 - 뷰어의 예제 실행과 제출은 이 앱의 실행기가 아니라 **LeetCode 채점기**(웹사이트가 쓰는 비공개 엔드포인트 `interpret_solution`, `submit`)가 합니다. 서버에 설정된 계정 하나로 호출하므로 `LEETCODE_SESSION` 과 `LEETCODE_CSRF_TOKEN`(둘 다 브라우저 쿠키) 이 필요하고, 없으면 401 입니다. 예제 실행은 제출 기록을 남기지 않고, 제출은 계정의 제출 목록에 남습니다.
 - 세션 쿠키는 호출마다 LeetCode 가 만료를 **요청 시점 기준 2주 뒤**로 미룬 새 값을 내려 주며, 앱은 그 값을 `api_cache`(`lc:judge-session:v1`)에 저장해 다음 호출에 씁니다. 2주 안에 한 번이라도 쓰면 수동 갱신이 필요 없습니다(채점기 경로에만 해당하고, 제출 기록 가져오기는 저장된 갱신값을 쓰지 않고 폼 입력이나 환경변수 값을 씁니다). 만료돼 401 이 나면 브라우저에서 쿠키를 다시 복사해 환경변수를 갱신하면 됩니다(저장값이 실패하면 환경변수 값으로 한 번 더 시도하고, DB 를 읽을 수 없으면 환경변수 값만 씁니다). 짧은 시간에 여러 번 부르면 LeetCode 가 429 나 Cloudflare 봇 확인(502)을 돌려줍니다. 잠시 뒤 다시 누르면 됩니다.
 - 사용자 인증이 없는 공개 엔드포인트라 프로세스 전역 분당 20회 상한을 둡니다. 비공개 엔드포인트라 LeetCode 쪽 변경으로 언제든 깨질 수 있습니다.
@@ -317,8 +297,8 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 | `GITHUB_CLIENT_ID` | 선택 | GitHub OAuth 앱 Client ID |
 | `GITHUB_CLIENT_SECRET` | 선택 | GitHub OAuth 앱 Client Secret |
 | `APPLICATION_URL` | 운영 필수 | 서버 공개 https 주소. 구글 로그인과 GitHub OAuth 콜백 주소, 미로그인 `/` 를 보내는 로그인 주소, 쿠키 Secure 판정의 기준이다. 설정하지 않으면 기본값 `http://localhost:8080` 이 쓰인다. Cloud Run 에서 https 주소가 아니면 로그인 게이트가 예외 경로(`/health` 등) 밖의 모든 요청을 503 으로 막는다 |
-| `SOLVED_AC_CLIENT_ID` | ✅ | solved.ac v4 앱 Client ID([Backstage](https://backstage.solved.ac/developer/apps)에서 등록). 백준 추천, 테마, 문제 직접 열기, BaekjoonHub 가져오기와 리뷰의 문제 메타(제목, 티어, 태그) 조회가 쓴다. 없으면 백준 직접 열기는 실패하고, 추천과 테마는 캐시가 남아 있을 때만 보이며, BaekjoonHub 가져오기는 전부 실패로 끝나고, 리뷰는 자리표시 메타(`문제 N`, Unrated)로 저장된다(나중에 조회가 성공하면 복구) |
-| `SOLVED_AC_CLIENT_SECRET` | ✅ | 위 앱의 Client Secret |
+| `SOLVED_AC_CLIENT_ID` | 백준 기능 필수 | solved.ac v4 앱 Client ID([Backstage](https://backstage.solved.ac/developer/apps)에서 등록). 백준 추천, 테마, 문제 직접 열기, BaekjoonHub 가져오기와 리뷰의 문제 메타(제목, 티어, 태그) 조회가 쓴다. 없으면 백준 직접 열기는 실패하고, 추천과 테마는 캐시가 남아 있을 때만 보이며, BaekjoonHub 가져오기는 전부 실패로 끝나고, 리뷰는 자리표시 메타(`문제 N`, Unrated)로 저장된다(나중에 조회가 성공하면 복구) |
+| `SOLVED_AC_CLIENT_SECRET` | 백준 기능 필수 | 위 앱의 Client Secret |
 | `CODEFORCES_API_KEY` | 선택 | CF 소스코드 import용 |
 | `CODEFORCES_API_SECRET` | 선택 | CF 소스코드 import용 |
 | `LEETCODE_SESSION` | 선택 | LeetCode 브라우저 로그인 쿠키. 내 제출 코드 import(없으면 최근 AC 목록만, 코드 없음)와 뷰어의 예제 실행과 제출(LeetCode 채점기)에 쓴다 |

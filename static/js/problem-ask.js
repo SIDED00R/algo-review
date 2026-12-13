@@ -1,7 +1,7 @@
 // 문제 뷰어 질문 — 열린 문제의 본문과 질문(앞선 대화 포함)을 /api/problem/ask 로 보내 답을 쌓는다.
 // 대화는 문제를 열 때마다 새로 시작한다. 서버는 대화를 저장하지 않아 앞선 문답을 매번 함께 보낸다.
 
-// 서버 상한(routes/models.py 의 MAX_ASK_TURNS·MAX_ANSWER_LENGTH)과 같다.
+// 서버 상한(routes/api_schemas.py 의 MAX_ASK_TURNS·MAX_ANSWER_LENGTH)과 같다.
 const ASK_HISTORY_TURNS = 5;
 const ASK_ANSWER_MAX_LENGTH = 20000;
 const ASK_SECTION_LABELS = {

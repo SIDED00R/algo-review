@@ -11,7 +11,7 @@ solved.ac API v4 에서 태그 한국어 이름 일부가 바뀌었다. v3 시�
 변환표는 운영·로컬 DB 에 있던 이름 중 v4 한국어 이름과 대소문자까지 다른 것이다(로컬의 데모 시드 이름
 `BFS`·`DFS` 는 제외). 각 쌍은 그 이름이 든 행의 문제를 v4 로 다시 조회했을 때 그 행에 없는 v4 태그가
 새 이름 하나뿐이었다(`소수 판별` 은 후보가 둘이라 v4 태그 prime_test 의 별칭으로 정했다).
-tag_stats 는 reviews 의 캐시라 건드리지 않는다 — 기동 후 첫 get_tag_stats() 가 전면 재계산한다.
+tag_stats 는 reviews 의 캐시라 건드리지 않는다 — 기동 후 첫 get_tag_statistics() 가 전면 재계산한다.
 """
 
 import json

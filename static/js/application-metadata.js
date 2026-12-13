@@ -1,4 +1,4 @@
-// 서버(app_meta.py)가 페이지에 실어 보낸 선택지·등급표·난이도 범위. 화면 코드는 이 목록을 다시 적지 않는다.
+// 서버(application_metadata.py)가 페이지에 실어 보낸 선택지·등급표·난이도 범위. 화면 코드는 이 목록을 다시 적지 않는다.
 // 다른 모듈보다 먼저 로드한다 — 에디터·임시 저장이 로드 시점에 선택칸 값을 읽고 쓴다.
 const APPLICATION_METADATA = JSON.parse(
   document.getElementById('app-meta').textContent
@@ -45,7 +45,7 @@ function findLevel(platform, value) {
   );
 }
 
-/** 값이 속한 난이도 그룹. 구간은 정수 [lo, hi] 이고 hi 가 null 이면 상한이 없다. */
+/** 값이 속한 난이도 그룹. 구간은 정수 [low, high] 이고 high 가 null 이면 상한이 없다. */
 function findLevelGroup(platform, value) {
   const number = Number(value);
   return (

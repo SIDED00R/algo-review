@@ -320,7 +320,7 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
   white-space: nowrap;
 }
 .eff-label { border-radius: var(--r-pill); }
-/* 약칭 배지의 폭 — 플랫폼마다 하나라(APP_META.badge_sizes) 한 목록 안의 배지 폭과 제목 시작이 같다 */
+/* 약칭 배지의 폭 — 플랫폼마다 하나라(APPLICATION_METADATA.badge_sizes) 한 목록 안의 배지 폭과 제목 시작이 같다 */
 .tier-badge.badge-short, .tier-badge.badge-medium, .tier-badge.badge-long { padding: 0; flex-shrink: 0; }
 .tier-badge.badge-short { width: var(--w-badge-short); }
 .tier-badge.badge-medium { width: var(--w-badge-medium); }

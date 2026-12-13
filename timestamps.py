@@ -3,7 +3,7 @@
 Cloud Run 컨테이너는 UTC(Dockerfile 에 TZ 를 두지 않는다)이고 개발 기계는 KST 다.
 
 읽는 쪽은 `parse_stored` 를 쓴다. 오프셋이 없는 옛 행은 UTC 로 본다 — 운영 DB 에 쓴 것이
-Cloud Run(UTC)뿐이다. 프론트의 `utils.js: parseStoredTime` 이 같은 규칙을 쓴다.
+Cloud Run(UTC)뿐이다. 프론트의 `time-format.js: parseStoredTime` 이 같은 규칙을 쓴다.
 """
 
 from datetime import UTC, datetime
