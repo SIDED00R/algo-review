@@ -48,9 +48,8 @@ def _submit_repeatedly(client, count: int, body: dict) -> None:
 
 
 def test_api_leetcode_submit_21st_call_in_a_minute_returns_429(minimal_application, monkeypatch):
-    # 앞선 테스트가 남긴 호출 기록을 1분 창 밖으로 밀어낸다. 이 테스트가 남기는 기록은 미래 시각이라
-    # 이 뒤에 오는 /api/leetcode 호출은 429 가 된다.
-    monkeypatch.setattr(route.time, "time", lambda: 10.0**10)
+    # 호출 기록은 프로세스 전역이다 — 빈 기록으로 시작하고, 끝나면 monkeypatch 가 원래 목록으로 돌린다.
+    monkeypatch.setattr(route, "_recent_calls", [])
     client = minimal_application(route.router)
     # 채점기가 모르는 언어라 상한을 센 뒤 400 으로 끝난다 — LeetCode 를 부르지 않는다.
     body = {"problem_reference": "two-sum", "language": "java", "code": "x"}

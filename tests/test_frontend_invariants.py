@@ -77,9 +77,12 @@ def test_save_draft_before_successful_load_skips_autosave(js):
 
 
 def test_bind_draft_load_failure_keeps_autosave_off(js):
-    """조회가 실패하면 loaded 를 세우지 않는다. 세우면 위의 자동 저장 가드가 풀린다."""
+    """조회가 실패하면 catch 에서 끝내고 loaded 를 세우지 않는다. 세우면 위의 자동 저장 가드가 풀린다."""
     body = _extract_js_function_body(js["draft.js"], "async function bindDraft")
+    catch_body = _extract_js_function_body(body, "catch")
     assert body.index("state.loaded = true") > body.index("catch")
+    assert re.search(r"\breturn\s*;?\s*\}$", catch_body), catch_body
+    assert not re.search(r"state\.loaded\s*=\s*true", catch_body), catch_body
 
 
 def test_open_problem_modal_clears_editor_before_binding_draft(js):
@@ -100,3 +103,9 @@ def test_push_github_change_check_compares_against_code_sent_for_review(js):
     source = js["review.js"]
     assert re.search(r"\brenderReview\(\s*result\s*,\s*data\s*,\s*payload\s*\)", source)
     assert not re.search(r"\breviewed\s*=\s*currentCodeAndLanguage\(\)", source)
+
+
+def test_fill_review_form_assigns_problem_statement_unconditionally(js):
+    """불러온 기록에 본문이 없어도 칸을 비운다. 이전 문제 본문이 남으면 다른 문제가 그 본문으로 리뷰된다."""
+    body = _extract_js_function_body(js["load-submission.js"], "function fillReviewForm")
+    assert re.search(r";\s*statement\s*\.\s*value\s*=\s*review\s*\.\s*problem_statement\s*\|\|\s*['\"]['\"]", body)

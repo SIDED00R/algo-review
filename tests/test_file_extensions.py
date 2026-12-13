@@ -41,6 +41,34 @@ def test_get_file_extension_judge_language_label_returns_extension(language, exp
     assert file_extensions.get_file_extension(language) == expected
 
 
+@pytest.mark.parametrize(
+    "filename,expected",
+    [
+        ("A.py", "Python 3"),
+        ("A.java", "Java"),
+        ("A.cpp", "C++"),
+        ("A.c", "C"),
+        ("A.js", "JavaScript"),
+        ("A.ts", "TypeScript"),
+        ("A.kt", "Kotlin"),
+        ("A.rs", "Rust"),
+        ("A.go", "Go"),
+        ("A.rb", "Ruby"),
+        ("A.swift", "Swift"),
+        ("A.cs", "C#"),
+        ("A.php", "PHP"),
+        ("A.hs", "Haskell"),
+        ("A.scala", "Scala"),
+        ("A.fs", "F#"),
+        ("A.d", "D"),
+        ("A.sql", "MySQL"),
+    ],
+)
+def test_convert_extension_to_language_pushed_extension_returns_language(filename, expected):
+    """get_file_extension 이 만드는 확장자마다 언어로 되돌린다. 빠지면 다시 가져온 풀이의 language 가 "" 다."""
+    assert file_extensions.convert_extension_to_language(filename) == expected
+
+
 def test_get_baekjoonhub_problems_pushed_cpp_file_returns_language(monkeypatch):
     """push 한 풀이를 다시 가져올 때 확장자를 언어로 되돌린다. 빈 문자열이면 재업로드가 거부된다."""
     response = MagicMock()
