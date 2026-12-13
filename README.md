@@ -122,7 +122,7 @@ OPENAI_API_KEY=your_openai_key
 ### 4. 실행
 
 ```bash
-python -m uvicorn server:app --reload --port 8080
+python -m uvicorn server:application --reload --port 8080
 ```
 
 브라우저에서 `http://localhost:8080` 접속 (CORS 기본 허용 출처·컨테이너 포트와 동일한 8080 사용)
@@ -151,7 +151,7 @@ CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR·push 마
 - 문제 목록·본문·태그는 공개 GraphQL 로 받습니다. 전체 목록(약 4,000문제)은 42회 요청으로 받아 하루 동안 `api_cache` 에 두므로, 하루 첫 LeetCode 요청은 1분 가까이 걸릴 수 있습니다(기동 시 백그라운드 예열이 대신 받습니다).
 - 내 제출 코드 import 는 로그인 세션 쿠키 `LEETCODE_SESSION` 이 필요합니다. 브라우저에서 leetcode.com 로그인 후 개발자 도구 → Application → Cookies 에서 복사해 `.env` 에 두거나 가져오기 폼에 넣습니다. 쿠키는 주기적으로 만료됩니다. 쿠키가 없으면 최근 AC 20개 목록만(코드 없이) 가져옵니다.
 - 유료(Premium) 문제는 본문을 받을 수 없어 리뷰는 제목·난이도·태그로만 진행되고, 추천·테마 목록에서는 제외됩니다.
-- 뷰어의 예제 실행·제출은 이 앱의 실행기가 아니라 **LeetCode 채점기**(웹사이트가 쓰는 비공개 엔드포인트 `interpret_solution`·`submit`)가 합니다. 서버에 설정된 계정 하나로 호출하므로 `LEETCODE_SESSION` 과 `LEETCODE_CSRFTOKEN`(둘 다 브라우저 쿠키) 이 필요하고, 없으면 401 입니다. 예제 실행은 제출 기록을 남기지 않고, 제출은 계정의 제출 목록에 남습니다.
+- 뷰어의 예제 실행·제출은 이 앱의 실행기가 아니라 **LeetCode 채점기**(웹사이트가 쓰는 비공개 엔드포인트 `interpret_solution`·`submit`)가 합니다. 서버에 설정된 계정 하나로 호출하므로 `LEETCODE_SESSION` 과 `LEETCODE_CSRF_TOKEN`(둘 다 브라우저 쿠키) 이 필요하고, 없으면 401 입니다. 예제 실행은 제출 기록을 남기지 않고, 제출은 계정의 제출 목록에 남습니다.
 - 세션 쿠키는 호출마다 LeetCode 가 만료를 **요청 시점 기준 2주 뒤**로 미룬 새 값을 내려 주며, 앱은 그 값을 `api_cache`(`lc:judge-session:v1`)에 저장해 다음 호출에 씁니다. 2주 안에 한 번이라도 쓰면 수동 갱신이 필요 없습니다(채점기 경로에만 해당하고, 제출 기록 가져오기는 저장된 갱신값을 쓰지 않습니다 — 폼 입력 또는 환경변수). 만료돼 401 이 나면 브라우저에서 쿠키를 다시 복사해 환경변수를 갱신하면 됩니다(저장값이 실패하면 환경변수 값으로 한 번 더 시도하고, DB 를 읽을 수 없으면 환경변수 값만 씁니다). 짧은 시간에 여러 번 부르면 LeetCode 가 429 나 Cloudflare 봇 확인(502)을 돌려줍니다 — 잠시 뒤 다시 누르면 됩니다.
 - 사용자 인증이 없는 공개 엔드포인트라 프로세스 전역 분당 20회 상한을 둡니다. 비공개 엔드포인트라 LeetCode 쪽 변경으로 언제든 깨질 수 있습니다.
 
@@ -189,9 +189,9 @@ gcloud run deploy algo-review \
 OPENAI_API_KEY=...
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
-AUTH_ALLOWED_EMAILS=you@gmail.com
+LOGIN_ALLOWED_EMAILS=you@gmail.com
 # 서버 공개 https 주소 — 구글 로그인·GitHub OAuth 콜백 주소와 쿠키 Secure 판정의 기준
-APP_URL=https://your-cloud-run-url
+APPLICATION_URL=https://your-cloud-run-url
 DB_TYPE=postgres
 DB_NAME=boj_review
 DB_USER=boj_user
@@ -303,23 +303,23 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 | `OPENAI_API_KEY` | ✅ | AI 코드 리뷰·리포트 및 문제 번역(CF·LeetCode) |
 | `GITHUB_CLIENT_ID` | 선택 | GitHub OAuth 앱 Client ID |
 | `GITHUB_CLIENT_SECRET` | 선택 | GitHub OAuth 앱 Client Secret |
-| `APP_URL` | 운영 필수 | 서버 공개 https 주소. 구글 로그인·GitHub OAuth 콜백 주소, 미로그인 `/` 를 보내는 로그인 주소, 쿠키 Secure 판정의 기준이다. 설정하지 않으면 기본값 `http://localhost:8080` 이 쓰인다 — Cloud Run 에서 https 주소가 아니면 로그인 게이트가 예외 경로(`/health` 등) 밖의 모든 요청을 503 으로 막는다 |
+| `APPLICATION_URL` | 운영 필수 | 서버 공개 https 주소. 구글 로그인·GitHub OAuth 콜백 주소, 미로그인 `/` 를 보내는 로그인 주소, 쿠키 Secure 판정의 기준이다. 설정하지 않으면 기본값 `http://localhost:8080` 이 쓰인다 — Cloud Run 에서 https 주소가 아니면 로그인 게이트가 예외 경로(`/health` 등) 밖의 모든 요청을 503 으로 막는다 |
 | `SOLVED_AC_CLIENT_ID` | ✅ | solved.ac v4 앱 Client ID([Backstage](https://backstage.solved.ac/developer/apps)에서 등록). 백준 추천·테마·문제 직접 열기·BaekjoonHub 가져오기와 리뷰의 문제 메타(제목·티어·태그) 조회가 쓴다. 없으면 백준 직접 열기는 실패하고, 추천과 테마는 캐시가 남아 있을 때만 보이며, BaekjoonHub 가져오기는 전부 실패로 끝나고, 리뷰는 자리표시 메타(`문제 N`, Unrated)로 저장된다(나중에 조회가 성공하면 복구) |
 | `SOLVED_AC_CLIENT_SECRET` | ✅ | 위 앱의 Client Secret |
 | `CODEFORCES_API_KEY` | 선택 | CF 소스코드 import용 |
 | `CODEFORCES_API_SECRET` | 선택 | CF 소스코드 import용 |
 | `LEETCODE_SESSION` | 선택 | LeetCode 브라우저 로그인 쿠키. 내 제출 코드 import(없으면 최근 AC 목록만, 코드 없음)와 뷰어의 예제 실행·제출(LeetCode 채점기)에 쓴다 |
-| `LEETCODE_CSRFTOKEN` | 선택 | LeetCode `csrftoken` 쿠키. 뷰어의 예제 실행·제출에 세션과 함께 필요하다(없으면 401) |
+| `LEETCODE_CSRF_TOKEN` | 선택 | LeetCode `csrftoken` 쿠키. 뷰어의 예제 실행·제출에 세션과 함께 필요하다(없으면 401) |
 | `OPENAI_MODEL` | 선택 | 사용할 OpenAI 모델 — 미설정 시 리뷰·리포트 `gpt-4o`, 번역 `gpt-4o-mini`. 설정하면 리뷰·번역 모두 이 값으로 대체 |
 | `OPENAI_BASE_URL` | 선택 | OpenAI 호환 엔드포인트 URL — 다른 제공자(예: Gemini)로 전환할 때만 지정 |
 | `OPENAI_MAX_TOKENS` | 선택 | 리뷰·번역 응답 최대 토큰 (기본값: 리뷰 `2048`, 번역 `2000`) |
 | `OPENAI_REPORT_MAX_TOKENS` | 선택 | 종합 리포트 응답 최대 토큰 (기본값: `1024`) |
 | `OPENAI_TEMPERATURE` | 선택 | 문제 번역 temperature (기본값: `0.3`) |
-| `OPENAI_TIMEOUT` | 선택 | LLM 호출(리뷰·리포트·번역) 공통 타임아웃(초) (기본값: `15`) |
+| `OPENAI_TIMEOUT_SECONDS` | 선택 | LLM 호출(리뷰·리포트·번역) 공통 타임아웃(초) (기본값: `15`) |
 | `OPENAI_MAX_RETRIES` | 선택 | LLM 호출 재시도 횟수 (기본값: `1`) |
-| `GOOGLE_CLIENT_ID` | 운영 필수 | 구글 로그인 OAuth 클라이언트 ID(웹 애플리케이션, 리디렉션 URI `<APP_URL>/auth/google/callback`) |
+| `GOOGLE_CLIENT_ID` | 운영 필수 | 구글 로그인 OAuth 클라이언트 ID(웹 애플리케이션, 리디렉션 URI `<APPLICATION_URL>/auth/google/callback`) |
 | `GOOGLE_CLIENT_SECRET` | 운영 필수 | 구글 로그인 OAuth 클라이언트 보안 비밀. 세션 쿠키 서명 키도 여기서 파생한다 — 바꾸면 모든 로그인이 풀린다 |
-| `AUTH_ALLOWED_EMAILS` | 운영 필수 | 로그인을 허용할 구글 이메일(쉼표 구분). 위 셋이 모두 있어야 로그인이 켜진다 — 로컬에서 비우면 로그인 없이 열리고, Cloud Run 에서 비면 모든 요청이 503 으로 막힌다 |
+| `LOGIN_ALLOWED_EMAILS` | 운영 필수 | 로그인을 허용할 구글 이메일(쉼표 구분). 위 셋이 모두 있어야 로그인이 켜진다 — 로컬에서 비우면 로그인 없이 열리고, Cloud Run 에서 비면 모든 요청이 503 으로 막힌다 |
 | `CLAUDE_CODE_OAUTH_TOKEN` | 선택 | `claude setup-token` 으로 발급한 Claude 구독 장기 토큰. 설정하면 모든 LLM 호출이 Claude 를 먼저 쓰고, 실패하면(사용량 한도·토큰 만료 등) OpenAI 호환 경로로 넘어간다. 서비스에 들어올 수 있는 누구의 요청이든 이 구독으로 처리된다 |
 | `CLAUDE_MODEL` | 선택 | Claude CLI 모델 별칭(`sonnet`·`opus` 등) — 비우면 구독 계정의 기본 모델 |
 | `EXECUTOR_URL` | 선택 | 격리된 실행 전용 서비스(`executor/`)의 URL. `/api/execute` 는 이 서비스로 위임한다 — 비워 두면 403 이다 |
