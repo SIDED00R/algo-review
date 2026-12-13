@@ -1,70 +1,79 @@
 // 테마별 문제 탭 — 플랫폼 토글 + 테마 여러 개 선택(합집합) + 난이도 범위 + 3계층 캐시(메모리/localStorage/서버).
-let themesPlatform = APP_META.default_platform;
-const _themeLists = {};                   // platform → [{id, label}] — 테마 목록은 플랫폼마다 다르다(SQL 은 LeetCode 뿐)
-const _themeState = {};                   // platform → {selected: Set|null, min, max}
-const _themeProblemsCache = new Map();    // 쿼리 키 → 테마 문제 응답
+let themesPlatform = APPLICATION_METADATA.default_platform;
+const _themeLists = {}; // platform → [{id, label}] — 테마 목록은 플랫폼마다 다르다(SQL 은 LeetCode 뿐)
+const _themeState = {}; // platform → {selected: Set|null, min, max}
+const _themeProblemsCache = new Map(); // 쿼리 키 → 테마 문제 응답
 
-const _LS_LIST_TTL_MS = 24 * 60 * 60 * 1000;
-const _LS_PROBLEMS_TTL_MS = 30 * 60 * 1000;
-
-function _lsGet(key, ttlMs) {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const { savedAt, data } = JSON.parse(raw);
-    // savedAt 이 없으면 `Date.now() - undefined` 가 NaN 이고 `NaN > ttl` 은 false 라
-    // 손상된 항목이 영원히 신선으로 판정된다.
-    if (typeof savedAt !== 'number') return null;
-    return (Date.now() - savedAt > ttlMs) ? null : data;
-  } catch { return null; }
-}
-
-function _lsSet(key, data) {
-  try {
-    localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), data }));
-  } catch { /* 프라이빗 모드/용량 초과 시 무시 — 메모리 캐시만으로 동작 */ }
-}
+const _LOCAL_STORAGE_LIST_TTL_MILLISECONDS = 24 * 60 * 60 * 1000;
+const _LOCAL_STORAGE_PROBLEMS_TTL_MILLISECONDS = 30 * 60 * 1000;
 
 async function ensureThemeList() {
   const platform = themesPlatform;
   if (_themeLists[platform]) return _themeLists[platform];
-  const lsKey = `themes:list:v2:${platform}`;
-  const cached = _lsGet(lsKey, _LS_LIST_TTL_MS);
-  if (cached) { _themeLists[platform] = cached; return cached; }
-  const data = await fetchJsonOk(`/api/themes?platform=${encodeURIComponent(platform)}`, undefined, '테마 목록 로딩 실패');
+  const storageKey = `themes:list:v2:${platform}`;
+  const cached = readLocalStorage(
+    storageKey,
+    _LOCAL_STORAGE_LIST_TTL_MILLISECONDS
+  );
+  if (cached) {
+    _themeLists[platform] = cached;
+    return cached;
+  }
+  const data = await fetchJsonOk(
+    `/api/themes?platform=${encodeURIComponent(platform)}`,
+    undefined,
+    '테마 목록 로딩 실패'
+  );
   _themeLists[platform] = data.themes || [];
-  _lsSet(lsKey, _themeLists[platform]);
+  writeLocalStorage(storageKey, _themeLists[platform]);
   return _themeLists[platform];
 }
 
 // 플랫폼마다 마지막으로 고른 테마·범위를 기억한다. 저장된 범위가 선택지에 없으면(표가 바뀐 배포) 기본값으로 둔다.
-function _themeStateFor(platform) {
+function _getThemeState(platform) {
   if (_themeState[platform]) return _themeState[platform];
-  const values = levelsOf(platform).map(level => level.value);
-  const saved = _lsGet(`themes:prefs:v1:${platform}`, Infinity);
-  const valid = saved && values.includes(saved.min) && values.includes(saved.max) && saved.min <= saved.max;
-  const [defaultMin, defaultMax] = APP_META.default_range[platform];
+  const values = getLevels(platform).map(level => level.value);
+  const saved = readLocalStorage(`themes:prefs:v1:${platform}`, Infinity);
+  const isValid =
+    saved &&
+    values.includes(saved.min) &&
+    values.includes(saved.max) &&
+    saved.min <= saved.max;
+  const [defaultMin, defaultMax] = APPLICATION_METADATA.default_range[platform];
   _themeState[platform] = {
     // null = 저장된 선택이 없다 — 목록을 받은 뒤 첫 테마를 켠다.
     selected: Array.isArray(saved?.themes) ? new Set(saved.themes) : null,
-    min: valid ? saved.min : defaultMin,
-    max: valid ? saved.max : defaultMax,
+    min: isValid ? saved.min : defaultMin,
+    max: isValid ? saved.max : defaultMax,
   };
   return _themeState[platform];
 }
 
 function _saveThemeState() {
-  const st = _themeStateFor(themesPlatform);
-  _lsSet(`themes:prefs:v1:${themesPlatform}`, { themes: [...st.selected], min: st.min, max: st.max });
+  const state = _getThemeState(themesPlatform);
+  writeLocalStorage(`themes:prefs:v1:${themesPlatform}`, {
+    themes: [...state.selected],
+    min: state.min,
+    max: state.max,
+  });
 }
 
 // 지금 보여 줄 쿼리. 테마는 목록 순서로 보낸다 — 같은 선택이면 같은 키·같은 응답 순서다.
-function _currentThemeQuery(list) {
+function _buildThemeQuery(list) {
   const platform = themesPlatform;
-  const st = _themeStateFor(platform);
-  if (st.selected === null) st.selected = new Set(list.length ? [list[0].id] : []);
-  const themeIds = list.filter(t => st.selected.has(t.id)).map(t => t.id);
-  return { platform, themeIds, min: st.min, max: st.max, key: `${platform}|${themeIds.join(',')}|${st.min}-${st.max}` };
+  const state = _getThemeState(platform);
+  if (state.selected === null)
+    state.selected = new Set(list.length ? [list[0].id] : []);
+  const themeIds = list
+    .filter(theme => state.selected.has(theme.id))
+    .map(theme => theme.id);
+  return {
+    platform,
+    themeIds,
+    min: state.min,
+    max: state.max,
+    key: `${platform}|${themeIds.join(',')}|${state.min}-${state.max}`,
+  };
 }
 
 async function loadThemes() {
@@ -77,7 +86,8 @@ async function loadThemes() {
   result.innerHTML = '';
   _setThemeCount(null);
   document.getElementById('themes-chips').innerHTML = '';
-  for (const id of ['themes-min', 'themes-max', 'themes-refresh-btn']) document.getElementById(id).disabled = true;
+  for (const id of ['themes-min', 'themes-max', 'themes-refresh-btn'])
+    document.getElementById(id).disabled = true;
   let list;
   try {
     list = await ensureThemeList();
@@ -86,41 +96,47 @@ async function loadThemes() {
     showError(result, e.message);
     return;
   }
-  if (token !== _themeToken) return;   // 기다리는 사이 다시 불렸다 — 뒤 호출이 그린다
-  _currentThemeQuery(list);   // 저장된 선택이 없으면 첫 테마를 켠다
+  if (token !== _themeToken) return; // 기다리는 사이 다시 불렸다 — 뒤 호출이 그린다
+  _buildThemeQuery(list); // 저장된 선택이 없으면 첫 테마를 켠다
   renderThemeChips(list);
   renderThemeRange();
   loadThemeProblems();
 }
 
 function renderThemeChips(list) {
-  const st = _themeStateFor(themesPlatform);
+  const state = _getThemeState(themesPlatform);
   const box = document.getElementById('themes-chips');
-  box.innerHTML = list.map(t => {
-    const on = st.selected.has(t.id);
-    return `<button type="button" class="theme-chip${on ? ' active' : ''}" aria-pressed="${on}" data-theme-id="${escapeHtml(t.id)}">${escapeHtml(t.label)}</button>`;
-  }).join('');
-  box.querySelectorAll('.theme-chip').forEach(btn => {
-    btn.addEventListener('click', () => toggleTheme(btn));
+  box.innerHTML = list
+    .map(theme => {
+      const isSelected = state.selected.has(theme.id);
+      return `<button type="button" class="theme-chip${isSelected ? ' active' : ''}" aria-pressed="${isSelected}" data-theme-id="${escapeHtml(theme.id)}">${escapeHtml(theme.label)}</button>`;
+    })
+    .join('');
+  box.querySelectorAll('.theme-chip').forEach(button => {
+    button.addEventListener('click', () => toggleTheme(button));
   });
 }
 
-function toggleTheme(btn) {
-  const st = _themeStateFor(themesPlatform);
-  const id = btn.dataset.themeId;
-  if (st.selected.has(id)) st.selected.delete(id); else st.selected.add(id);
-  const on = st.selected.has(id);
-  btn.classList.toggle('active', on);
-  btn.setAttribute('aria-pressed', String(on));
+function toggleTheme(button) {
+  const state = _getThemeState(themesPlatform);
+  const id = button.dataset.themeId;
+  if (state.selected.has(id)) state.selected.delete(id);
+  else state.selected.add(id);
+  const isSelected = state.selected.has(id);
+  button.classList.toggle('active', isSelected);
+  button.setAttribute('aria-pressed', String(isSelected));
   _saveThemeState();
   loadThemeProblems();
 }
 
 function renderThemeRange() {
-  const st = _themeStateFor(themesPlatform);
-  for (const [id, value] of [['themes-min', st.min], ['themes-max', st.max]]) {
+  const state = _getThemeState(themesPlatform);
+  for (const [id, value] of [
+    ['themes-min', state.min],
+    ['themes-max', state.max],
+  ]) {
     const select = document.getElementById(id);
-    fillSelect(select, levelItems(themesPlatform), value);
+    fillSelect(select, getLevelItems(themesPlatform), value);
     select.disabled = false;
   }
   document.getElementById('themes-refresh-btn').disabled = false;
@@ -128,29 +144,45 @@ function renderThemeRange() {
 
 // 최소가 최대를 넘으면 반대쪽을 끌어 맞춘다 — 빈 범위(서버 400)를 만들지 않는다.
 function changeThemeRange(which, value) {
-  const st = _themeStateFor(themesPlatform);
-  st[which] = value;
-  if (st.min > st.max) {
-    if (which === 'min') st.max = st.min; else st.min = st.max;
-    document.getElementById('themes-min').value = String(st.min);
-    document.getElementById('themes-max').value = String(st.max);
+  const state = _getThemeState(themesPlatform);
+  state[which] = value;
+  if (state.min > state.max) {
+    if (which === 'min') state.max = state.min;
+    else state.min = state.max;
+    document.getElementById('themes-min').value = String(state.min);
+    document.getElementById('themes-max').value = String(state.max);
   }
   _saveThemeState();
   loadThemeProblems();
 }
 
-document.getElementById('themes-min').addEventListener('change', e => changeThemeRange('min', Number(e.target.value)));
-document.getElementById('themes-max').addEventListener('change', e => changeThemeRange('max', Number(e.target.value)));
+document
+  .getElementById('themes-min')
+  .addEventListener('change', event =>
+    changeThemeRange('min', Number(event.target.value))
+  );
+document
+  .getElementById('themes-max')
+  .addEventListener('change', event =>
+    changeThemeRange('max', Number(event.target.value))
+  );
 
 async function _fetchThemeProblems(query) {
-  const params = new URLSearchParams({
-    platform: query.platform, themes: query.themeIds.join(','), min: String(query.min), max: String(query.max),
+  const parameters = new URLSearchParams({
+    platform: query.platform,
+    themes: query.themeIds.join(','),
+    min: String(query.min),
+    max: String(query.max),
   });
-  return fetchJsonOk(`/api/themes/problems?${params}`, undefined, '문제 로딩 실패');
+  return fetchJsonOk(
+    `/api/themes/problems?${parameters}`,
+    undefined,
+    '문제 로딩 실패'
+  );
 }
 
 // localStorage 에는 플랫폼마다 마지막 쿼리 하나만 둔다 — 조합마다 키를 만들면 저장소가 끝없이 는다.
-function _lsProblemsKey(platform) {
+function _getProblemsStorageKey(platform) {
   return `themes:problems:v3:${platform}`;
 }
 
@@ -158,16 +190,22 @@ function _cacheThemeProblems(query, data) {
   // 실패 응답(error 필드)은 캐시하지 않는다 — 다음 시도에서 다시 서버로.
   if (data.error) return;
   _themeProblemsCache.set(query.key, data);
-  _lsSet(_lsProblemsKey(query.platform), { key: query.key, data });
+  writeLocalStorage(_getProblemsStorageKey(query.platform), {
+    key: query.key,
+    data,
+  });
 }
 
-function _cachedThemeProblems(query) {
-  const mem = _themeProblemsCache.get(query.key);
-  if (mem) return mem;
-  const ls = _lsGet(_lsProblemsKey(query.platform), _LS_PROBLEMS_TTL_MS);
-  if (ls && ls.key === query.key) {
-    _themeProblemsCache.set(query.key, ls.data);
-    return ls.data;
+function _findCachedThemeProblems(query) {
+  const memoryEntry = _themeProblemsCache.get(query.key);
+  if (memoryEntry) return memoryEntry;
+  const storedEntry = readLocalStorage(
+    _getProblemsStorageKey(query.platform),
+    _LOCAL_STORAGE_PROBLEMS_TTL_MILLISECONDS
+  );
+  if (storedEntry && storedEntry.key === query.key) {
+    _themeProblemsCache.set(query.key, storedEntry.data);
+    return storedEntry.data;
   }
   return null;
 }
@@ -176,23 +214,28 @@ function _cachedThemeProblems(query) {
 // (problem-modal.js 와 같은 규약). loadThemes·loadThemeProblems 가 함께 쓴다.
 let _themeToken = 0;
 
-async function loadThemeProblems({ force = false } = {}) {
+async function loadThemeProblems({force = false} = {}) {
   const result = document.getElementById('themes-result');
   const token = ++_themeToken;
-  const query = _currentThemeQuery(_themeLists[themesPlatform] || []);
+  const query = _buildThemeQuery(_themeLists[themesPlatform] || []);
   if (query.themeIds.length === 0) {
     _setThemeCount(null);
-    result.innerHTML = '<div class="alert alert-info">테마를 하나 이상 선택하세요.</div>';
+    result.innerHTML =
+      '<div class="alert alert-info">테마를 하나 이상 선택하세요.</div>';
     return;
   }
 
   if (!force) {
-    const cached = _cachedThemeProblems(query);
-    if (cached) { renderThemeProblems(result, cached); return; }
+    const cached = _findCachedThemeProblems(query);
+    if (cached) {
+      renderThemeProblems(result, cached);
+      return;
+    }
   }
 
   _setThemeCount(null);
-  result.innerHTML = '<div class="alert alert-info"><span class="spinner"></span> 문제를 불러오는 중입니다...</div>';
+  result.innerHTML =
+    '<div class="alert alert-info"><span class="spinner"></span> 문제를 불러오는 중입니다...</div>';
   try {
     const data = await _fetchThemeProblems(query);
     // 캐시는 키가 있어 늦은 응답이어도 안전하다 — 렌더만 막는다.
@@ -214,62 +257,87 @@ function _setThemeCount(count) {
   counter.classList.toggle('hidden', count === null);
 }
 
+// 응답은 난이도 오름차순이라 같은 그룹(티어 계열)이 이어 나온다.
+function groupProblemsByLevel(platform, problems) {
+  const specification = getPlatformSpecification(platform);
+  const groups = [];
+  for (const problem of problems) {
+    const name = getLevelGroupTitle(
+      platform,
+      specification.getLevelValue(problem)
+    );
+    const last = groups[groups.length - 1];
+    if (last && last.name === name) last.items.push(problem);
+    else groups.push({name, items: [problem]});
+  }
+  return groups;
+}
+
+function buildThemeProblemListHtml(data, problems) {
+  const themes = data.themes || [];
+  const labelById = Object.fromEntries(
+    themes.map(theme => [theme.id, theme.label])
+  );
+  // 테마를 여러 개 켰을 때만 행에 테마 이름을 붙인다 — 하나면 모두 같은 테마다.
+  const shouldShowThemeTags = themes.length > 1;
+  let html = '<div class="problem-list">';
+  for (const group of groupProblemsByLevel(data.platform, problems)) {
+    html += `<h3 class="group-strip"><span class="group-strip-name">${escapeHtml(group.name)}</span>
+      <span class="group-strip-note">${formatProblemCount(group.items.length)}</span></h3>`;
+    for (const problem of group.items) {
+      const tags = shouldShowThemeTags
+        ? (problem.themes || [])
+            .map(
+              id =>
+                `<span class="theme-tag">${escapeHtml(labelById[id] || id)}</span>`
+            )
+            .join('')
+        : '';
+      html += buildProblemRowHtml(data.platform, problem, tags);
+    }
+  }
+  return `${html}</div>`;
+}
+
 function renderThemeProblems(container, data) {
   const problems = data.problems || [];
-  const themes = data.themes || [];
-  const labelById = Object.fromEntries(themes.map(t => [t.id, t.label]));
-  // 테마를 여러 개 켰을 때만 행에 테마 이름을 붙인다 — 하나면 모두 같은 테마다.
-  const showThemeTags = themes.length > 1;
-
   _setThemeCount(data.error ? null : problems.length);
   if (data.error) {
     container.innerHTML = `<div class="alert alert-error">${escapeHtml(data.error)}</div>`;
     return;
   }
   if (problems.length === 0) {
-    container.innerHTML = '<div class="alert alert-info">이 범위에 표시할 문제가 없습니다. 이미 푼 문제는 제외됩니다.</div>';
+    container.innerHTML =
+      '<div class="alert alert-info">이 범위에 표시할 문제가 없습니다. 이미 푼 문제는 제외됩니다.</div>';
     return;
   }
-  // 응답은 난이도 오름차순이라 같은 그룹(티어 계열)이 이어 나온다.
-  const spec = platformSpec(data.platform);
-  const groups = [];
-  for (const p of problems) {
-    const name = levelGroupTitle(data.platform, spec.levelValue(p));
-    const last = groups[groups.length - 1];
-    if (last && last.name === name) last.items.push(p); else groups.push({ name, items: [p] });
-  }
-  let html = '<div class="problem-list">';
-  for (const group of groups) {
-    html += `<h3 class="group-strip"><span class="group-strip-name">${escapeHtml(group.name)}</span>
-      <span class="group-strip-note">${formatProblemCount(group.items.length)}</span></h3>`;
-    for (const p of group.items) {
-      const tags = showThemeTags
-        ? (p.themes || []).map(id => `<span class="theme-tag">${escapeHtml(labelById[id] || id)}</span>`).join('')
-        : '';
-      html += problemRowHtml(data.platform, p, tags);
-    }
-  }
-  container.innerHTML = `${html}</div>`;
+  container.innerHTML = buildThemeProblemListHtml(data, problems);
   bindProblemClicks(container);
 }
 
-document.getElementById('themes-refresh-btn').addEventListener('click', () => loadThemeProblems({ force: true }));
+document
+  .getElementById('themes-refresh-btn')
+  .addEventListener('click', () => loadThemeProblems({force: true}));
 
-// 플랫폼 토글 — stats.js가 문서 전역 [data-platform]을 바인딩하므로 별도 속성(data-themes-platform)을 쓴다.
-document.querySelectorAll('.btn-toggle[data-themes-platform]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    if (btn.dataset.themesPlatform === themesPlatform) return;
-    document.querySelectorAll('.btn-toggle[data-themes-platform]').forEach(b => {
-      b.classList.remove('active');
-      b.setAttribute('aria-pressed', 'false');
+// 플랫폼 토글 — statistics.js가 문서 전역 [data-platform]을 바인딩하므로 별도 속성(data-themes-platform)을 쓴다.
+document
+  .querySelectorAll('.btn-toggle[data-themes-platform]')
+  .forEach(button => {
+    button.addEventListener('click', () => {
+      if (button.dataset.themesPlatform === themesPlatform) return;
+      document
+        .querySelectorAll('.btn-toggle[data-themes-platform]')
+        .forEach(toggleButton => {
+          toggleButton.classList.remove('active');
+          toggleButton.setAttribute('aria-pressed', 'false');
+        });
+      button.classList.add('active');
+      button.setAttribute('aria-pressed', 'true');
+      themesPlatform = button.dataset.themesPlatform;
+      // 목록·범위 선택지가 플랫폼마다 달라 칩과 드롭다운도 다시 그린다.
+      loadThemes();
     });
-    btn.classList.add('active');
-    btn.setAttribute('aria-pressed', 'true');
-    themesPlatform = btn.dataset.themesPlatform;
-    // 목록·범위 선택지가 플랫폼마다 달라 칩과 드롭다운도 다시 그린다.
-    loadThemes();
   });
-});
 
 // 유휴 프리페치 — 접속 직후 기본 플랫폼의 현재 선택을 백그라운드로 받아 탭 진입을 즉시로 만든다.
 async function prefetchThemeData() {
@@ -277,14 +345,16 @@ async function prefetchThemeData() {
   const list = await ensureThemeList();
   // 기다리는 사이 탭에서 플랫폼을 바꿨으면 앞 플랫폼 목록으로 새 플랫폼 쿼리를 만들게 된다 — 탭 쪽 로딩에 맡긴다.
   if (platform !== themesPlatform) return;
-  const query = _currentThemeQuery(list);
-  if (query.themeIds.length === 0 || _cachedThemeProblems(query)) return;
+  const query = _buildThemeQuery(list);
+  if (query.themeIds.length === 0 || _findCachedThemeProblems(query)) return;
   _cacheThemeProblems(query, await _fetchThemeProblems(query));
 }
 
 window.addEventListener('load', () => {
-  const idle = window.requestIdleCallback
-    ? (cb) => requestIdleCallback(cb, { timeout: 5000 })
-    : (cb) => setTimeout(cb, 2500);
-  idle(() => { prefetchThemeData().catch(() => {}); });
+  const runWhenIdle = window.requestIdleCallback
+    ? callback => requestIdleCallback(callback, {timeout: 5000})
+    : callback => setTimeout(callback, 2500);
+  runWhenIdle(() => {
+    prefetchThemeData().catch(() => {});
+  });
 });

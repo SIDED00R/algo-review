@@ -90,7 +90,7 @@
   /* 컴포넌트 치수 — 컴포넌트 하나에서만 쓰는 폭·높이. 이름이 쓰는 곳이다 */
   --w-filter: 160px;          /* 툴바 검색칸 최소 폭 */
   --w-range-select: 130px;    /* 난이도 최소·최대 선택칸 */
-  /* 난이도 배지 폭 — 약칭 글자 수로 셋. 플랫폼마다 하나를 쓴다(APP_META.badge_sizes):
+  /* 난이도 배지 폭 — 약칭 글자 수로 셋. 플랫폼마다 하나를 쓴다(APPLICATION_METADATA.badge_sizes):
      short 2글자(백준 G5) · medium 4글자(CF 1500) · long 6글자(LeetCode Medium) */
   --w-badge-short: 36px;
   --w-badge-medium: 52px;

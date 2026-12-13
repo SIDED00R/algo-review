@@ -6,12 +6,13 @@
 
 호출은 앱만 할 수 있다(`--no-allow-unauthenticated` + 앱 SA 에만 run.invoker).
 """
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, field_validator
 
-from executor.runner import MAX_CODE_LENGTH, MAX_TIMEOUT_SEC, UnsupportedLanguage, run_code
+from executor.runner import MAX_CODE_LENGTH, MAX_TIMEOUT_SECONDS, UnsupportedLanguageError, run_code
 
-app = FastAPI(title="algo-review code executor")
+application = FastAPI(title="algo-review code executor")
 
 
 class RunRequest(BaseModel):
@@ -20,37 +21,37 @@ class RunRequest(BaseModel):
     code: str
     language: str = "python3"
     stdin: str = ""
-    timeout_sec: int = 5
+    timeout_seconds: int = 5
 
     @field_validator("code")
     @classmethod
-    def code_max_length(cls, v):
-        if len(v) > MAX_CODE_LENGTH:
+    def validate_code_length(cls, value):
+        if len(value) > MAX_CODE_LENGTH:
             raise ValueError(f"코드는 {MAX_CODE_LENGTH:,}자를 초과할 수 없습니다.")
-        return v
+        return value
 
     @field_validator("stdin")
     @classmethod
-    def stdin_max_length(cls, v):
-        if len(v) > 10_000:
+    def validate_stdin_length(cls, value):
+        if len(value) > 10_000:
             raise ValueError("입력은 10,000자를 초과할 수 없습니다.")
-        return v
+        return value
 
-    @field_validator("timeout_sec")
+    @field_validator("timeout_seconds")
     @classmethod
-    def timeout_bounds(cls, v):
-        return max(1, min(v, MAX_TIMEOUT_SEC))
+    def clamp_timeout_seconds(cls, value):
+        return max(1, min(value, MAX_TIMEOUT_SECONDS))
 
 
-@app.post("/run")
-def run(req: RunRequest):
+@application.post("/run")
+def run(request: RunRequest):
     try:
-        return run_code(req.language, req.code, req.stdin, req.timeout_sec)
-    except UnsupportedLanguage as e:
+        return run_code(request.language, request.code, request.stdin, request.timeout_seconds)
+    except UnsupportedLanguageError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
 
 
-@app.get("/health")
-def health():
+@application.get("/health")
+def get_health():
     # 경로는 /health — Cloud Run GFE 가 /healthz 를 컨테이너 전에 가로챈다.
     return {"status": "ok"}

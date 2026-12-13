@@ -1,0 +1,47 @@
+// 서버 API 호출 골격 — JSON 응답 읽기와 목록 조회 쿼리스트링.
+
+async function fetchJsonOk(url, options, fallbackMessage) {
+  const response = await fetch(url, options);
+  const text = await response.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    // JSON 이 아닌 응답(프록시 오류 페이지 등) — 본문 앞머리를 함께 보여준다.
+    throw new Error(
+      `응답 형식 오류(${response.status}): ${text.slice(0, 100)}`,
+      {cause: e}
+    );
+  }
+  // 422 의 detail 은 객체 배열이라 getErrorDetail 로 편다.
+  if (!response.ok) throw new Error(getErrorDetail(data) || fallbackMessage);
+  return data;
+}
+
+function getErrorDetail(data) {
+  const detail = data && data.detail;
+  if (Array.isArray(detail))
+    return detail
+      .map(item => (item && item.msg) || '')
+      .filter(Boolean)
+      .join(' / ');
+  return typeof detail === 'string' ? detail : '';
+}
+
+/** 객체를 쿼리스트링으로. 빈 값은 뺀다(서버 기본값 사용). */
+function buildListQuery(parameters) {
+  const searchParameters = new URLSearchParams();
+  Object.entries(parameters).forEach(([key, value]) => {
+    if (value !== '' && value !== null && value !== undefined)
+      searchParameters.set(key, String(value));
+  });
+  return searchParameters.toString();
+}
+
+/** 난이도 그룹 키를 tier 범위로 푼다. 경계는 서버 표(APPLICATION_METADATA)의 백준 그룹이다.
+ *  그룹은 solved.ac 티어 1~30 체계라 platform 을 boj 로 함께 고정한다. */
+function getTierGroupParameters(key) {
+  const group = getTierFilterGroups().find(tierGroup => tierGroup.key === key);
+  if (!group) return {};
+  return {tier_min: group.low, tier_max: group.high, platform: 'boj'};
+}

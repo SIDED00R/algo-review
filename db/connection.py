@@ -4,6 +4,7 @@
   앱 기동을 막지 않는다.
 - pool_pre_ping 으로 Cloud SQL 온디맨드 재시작 후의 stale 커넥션을 자동 복구한다.
 """
+
 import threading
 from contextlib import contextmanager
 
@@ -43,7 +44,7 @@ def dispose_engine():
 
 
 @contextmanager
-def session_scope(commit: bool = False):
+def open_session(commit: bool = False):
     """세션 수명을 관리한다. commit=True 면 정상 종료 시 커밋한다."""
     with Session(get_engine(), expire_on_commit=False) as session:
         yield session

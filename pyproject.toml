@@ -2,12 +2,10 @@
 [tool.ruff]
 target-version = "py313"
 line-length = 120
-extend-exclude = ["venv"]
 
 [tool.ruff.lint]
-# correctness 위주 — 미사용 import·미정의 이름·f-string 오류 등 실행을 깨뜨리는 문제만 게이트로 둔다.
-# 자동 포맷/import 재정렬(E/W/I)·구문 현대화(UP)는 의도적 정렬을 보존하려 제외한다.
-select = ["F", "E9"]
+select = ["F", "E", "W", "I", "N", "UP", "B", "BLE", "G", "RUF100"]
+ignore = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

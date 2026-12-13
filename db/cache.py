@@ -1,11 +1,11 @@
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy.exc import IntegrityError
 
-from db.connection import session_scope
-from db.models import ApiCache
+from db.connection import open_session
+from db.tables import ApiCache
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -14,14 +14,14 @@ logger = logging.getLogger("uvicorn.error")
 
 
 def _fetch(key: str):
-    with session_scope() as session:
-        obj = session.get(ApiCache, key)
-        if obj is None:
+    with open_session() as session:
+        entry = session.get(ApiCache, key)
+        if entry is None:
             return None
-        return obj.payload, obj.updated_at
+        return entry.payload, entry.updated_at
 
 
-def cache_get(key: str, max_age_sec: int):
+def get_cache(key: str, max_age_seconds: int):
     """신선한 캐시 페이로드를 반환한다. 부재·만료 시 None."""
     row = _fetch(key)
     if not row:
@@ -29,10 +29,10 @@ def cache_get(key: str, max_age_sec: int):
     payload, updated_at = row
     # updated_at 은 오프셋 붙은 ISO 다. 파싱 불가한 값은 만료로 본다.
     try:
-        age = (datetime.now(timezone.utc) - datetime.fromisoformat(updated_at)).total_seconds()
+        age = (datetime.now(UTC) - datetime.fromisoformat(updated_at)).total_seconds()
     except (TypeError, ValueError):
         return None
-    if age > max_age_sec:
+    if age > max_age_seconds:
         return None
     # 손상된 페이로드(수동 편집, 부분 쓰기 등)도 감싼다. 파싱 실패는 만료로 본다.
     try:
@@ -41,7 +41,7 @@ def cache_get(key: str, max_age_sec: int):
         return None
 
 
-def cache_get_stale(key: str):
+def get_stale_cache(key: str):
     """수명과 무관하게 캐시 페이로드를 반환한다 — 외부 API 실패 시 폴백용."""
     row = _fetch(key)
     if not row:
@@ -52,16 +52,16 @@ def cache_get_stale(key: str):
         return None
 
 
-def cache_set(key: str, payload) -> None:
+def set_cache(key: str, payload) -> None:
     """JSON 직렬화 가능한 페이로드를 upsert한다.
 
     merge() 는 SELECT 후 없으면 INSERT 라, 인스턴스 두 개가 같은 키를 동시에 채우면
     한쪽이 IntegrityError 를 받는다. 캐시 쓰기는 부수 효과다.
     """
     data = json.dumps(payload, ensure_ascii=False)
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     try:
-        with session_scope(commit=True) as session:
+        with open_session(commit=True) as session:
             session.merge(ApiCache(cache_key=key, payload=data, updated_at=now))
     except IntegrityError:
         logger.info("캐시 동시 쓰기 충돌 — 다른 인스턴스가 먼저 채웠다 (key=%s)", key)

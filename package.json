@@ -1,0 +1,15 @@
+{
+  "name": "algo-review-frontend-tools",
+  "private": true,
+  "description": "static/js 포맷과 검사 도구. 서버와 이미지에는 들어가지 않는다.",
+  "scripts": {
+    "format": "prettier --write static/js",
+    "lint": "prettier --check static/js && eslint static/js"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.2"
+  }
+}

@@ -19,4 +19,4 @@ USER runner
 
 EXPOSE 8080
 
-CMD exec python -m uvicorn executor.main:app --host 0.0.0.0 --port ${PORT:-8080}
+CMD exec python -m uvicorn executor.main:application --host 0.0.0.0 --port ${PORT:-8080}

@@ -3,30 +3,30 @@
 키 하나가 에디터 자리 하나다(문제 뷰어 `codeforces:{ref}`).
 빈 코드는 저장하지 않고 행을 지운다.
 """
+
 from sqlalchemy.exc import IntegrityError
 
-from db.connection import session_scope
-from db.models import CodeDraft
-from timestamps import utc_now_iso
+from db.connection import open_session
+from db.tables import CodeDraft
+from timestamps import get_utc_now_iso
 
 
 def get_draft(draft_key: str) -> dict | None:
-    with session_scope() as session:
-        obj = session.get(CodeDraft, draft_key)
-        if obj is None:
+    with open_session() as session:
+        draft = session.get(CodeDraft, draft_key)
+        if draft is None:
             return None
         return {
-            "key": obj.draft_key,
-            "code": obj.code,
-            "language": obj.language,
-            "updated_at": obj.updated_at,
+            "key": draft.draft_key,
+            "code": draft.code,
+            "language": draft.language,
+            "updated_at": draft.updated_at,
         }
 
 
 def _merge_draft(draft_key: str, code: str, language: str, now: str) -> None:
-    with session_scope(commit=True) as session:
-        session.merge(CodeDraft(draft_key=draft_key, code=code,
-                                language=language, updated_at=now))
+    with open_session(commit=True) as session:
+        session.merge(CodeDraft(draft_key=draft_key, code=code, language=language, updated_at=now))
 
 
 def save_draft(draft_key: str, code: str, language: str = "") -> str | None:
@@ -34,7 +34,7 @@ def save_draft(draft_key: str, code: str, language: str = "") -> str | None:
     if not code.strip():
         delete_draft(draft_key)
         return None
-    now = utc_now_iso()
+    now = get_utc_now_iso()
     try:
         _merge_draft(draft_key, code, language, now)
     except IntegrityError:
@@ -44,7 +44,7 @@ def save_draft(draft_key: str, code: str, language: str = "") -> str | None:
 
 
 def delete_draft(draft_key: str) -> None:
-    with session_scope(commit=True) as session:
-        obj = session.get(CodeDraft, draft_key)
-        if obj is not None:
-            session.delete(obj)
+    with open_session(commit=True) as session:
+        draft = session.get(CodeDraft, draft_key)
+        if draft is not None:
+            session.delete(draft)

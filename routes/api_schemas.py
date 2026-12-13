@@ -1,0 +1,351 @@
+import re
+
+from pydantic import BaseModel, Field, field_validator
+
+from platforms import build_unsupported_platform_error, is_supported_platform, normalize_platform
+
+MAX_CODE_LENGTH = 50_000
+MAX_STATEMENT_LENGTH = 100_000
+# 저장소 경로 세그먼트·커밋 메시지·README 헤더로 나가는 값들. GitHub 경로 상한(255바이트/
+# 세그먼트)과 사람이 읽을 수 있는 길이를 함께 고려한 값이다.
+MAX_TITLE_LENGTH = 200
+MAX_TAGS = 30
+MAX_TAG_LENGTH = 100
+MAX_URL_LENGTH = 500
+
+
+def validate_code_length(value: str) -> str:
+    """제출 코드 길이 상한. 리뷰 요청과 저장소 push 요청이 같은 상한을 쓴다."""
+    if len(value) > MAX_CODE_LENGTH:
+        raise ValueError(f"코드는 {MAX_CODE_LENGTH:,}자를 초과할 수 없습니다.")
+    return value
+
+
+def validate_statement_length(value: str | None) -> str | None:
+    """문제 본문 길이 상한. 프롬프트와 저장소 README 양쪽으로 흘러간다."""
+    if value is not None and len(value) > MAX_STATEMENT_LENGTH:
+        raise ValueError(f"문제 설명은 {MAX_STATEMENT_LENGTH:,}자를 초과할 수 없습니다.")
+    return value
+
+
+def validate_platform(value: str) -> str:
+    """플랫폼 문자열을 정규화·검증한다. 지원하지 않으면 ValueError.
+
+    pydantic validator 가 직접 쓰는 형태다. 라우터는 이것을 감싸 400 으로 바꾸는
+    `routes.request_validation.require_platform` 을 쓴다.
+    """
+    platform = normalize_platform(value)
+    if not is_supported_platform(platform):
+        raise build_unsupported_platform_error(platform)
+    return platform
+
+
+class ReviewRequest(BaseModel):
+    platform: str = "boj"
+    # gt=0 — 프론트의 `if (!problemId)` 가드는 문자열 "0" 을 통과시키므로(!"0" === false)
+    # 이 하한이 없으면 problem_id=0 이 서버까지 도달해 "문제 0" 리뷰 행이 저장된다.
+    problem_id: int | None = Field(default=None, gt=0)
+    problem_reference: str | None = None
+    problem_statement: str | None = None
+    code: str
+    # 저장소 파일 확장자에 쓰인다 — 나중에 재업로드할 때 같은 파일명을 재현하려면 기록해 두어야 한다.
+    language: str = ""
+
+    @field_validator("platform")
+    @classmethod
+    def _validate_platform(cls, value):
+        return validate_platform(value)
+
+    @field_validator("code")
+    @classmethod
+    def check_code_length(cls, value):
+        return validate_code_length(value)
+
+    @field_validator("problem_statement")
+    @classmethod
+    def check_statement_length(cls, value):
+        return validate_statement_length(value)
+
+
+class GithubImportRequest(BaseModel):
+    repository: str
+    token: str | None = None
+
+    @field_validator("repository")
+    @classmethod
+    def validate_repository_format(cls, value):
+        repository = (value or "").strip()
+        if not repository or "/" not in repository:
+            raise ValueError("저장소를 owner/repo 형식으로 입력해주세요.")
+        return repository
+
+
+# 가져올 제출 수 선택지 — 화면의 선택지와 서버 상한이 이 값 하나를 쓴다.
+CODEFORCES_IMPORT_COUNTS = (100, 200, 500, 1000)
+CODEFORCES_IMPORT_DEFAULT = 200
+# LeetCode 는 제출마다 코드 조회 1회라 상한을 낮게 둔다.
+LEETCODE_IMPORT_COUNTS = (20, 50, 100)
+LEETCODE_IMPORT_DEFAULT = 20
+
+
+class CodeforcesImportRequest(BaseModel):
+    handle: str
+    count: int = CODEFORCES_IMPORT_DEFAULT
+    api_key: str | None = None
+    api_secret: str | None = None
+    github_repository: str | None = None
+    github_token: str | None = None
+
+    @field_validator("handle")
+    @classmethod
+    def require_handle(cls, value):
+        handle = (value or "").strip()
+        if not handle:
+            raise ValueError("Codeforces handle을 입력해주세요.")
+        return handle
+
+    @field_validator("count")
+    @classmethod
+    def clamp_count(cls, value):
+        return max(1, min(value, max(CODEFORCES_IMPORT_COUNTS)))
+
+
+class LeetcodeImportRequest(BaseModel):
+    username: str
+    count: int = LEETCODE_IMPORT_DEFAULT
+    # 브라우저 쿠키 LEETCODE_SESSION. 비우면 서버 설정값을, 그것도 없으면 공개 API(코드 없음)를 쓴다.
+    session: str | None = None
+    github_repository: str | None = None
+    github_token: str | None = None
+
+    @field_validator("username")
+    @classmethod
+    def require_username(cls, value):
+        username = (value or "").strip()
+        if not username:
+            raise ValueError("LeetCode 사용자 이름을 입력해주세요.")
+        return username
+
+    @field_validator("count")
+    @classmethod
+    def clamp_count(cls, value):
+        return max(1, min(value, max(LEETCODE_IMPORT_COUNTS)))
+
+
+class SetRepositoryRequest(BaseModel):
+    repository: str
+
+    @field_validator("repository")
+    @classmethod
+    def validate_repository_format(cls, value):
+        repository = (value or "").strip()
+        if not repository or "/" not in repository:
+            raise ValueError("저장소를 owner/repo 형식으로 입력해주세요.")
+        return repository
+
+
+class PushReviewRequest(BaseModel):
+    platform: str
+    problem_reference: str
+    title: str
+    tier_name: str
+    tags: list[str] = Field(default_factory=list)
+    code: str
+    language: str = ""
+    url: str = ""
+    description: str = ""
+    input_description: str = ""
+    output_description: str = ""
+
+    @field_validator("platform")
+    @classmethod
+    def _validate_platform(cls, value):
+        return validate_platform(value)
+
+    @field_validator("problem_reference", "title", "code")
+    @classmethod
+    def require_text_fields(cls, value):
+        text = (value or "").strip()
+        if not text:
+            raise ValueError("필수 입력값이 비어 있습니다.")
+        return text
+
+    # /api/push-review 는 인증이 없고 값이 그대로 저장소에 커밋된다 — 리뷰 경로와 같은
+    # 상한을 둔다. 여기에만 상한이 없으면 50,000자 게이트가 이 경로로 우회된다.
+    @field_validator("code")
+    @classmethod
+    def check_code_length(cls, value):
+        return validate_code_length(value)
+
+    # title·tier_name 은 저장소 **경로 세그먼트**가 되고, tags·url 은 README 본문이 된다.
+    # 상한이 없으면 요청 1건으로 수 MB 파일을 커밋하거나 경로 길이 한계를 넘길 수 있다.
+    @field_validator("title", "tier_name", "language")
+    @classmethod
+    def limit_short_text_fields(cls, value):
+        if len(value or "") > MAX_TITLE_LENGTH:
+            raise ValueError(f"{MAX_TITLE_LENGTH}자를 초과할 수 없습니다.")
+        return value
+
+    @field_validator("url")
+    @classmethod
+    def validate_url(cls, value):
+        url = (value or "").strip()
+        if not url:
+            return url
+        if len(url) > MAX_URL_LENGTH:
+            raise ValueError(f"URL 은 {MAX_URL_LENGTH}자를 초과할 수 없습니다.")
+        # README 의 링크가 되는 값이다 — 프론트 problemUrl 과 같은 허용목록을 쓴다.
+        if not re.match(r"^https?://", url, re.I):
+            raise ValueError("문제 링크는 http(s) 주소여야 합니다.")
+        return url
+
+    @field_validator("tags")
+    @classmethod
+    def validate_tags(cls, value):
+        tags = value or []
+        if len(tags) > MAX_TAGS:
+            raise ValueError(f"태그는 {MAX_TAGS}개를 초과할 수 없습니다.")
+        for tag in tags:
+            if len(tag) > MAX_TAG_LENGTH:
+                raise ValueError(f"태그는 {MAX_TAG_LENGTH}자를 초과할 수 없습니다.")
+        return tags
+
+    @field_validator("description", "input_description", "output_description")
+    @classmethod
+    def check_statement_length(cls, value):
+        return validate_statement_length(value)
+
+
+class ExecuteRequest(BaseModel):
+    code: str
+    language: str = "python3"
+    stdin: str = ""
+    timeout_seconds: int = 5
+
+    @field_validator("code")
+    @classmethod
+    def check_code_length(cls, value):
+        return validate_code_length(value)
+
+    @field_validator("stdin")
+    @classmethod
+    def check_stdin_length(cls, value):
+        if len(value) > 10_000:
+            raise ValueError("입력은 10,000자를 초과할 수 없습니다.")
+        return value
+
+    @field_validator("timeout_seconds")
+    @classmethod
+    def clamp_timeout_seconds(cls, value):
+        return max(1, min(value, 10))
+
+
+class LeetcodeRunRequest(BaseModel):
+    """뷰어 '예제 실행'(LeetCode 채점기). cases 는 케이스별 입력 문자열(인자 한 줄씩)이다."""
+
+    problem_reference: str
+    language: str = "python3"
+    code: str
+    cases: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("code")
+    @classmethod
+    def check_code_length(cls, value):
+        return validate_code_length(value)
+
+    @field_validator("cases")
+    @classmethod
+    def check_cases_length(cls, value):
+        if sum(len(case) for case in value) > 10_000:
+            raise ValueError("입력은 합쳐서 10,000자를 초과할 수 없습니다.")
+        return value
+
+
+class LeetcodeSubmitRequest(BaseModel):
+    """뷰어 'LeetCode 에 제출'. 계정의 제출 목록에 기록이 남는다."""
+
+    problem_reference: str
+    language: str = "python3"
+    code: str
+
+    @field_validator("code")
+    @classmethod
+    def check_code_length(cls, value):
+        return validate_code_length(value)
+
+
+class DraftSaveRequest(BaseModel):
+    """에디터 임시 저장 요청. 코드가 비면 저장 대신 그 임시 저장본을 지운다(db.save_draft)."""
+
+    code: str
+    # 복원할 때 되돌릴 언어 선택 값이다 — select 의 option value 라 짧다.
+    language: str = Field(default="", max_length=50)
+
+    @field_validator("code")
+    @classmethod
+    def check_code_length(cls, value):
+        return validate_code_length(value)
+
+
+MAX_QUESTION_LENGTH = 2_000
+MAX_ANSWER_LENGTH = 20_000
+MAX_ASK_TURNS = 5
+
+
+class ProblemAskTurn(BaseModel):
+    """앞선 질문 한 번과 그 답. 서버는 대화를 저장하지 않아 뷰어가 매번 보낸다."""
+
+    question: str = Field(max_length=MAX_QUESTION_LENGTH)
+    answer: str = Field(max_length=MAX_ANSWER_LENGTH)
+
+
+class ProblemAskRequest(BaseModel):
+    """문제 뷰어의 질문. 본문은 뷰어가 이미 받아 그린 번역본이다 — 서버가 다시 긁지 않는다."""
+
+    platform: str
+    problem_reference: str = Field(min_length=1, max_length=100)
+    title: str = Field(default="", max_length=MAX_TITLE_LENGTH)
+    statement: str = ""
+    question: str = Field(max_length=MAX_QUESTION_LENGTH)
+    code: str = ""
+    history: list[ProblemAskTurn] = Field(default_factory=list, max_length=MAX_ASK_TURNS)
+
+    @field_validator("platform")
+    @classmethod
+    def _validate_platform(cls, value):
+        return validate_platform(value)
+
+    @field_validator("question")
+    @classmethod
+    def require_question(cls, value):
+        if not value.strip():
+            raise ValueError("질문을 입력해주세요.")
+        return value.strip()
+
+    @field_validator("statement")
+    @classmethod
+    def check_statement_length(cls, value):
+        return validate_statement_length(value)
+
+    @field_validator("code")
+    @classmethod
+    def check_code_length(cls, value):
+        return validate_code_length(value)
+
+
+class ReviewResponse(BaseModel):
+    problem_id: int
+    platform: str
+    problem_reference: str
+    problem_url: str
+    title: str
+    tier: int
+    tier_name: str
+    tags: list[str]
+    efficiency: str
+    complexity: str
+    space_complexity: str
+    better_algorithm: str | None
+    feedback: str
+    strengths: list[str]
+    weaknesses: list[str]

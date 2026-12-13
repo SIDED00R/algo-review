@@ -9,3 +9,8 @@ __pycache__/
 tests/
 pyproject.toml
 requirements-dev.txt
+node_modules/
+package.json
+package-lock.json
+.prettierrc.json
+eslint.config.mjs

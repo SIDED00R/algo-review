@@ -11,16 +11,17 @@ solved.ac API v4 에서 태그 한국어 이름 일부가 바뀌었다. v3 시�
 변환표는 운영·로컬 DB 에 있던 이름 중 v4 한국어 이름과 대소문자까지 다른 것이다(로컬의 데모 시드 이름
 `BFS`·`DFS` 는 제외). 각 쌍은 그 이름이 든 행의 문제를 v4 로 다시 조회했을 때 그 행에 없는 v4 태그가
 새 이름 하나뿐이었다(`소수 판별` 은 후보가 둘이라 v4 태그 prime_test 의 별칭으로 정했다).
-tag_stats 는 reviews 의 캐시라 건드리지 않는다 — 기동 후 첫 get_tag_stats() 가 전면 재계산한다.
+tag_stats 는 reviews 의 캐시라 건드리지 않는다 — 기동 후 첫 get_tag_statistics() 가 전면 재계산한다.
 """
+
 import json
 from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = '9d2e6b4a1c73'
-down_revision: str | None = 'f4b7c2e19d05'
+revision: str = "9d2e6b4a1c73"
+down_revision: str | None = "f4b7c2e19d05"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -66,13 +67,15 @@ def upgrade() -> None:
             try:
                 tags = json.loads(row["tags"] or "[]")
             except ValueError:
-                continue   # 깨진 JSON 은 이 마이그레이션이 고칠 대상이 아니다 — 건드리지 않는다
+                continue  # 깨진 JSON 은 이 마이그레이션이 고칠 대상이 아니다 — 건드리지 않는다
             if not isinstance(tags, list):
                 continue
             new_tags = _renamed(tags)
             if new_tags != tags:
-                conn.execute(sa.text(f"UPDATE {table} SET tags = :tags WHERE {where}"),
-                             {"tags": json.dumps(new_tags, ensure_ascii=False), **{k: row[k] for k in keys}})
+                conn.execute(
+                    sa.text(f"UPDATE {table} SET tags = :tags WHERE {where}"),
+                    {"tags": json.dumps(new_tags, ensure_ascii=False), **{k: row[k] for k in keys}},
+                )
 
 
 def downgrade() -> None:

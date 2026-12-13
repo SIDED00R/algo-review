@@ -1,11 +1,11 @@
-import db
 import clients as api_client
-from routes.models import ReviewResponse
+import db
+from routes.api_schemas import ReviewResponse
 
 
-def save_and_build_response(problem_info: dict, code: str, result: dict,
-                            language: str = "",
-                            problem_statement: str = "") -> ReviewResponse:
+def save_and_build_response(
+    information: dict, code: str, result: dict, language: str = "", problem_statement: str = ""
+) -> ReviewResponse:
     """리뷰 결과로 응답을 조립·검증한 뒤 저장한다. review/solved 라우터 공용.
 
     검증을 저장보다 먼저 해야 한다 — 순서가 반대면 LLM 응답이 스키마와 어긋나 검증이 실패했을 때
@@ -16,14 +16,14 @@ def save_and_build_response(problem_info: dict, code: str, result: dict,
     complexity = result.get("complexity") or ""
     space_complexity = result.get("space_complexity") or ""
     response = ReviewResponse(
-        problem_id=problem_info["id"],
-        platform=problem_info["platform"],
-        problem_ref=problem_info["problem_ref"],
-        problem_url=api_client.get_problem_url(problem_info["platform"], problem_info["problem_ref"]),
-        title=problem_info["title"],
-        tier=problem_info["tier"],
-        tier_name=problem_info["tier_name"],
-        tags=problem_info["tags"],
+        problem_id=information["id"],
+        platform=information["platform"],
+        problem_reference=information["problem_reference"],
+        problem_url=api_client.get_problem_url(information["platform"], information["problem_reference"]),
+        title=information["title"],
+        tier=information["tier"],
+        tier_name=information["tier_name"],
+        tags=information["tags"],
         efficiency=result["efficiency"],
         complexity=complexity,
         space_complexity=space_complexity,
@@ -34,11 +34,11 @@ def save_and_build_response(problem_info: dict, code: str, result: dict,
     )
 
     db.save_review(
-        problem_id=problem_info["id"],
-        title=problem_info["title"],
-        tier=problem_info["tier"],
-        tier_name=problem_info["tier_name"],
-        tags=problem_info["tags"],
+        problem_id=information["id"],
+        title=information["title"],
+        tier=information["tier"],
+        tier_name=information["tier_name"],
+        tags=information["tags"],
         code=code,
         feedback=result.get("feedback", ""),
         efficiency=result["efficiency"],
@@ -47,8 +47,8 @@ def save_and_build_response(problem_info: dict, code: str, result: dict,
         better_algorithm=result.get("better_algorithm") or "",
         strengths=result.get("strengths", []),
         weaknesses=result.get("weaknesses", []),
-        platform=problem_info["platform"],
-        problem_ref=problem_info["problem_ref"],
+        platform=information["platform"],
+        problem_reference=information["problem_reference"],
         language=language,
         problem_statement=problem_statement,
     )

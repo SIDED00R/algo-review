@@ -36,6 +36,7 @@ jobs:
       # 까지 딸려오므로 핀 한 줄만 뽑아 쓴다.
       - run: pip install "$(grep -E '^ruff==' requirements-dev.txt)"
       - run: ruff check .
+      - run: ruff format --check .
 
   lint-js:
     name: Lint (JS)
@@ -48,6 +49,9 @@ jobs:
       # 빌드 스텝이 없어 JS 는 브라우저에서만 파싱된다. 검사 내용은 scripts/check_js.sh 에 둔다.
       - name: JS 정적 검사
         run: bash scripts/check_js.sh
+      - run: npm ci
+      - name: prettier 와 eslint
+        run: npm run lint
 
   test:
     name: Test (${{ matrix.dialect }})
@@ -203,7 +207,7 @@ jobs:
           if [ "$SMOKE" = "execute" ]; then
             CODE=$(curl -sS -m 90 -o /tmp/run.json -w '%{http_code}' -X POST \
                      -H "Authorization: Bearer $ID_TOKEN" -H "Content-Type: application/json" \
-                     -d '{"code":"print(6*7)","language":"Python 3","stdin":"","timeout_sec":5}' \
+                     -d '{"code":"print(6*7)","language":"Python 3","stdin":"","timeout_seconds":5}' \
                      "$URL/run" || true)
           else
             CODE=$(curl -sS -m 30 -o /tmp/run.json -w '%{http_code}' \
@@ -262,7 +266,7 @@ jobs:
                   --region "$REGION" --project "$PROJECT_ID" --format='value(status.url)')
           CODE=$(curl -sS -m 120 -o /tmp/exec.json -w '%{http_code}' -X POST \
                    -H "Content-Type: application/json" \
-                   -d '{"code":"w=int(input())\nprint(\"YES\" if w>2 and w%2==0 else \"NO\")","language":"Python 3","stdin":"8","timeout_sec":5}' \
+                   -d '{"code":"w=int(input())\nprint(\"YES\" if w>2 and w%2==0 else \"NO\")","language":"Python 3","stdin":"8","timeout_seconds":5}' \
                    "$URL/api/execute")
           BODY=$(cat /tmp/exec.json)
           echo "$CODE $BODY"

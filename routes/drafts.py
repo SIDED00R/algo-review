@@ -1,9 +1,9 @@
 import re
 
-import db
 from fastapi import APIRouter, HTTPException
 
-from routes.models import DraftSaveRequest
+import db
+from routes.api_schemas import DraftSaveRequest
 
 router = APIRouter()
 
@@ -30,8 +30,8 @@ def get_draft(draft_key: str):
 
 
 @router.post("/api/drafts/{draft_key}")
-def save_draft(draft_key: str, req: DraftSaveRequest):
+def save_draft(draft_key: str, request: DraftSaveRequest):
     key = _require_key(draft_key)
     # 빈 코드는 삭제다 — updated_at 이 None 이면 저장본이 없다는 뜻이다.
-    updated_at = db.save_draft(key, req.code, req.language)
+    updated_at = db.save_draft(key, request.code, request.language)
     return {"key": key, "updated_at": updated_at}

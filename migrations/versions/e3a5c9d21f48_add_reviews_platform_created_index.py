@@ -12,13 +12,14 @@ Create Date: 2026-08-22 15:00:00.000000
 `/api/stats` 와 `/api/report` 가 둘 다
 이 함수를 쓴다. Postgres 도 같은 인덱스 집합이라 동일하게 적용된다.
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = 'e3a5c9d21f48'
-down_revision: str | None = 'd7f2b45c81a3'
+revision: str = "e3a5c9d21f48"
+down_revision: str | None = "d7f2b45c81a3"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

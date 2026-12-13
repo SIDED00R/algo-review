@@ -1,0 +1,90 @@
+// 여러 화면이 함께 쓰는 컨트롤 동작 — 버튼 로딩 상태, 오류 안내, 페이지 버튼, 버튼처럼 쓰는 행, 입력 디바운스.
+
+function setLoading(button, isLoading) {
+  button.disabled = isLoading;
+  if (isLoading) {
+    button.innerHTML = `<span class="spinner spinner-sm"></span> ${escapeHtml(button.dataset.loadingLabel || '처리 중...')}`;
+  } else {
+    // dataset.label 은 평문이라 textContent 로 되돌린다.
+    button.textContent = button.dataset.label;
+  }
+}
+
+function showError(container, message) {
+  // 먼저 보이게 한 뒤 내용을 넣는다 — display:none 중의 변경은 aria-live 가 읽지 않는다.
+  container.classList.remove('hidden');
+  container.innerHTML = `<div class="alert alert-error">${escapeHtml(message)}</div>`;
+}
+
+/** 페이지 버튼 목록을 그린다. 리뷰 기록 탭과 가져온 기록 탭이 함께 쓴다.
+ *  @param {HTMLElement} pager  버튼을 담을 컨테이너
+ *  @param {number} page        현재 페이지(1부터)
+ *  @param {number} totalPages  전체 페이지 수
+ *  @param {function(number)} goToPage  페이지 번호를 받는 이동 콜백 */
+function renderPager(pager, page, totalPages, goToPage) {
+  if (!pager) return;
+  // innerHTML 교체는 포커스를 <body> 로 떨어뜨린다 — 키보드로 페이지를 넘기던 사용자가
+  // 매번 다시 Tab 을 눌러야 한다. 교체 전 포커스가 페이저 안에 있었는지 기록해 둔다.
+  const hadFocus = pager.contains(document.activeElement);
+  if (totalPages <= 1) {
+    pager.innerHTML = '';
+    return;
+  }
+
+  let html = `<button class="page-btn" ${page === 1 ? 'disabled' : ''} data-page="${page - 1}">‹</button>`;
+  let start = Math.max(1, page - 3);
+  const end = Math.min(totalPages, start + 6);
+  if (end - start < 6) start = Math.max(1, end - 6);
+
+  if (start > 1)
+    html += `<button class="page-btn" data-page="1">1</button>${start > 2 ? '<span class="page-ellipsis">…</span>' : ''}`;
+  for (let i = start; i <= end; i++) {
+    html += `<button class="page-btn ${i === page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+  }
+  if (end < totalPages)
+    html += `${end < totalPages - 1 ? '<span class="page-ellipsis">…</span>' : ''}<button class="page-btn" data-page="${totalPages}">${totalPages}</button>`;
+  html += `<button class="page-btn" ${page === totalPages ? 'disabled' : ''} data-page="${page + 1}">›</button>`;
+  pager.innerHTML = html;
+  if (hadFocus) pager.querySelector('.page-btn.active')?.focus();
+
+  pager.querySelectorAll('.page-btn:not([disabled])').forEach(button => {
+    button.addEventListener('click', () =>
+      goToPage(Number(button.dataset.page))
+    );
+  });
+}
+
+/** div 를 버튼처럼 쓰는 곳에 role·tabindex·키보드 핸들러를 함께 건다. */
+function makeRowActivatable(element, activate) {
+  element.setAttribute('role', 'button');
+  element.setAttribute('tabindex', '0');
+
+  // 행 안의 링크·버튼은 자기 동작을 한다.
+  const isFromChildControl = event =>
+    event.target !== element && event.target.closest('a, button');
+
+  element.addEventListener('click', event => {
+    if (isFromChildControl(event)) return;
+    activate(event);
+  });
+  element.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (isFromChildControl(event)) return;
+    event.preventDefault();
+    activate(event);
+  });
+}
+
+/** 입력이 멈춘 뒤 한 번만 실행한다. */
+function debounce(callback, delayMilliseconds = 250) {
+  let timer = null;
+  return (...callArguments) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => callback(...callArguments), delayMilliseconds);
+  };
+}
+
+/** 요소에서 본 CSS 길이 토큰(px)을 숫자로. 토큰은 tokens.css 에 px 로 정의돼 있어야 한다. */
+function readCssPixels(element, name) {
+  return parseFloat(getComputedStyle(element).getPropertyValue(name)) || 0;
+}

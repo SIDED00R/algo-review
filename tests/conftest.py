@@ -8,34 +8,43 @@ CI 는 dialect 매트릭스로 같은 스위트를 두 방언에 각각 돌린�
 
 in-memory sqlite 는 쓰지 않는다 — alembic 이 별도 커넥션으로 붙으면 스키마가 사라진다.
 """
+
 import pathlib
 from datetime import datetime
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from sqlalchemy import make_url, text
 
 import db
-from config import Settings
-from db.connection import dispose_engine, session_scope
+import problem_pool
+import server
+import warmup
+from clients import codeforces, leetcode, solved_ac
+from config import Settings, settings
+from db.connection import dispose_engine, open_session
+from db.tables import Base
+from routes import execute as execute_route
 
 # 모델에서 유도한다 — 손으로 적으면 새 테이블을 목록에 넣지 않아도 아무것도 실패하지 않고,
 # postgres 다리에서 그 테이블만 비워지지 않아 테스트 간 조용한 오염이 생긴다.
-TABLES = [t.name for t in db.models.Base.metadata.sorted_tables]
-_REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+TABLES = [table.name for table in Base.metadata.sorted_tables]
+_REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def _resolved_url():
+def _resolve_url():
     """앱이 실제로 붙을 URL. Settings 는 os.environ 뿐 아니라 .env 도 읽는다."""
     return make_url(str(Settings().sqlalchemy_url))
 
 
 # 해석된 URL 에서 방언을 판정한다. os.environ["DB_TYPE"] 을 보면 안 된다 —
 # config.sqlalchemy_url 은 DATABASE_URL 을 최우선으로 쓰고 그 값은 .env 에서도 온다.
-IS_POSTGRES = _resolved_url().get_backend_name().startswith("postgresql")
+IS_POSTGRES = _resolve_url().get_backend_name().startswith("postgresql")
 
 
 def _truncate_all():
-    with session_scope(commit=True) as session:
+    with open_session(commit=True) as session:
         for table in TABLES:
             session.execute(text(f"DELETE FROM {table}"))
 
@@ -49,7 +58,6 @@ def isolated_execute_route(monkeypatch):
     - 레이트리밋 카운터는 프로세스 전역이고 TestClient 는 모두 같은 IP 라, 초기화하지
       않으면 스위트 뒷부분의 /api/execute 테스트가 429 로 떨어진다.
     """
-    from routes import execute as execute_route
     monkeypatch.setattr(execute_route.settings, "executor_url", None)
     monkeypatch.setattr(execute_route, "_recent_calls", {})
     monkeypatch.setattr(execute_route, "_global_calls", [])
@@ -59,17 +67,16 @@ def isolated_execute_route(monkeypatch):
 def no_login_gate(monkeypatch):
     """로그인 게이트를 끈 상태를 전제로 한다.
 
-    개발자 `.env` 에 GOOGLE_*·AUTH_ALLOWED_EMAILS 가 있거나 K_SERVICE 가 잡혀 있으면 앱 전체가
+    개발자 `.env` 에 GOOGLE_*·LOGIN_ALLOWED_EMAILS 가 있거나 K_SERVICE 가 잡혀 있으면 앱 전체가
     401·503 이 된다. 게이트를 보는 테스트는 스스로 설정을 넣는다.
     """
-    from config import settings
     monkeypatch.setattr(settings, "google_client_id", "")
     monkeypatch.setattr(settings, "google_client_secret", "")
-    monkeypatch.setattr(settings, "auth_allowed_emails", "")
+    monkeypatch.setattr(settings, "login_allowed_emails", "")
     monkeypatch.delenv("K_SERVICE", raising=False)
 
 
-def _assert_disposable_target(url):
+def assert_disposable_target(url):
     """이 DB 를 마이그레이션하고 지워도 되는지 확인한다.
 
     스위트는 DROP TABLE·전 테이블 DELETE 를 수행한다. 격리가 어긋나면 실DB 가 대상이
@@ -85,19 +92,21 @@ def _assert_disposable_target(url):
         database = url.database or ""
         path = pathlib.Path(database).resolve() if database else None
         disposable = path is not None and (path.name == "test.db" or "pytest" in path.parts)
-        in_repo = path is not None and path.is_relative_to(_REPO_ROOT)
-        if disposable and not in_repo:
+        in_repository = path is not None and path.is_relative_to(_REPOSITORY_ROOT)
+        if disposable and not in_repository:
             return
         raise RuntimeError(
             f"테스트가 임시 sqlite 파일이 아닌 DB 를 가리킵니다: {database} — "
-            ".env 의 DATABASE_URL·DB_PATH 가 격리를 덮고 있는지 확인하세요.")
+            ".env 의 DATABASE_URL·DB_PATH 가 격리를 덮고 있는지 확인하세요."
+        )
     if backend.startswith("postgresql"):
-        host = (url.query.get("host") or url.host or "")
+        host = url.query.get("host") or url.host or ""
         if url.database in ("test", "postgres") and host in ("localhost", "127.0.0.1", ""):
             return
         raise RuntimeError(
             f"테스트가 로컬 CI 용이 아닌 postgres 를 가리킵니다: {url.render_as_string(hide_password=True)} — "
-            "스위트는 DROP TABLE 을 수행합니다 — 중단합니다.")
+            "스위트는 DROP TABLE 을 수행합니다 — 중단합니다."
+        )
     raise RuntimeError(f"지원하지 않는 테스트 대상 방언입니다: {backend}")
 
 
@@ -108,10 +117,7 @@ def clean_process_caches():
     DB 는 테스트마다 갈아끼우는데 이 값들은 모듈 전역이라 남는다 — 앞 테스트가 심은
     상태가 뒤 테스트의 판정을 바꾼다.
     """
-    import problem_pool
-    from clients import codeforces, leetcode, solved_ac
-
-    db.reset_tag_stats_rebuild_flag()
+    db.reset_tag_statistics_rebuild_flag()
     problem_pool._failed_at.clear()
     solved_ac._TAG_NAME_BY_KEY.clear()
     codeforces._snapshot = None
@@ -128,7 +134,7 @@ def clean_process_caches():
 @pytest.fixture(autouse=True)
 def fresh_db(tmp_path, monkeypatch):
     if IS_POSTGRES:
-        _assert_disposable_target(_resolved_url())
+        assert_disposable_target(_resolve_url())
         dispose_engine()
         db.run_migrations()
         _truncate_all()
@@ -141,7 +147,7 @@ def fresh_db(tmp_path, monkeypatch):
         monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
         monkeypatch.setenv("DB_TYPE", "sqlite")
         monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
-        _assert_disposable_target(_resolved_url())
+        assert_disposable_target(_resolve_url())
         dispose_engine()
         db.run_migrations()
         yield
@@ -149,39 +155,34 @@ def fresh_db(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def minimal_app():
+def minimal_application():
     """라우터만 얹은 최소 앱 팩토리 — `client` 와 **다른 것**임을 이름으로 구분한다.
 
-    아래 `client` 는 server.app 전체라 전역 예외 핸들러가 걸려 있다(OperationalError
+    아래 `client` 는 server.application 전체라 전역 예외 핸들러가 걸려 있다(OperationalError
     → 503, 미처리 예외 → 500 + 고정 문구). 최소 앱에는 그것이 없다. 두 픽스처가 같은
     이름이면 테스트 본문만 보고는 어느 쪽인지 알 수 없다.
     """
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
 
     def _make(*routers, **kwargs):
-        app = FastAPI()
+        application = FastAPI()
         for router in routers:
-            app.include_router(router)
-        return TestClient(app, **kwargs)
+            application.include_router(router)
+        return TestClient(application, **kwargs)
 
     return _make
 
 
 @pytest.fixture
 def client(monkeypatch):
-    """server.app 전체를 얹은 TestClient. lifespan 의 warmup 백그라운드 태스크(외부 API)를
+    """server.application 전체를 얹은 TestClient. manage_lifespan 의 warmup 백그라운드 태스크(외부 API)를
     no-op 으로 막는다."""
-    import server
-    import warmup
-    from fastapi.testclient import TestClient
 
-    async def _noop():
+    async def _do_nothing():
         return None
 
-    monkeypatch.setattr(warmup, "warm_theme_caches", _noop)
-    with TestClient(server.app) as c:
-        yield c
+    monkeypatch.setattr(warmup, "warm_theme_caches", _do_nothing)
+    with TestClient(server.application) as test_client:
+        yield test_client
 
 
 @pytest.fixture
@@ -191,9 +192,10 @@ def at_time(monkeypatch):
     created_at 은 현재 시각으로 찍히므로 연속 저장의 순서(→ 최신 판정)를 결정론적으로
     제어하려면 필요하다. ISO 문자열은 사전순=시간순이므로 정렬 의미가 보존된다.
 
-    두 저장 경로가 timestamps.utc_now_iso() 하나를 쓰므로 고정할 지점도 하나다.
+    두 저장 경로가 timestamps.get_utc_now_iso() 하나를 쓰므로 고정할 지점도 하나다.
     인자로 받는 iso 는 **UTC 벽시계**다(운영의 Cloud Run 컨테이너와 같다).
     """
+
     def _apply(iso: str):
         fixed = datetime.fromisoformat(iso)
 

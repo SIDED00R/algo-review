@@ -1,0 +1,37 @@
+"""/api/problem/cf 의 진행 중 작업 맵은 실패한 작업을 남기지 않는다.
+
+실패한 작업이 맵에 남으면 같은 문제의 다음 요청이 그 실패를 다시 받아 그 문제가 영구 실패로 굳는다.
+"""
+
+import requests
+
+from clients import codeforces
+from routes import problem_codeforces
+
+# 본문 섹션이 비어 있어 번역(유료 LLM 호출)을 부르지 않는 페이지.
+_EMPTY_PAGE = b'<html><body><div class="title">A. Watermelon</div></body></html>'
+
+
+class _PageResponse:
+    content = _EMPTY_PAGE
+
+    def raise_for_status(self):
+        return None
+
+
+def test_get_codeforces_problem_failed_fetch_retries_on_next_request(minimal_application, monkeypatch):
+    outcomes = [requests.ConnectionError("CF 장애"), _PageResponse()]
+
+    def get(url, headers=None, timeout=None):
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(codeforces.requests, "get", get)
+    client = minimal_application(problem_codeforces.router)
+
+    first = client.get("/api/problem/cf/4A")
+    second = client.get("/api/problem/cf/4A")
+
+    assert (first.status_code, second.status_code) == (502, 200)

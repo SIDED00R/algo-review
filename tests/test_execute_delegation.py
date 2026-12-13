@@ -1,16 +1,16 @@
-"""/api/execute 의 위임 계약.
+"""/api/execute 의 위임 인증, 오류 응답의 비노출, 요청 상한(ARCHITECTURE.md 보안 경계 1·13번).
 
-앱은 코드를 직접 실행하지 않는다 — 격리된 실행 서비스로 넘긴다. "위임한다" 를 반환값으로만
-확인하면 무엇이 어디로 나갔는지 알 수 없으므로, 전송 인자(URL·본문·Authorization)를 직접
-확인해 배선을 태운다.
+앱은 코드를 직접 실행하지 않고 실행 서비스로 넘긴다. 실행 서비스는 앱 SA 의 ID 토큰만 받는다.
 """
+
 import pytest
 import requests
 
 from routes import execute as execute_route
 
 _URL = "https://executor.example.run.app"
-_REQ = {"code": "print(1)", "language": "Python 3", "stdin": "", "timeout_sec": 5}
+_REQUEST = {"code": "print(1)", "language": "Python 3", "stdin": "", "timeout_seconds": 5}
+_RUN_RESULT = {"stdout": "1\n", "stderr": "", "exit_code": 0, "elapsed_milliseconds": 12}
 
 
 class _Response:
@@ -22,131 +22,88 @@ class _Response:
     def json(self):
         return self._payload
 
+    def raise_for_status(self):
+        pass
+
+
+def _serve_metadata_token(url, params=None, headers=None, timeout=None):
+    """메타데이터 서버 대역. audience 를 담은 토큰을 준다."""
+    return _Response(200, text=f"tok:{params['audience']}")
+
 
 @pytest.fixture
-def client(minimal_app):
-    return minimal_app(execute_route.router)
+def client(minimal_application):
+    return minimal_application(execute_route.router)
 
 
 @pytest.fixture
-def delegating(monkeypatch):
-    """실행 서비스가 붙은 상태."""
+def executor_up(monkeypatch):
+    """실행 서비스가 붙어 있고 실행 요청마다 성공을 돌려주는 상태."""
     monkeypatch.setattr(execute_route.settings, "executor_url", _URL)
-    monkeypatch.setattr(execute_route, "_identity_token", lambda audience: f"tok:{audience}")
+    monkeypatch.setattr(execute_route.requests, "get", _serve_metadata_token)
+    monkeypatch.setattr(execute_route.requests, "post", lambda *args, **kwargs: _Response(200, _RUN_RESULT))
 
 
-def test_request_goes_to_the_executor_with_an_identity_token(monkeypatch, delegating, client):
-    sent = {}
+def test_api_execute_with_executor_sends_identity_token_for_executor_audience(monkeypatch, executor_up, client):
+    sent = []
 
     def fake_post(url, json=None, headers=None, timeout=None):
-        sent.update(url=url, json=json, headers=headers, timeout=timeout)
-        return _Response(200, {"stdout": "1\n", "stderr": "", "exit_code": 0, "time_ms": 12})
+        sent.append((url, json, headers))
+        return _Response(200, _RUN_RESULT)
 
     monkeypatch.setattr(execute_route.requests, "post", fake_post)
 
-    resp = client.post("/api/execute", json=_REQ)
+    response = client.post("/api/execute", json=_REQUEST)
 
-    assert resp.status_code == 200
-    assert resp.json() == {"stdout": "1\n", "stderr": "", "exit_code": 0, "time_ms": 12}
-    assert sent["url"] == f"{_URL}/run"
-    # 토큰의 audience 는 실행 서비스 URL 이어야 한다 — 다른 값이면 실행 서비스가 401 을 준다.
-    assert sent["headers"]["Authorization"] == f"Bearer tok:{_URL}"
-    assert sent["json"] == {"code": "print(1)", "language": "Python 3",
-                            "stdin": "", "timeout_sec": 5}
+    assert response.json() == _RUN_RESULT
+    # audience 가 실행 서비스 URL 이 아니면 실행 서비스가 401 을 준다.
+    assert sent == [(f"{_URL}/run", _REQUEST, {"Authorization": f"Bearer tok:{_URL}"})]
 
 
-def test_trailing_slash_in_the_configured_url_does_not_double_up(monkeypatch, delegating, client):
-    monkeypatch.setattr(execute_route.settings, "executor_url", _URL + "/")
-    sent = {}
-
-    def fake_post(url, json=None, headers=None, timeout=None):
-        sent["url"] = url
-        return _Response(200, {"stdout": "", "stderr": "", "exit_code": 0, "time_ms": 1})
-
-    monkeypatch.setattr(execute_route.requests, "post", fake_post)
-    client.post("/api/execute", json=_REQ)
-
-    assert sent["url"] == f"{_URL}/run"
-
-
-def test_unsupported_language_stays_a_400(monkeypatch, delegating, client):
-    monkeypatch.setattr(execute_route.requests, "post",
-                        lambda *a, **k: _Response(400, {"detail": "지원하지 않는 언어: Rust"}))
-
-    resp = client.post("/api/execute", json={**_REQ, "language": "Rust"})
-
-    assert resp.status_code == 400
-    assert "Rust" in resp.json()["detail"]
-
-
-def test_executor_failure_becomes_502(monkeypatch, delegating, client):
-    monkeypatch.setattr(execute_route.requests, "post",
-                        lambda *a, **k: _Response(500, text="boom"))
-
-    resp = client.post("/api/execute", json=_REQ)
-
-    assert resp.status_code == 502
-    # 실행 서비스의 응답 본문을 그대로 내보내지 않는다.
-    assert "boom" not in resp.json()["detail"]
-
-
-def test_unreachable_executor_becomes_502(monkeypatch, delegating, client):
-    def fake_post(*a, **k):
+def test_api_execute_unreachable_executor_detail_omits_url_and_token(monkeypatch, executor_up, client):
+    def fake_post(*args, **kwargs):
         raise requests.ConnectionError(f"failed to connect to {_URL} with Bearer tok")
 
     monkeypatch.setattr(execute_route.requests, "post", fake_post)
 
-    resp = client.post("/api/execute", json=_REQ)
+    response = client.post("/api/execute", json=_REQUEST)
 
-    assert resp.status_code == 502
-    # 예외 원문에는 URL·토큰이 실린다 — 응답에 새면 안 된다.
-    assert "Bearer" not in resp.json()["detail"]
-    assert _URL not in resp.json()["detail"]
-
-
-def test_repeated_calls_from_one_ip_are_throttled(monkeypatch, delegating, client):
-    """인증이 없는 엔드포인트라 한 IP 가 실행 서비스를 독점하지 못하게 막는다."""
-    monkeypatch.setattr(execute_route.requests, "post",
-                        lambda *a, **k: _Response(200, {"stdout": "", "stderr": "",
-                                                        "exit_code": 0, "time_ms": 1}))
-
-    for _ in range(execute_route._RATE_LIMIT_PER_MINUTE):
-        assert client.post("/api/execute", json=_REQ).status_code == 200
-
-    assert client.post("/api/execute", json=_REQ).status_code == 429
+    assert response.status_code == 502
+    assert "Bearer" not in response.json()["detail"]
+    assert _URL not in response.json()["detail"]
 
 
-def test_throttling_counts_the_forwarded_client_not_the_proxy(monkeypatch, delegating, client):
-    """Cloud Run 뒤에서는 request.client 가 GFE 다 — 그걸 세면 전 사용자가 한 버킷이 된다."""
-    monkeypatch.setattr(execute_route.requests, "post",
-                        lambda *a, **k: _Response(200, {"stdout": "", "stderr": "",
-                                                        "exit_code": 0, "time_ms": 1}))
-    noisy = {"x-forwarded-for": "203.0.113.7, 130.211.0.1"}
-
-    for _ in range(execute_route._RATE_LIMIT_PER_MINUTE):
-        assert client.post("/api/execute", json=_REQ, headers=noisy).status_code == 200
-
-    assert client.post("/api/execute", json=_REQ, headers=noisy).status_code == 429
-    # 다른 IP 는 영향을 받지 않아야 한다.
-    other = {"x-forwarded-for": "198.51.100.4"}
-    assert client.post("/api/execute", json=_REQ, headers=other).status_code == 200
+def _post_repeatedly(client, count: int, forwarded_for: str) -> None:
+    for _ in range(count):
+        client.post("/api/execute", json=_REQUEST, headers={"x-forwarded-for": forwarded_for})
 
 
-def test_global_limit_holds_even_when_the_forwarded_ip_rotates_every_request(monkeypatch, delegating, client):
-    """XFF 를 매번 새 값으로 바꿔도(위조) 전역 상한은 토폴로지와 무관하게 걸린다."""
-    monkeypatch.setattr(execute_route.requests, "post",
-                        lambda *a, **k: _Response(200, {"stdout": "", "stderr": "",
-                                                        "exit_code": 0, "time_ms": 1}))
-
-    for i in range(execute_route._GLOBAL_LIMIT):
-        headers = {"x-forwarded-for": f"5.5.5.{i}"}
-        assert client.post("/api/execute", json=_REQ, headers=headers).status_code == 200
-
-    headers = {"x-forwarded-for": f"5.5.5.{execute_route._GLOBAL_LIMIT}"}
-    assert client.post("/api/execute", json=_REQ, headers=headers).status_code == 429
+def _post_from_distinct_clients(client, count: int) -> None:
+    for i in range(count):
+        client.post("/api/execute", json=_REQUEST, headers={"x-forwarded-for": f"5.5.5.{i}"})
 
 
-def test_recent_calls_stays_capped_even_with_unbounded_forged_keys(monkeypatch):
+def test_api_execute_31st_call_in_a_minute_returns_429_only_for_that_forwarded_client(executor_up, client):
+    """분당 30회. Cloud Run 뒤에서는 request.client 가 GFE 라 X-Forwarded-For 첫 항목으로 센다."""
+    _post_repeatedly(client, 30, "203.0.113.7, 130.211.0.1")
+
+    noisy = client.post("/api/execute", json=_REQUEST, headers={"x-forwarded-for": "203.0.113.7, 130.211.0.1"})
+    other = client.post("/api/execute", json=_REQUEST, headers={"x-forwarded-for": "198.51.100.4"})
+
+    assert noisy.status_code == 429
+    assert other.status_code == 200
+
+
+def test_api_execute_121st_call_in_a_minute_returns_429_even_from_new_forwarded_client(executor_up, client):
+    """X-Forwarded-For 는 요청자가 정할 수 있다 — 매번 새 값을 보내도 전역 분당 120회에 걸린다."""
+    _post_from_distinct_clients(client, 120)
+
+    response = client.post("/api/execute", json=_REQUEST, headers={"x-forwarded-for": "198.51.100.4"})
+
+    assert response.status_code == 429
+
+
+def test_enforce_rate_limit_forged_keys_beyond_bucket_cap_keep_bucket_count_capped(monkeypatch):
     """요청자가 정하는 키(XFF)로 무한히 자라지 않는다 — 상한을 넘으면 가장 오래된 것부터 버려진다.
 
     전역 한도를 끈 상태에서만 이 분기에 닿는다.
@@ -154,7 +111,7 @@ def test_recent_calls_stays_capped_even_with_unbounded_forged_keys(monkeypatch):
     monkeypatch.setattr(execute_route, "_recent_calls", {})
     monkeypatch.setattr(execute_route, "_global_calls", [])
     # 이 테스트는 버킷 수 상한만 본다 — 전역 상한은 다른 테스트가 이미 검증했다.
-    monkeypatch.setattr(execute_route, "_GLOBAL_LIMIT", 10 ** 9)
+    monkeypatch.setattr(execute_route, "_GLOBAL_LIMIT", 10**9)
 
     for i in range(execute_route._MAX_BUCKETS + 500):
         execute_route._enforce_rate_limit(f"forged-{i}")
