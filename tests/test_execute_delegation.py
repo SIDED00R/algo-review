@@ -9,7 +9,7 @@ import requests
 from routes import execute as execute_route
 
 _URL = "https://executor.example.run.app"
-_REQ = {"code": "print(1)", "language": "Python 3", "stdin": "", "timeout_seconds": 5}
+_REQUEST = {"code": "print(1)", "language": "Python 3", "stdin": "", "timeout_seconds": 5}
 _RUN_RESULT = {"stdout": "1\n", "stderr": "", "exit_code": 0, "elapsed_milliseconds": 12}
 
 
@@ -26,21 +26,21 @@ class _Response:
         pass
 
 
-def _metadata_server(url, params=None, headers=None, timeout=None):
+def _serve_metadata_token(url, params=None, headers=None, timeout=None):
     """메타데이터 서버 대역. audience 를 담은 토큰을 준다."""
     return _Response(200, text=f"tok:{params['audience']}")
 
 
 @pytest.fixture
-def client(minimal_app):
-    return minimal_app(execute_route.router)
+def client(minimal_application):
+    return minimal_application(execute_route.router)
 
 
 @pytest.fixture
 def executor_up(monkeypatch):
     """실행 서비스가 붙어 있고 실행 요청마다 성공을 돌려주는 상태."""
     monkeypatch.setattr(execute_route.settings, "executor_url", _URL)
-    monkeypatch.setattr(execute_route.requests, "get", _metadata_server)
+    monkeypatch.setattr(execute_route.requests, "get", _serve_metadata_token)
     monkeypatch.setattr(execute_route.requests, "post", lambda *args, **kwargs: _Response(200, _RUN_RESULT))
 
 
@@ -53,11 +53,11 @@ def test_api_execute_with_executor_sends_identity_token_for_executor_audience(mo
 
     monkeypatch.setattr(execute_route.requests, "post", fake_post)
 
-    resp = client.post("/api/execute", json=_REQ)
+    response = client.post("/api/execute", json=_REQUEST)
 
-    assert resp.json() == _RUN_RESULT
+    assert response.json() == _RUN_RESULT
     # audience 가 실행 서비스 URL 이 아니면 실행 서비스가 401 을 준다.
-    assert sent == [(f"{_URL}/run", _REQ, {"Authorization": f"Bearer tok:{_URL}"})]
+    assert sent == [(f"{_URL}/run", _REQUEST, {"Authorization": f"Bearer tok:{_URL}"})]
 
 
 def test_api_execute_unreachable_executor_detail_omits_url_and_token(monkeypatch, executor_up, client):
@@ -66,29 +66,29 @@ def test_api_execute_unreachable_executor_detail_omits_url_and_token(monkeypatch
 
     monkeypatch.setattr(execute_route.requests, "post", fake_post)
 
-    resp = client.post("/api/execute", json=_REQ)
+    response = client.post("/api/execute", json=_REQUEST)
 
-    assert resp.status_code == 502
-    assert "Bearer" not in resp.json()["detail"]
-    assert _URL not in resp.json()["detail"]
+    assert response.status_code == 502
+    assert "Bearer" not in response.json()["detail"]
+    assert _URL not in response.json()["detail"]
 
 
 def _post_repeatedly(client, count: int, forwarded_for: str) -> None:
     for _ in range(count):
-        client.post("/api/execute", json=_REQ, headers={"x-forwarded-for": forwarded_for})
+        client.post("/api/execute", json=_REQUEST, headers={"x-forwarded-for": forwarded_for})
 
 
 def _post_from_distinct_clients(client, count: int) -> None:
     for i in range(count):
-        client.post("/api/execute", json=_REQ, headers={"x-forwarded-for": f"5.5.5.{i}"})
+        client.post("/api/execute", json=_REQUEST, headers={"x-forwarded-for": f"5.5.5.{i}"})
 
 
 def test_api_execute_31st_call_in_a_minute_returns_429_only_for_that_forwarded_client(executor_up, client):
     """분당 30회. Cloud Run 뒤에서는 request.client 가 GFE 라 X-Forwarded-For 첫 항목으로 센다."""
     _post_repeatedly(client, 30, "203.0.113.7, 130.211.0.1")
 
-    noisy = client.post("/api/execute", json=_REQ, headers={"x-forwarded-for": "203.0.113.7, 130.211.0.1"})
-    other = client.post("/api/execute", json=_REQ, headers={"x-forwarded-for": "198.51.100.4"})
+    noisy = client.post("/api/execute", json=_REQUEST, headers={"x-forwarded-for": "203.0.113.7, 130.211.0.1"})
+    other = client.post("/api/execute", json=_REQUEST, headers={"x-forwarded-for": "198.51.100.4"})
 
     assert noisy.status_code == 429
     assert other.status_code == 200
@@ -98,9 +98,9 @@ def test_api_execute_121st_call_in_a_minute_returns_429_even_from_new_forwarded_
     """X-Forwarded-For 는 요청자가 정할 수 있다 — 매번 새 값을 보내도 전역 분당 120회에 걸린다."""
     _post_from_distinct_clients(client, 120)
 
-    resp = client.post("/api/execute", json=_REQ, headers={"x-forwarded-for": "198.51.100.4"})
+    response = client.post("/api/execute", json=_REQUEST, headers={"x-forwarded-for": "198.51.100.4"})
 
-    assert resp.status_code == 429
+    assert response.status_code == 429
 
 
 def test_enforce_rate_limit_forged_keys_beyond_bucket_cap_keep_bucket_count_capped(monkeypatch):

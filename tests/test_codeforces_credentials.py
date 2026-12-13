@@ -12,38 +12,38 @@ from clients import codeforces
 from routes import import_codeforces
 
 _KEY = "SECRETKEY123"
-_SIG_SECRET = "SIGSECRET456"
+_SIGNATURE_SECRET = "SIGSECRET456"
 
 
-def _connection_error_with_url(*args, **kwargs):
+def _raise_connection_error_with_url(*args, **kwargs):
     # requests 가 실제로 만드는 메시지 형태를 흉내낸다 — URL 전문이 들어간다.
-    params = kwargs.get("params", {})
+    parameters = kwargs.get("params", {})
     raise requests.ConnectionError(
         "HTTPSConnectionPool(host='codeforces.com', port=443): Max retries exceeded with url: "
-        f"/api/user.status?apiKey={params.get('apiKey')}&apiSig={params.get('apiSig')}"
+        f"/api/user.status?apiKey={parameters.get('apiKey')}&apiSig={parameters.get('apiSig')}"
     )
 
 
 def test_get_codeforces_user_submissions_transport_error_message_omits_credentials(monkeypatch):
-    monkeypatch.setattr(codeforces.requests, "get", _connection_error_with_url)
+    monkeypatch.setattr(codeforces.requests, "get", _raise_connection_error_with_url)
 
     with pytest.raises(ValueError) as caught:
-        codeforces.get_codeforces_user_submissions("x", api_key=_KEY, api_secret=_SIG_SECRET)
+        codeforces.get_codeforces_user_submissions("x", api_key=_KEY, api_secret=_SIGNATURE_SECRET)
 
     assert _KEY not in str(caught.value)
     assert "apiSig" not in str(caught.value)
 
 
-def test_import_codeforces_unexpected_error_detail_omits_exception_text(minimal_app, monkeypatch):
+def test_import_codeforces_unexpected_error_detail_omits_exception_text(minimal_application, monkeypatch):
     """클라이언트가 치환하지 못한 예외도 라우터 detail 에 원문을 싣지 않는다(2중 방어)."""
 
-    def _unexpected_error(*args, **kwargs):
+    def _raise_unexpected_error(*args, **kwargs):
         raise RuntimeError(f"apiKey={_KEY} leaked through an unexpected path")
 
-    monkeypatch.setattr(codeforces.requests, "get", _unexpected_error)
-    client = minimal_app(import_codeforces.router, raise_server_exceptions=False)
+    monkeypatch.setattr(codeforces.requests, "get", _raise_unexpected_error)
+    client = minimal_application(import_codeforces.router, raise_server_exceptions=False)
 
-    r = client.post("/api/import-codeforces", json={"handle": "tourist"})
+    response = client.post("/api/import-codeforces", json={"handle": "tourist"})
 
-    assert r.status_code == 502
-    assert _KEY not in r.text
+    assert response.status_code == 502
+    assert _KEY not in response.text

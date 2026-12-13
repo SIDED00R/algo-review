@@ -30,7 +30,7 @@ def build_google_authorization_url(client_id: str, redirect_uri: str, state: str
     )
 
 
-def _jwt_claims(id_token: str) -> dict:
+def _decode_jwt_claims(id_token: str) -> dict:
     payload = id_token.split(".")[1]
     return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
 
@@ -41,7 +41,7 @@ def exchange_google_code(code: str, client_id: str, client_secret: str, redirect
     ID 토큰의 서명은 검증하지 않는다 — 구글 토큰 엔드포인트에서 TLS 로 직접 받은 토큰이다
     (OpenID Connect Core 3.1.3.7). 브라우저를 거쳐 온 토큰에는 이 함수를 쓰면 안 된다.
     """
-    resp = requests.post(
+    response = requests.post(
         _TOKEN_URL,
         data={
             "code": code,
@@ -52,11 +52,11 @@ def exchange_google_code(code: str, client_id: str, client_secret: str, redirect
         },
         timeout=10,
     )
-    resp.raise_for_status()
-    id_token = resp.json().get("id_token") or ""
+    response.raise_for_status()
+    id_token = response.json().get("id_token") or ""
     if not id_token:
         raise ValueError("구글 응답에 ID 토큰이 없습니다.")
-    claims = _jwt_claims(id_token)
+    claims = _decode_jwt_claims(id_token)
     if claims.get("iss") not in _ISSUERS or claims.get("aud") != client_id:
         raise ValueError("ID 토큰의 발급자 또는 대상이 맞지 않습니다.")
     if int(claims.get("exp", 0)) < time.time():

@@ -5,8 +5,8 @@ from fastapi import HTTPException
 
 import clients as api_client
 import db
-from platforms import unsupported_platform
-from routes.request_validation import unsupported_platform_400
+from platforms import build_unsupported_platform_error
+from routes.request_validation import build_unsupported_platform_response
 
 # solved.ac 조회가 실패했을 때 쓰는 자리표시 제목. BOJ 문제의 실제 제목이 이 형태가 될 수
 # 없으므로, 나중에 그 행을 캐시로 읽었을 때 "아직 해석되지 않은 메타" 임을 알아볼 수 있다.
@@ -82,7 +82,7 @@ def resolve_problem_information(platform: str, problem_id: int | None, problem_r
         return _resolve_remote(platform, problem_reference)
 
     if platform != "boj":
-        raise unsupported_platform_400(platform)
+        raise build_unsupported_platform_response(platform)
     if problem_id is None:
         raise HTTPException(status_code=400, detail="백준 문제 번호를 입력하세요.")
 
@@ -135,5 +135,5 @@ def resolve_statement(platform: str, information: dict, custom_statement: str | 
     elif platform == "boj":
         scraped = api_client.get_problem_statement(int(information["problem_reference"]))
     else:
-        raise unsupported_platform(platform)
+        raise build_unsupported_platform_error(platform)
     return "" if is_scrape_failure(scraped) else scraped

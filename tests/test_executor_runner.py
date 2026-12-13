@@ -19,16 +19,16 @@ from executor.runner import run_code
 
 
 def test_run_code_stdout_one_byte_over_cap_keeps_only_cap_bytes():
-    r = run_code("Python 3", "import sys; sys.stdout.write('x' * 65537)", "", 5)
+    result = run_code("Python 3", "import sys; sys.stdout.write('x' * 65537)", "", 5)
 
-    assert r["stdout"].count("x") == 65_536
+    assert result["stdout"].count("x") == 65_536
 
 
 def test_run_code_infinite_loop_returns_timeout_exit_code():
-    r = run_code("Python 3", "while True: pass", "", 1)
+    result = run_code("Python 3", "while True: pass", "", 1)
 
-    assert r["exit_code"] == -1
-    assert r["stdout"] == ""
+    assert result["exit_code"] == -1
+    assert result["stdout"] == ""
 
 
 @pytest.mark.skipif(os.name != "posix", reason="프로세스 그룹 종료는 POSIX 경로다")
@@ -46,8 +46,8 @@ def test_run_code_orphaned_grandchild_is_killed_with_the_group():
         "print('parent done')\n"
     )
 
-    r = run_code("Python 3", code, "", 5)
-    assert r["stdout"].strip() == "parent done", r["stderr"]
+    result = run_code("Python 3", code, "", 5)
+    assert result["stdout"].strip() == "parent done", result["stderr"]
 
     time.sleep(3)
     assert not marker.exists(), "손자 프로세스가 살아남아 파일을 남겼다"
@@ -78,9 +78,13 @@ def test_run_code_cpp_compile_timeout_kills_compiler_process_group(monkeypatch):
     """g++ 는 cc1plus·as·ld 를 자식으로 띄운다 — 시간 초과면 그룹째 죽인다."""
     killed = []
     monkeypatch.setattr(runner.subprocess, "Popen", _HangingCompiler)
-    monkeypatch.setattr(runner.os, "killpg", lambda pgid, sig: killed.append((pgid, sig)))
+    monkeypatch.setattr(
+        runner.os,
+        "killpg",
+        lambda process_group_id, signal_number: killed.append((process_group_id, signal_number)),
+    )
 
-    r = run_code("GNU C++17", "int main(){}", "", 5)
+    result = run_code("GNU C++17", "int main(){}", "", 5)
 
-    assert r["exit_code"] == -1
+    assert result["exit_code"] == -1
     assert killed == [(999999, signal.SIGKILL)]

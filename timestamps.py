@@ -9,7 +9,7 @@ Cloud Run(UTC)뿐이다. 프론트의 `utils.js: parseStoredTime` 이 같은 규
 from datetime import UTC, datetime
 
 
-def utc_now_iso() -> str:
+def get_utc_now_iso() -> str:
     """저장용 현재 시각.
 
     ISO-8601 이라 사전순 = 시간순이 유지된다 — created_at·imported_at 은 SQL 정렬 키다.

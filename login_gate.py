@@ -30,15 +30,15 @@ _PUBLIC_PATHS = ("/health", "/api/execute", "/auth/google", "/auth/google/callba
 _PUBLIC_PREFIXES = ("/static/",)
 
 
-def allowed_emails() -> set[str]:
+def get_allowed_emails() -> set[str]:
     return {email.strip().lower() for email in settings.login_allowed_emails.split(",") if email.strip()}
 
 
-def login_configured() -> bool:
-    return bool(settings.google_client_id and settings.google_client_secret and allowed_emails())
+def is_login_configured() -> bool:
+    return bool(settings.google_client_id and settings.google_client_secret and get_allowed_emails())
 
 
-def missing_login_settings() -> list[str]:
+def list_missing_login_settings() -> list[str]:
     """로그인을 돌리는 데 빠진 설정 이름. 비어 있으면 로그인할 수 있다."""
     missing = [
         name
@@ -48,7 +48,7 @@ def missing_login_settings() -> list[str]:
         )
         if not value
     ]
-    if not allowed_emails():
+    if not get_allowed_emails():
         missing.append("LOGIN_ALLOWED_EMAILS")
     # 기본값(http://localhost:8080)이 남으면 구글이 콜백을 localhost 로 보내 아무도 로그인하지 못한다.
     if os.getenv("K_SERVICE") and not settings.application_url.startswith("https://"):
@@ -56,15 +56,15 @@ def missing_login_settings() -> list[str]:
     return missing
 
 
-def login_required() -> bool:
+def is_login_required() -> bool:
     """로그인이 설정됐거나 Cloud Run(K_SERVICE) 위라면 로그인을 요구한다.
 
     Cloud Run 에서 설정이 빠지면 앱이 열리는 대신 막힌다. 로컬·테스트는 설정이 없으면 열려 있다.
     """
-    return login_configured() or bool(os.getenv("K_SERVICE"))
+    return is_login_configured() or bool(os.getenv("K_SERVICE"))
 
 
-def _signature(payload: str) -> str:
+def _sign(payload: str) -> str:
     key = hmac.new(settings.google_client_secret.encode(), b"session-cookie", hashlib.sha256).digest()
     return hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()
 
@@ -73,17 +73,17 @@ def make_session(email: str) -> str:
     # 패딩(=)을 뺀다 — `=` 가 든 값은 Set-Cookie 에서 따옴표로 감싸진다.
     encoded = base64.urlsafe_b64encode(email.lower().encode()).decode().rstrip("=")
     payload = f"{encoded}.{int(time.time()) + SESSION_TTL_SECONDS}"
-    return f"{payload}.{_signature(payload)}"
+    return f"{payload}.{_sign(payload)}"
 
 
-def session_email(value: str) -> str | None:
+def get_session_email(value: str) -> str | None:
     """서명·만료·허용 목록을 모두 통과한 세션의 이메일. 아니면 None."""
     parts = value.split(".")
     if len(parts) != 3 or not value.isascii():
         return None
     encoded, expires, signature = parts
     # compare_digest 는 non-ASCII str 에 TypeError 를 던진다 — 위에서 걸렀다.
-    if not hmac.compare_digest(signature, _signature(f"{encoded}.{expires}")):
+    if not hmac.compare_digest(signature, _sign(f"{encoded}.{expires}")):
         return None
     if not expires.isdigit() or int(expires) < time.time():
         return None
@@ -91,7 +91,7 @@ def session_email(value: str) -> str | None:
         email = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode()
     except (binascii.Error, UnicodeDecodeError):
         return None
-    return email if email in allowed_emails() else None
+    return email if email in get_allowed_emails() else None
 
 
 def _is_public(path: str) -> bool:
@@ -101,20 +101,20 @@ def _is_public(path: str) -> bool:
 class LoginGateMiddleware:
     """로그인하지 않은 요청을 앱에 닿기 전에 돌려보낸다. 셸 문서(/)는 로그인 화면으로 보낸다."""
 
-    def __init__(self, app):
-        self.app = app
+    def __init__(self, application):
+        self.application = application
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or not login_required() or _is_public(scope["path"]):
-            await self.app(scope, receive, send)
+        if scope["type"] != "http" or not is_login_required() or _is_public(scope["path"]):
+            await self.application(scope, receive, send)
             return
-        missing = missing_login_settings()
+        missing = list_missing_login_settings()
         if missing:
             response = JSONResponse(
                 status_code=503, content={"detail": f"로그인 설정({'·'.join(missing)})이 없어 막았습니다."}
             )
-        elif session_email(HTTPConnection(scope).cookies.get(SESSION_COOKIE, "")):
-            await self.app(scope, receive, send)
+        elif get_session_email(HTTPConnection(scope).cookies.get(SESSION_COOKIE, "")):
+            await self.application(scope, receive, send)
             return
         elif scope["path"] == "/":
             # APPLICATION_URL 주소로 보낸다 — Cloud Run 주소가 둘이라 다른 주소에서 시작하면 state 쿠키가

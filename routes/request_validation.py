@@ -4,7 +4,7 @@ from fastapi import HTTPException
 
 import clients as api_client
 from config import settings
-from platforms import unsupported_platform
+from platforms import build_unsupported_platform_error
 from routes.api_schemas import MAX_CODE_LENGTH, validate_platform
 
 
@@ -25,9 +25,9 @@ def require_platform(value: str) -> str:
         raise HTTPException(status_code=400, detail=str(e)) from None
 
 
-def unsupported_platform_400(platform: str) -> HTTPException:
+def build_unsupported_platform_response(platform: str) -> HTTPException:
     """라우터 플랫폼 분기의 else. require_platform 을 통과한 값이 분기에 없으면 400 이다."""
-    return HTTPException(status_code=400, detail=str(unsupported_platform(platform)))
+    return HTTPException(status_code=400, detail=str(build_unsupported_platform_error(platform)))
 
 
 def require_reviewable_code(code: str) -> str:
@@ -67,20 +67,20 @@ def require_problem_reference(platform: str, problem_reference) -> str:
     통과시키면 `get_problem_url` 이 던지는 ValueError 가 라우터를 그대로 빠져나가
     500 "서버 내부 오류" 가 된다.
     """
-    ref = str(problem_reference or "").strip()
+    reference = str(problem_reference or "").strip()
     if platform == "boj":
-        if not ref.isdigit():
+        if not reference.isdigit():
             raise HTTPException(status_code=400, detail="BOJ 문제 번호는 숫자여야 합니다.")
-        return ref
+        return reference
     if platform == "codeforces":
         try:
-            contest_id, index = api_client.normalize_codeforces_problem_reference(ref)
+            contest_id, index = api_client.normalize_codeforces_problem_reference(reference)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from None
         return f"{contest_id}{index}"
     if platform == "leetcode":
         try:
-            return api_client.normalize_leetcode_problem_reference(ref)
+            return api_client.normalize_leetcode_problem_reference(reference)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from None
-    raise unsupported_platform_400(platform)
+    raise build_unsupported_platform_response(platform)

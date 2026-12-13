@@ -8,10 +8,10 @@ from requests.cookies import RequestsCookieJar
 import db
 from clients import leetcode_judge as judge
 
-_TWO_PARAMS_META = json.dumps({"params": [{"name": "nums"}, {"name": "target"}]})
+_TWO_PARAMETERS_METADATA = json.dumps({"params": [{"name": "nums"}, {"name": "target"}]})
 
 
-class _Resp:
+class _Response:
     def __init__(self, payload, status=200):
         self._payload = payload
         self.status_code = status
@@ -41,11 +41,11 @@ class _FakeSession:
 
     def post(self, url, data=None, timeout=None):
         self.calls.append(self.cookies.get("LEETCODE_SESSION", domain="leetcode.com"))
-        resp = self.script.pop(0)
-        if resp.status_code == 200 and self.refreshed_session:
-            for jar in (self.cookies, resp.cookies):
+        response = self.script.pop(0)
+        if response.status_code == 200 and self.refreshed_session:
+            for jar in (self.cookies, response.cookies):
                 jar.set("LEETCODE_SESSION", self.refreshed_session, domain=".leetcode.com", path="/")
-        return resp
+        return response
 
     def get(self, url, timeout=None):
         return self.polls.pop(0)
@@ -62,8 +62,8 @@ def fake(monkeypatch):
     return _FakeSession
 
 
-def test_split_example_cases_two_params_groups_two_lines_per_case():
-    assert judge.split_example_cases("[2,7]\n9\n[3,3]\n6", _TWO_PARAMS_META) == ["[2,7]\n9", "[3,3]\n6"]
+def test_split_example_cases_two_parameters_groups_two_lines_per_case():
+    assert judge.split_example_cases("[2,7]\n9\n[3,3]\n6", _TWO_PARAMETERS_METADATA) == ["[2,7]\n9", "[3,3]\n6"]
 
 
 def test_split_example_cases_database_problem_keeps_one_line_per_case():
@@ -75,14 +75,14 @@ def test_split_example_cases_database_problem_keeps_one_line_per_case():
 
 
 def test_split_example_cases_line_count_not_multiple_returns_single_case():
-    assert judge.split_example_cases("[2,7]\n9\n[3,3]", _TWO_PARAMS_META) == ["[2,7]\n9\n[3,3]"]
+    assert judge.split_example_cases("[2,7]\n9\n[3,3]", _TWO_PARAMETERS_METADATA) == ["[2,7]\n9\n[3,3]"]
 
 
 def test_run_examples_judge_case_count_mismatch_reports_failure(fake):
     # 채점기가 2케이스로 판정했는데 우리가 1케이스로 나눴다면(둘째 케이스가 틀려도) 통과로 보이면 안 된다.
-    fake.script = [_Resp({"interpret_id": "run_3"})]
+    fake.script = [_Response({"interpret_id": "run_3"})]
     fake.polls = [
-        _Resp(
+        _Response(
             {
                 "state": "SUCCESS",
                 "run_success": True,
@@ -99,10 +99,10 @@ def test_run_examples_judge_case_count_mismatch_reports_failure(fake):
 
 
 def test_run_examples_compare_result_marks_each_case(fake):
-    fake.script = [_Resp({"interpret_id": "run_1"})]
+    fake.script = [_Response({"interpret_id": "run_1"})]
     fake.polls = [
-        _Resp({"state": "PENDING"}),
-        _Resp(
+        _Response({"state": "PENDING"}),
+        _Response(
             {
                 "state": "SUCCESS",
                 "run_success": True,
@@ -124,9 +124,9 @@ def test_run_examples_compare_result_marks_each_case(fake):
 
 
 def test_run_examples_refreshed_session_cookie_is_stored(fake):
-    fake.script = [_Resp({"interpret_id": "run_2"})]
+    fake.script = [_Response({"interpret_id": "run_2"})]
     fake.polls = [
-        _Resp(
+        _Response(
             {
                 "state": "SUCCESS",
                 "run_success": True,
@@ -141,13 +141,13 @@ def test_run_examples_refreshed_session_cookie_is_stored(fake):
 
     judge.run_examples("two-sum", "1", "python3", "print(1)", ["[2,7]\n9"])
 
-    assert db.cache_get_stale(judge.SESSION_CACHE_KEY) == {"session": "refreshed-session", "csrf": "env-csrf"}
+    assert db.get_stale_cache(judge.SESSION_CACHE_KEY) == {"session": "refreshed-session", "csrf": "env-csrf"}
 
 
-def test_submit_solution_rejected_stored_session_retries_with_env_session(fake):
-    db.cache_set(judge.SESSION_CACHE_KEY, {"session": "stale", "csrf": "stale-csrf"})
-    fake.script = [_Resp({}, status=403), _Resp({"submission_id": 77})]
-    fake.polls = [_Resp({"state": "SUCCESS", "status_msg": "Accepted"})]
+def test_submit_solution_rejected_stored_session_retries_with_environment_session(fake):
+    db.set_cache(judge.SESSION_CACHE_KEY, {"session": "stale", "csrf": "stale-csrf"})
+    fake.script = [_Response({}, status=403), _Response({"submission_id": 77})]
+    fake.polls = [_Response({"state": "SUCCESS", "status_msg": "Accepted"})]
 
     judge.submit_solution("two-sum", "1", "python3", "code")
 
@@ -155,9 +155,9 @@ def test_submit_solution_rejected_stored_session_retries_with_env_session(fake):
 
 
 def test_submit_solution_wrong_answer_returns_failing_case(fake):
-    fake.script = [_Resp({"submission_id": 78})]
+    fake.script = [_Response({"submission_id": 78})]
     fake.polls = [
-        _Resp(
+        _Response(
             {
                 "state": "SUCCESS",
                 "status_msg": "Wrong Answer",

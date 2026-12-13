@@ -10,20 +10,20 @@ from routes import github_connection
 
 
 @pytest.fixture
-def minimal_client(minimal_app):
-    return minimal_app(github_connection.router)
+def minimal_client(minimal_application):
+    return minimal_application(github_connection.router)
 
 
 def test_github_callback_non_ascii_state_signature_redirects_with_error(minimal_client):
     nonce = "abc123"
     state = f"{nonce}.9999999999.시그니처"
 
-    resp = minimal_client.get(
+    response = minimal_client.get(
         "/auth/github/callback",
         params={"code": "x", "state": state},
         cookies={"oauth_nonce": nonce},
         follow_redirects=False,
     )
 
-    assert resp.status_code == 307
-    assert "github=error" in resp.headers["location"]
+    assert response.status_code == 307
+    assert "github=error" in response.headers["location"]

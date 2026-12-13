@@ -12,33 +12,33 @@ from routes import execute as execute_route
 
 
 def test_run_code_python_submission_cannot_import_project_modules():
-    r = run_code("Python 3", "import config; print('LEAK')", "", 5)
+    result = run_code("Python 3", "import config; print('LEAK')", "", 5)
 
-    assert r["exit_code"] != 0
-    assert "LEAK" not in r["stdout"]
+    assert result["exit_code"] != 0
+    assert "LEAK" not in result["stdout"]
 
 
 def test_run_code_python_submission_runs_outside_server_cwd():
-    r = run_code("Python 3", "import os; print(os.getcwd())", "", 5)
+    result = run_code("Python 3", "import os; print(os.getcwd())", "", 5)
 
-    assert r["stdout"].strip() != os.getcwd()
+    assert result["stdout"].strip() != os.getcwd()
 
 
-def test_run_code_python_submission_cannot_read_secret_env_var(monkeypatch):
+def test_run_code_python_submission_cannot_read_secret_environment_variable(monkeypatch):
     monkeypatch.setenv("GITHUB_CLIENT_SECRET", "sentinel-must-not-leak")
 
-    r = run_code("Python 3", "import os; print(os.environ.get('GITHUB_CLIENT_SECRET', ''))", "", 5)
+    result = run_code("Python 3", "import os; print(os.environ.get('GITHUB_CLIENT_SECRET', ''))", "", 5)
 
-    assert r["exit_code"] == 0
-    assert "sentinel-must-not-leak" not in r["stdout"]
+    assert result["exit_code"] == 0
+    assert "sentinel-must-not-leak" not in result["stdout"]
 
 
-def test_api_execute_without_executor_url_returns_403(minimal_app, monkeypatch):
+def test_api_execute_without_executor_url_returns_403(minimal_application, monkeypatch):
     """앱은 코드를 직접 실행하지 않는다 — EXECUTOR_URL 로 위임하거나 403 이다."""
     monkeypatch.setattr(execute_route.settings, "executor_url", None)
 
-    resp = minimal_app(execute_route.router).post(
+    response = minimal_application(execute_route.router).post(
         "/api/execute", json={"code": "print(1)", "language": "Python 3", "stdin": "", "timeout_seconds": 5}
     )
 
-    assert resp.status_code == 403
+    assert response.status_code == 403

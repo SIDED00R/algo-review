@@ -2,10 +2,10 @@ import json
 import logging
 import re
 
-from claude_gate import claude_answer
+from claude_gate import ask_claude
 from config import settings
-from llm_client import choice_text, get_client, require_choice
-from platforms import PLATFORM_LABELS, unsupported_platform
+from llm_client import get_choice_text, get_client, require_choice
+from platforms import PLATFORM_LABELS, build_unsupported_platform_error
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -14,7 +14,7 @@ _MAX_TOKENS_REVIEW = settings.openai_max_tokens or 2048
 _MAX_TOKENS_REPORT = settings.openai_report_max_tokens
 
 # 언어 select 값과 LeetCode 언어명(mysql·mssql·postgresql·oraclesql) 모두 "sql" 을 포함한다.
-_SQL_LANG_RE = re.compile(r"sql", re.I)
+_SQL_LANGUAGE_RE = re.compile(r"sql", re.I)
 # 코드 펜스의 언어 힌트. 모르는 언어는 힌트 없이 보낸다.
 _FENCE_HINTS = (
     ("sql", "sql"),
@@ -29,12 +29,12 @@ _FENCE_HINTS = (
 
 
 def is_sql_language(language: str) -> bool:
-    return bool(_SQL_LANG_RE.search(language or ""))
+    return bool(_SQL_LANGUAGE_RE.search(language or ""))
 
 
-def _fence_hint(language: str) -> str:
-    lang = (language or "").lower()
-    return next((hint for marker, hint in _FENCE_HINTS if marker in lang), "")
+def _get_fence_hint(language: str) -> str:
+    lowered = (language or "").lower()
+    return next((hint for marker, hint in _FENCE_HINTS if marker in lowered), "")
 
 
 _SYSTEM_PROMPT_ALGORITHM = """당신은 알고리즘 코드 리뷰 전문가입니다.
@@ -104,7 +104,7 @@ def _escape_stray_backslashes(raw: str) -> str:
     LLM 이 문자열 값에 LaTeX 를 적으면 `$O(N \log N)$` 처럼 이스케이프되지 않은
     백슬래시가 들어간다 — JSON 에서 `\l` 은 유효한 이스케이프가 아니다.
     """
-    return _ESCAPE_OR_STRAY_BACKSLASH.sub(lambda m: m.group(0) if len(m.group(0)) > 1 else "\\\\", raw)
+    return _ESCAPE_OR_STRAY_BACKSLASH.sub(lambda match: match.group(0) if len(match.group(0)) > 1 else "\\\\", raw)
 
 
 def parse_review_json(raw: str) -> dict:
@@ -152,10 +152,10 @@ def build_review_prompts(
     problem_information: dict, problem_statement: str, code: str, language: str = ""
 ) -> tuple[str, str]:
     """(system, user) 프롬프트. SQL 언어면 쿼리 리뷰 판을, 아니면 알고리즘 판을 쓴다 — JSON 키는 같다."""
-    tags_str = ", ".join(problem_information["tags"]) if problem_information["tags"] else "태그 없음"
+    tags_text = ", ".join(problem_information["tags"]) if problem_information["tags"] else "태그 없음"
     platform = (problem_information.get("platform") or "boj").lower()
     if platform not in PLATFORM_LABELS:
-        raise unsupported_platform(platform)
+        raise build_unsupported_platform_error(platform)
     platform_label = PLATFORM_LABELS[platform]
     problem_label = problem_information.get("problem_reference") or problem_information.get("id")
     sql = is_sql_language(language)
@@ -168,14 +168,14 @@ def build_review_prompts(
 - 문제 식별자: {problem_label}
 - 제목: {problem_information["title"]}
 - 난이도: {problem_information["tier_name"]} (티어 {problem_information["tier"]})
-- 알고리즘 태그: {tags_str}
+- 알고리즘 태그: {tags_text}
 - 제출 언어: {language or "미상"}
 
 ## 문제 설명
 {problem_statement[:2000]}
 
 ## 제출 코드
-```{_fence_hint(language)}
+```{_get_fence_hint(language)}
 {code}
 ```
 
@@ -186,7 +186,7 @@ def build_review_prompts(
 def analyze_code(problem_information: dict, problem_statement: str, code: str, language: str = "") -> dict:
     system_prompt, user_prompt = build_review_prompts(problem_information, problem_statement, code, language)
 
-    claude_raw = claude_answer(system_prompt, user_prompt)
+    claude_raw = ask_claude(system_prompt, user_prompt)
     if claude_raw is not None:
         try:
             parsed = parse_review_json(claude_raw)
@@ -213,7 +213,7 @@ def analyze_code(problem_information: dict, problem_statement: str, code: str, l
         # max_tokens 에 걸려 JSON 이 중간에 잘렸다. 사람이 읽을 수 있는 에러로 분기한다.
         raise ValueError(f"AI 응답이 최대 토큰({_MAX_TOKENS_REVIEW})을 초과해 잘렸습니다. 코드가 너무 길 수 있습니다.")
 
-    raw = choice_text(response)
+    raw = get_choice_text(response)
     if not raw:
         raise ValueError("AI 가 빈 응답을 돌려줬습니다. 잠시 후 다시 시도해주세요.")
     return normalize_review_result(parse_review_json(raw))
@@ -223,7 +223,7 @@ def get_cumulative_analysis(tag_statistics: list[dict], review_history: list[dic
     # 빈 입력 안내는 라우터(routes/report.py)가 400 으로 낸다.
 
     prompt = _build_cumulative_prompt(tag_statistics, review_history)
-    claude_text = claude_answer("", prompt)
+    claude_text = ask_claude("", prompt)
     if claude_text is not None:
         return claude_text
     return _ask_cumulative_report(prompt)
@@ -231,22 +231,24 @@ def get_cumulative_analysis(tag_statistics: list[dict], review_history: list[dic
 
 def _build_cumulative_prompt(tag_statistics: list[dict], review_history: list[dict]) -> str:
     """태그 통계 상위 20개와 최근 풀이 10개로 누적 분석 프롬프트를 만든다."""
-    stats_text = "\n".join(
-        f"- {s['tag']}: 총 {s['total_count']}회 (잘함 {s['good_count']}회, 부족 {s['poor_count']}회)"
-        for s in tag_statistics[:20]
+    statistics_text = "\n".join(
+        f"- {statistic['tag']}: 총 {statistic['total_count']}회 "
+        f"(잘함 {statistic['good_count']}회, 부족 {statistic['poor_count']}회)"
+        for statistic in tag_statistics[:20]
     )
 
     recent_problems = "\n".join(
         # tier_name 을 쓴다. CF 행은 tier 가 항상 0 이다.
         # tier_name 은 BOJ 가 "Gold V", CF 가 "Codeforces 1400" 으로 양쪽 다 의미를 갖는다.
-        f"- [{r['tier_name'] or '난이도 미상'}] {r['title']} ({', '.join(r['tags'][:3])}) → {r['efficiency']}"
-        for r in review_history[:10]
+        f"- [{review['tier_name'] or '난이도 미상'}] {review['title']} ({', '.join(review['tags'][:3])})"
+        f" → {review['efficiency']}"
+        for review in review_history[:10]
     )
 
     prompt = f"""다음은 알고리즘 문제 풀이 누적 데이터입니다. 모든 분석은 반드시 한국어로 작성하세요.
 
 ## 태그별 통계
-{stats_text}
+{statistics_text}
 
 ## 최근 풀이 기록
 {recent_problems}
@@ -278,7 +280,7 @@ def _ask_cumulative_report(prompt: str) -> str:
             f"AI 응답이 최대 토큰({_MAX_TOKENS_REPORT})을 초과해 잘렸습니다. 데이터가 너무 많을 수 있습니다."
         )
 
-    text = choice_text(response)
+    text = get_choice_text(response)
     if not text.strip():
         # 빈 문자열을 그대로 반환하면 프론트가 오류 안내 없이 빈 카드를 그린다.
         raise ValueError("AI 가 빈 응답을 돌려줬습니다. 잠시 후 다시 시도해주세요.")

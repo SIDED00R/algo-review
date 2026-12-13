@@ -11,7 +11,7 @@ import pytest
 from conftest import IS_POSTGRES
 
 import db
-from db.connection import session_scope
+from db.connection import open_session
 from db.reviews import _bump_tag_statistics
 from db.tables import TagStatistic
 
@@ -20,27 +20,27 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _run_concurrently(fn, count):
+def _run_concurrently(call, count):
     """barrier 로 정렬해 동시에 출발시킨다. (결과, 예외) 목록을 돌려준다."""
     barrier = threading.Barrier(count)
     results, errors = [], []
     lock = threading.Lock()
 
-    def worker(i):
+    def run_worker(i):
         barrier.wait()
         try:
-            value = fn(i)
+            value = call(i)
             with lock:
                 results.append(value)
         except Exception as e:  # noqa: BLE001 — 무엇이 새는지 보는 것이 목적이다
             with lock:
                 errors.append(e)
 
-    threads = [threading.Thread(target=worker, args=(i,)) for i in range(count)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join(timeout=60)
+    threads = [threading.Thread(target=run_worker, args=(i,)) for i in range(count)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
     return results, errors
 
 
@@ -54,7 +54,7 @@ def test_bump_tag_statistics_same_new_tag_from_two_transactions_does_not_raise()
     gate = threading.Barrier(2)
 
     def bump(_i):
-        with session_scope(commit=True) as session:
+        with open_session(commit=True) as session:
             # `_bump_tag_statistics` 의 첫 동작과 같다 — 여기서 둘 다 "없음" 을 본다.
             assert session.get(TagStatistic, tag) is None
             gate.wait(timeout=30)
@@ -64,9 +64,9 @@ def test_bump_tag_statistics_same_new_tag_from_two_transactions_does_not_raise()
     _, errors = _run_concurrently(bump, 2)
     assert errors == []
 
-    with session_scope() as session:
-        stat = session.get(TagStatistic, tag)
-    assert stat.total_count == 2
+    with open_session() as session:
+        statistic = session.get(TagStatistic, tag)
+    assert statistic.total_count == 2
 
 
 def test_save_review_concurrent_first_reviews_of_new_tag_all_saved():

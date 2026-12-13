@@ -13,13 +13,13 @@ from clients import codeforces, solved_ac
 from routes.problem_resolve import is_scrape_failure
 
 
-def _html(body: str) -> MagicMock:
-    resp = MagicMock()
-    resp.raise_for_status.return_value = None
-    resp.status_code = 200
-    resp.text = body
-    resp.content = body.encode("utf-8")
-    return resp
+def _build_html_response(body: str) -> MagicMock:
+    response = MagicMock()
+    response.raise_for_status.return_value = None
+    response.status_code = 200
+    response.text = body
+    response.content = body.encode("utf-8")
+    return response
 
 
 def test_is_scrape_failure_boj_request_failure_returns_true():
@@ -31,7 +31,8 @@ def test_is_scrape_failure_boj_request_failure_returns_true():
 
 def test_is_scrape_failure_boj_page_without_sections_returns_true():
     """200 인데 문제 섹션이 없는 경로: 점검 페이지, 리다이렉트."""
-    with patch.object(solved_ac.requests, "get", lambda *a, **k: _html("<html><body></body></html>")):
+    empty_page = _build_html_response("<html><body></body></html>")
+    with patch.object(solved_ac.requests, "get", lambda *args, **kwargs: empty_page):
         result = api_client.get_problem_statement(1000)
 
     assert is_scrape_failure(result), f"판별자가 놓친 실패 문자열: {result!r}"
@@ -50,7 +51,7 @@ def test_is_scrape_failure_real_boj_statement_returns_false():
         '<html><body><div id="problem_description"><p>두 정수를 더하시오.</p></div>'
         '<div id="problem_input"><p>첫 줄에 A 와 B.</p></div></body></html>'
     )
-    with patch.object(solved_ac.requests, "get", lambda *a, **k: _html(page)):
+    with patch.object(solved_ac.requests, "get", lambda *args, **kwargs: _build_html_response(page)):
         result = api_client.get_problem_statement(1000)
 
     assert not is_scrape_failure(result), f"정상 본문을 실패로 봤다: {result[:60]!r}"

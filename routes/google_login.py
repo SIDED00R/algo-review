@@ -14,7 +14,13 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 import clients as api_client
 from config import settings
-from login_gate import SESSION_COOKIE, SESSION_TTL_SECONDS, allowed_emails, make_session, missing_login_settings
+from login_gate import (
+    SESSION_COOKIE,
+    SESSION_TTL_SECONDS,
+    get_allowed_emails,
+    list_missing_login_settings,
+    make_session,
+)
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -44,8 +50,8 @@ def _build_login_failed_page(message: str, status_code: int) -> HTMLResponse:
 
 
 def _build_missing_settings_page() -> HTMLResponse | None:
-    """로그인에 필요한 설정이 빠졌으면 503 안내. 게이트와 같은 기준(login_gate.missing_login_settings)이다."""
-    missing = missing_login_settings()
+    """로그인에 필요한 설정이 빠졌으면 503 안내. 게이트와 같은 기준(login_gate.list_missing_login_settings)이다."""
+    missing = list_missing_login_settings()
     if not missing:
         return None
     return _build_login_failed_page(f"로그인 설정({'·'.join(missing)})이 없습니다. 서버 설정을 확인해주세요.", 503)
@@ -96,7 +102,7 @@ def handle_google_login_callback(request: Request, code: str = "", state: str = 
         logger.warning("구글 로그인 토큰 교환 실패: %s", type(e).__name__)
         return _build_login_failed_page("구글에서 로그인 정보를 받지 못했습니다. 다시 시도해주세요.", 502)
     email = str(claims.get("email") or "").lower()
-    if claims.get("email_verified") is not True or email not in allowed_emails():
+    if claims.get("email_verified") is not True or email not in get_allowed_emails():
         logger.warning("허용되지 않은 계정의 로그인 시도")
         return _build_login_failed_page("이 구글 계정은 허용되지 않았습니다.", 403)
     response = RedirectResponse("/")

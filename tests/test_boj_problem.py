@@ -39,16 +39,16 @@ _PAGE = """<html><body>
 </body></html>"""
 
 
-def _response(body: str, status: int = 200) -> MagicMock:
-    resp = MagicMock()
-    resp.status_code = status
-    resp.text = body
-    resp.raise_for_status.return_value = None
-    return resp
+def _build_response(body: str, status: int = 200) -> MagicMock:
+    response = MagicMock()
+    response.status_code = status
+    response.text = body
+    response.raise_for_status.return_value = None
+    return response
 
 
 def _scrape(page: str = _PAGE) -> dict:
-    with patch.object(boj_problem.requests, "get", lambda *a, **k: _response(page)):
+    with patch.object(boj_problem.requests, "get", lambda *args, **kwargs: _build_response(page)):
         return boj_problem.scrape_boj_problem(3015)
 
 

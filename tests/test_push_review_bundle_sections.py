@@ -11,7 +11,7 @@ from fastapi import HTTPException
 
 from routes import repository_upload
 
-_CF_KW = dict(
+_CODEFORCES_ARGUMENTS = dict(
     platform="codeforces",
     problem_reference="4A",
     title="Watermelon",
@@ -20,7 +20,7 @@ _CF_KW = dict(
     language="Python 3",
     code="print(1)",
 )
-_BOJ_KW = dict(
+_BOJ_ARGUMENTS = dict(
     platform="boj",
     problem_reference="1000",
     title="A+B",
@@ -44,46 +44,49 @@ def _install_github_doubles(monkeypatch, sha_lookup) -> list:
     monkeypatch.setattr(
         repository_upload.api_client,
         "push_files_to_github",
-        lambda repo, token, files, message: pushed.append(files) or True,
+        lambda repository, token, files, message: pushed.append(files) or True,
     )
     return pushed
 
 
-def _readme_exists(repo, path, token):
+def _return_readme_sha(repository, path, token):
     return "sha123"
 
 
 @pytest.mark.parametrize(
-    "kw,fetcher,failure_value",
-    [(_BOJ_KW, "get_boj_problem_sections", None), (_CF_KW, "get_cf_problem_sections", _EMPTY_SECTIONS)],
-    ids=["boj-none", "cf-empty"],
+    "arguments,fetcher,failure_value",
+    [
+        (_BOJ_ARGUMENTS, "get_boj_problem_sections", None),
+        (_CODEFORCES_ARGUMENTS, "get_codeforces_problem_sections", _EMPTY_SECTIONS),
+    ],
+    ids=["boj-none", "codeforces-empty"],
 )
 def test_push_review_bundle_scrape_failure_with_existing_readme_raises_502_without_push(
-    monkeypatch, kw, fetcher, failure_value
+    monkeypatch, arguments, fetcher, failure_value
 ):
     monkeypatch.setattr(repository_upload.api_client, fetcher, lambda *args, **kwargs: failure_value)
-    pushed = _install_github_doubles(monkeypatch, _readme_exists)
+    pushed = _install_github_doubles(monkeypatch, _return_readme_sha)
 
-    with pytest.raises(HTTPException) as exc_info:
-        repository_upload.push_review_bundle("owner/repo", "token", **kw)
+    with pytest.raises(HTTPException) as caught:
+        repository_upload.push_review_bundle("owner/repo", "token", **arguments)
 
-    assert exc_info.value.status_code == 502
+    assert caught.value.status_code == 502
     assert pushed == []
 
 
 def test_push_review_bundle_readme_check_failure_raises_502_without_push(monkeypatch):
     """확인 자체가 실패하면 '있다'로 본다 — 불확실할 때 덮어쓰면 지켜야 할 문서를 지운다."""
 
-    def _sha_lookup_fails(repo, path, token):
+    def _fail_sha_lookup(repository, path, token):
         raise requests.ConnectionError("network")
 
     monkeypatch.setattr(repository_upload.api_client, "get_boj_problem_sections", lambda *args, **kwargs: None)
-    pushed = _install_github_doubles(monkeypatch, _sha_lookup_fails)
+    pushed = _install_github_doubles(monkeypatch, _fail_sha_lookup)
 
-    with pytest.raises(HTTPException) as exc_info:
-        repository_upload.push_review_bundle("owner/repo", "token", **_BOJ_KW)
+    with pytest.raises(HTTPException) as caught:
+        repository_upload.push_review_bundle("owner/repo", "token", **_BOJ_ARGUMENTS)
 
-    assert exc_info.value.status_code == 502
+    assert caught.value.status_code == 502
     assert pushed == []
 
 
@@ -94,9 +97,9 @@ def test_push_review_bundle_stored_statement_markers_restore_three_readme_sectio
     """
     stored = "【문제】\n두 정수 A와 B.\n\n【입력】\n첫 줄에 A와 B.\n\n【출력】\nA+B."
     monkeypatch.setattr(repository_upload.api_client, "get_boj_problem_sections", lambda *args, **kwargs: None)
-    pushed = _install_github_doubles(monkeypatch, _readme_exists)
+    pushed = _install_github_doubles(monkeypatch, _return_readme_sha)
 
-    repository_upload.push_review_bundle("owner/repo", "token", description=stored, **_BOJ_KW)
+    repository_upload.push_review_bundle("owner/repo", "token", description=stored, **_BOJ_ARGUMENTS)
 
     readme = pushed[0][0]["content"]
     assert "## 문제 설명\n\n두 정수 A와 B.\n" in readme

@@ -11,7 +11,7 @@ import claude_client
 logger = logging.getLogger("uvicorn.error")
 
 
-def claude_answer(system_prompt: str, user_prompt: str) -> str | None:
+def ask_claude(system_prompt: str, user_prompt: str) -> str | None:
     if not claude_client.is_configured():
         return None
     try:

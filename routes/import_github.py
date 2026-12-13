@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 import clients as api_client
 import db
 from routes.api_schemas import GithubImportRequest
-from routes.upstream_failures import upstream_failure
+from routes.upstream_failures import build_upstream_failure
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
@@ -58,7 +58,7 @@ def _fetch_baekjoonhub_problems(repository: str, token: str | None) -> list[dict
         # 요청 대상의 한도 초과라 대처법이 다르다.
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
-        raise upstream_failure("GitHub API 오류", e) from e
+        raise build_upstream_failure("GitHub API 오류", e) from e
 
 
 def _import_problems(repository: str, token: str | None, new_problems: list[dict]) -> tuple[int, list[int]]:

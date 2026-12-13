@@ -12,17 +12,17 @@ import openai
 from fastapi import APIRouter, HTTPException
 
 import clients as api_client
-from clients.leetcode import lc_html_to_text, normalize_leetcode_problem_reference
+from clients.leetcode import convert_leetcode_html_to_text, normalize_leetcode_problem_reference
 from clients.leetcode_judge import JUDGE_LANGUAGES, split_example_cases
 from routes import problem_cache
-from routes.upstream_failures import upstream_failure
+from routes.upstream_failures import build_upstream_failure
 from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
 
 router = APIRouter()
 
 
 @router.get("/api/problem/lc/{problem_reference}")
-async def get_lc_problem(problem_reference: str):
+async def get_leetcode_problem(problem_reference: str):
     try:
         slug = normalize_leetcode_problem_reference(problem_reference)
     except ValueError as e:
@@ -54,28 +54,28 @@ async def _fetch_and_translate(cache_key: str, slug: str) -> dict:
         "content_html_ko": content_ko,
         # GitHub push 의 README 본문. 프런트가 push 요청의 description 으로 보낸다 — 없으면 서버가
         # 영문 원문을 새로 긁어 넣는다(CF 의 statement_sections_ko 와 같은 역할).
-        "statement_text_ko": lc_html_to_text(content_ko) if content_ko else "",
+        "statement_text_ko": convert_leetcode_html_to_text(content_ko) if content_ko else "",
         "url": raw["url"],
         "translated": translated,
         "judge": "leetcode",
         "samples": [
-            {"input": case} for case in split_example_cases(raw.get("example_testcases", ""), raw.get("meta_data", ""))
+            {"input": case} for case in split_example_cases(raw.get("example_testcases", ""), raw.get("metadata", ""))
         ],
         # 에디터 초기 코드. 임시 저장본이 없을 때만 프런트가 채운다. 뷰어 언어 select 값 = 채점 언어라
         # 그 밖의 스텁은 싣지 않는다.
         "code_snippets": {
-            lang: code for lang, code in (raw.get("code_snippets") or {}).items() if lang in JUDGE_LANGUAGES
+            language: code for language, code in (raw.get("code_snippets") or {}).items() if language in JUDGE_LANGUAGES
         },
     }
     # 번역 성공 시 영구 캐시, 실패 시 60초 뒤 재시도. 본문이 없는 유료 문제는 번역할 것이 없어 영구 캐시한다.
-    problem_cache.cache_set(cache_key, result, translated or not html)
+    problem_cache.set_cached(cache_key, result, translated or not html)
     return result
 
 
 async def _fetch(slug: str) -> dict:
     try:
         # 동기 HTTP 호출이라 이벤트 루프를 막지 않게 스레드로 뺀다 — 아래 번역과 같은 이유.
-        return await asyncio.to_thread(api_client.scrape_lc_problem, slug)
+        return await asyncio.to_thread(api_client.scrape_leetcode_problem, slug)
     except api_client.ProblemNotFoundError as e:
         # 형식은 맞지만 없는 문제다 — 502 는 절대 성공하지 않을 재시도를 유도한다.
         raise HTTPException(status_code=404, detail=str(e)) from None
@@ -84,4 +84,4 @@ async def _fetch(slug: str) -> dict:
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
     except Exception as e:
-        raise upstream_failure("LeetCode 문제 로딩 실패", e) from e
+        raise build_upstream_failure("LeetCode 문제 로딩 실패", e) from e

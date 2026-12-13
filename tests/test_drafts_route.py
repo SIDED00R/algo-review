@@ -12,9 +12,9 @@ def test_save_draft_same_key_overwrites_code(client):
 
 def test_save_draft_blank_code_deletes_draft(client):
     client.post("/api/drafts/codeforces:4A", json={"code": "x = 1", "language": "Python 3"})
-    res = client.post("/api/drafts/codeforces:4A", json={"code": "   \n", "language": "Python 3"})
+    response = client.post("/api/drafts/codeforces:4A", json={"code": "   \n", "language": "Python 3"})
     # 지웠다는 신호가 updated_at=None 이다.
-    assert res.json()["updated_at"] is None
+    assert response.json()["updated_at"] is None
     assert client.get("/api/drafts/codeforces:4A").json()["code"] == ""
 
 

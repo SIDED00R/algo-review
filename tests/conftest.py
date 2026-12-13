@@ -23,28 +23,28 @@ import server
 import warmup
 from clients import codeforces, leetcode, solved_ac
 from config import Settings, settings
-from db.connection import dispose_engine, session_scope
+from db.connection import dispose_engine, open_session
 from db.tables import Base
 from routes import execute as execute_route
 
 # 모델에서 유도한다 — 손으로 적으면 새 테이블을 목록에 넣지 않아도 아무것도 실패하지 않고,
 # postgres 다리에서 그 테이블만 비워지지 않아 테스트 간 조용한 오염이 생긴다.
-TABLES = [t.name for t in Base.metadata.sorted_tables]
-_REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+TABLES = [table.name for table in Base.metadata.sorted_tables]
+_REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def _resolved_url():
+def _resolve_url():
     """앱이 실제로 붙을 URL. Settings 는 os.environ 뿐 아니라 .env 도 읽는다."""
     return make_url(str(Settings().sqlalchemy_url))
 
 
 # 해석된 URL 에서 방언을 판정한다. os.environ["DB_TYPE"] 을 보면 안 된다 —
 # config.sqlalchemy_url 은 DATABASE_URL 을 최우선으로 쓰고 그 값은 .env 에서도 온다.
-IS_POSTGRES = _resolved_url().get_backend_name().startswith("postgresql")
+IS_POSTGRES = _resolve_url().get_backend_name().startswith("postgresql")
 
 
 def _truncate_all():
-    with session_scope(commit=True) as session:
+    with open_session(commit=True) as session:
         for table in TABLES:
             session.execute(text(f"DELETE FROM {table}"))
 
@@ -92,8 +92,8 @@ def assert_disposable_target(url):
         database = url.database or ""
         path = pathlib.Path(database).resolve() if database else None
         disposable = path is not None and (path.name == "test.db" or "pytest" in path.parts)
-        in_repo = path is not None and path.is_relative_to(_REPO_ROOT)
-        if disposable and not in_repo:
+        in_repository = path is not None and path.is_relative_to(_REPOSITORY_ROOT)
+        if disposable and not in_repository:
             return
         raise RuntimeError(
             f"테스트가 임시 sqlite 파일이 아닌 DB 를 가리킵니다: {database} — "
@@ -134,7 +134,7 @@ def clean_process_caches():
 @pytest.fixture(autouse=True)
 def fresh_db(tmp_path, monkeypatch):
     if IS_POSTGRES:
-        assert_disposable_target(_resolved_url())
+        assert_disposable_target(_resolve_url())
         dispose_engine()
         db.run_migrations()
         _truncate_all()
@@ -147,7 +147,7 @@ def fresh_db(tmp_path, monkeypatch):
         monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
         monkeypatch.setenv("DB_TYPE", "sqlite")
         monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
-        assert_disposable_target(_resolved_url())
+        assert_disposable_target(_resolve_url())
         dispose_engine()
         db.run_migrations()
         yield
@@ -155,7 +155,7 @@ def fresh_db(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def minimal_app():
+def minimal_application():
     """라우터만 얹은 최소 앱 팩토리 — `client` 와 **다른 것**임을 이름으로 구분한다.
 
     아래 `client` 는 server.application 전체라 전역 예외 핸들러가 걸려 있다(OperationalError
@@ -164,25 +164,25 @@ def minimal_app():
     """
 
     def _make(*routers, **kwargs):
-        app = FastAPI()
+        application = FastAPI()
         for router in routers:
-            app.include_router(router)
-        return TestClient(app, **kwargs)
+            application.include_router(router)
+        return TestClient(application, **kwargs)
 
     return _make
 
 
 @pytest.fixture
 def client(monkeypatch):
-    """server.application 전체를 얹은 TestClient. lifespan 의 warmup 백그라운드 태스크(외부 API)를
+    """server.application 전체를 얹은 TestClient. manage_lifespan 의 warmup 백그라운드 태스크(외부 API)를
     no-op 으로 막는다."""
 
-    async def _noop():
+    async def _do_nothing():
         return None
 
-    monkeypatch.setattr(warmup, "warm_theme_caches", _noop)
-    with TestClient(server.application) as c:
-        yield c
+    monkeypatch.setattr(warmup, "warm_theme_caches", _do_nothing)
+    with TestClient(server.application) as test_client:
+        yield test_client
 
 
 @pytest.fixture
@@ -192,7 +192,7 @@ def at_time(monkeypatch):
     created_at 은 현재 시각으로 찍히므로 연속 저장의 순서(→ 최신 판정)를 결정론적으로
     제어하려면 필요하다. ISO 문자열은 사전순=시간순이므로 정렬 의미가 보존된다.
 
-    두 저장 경로가 timestamps.utc_now_iso() 하나를 쓰므로 고정할 지점도 하나다.
+    두 저장 경로가 timestamps.get_utc_now_iso() 하나를 쓰므로 고정할 지점도 하나다.
     인자로 받는 iso 는 **UTC 벽시계**다(운영의 Cloud Run 컨테이너와 같다).
     """
 

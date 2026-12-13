@@ -37,9 +37,9 @@ _LLM_ANSWER = json.dumps(
 
 
 @pytest.fixture
-def minimal_client(monkeypatch, minimal_app):
+def minimal_client(monkeypatch, minimal_application):
     monkeypatch.setattr(settings, "openai_api_key", "sk-test")
-    return minimal_app(solved_route.router)
+    return minimal_application(solved_route.router)
 
 
 def _capture_llm_prompts(monkeypatch):

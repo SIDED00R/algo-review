@@ -43,10 +43,10 @@ def test_get_file_extension_judge_language_label_returns_extension(language, exp
 
 def test_get_baekjoonhub_problems_pushed_cpp_file_returns_language(monkeypatch):
     """push 한 풀이를 다시 가져올 때 확장자를 언어로 되돌린다. 빈 문자열이면 재업로드가 거부된다."""
-    resp = MagicMock()
-    resp.raise_for_status.return_value = None
-    resp.json.return_value = {"tree": [{"type": "blob", "path": "백준/Gold/1000. A+B/A+B.cpp"}]}
-    monkeypatch.setattr(github.requests, "get", lambda *a, **k: resp)
+    response = MagicMock()
+    response.raise_for_status.return_value = None
+    response.json.return_value = {"tree": [{"type": "blob", "path": "백준/Gold/1000. A+B/A+B.cpp"}]}
+    monkeypatch.setattr(github.requests, "get", lambda *args, **kwargs: response)
 
     assert github.get_baekjoonhub_problems("me/solutions") == [
         {"problem_id": 1000, "path": "백준/Gold/1000. A+B/A+B.cpp", "language": "C++"}

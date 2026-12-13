@@ -21,10 +21,10 @@ _PROBLEM = {
 
 
 def _fake_get(url, **kwargs):
-    resp = MagicMock()
-    resp.raise_for_status.return_value = None
-    resp.json.return_value = _CATALOG if url.endswith("/tags") else _PROBLEM
-    return resp
+    response = MagicMock()
+    response.raise_for_status.return_value = None
+    response.json.return_value = _CATALOG if url.endswith("/tags") else _PROBLEM
+    return response
 
 
 def test_get_problem_information_null_key_in_tag_catalog_still_names_later_tags(monkeypatch):

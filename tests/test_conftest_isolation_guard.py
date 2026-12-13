@@ -11,24 +11,24 @@ import pytest
 from conftest import assert_disposable_target
 from sqlalchemy import make_url
 
-_TMP = pathlib.Path(tempfile.gettempdir()).resolve()
-_REPO = pathlib.Path(__file__).resolve().parent.parent
+_TEMPORARY_DIRECTORY = pathlib.Path(tempfile.gettempdir()).resolve()
+_REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def _sqlite(path) -> str:
+def _build_sqlite_url(path) -> str:
     return f"sqlite:///{pathlib.Path(path).as_posix()}"
 
 
 def test_assert_disposable_target_name_merely_containing_test_raises():
     """`"test" in 파일명` 부분일치로 판정하면 `.env` 의 contest.db 같은 실파일이 DROP 대상이 된다."""
     with pytest.raises(RuntimeError):
-        assert_disposable_target(make_url(_sqlite(_TMP / "contest.db")))
+        assert_disposable_target(make_url(_build_sqlite_url(_TEMPORARY_DIRECTORY / "contest.db")))
 
 
-def test_assert_disposable_target_test_db_inside_repo_raises():
+def test_assert_disposable_target_test_db_inside_repository_raises():
     """이름이 맞아도 리포 안이면 실데이터로 본다."""
     with pytest.raises(RuntimeError):
-        assert_disposable_target(make_url(_sqlite(_REPO / "test.db")))
+        assert_disposable_target(make_url(_build_sqlite_url(_REPOSITORY_ROOT / "test.db")))
 
 
 def test_assert_disposable_target_remote_postgres_host_raises():

@@ -12,7 +12,7 @@ import requests
 from clients import codeforces
 
 
-def _problem(contest_id, index):
+def _build_problem(contest_id, index):
     return {"contestId": contest_id, "index": index, "name": f"{contest_id}{index}", "rating": 800, "tags": ["math"]}
 
 
@@ -40,7 +40,9 @@ def _fake_get(*outcomes):
 
 
 def test_get_codeforces_problem_information_failed_refresh_keeps_previous_snapshot(monkeypatch):
-    monkeypatch.setattr(codeforces.requests, "get", _fake_get([_problem(4, "A")], requests.ConnectionError("CF 장애")))
+    monkeypatch.setattr(
+        codeforces.requests, "get", _fake_get([_build_problem(4, "A")], requests.ConnectionError("CF 장애"))
+    )
     codeforces.get_codeforces_problem_information("4A")
     # 없는 문제 조회가 강제 갱신을 시도하고 실패한다.
     with pytest.raises(ValueError):
@@ -52,7 +54,9 @@ def test_get_codeforces_problem_information_failed_refresh_keeps_previous_snapsh
 def test_get_codeforces_problem_information_successful_refresh_finds_new_problem(monkeypatch):
     """스냅샷은 기동 시점에 고정되므로 그 뒤 열린 대회의 문제는 갱신 후 재조회로 찾는다."""
     monkeypatch.setattr(
-        codeforces.requests, "get", _fake_get([_problem(4, "A")], [_problem(4, "A"), _problem(1900, "B")])
+        codeforces.requests,
+        "get",
+        _fake_get([_build_problem(4, "A")], [_build_problem(4, "A"), _build_problem(1900, "B")]),
     )
     codeforces.get_codeforces_problem_information("4A")
 
@@ -68,13 +72,13 @@ def test_get_codeforces_problem_information_read_during_snapshot_install_finds_p
     real_build = codeforces._build_lookup
     entered = threading.Event()
 
-    def slow_build(problems):
+    def build_slowly(problems):
         entered.set()
         threading.Event().wait(0.15)
         return real_build(problems)
 
-    monkeypatch.setattr(codeforces.requests, "get", _fake_get([_problem(4, "A")]))
-    monkeypatch.setattr(codeforces, "_build_lookup", slow_build)
+    monkeypatch.setattr(codeforces.requests, "get", _fake_get([_build_problem(4, "A")]))
+    monkeypatch.setattr(codeforces, "_build_lookup", build_slowly)
     seen = []
 
     def read():

@@ -8,39 +8,41 @@ import db
 from clients import UpstreamUnavailableError
 from config import settings
 from routes.api_schemas import CodeforcesImportRequest
-from routes.repository_upload import build_readme, build_solution_target, merged_github_target, push_solution
+from routes.repository_upload import build_readme, build_solution_target, merge_github_target, push_solution
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
 
 # CF API 는 2초에 1회를 넘기면 429 를 준다 — 여유를 두고 쉰다.
-_CF_RATE_LIMIT_SEC = 2.1
+_CODEFORCES_RATE_LIMIT_SECONDS = 2.1
 
 
 @router.post("/api/import-codeforces")
-def import_codeforces_history(req: CodeforcesImportRequest):
-    handle = req.handle
+def import_codeforces_history(request: CodeforcesImportRequest):
+    handle = request.handle
 
-    api_key = (req.api_key or settings.codeforces_api_key or "").strip() or None
-    api_secret = (req.api_secret or settings.codeforces_api_secret or "").strip() or None
+    api_key = (request.api_key or settings.codeforces_api_key or "").strip() or None
+    api_secret = (request.api_secret or settings.codeforces_api_secret or "").strip() or None
     if bool(api_key) != bool(api_secret):
         raise HTTPException(status_code=400, detail="Codeforces API Key와 Secret은 둘 다 입력하거나 둘 다 비워두세요.")
 
-    user, submissions = _fetch_codeforces_history(handle, req.count, api_key, api_secret)
+    user, submissions = _fetch_codeforces_history(handle, request.count, api_key, api_secret)
 
     existing_keys = db.get_solved_problem_keys()
-    new_subs = [s for s in submissions if ("codeforces", s["problem_reference"]) not in existing_keys]
-    skipped = len(submissions) - len(new_subs)
+    new_submissions = [
+        submission for submission in submissions if ("codeforces", submission["problem_reference"]) not in existing_keys
+    ]
+    skipped = len(submissions) - len(new_submissions)
 
-    github_repository, github_token = merged_github_target(req.github_repository or "", req.github_token or "")
-    github_pushed = _save_and_push_submissions(new_subs, github_repository, github_token)
+    github_repository, github_token = merge_github_target(request.github_repository or "", request.github_token or "")
+    github_pushed = _save_and_push_submissions(new_submissions, github_repository, github_token)
 
     return {
         "handle": user.get("handle", handle),
         "total_found": len(submissions),
-        "imported": len(new_subs),
+        "imported": len(new_submissions),
         "skipped": skipped,
-        "has_source": any(bool(s.get("code")) for s in submissions),
+        "has_source": any(bool(submission.get("code")) for submission in submissions),
         "github_pushed": github_pushed,
         "github_repository": github_repository or "",
     }
@@ -52,7 +54,7 @@ def _fetch_codeforces_history(
     """(사용자 정보, 제출 목록). 실패는 HTTPException 으로 바꾼다."""
     try:
         user = api_client.get_codeforces_user_information(handle)
-        time.sleep(_CF_RATE_LIMIT_SEC)
+        time.sleep(_CODEFORCES_RATE_LIMIT_SECONDS)
         submissions = api_client.get_codeforces_user_submissions(
             handle,
             count=count,
@@ -73,29 +75,38 @@ def _fetch_codeforces_history(
     return user, submissions
 
 
-def _save_and_push_submissions(new_subs: list[dict], github_repository: str, github_token: str) -> int:
+def _save_and_push_submissions(new_submissions: list[dict], github_repository: str, github_token: str) -> int:
     """새 제출을 저장하고, 저장소가 연결돼 있으면 코드가 있는 제출을 push 한다. push 성공 수를 돌려준다."""
     github_push_enabled = bool(github_repository and github_token)
     github_pushed = 0
 
-    for sub in new_subs:
+    for submission in new_submissions:
         db.save_solved_problem(
             problem_id=0,
-            title=sub["title"],
+            title=submission["title"],
             tier=0,
-            tier_name=sub["tier_name"],
-            tags=sub["tags"],
-            code=sub["code"],
-            language=sub["language"],
+            tier_name=submission["tier_name"],
+            tags=submission["tags"],
+            code=submission["code"],
+            language=submission["language"],
             platform="codeforces",
-            problem_reference=sub["problem_reference"],
+            problem_reference=submission["problem_reference"],
         )
-        if github_push_enabled and sub.get("code"):
+        if github_push_enabled and submission.get("code"):
             # get_codeforces_user_submissions 가 아래 키를 전부 채운다 — 계약을 믿고 직접 인덱싱한다.
-            ext = api_client.get_file_extension(sub["language"])
-            ref = sub["problem_reference"]
-            folder, msg = build_solution_target("codeforces", ref, sub["title"])
-            readme = build_readme(ref, sub["title"], sub["tier_name"], sub["tags"], sub["language"], sub["problem_url"])
-            if push_solution(github_repository, github_token, folder, ref, ext, sub["code"], readme, msg):
+            extension = api_client.get_file_extension(submission["language"])
+            reference = submission["problem_reference"]
+            folder, message = build_solution_target("codeforces", reference, submission["title"])
+            readme = build_readme(
+                reference,
+                submission["title"],
+                submission["tier_name"],
+                submission["tags"],
+                submission["language"],
+                submission["problem_url"],
+            )
+            if push_solution(
+                github_repository, github_token, folder, reference, extension, submission["code"], readme, message
+            ):
                 github_pushed += 1
     return github_pushed

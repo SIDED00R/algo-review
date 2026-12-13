@@ -2,7 +2,7 @@
 
 from clients.codeforces import build_codeforces_problem_url
 from clients.leetcode import build_leetcode_problem_url
-from platforms import unsupported_platform
+from platforms import build_unsupported_platform_error
 
 
 def get_problem_url(platform: str, problem_reference: str | int) -> str:
@@ -13,4 +13,4 @@ def get_problem_url(platform: str, problem_reference: str | int) -> str:
         return f"https://boj.kr/{problem_reference}"
     if platform == "leetcode":
         return build_leetcode_problem_url(str(problem_reference))
-    raise unsupported_platform(platform)
+    raise build_unsupported_platform_error(platform)

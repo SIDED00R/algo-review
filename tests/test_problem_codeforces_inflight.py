@@ -19,7 +19,7 @@ class _PageResponse:
         return None
 
 
-def test_get_cf_problem_failed_fetch_retries_on_next_request(minimal_app, monkeypatch):
+def test_get_codeforces_problem_failed_fetch_retries_on_next_request(minimal_application, monkeypatch):
     outcomes = [requests.ConnectionError("CF 장애"), _PageResponse()]
 
     def get(url, headers=None, timeout=None):
@@ -29,7 +29,7 @@ def test_get_cf_problem_failed_fetch_retries_on_next_request(minimal_app, monkey
         return outcome
 
     monkeypatch.setattr(codeforces.requests, "get", get)
-    client = minimal_app(problem_codeforces.router)
+    client = minimal_application(problem_codeforces.router)
 
     first = client.get("/api/problem/cf/4A")
     second = client.get("/api/problem/cf/4A")

@@ -7,8 +7,8 @@ from routes import repository_upload
 def test_push_review_bundle_leetcode_commits_readme_and_sql_file_to_difficulty_folder(monkeypatch):
     pushed_paths = []
 
-    def _push(repo, token, files, msg):
-        pushed_paths.extend(f["path"] for f in files)
+    def _push(repository, token, files, commit_message):
+        pushed_paths.extend(file["path"] for file in files)
         return True
 
     monkeypatch.setattr(api_client, "push_files_to_github", _push)

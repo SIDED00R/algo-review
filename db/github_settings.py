@@ -1,9 +1,9 @@
-from db.connection import session_scope
+from db.connection import open_session
 from db.tables import GithubSetting
 
 
 def get_github_settings() -> dict | None:
-    with session_scope() as session:
+    with open_session() as session:
         setting = session.get(GithubSetting, 1)
         if setting is None or not setting.access_token:
             return None
@@ -15,7 +15,7 @@ def get_github_settings() -> dict | None:
 
 
 def save_github_settings(access_token: str, github_username: str, target_repository: str = ""):
-    with session_scope(commit=True) as session:
+    with open_session(commit=True) as session:
         setting = session.get(GithubSetting, 1)
         if setting is None:
             session.add(
@@ -35,14 +35,14 @@ def save_github_settings(access_token: str, github_username: str, target_reposit
 
 
 def update_github_target_repository(target_repository: str):
-    with session_scope(commit=True) as session:
+    with open_session(commit=True) as session:
         setting = session.get(GithubSetting, 1)
         if setting is not None:
             setting.target_repository = target_repository
 
 
 def delete_github_settings():
-    with session_scope(commit=True) as session:
+    with open_session(commit=True) as session:
         setting = session.get(GithubSetting, 1)
         if setting is not None:
             session.delete(setting)

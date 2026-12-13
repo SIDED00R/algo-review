@@ -15,7 +15,7 @@ from fastapi import HTTPException
 import clients as api_client
 import db
 from markdown_escape import escape_single_tildes
-from platforms import unsupported_platform
+from platforms import build_unsupported_platform_error
 from review_efficiency import EFFICIENCY_LABELS
 from routes.request_validation import require_problem_reference
 
@@ -25,72 +25,72 @@ KST = timezone(timedelta(hours=9))
 
 
 def push_solution(
-    repo: str, token: str, folder: str, file_stem: str, ext: str, code: str, readme: str, msg: str
+    repository: str, token: str, folder: str, file_stem: str, extension: str, code: str, readme: str, message: str
 ) -> bool:
     """README + 코드 파일을 저장소에 push. 코드 push 성공 여부 반환."""
-    readme_ok = api_client.push_file_to_github(repo, token, f"{folder}/README.md", readme, msg)
-    code_ok = api_client.push_file_to_github(repo, token, f"{folder}/{file_stem}{ext}", code, msg)
+    readme_ok = api_client.push_file_to_github(repository, token, f"{folder}/README.md", readme, message)
+    code_ok = api_client.push_file_to_github(repository, token, f"{folder}/{file_stem}{extension}", code, message)
     if code_ok and not readme_ok:
         # README 만 실패하면 호출부가 성공으로 집계해 사용자에게 보고되는 숫자가 틀린다.
-        logger.warning("README push 실패 (repo=%s, folder=%s) — 코드만 올라갔다", repo, folder)
+        logger.warning("README push 실패 (repo=%s, folder=%s) — 코드만 올라갔다", repository, folder)
     return code_ok and readme_ok
 
 
 # 경로 세그먼트 구분자만 바꾼다. `/` 가 제목에 있으면 폴더가 깊어져 재가져오기 파서의
-# 4세그먼트 규약에서 빠진다. 나머지 특수문자는 clients.github._url_path 가 인코딩한다.
+# 4세그먼트 규약에서 빠진다. 나머지 특수문자는 clients.github._encode_url_path 가 인코딩한다.
 _PATH_SEPARATORS = str.maketrans({"/": "-", "\\": "-"})
 
 
-def safe_path_segment(text: str) -> str:
+def make_safe_path_segment(text: str) -> str:
     """문제 제목을 폴더명 한 세그먼트로 쓸 수 있게 만든다."""
     return " ".join(text.translate(_PATH_SEPARATORS).split()).strip(". ") or "제목 없음"
 
 
 def build_solution_target(platform: str, problem_reference, title: str, tier_name: str = "") -> tuple[str, str]:
-    """플랫폼별 저장소 폴더명과 커밋 메시지를 조립해 (folder, msg) 반환."""
-    name = safe_path_segment(str(title))
+    """플랫폼별 저장소 폴더명과 커밋 메시지를 조립해 (folder, message) 반환."""
+    name = make_safe_path_segment(str(title))
     if platform == "boj":
         # `" "` 는 truthy 지만 split() 이 [] 라 그대로 인덱싱하면 IndexError 다.
-        tier_cat = safe_path_segment((tier_name.split() or ["Unrated"])[0])
-        folder = f"백준/{tier_cat}/{problem_reference}번. {name}"
-        msg = f"[BOJ] {problem_reference}번. {name}"
+        tier_category = make_safe_path_segment((tier_name.split() or ["Unrated"])[0])
+        folder = f"백준/{tier_category}/{problem_reference}번. {name}"
+        message = f"[BOJ] {problem_reference}번. {name}"
     elif platform == "codeforces":
         folder = f"Codeforces/{problem_reference}. {name}"
-        msg = f"[Codeforces] {problem_reference}. {name}"
+        message = f"[Codeforces] {problem_reference}. {name}"
     elif platform == "leetcode":
         # tier_name 은 "LeetCode Easy" — 마지막 단어가 난이도 폴더가 된다.
-        difficulty = safe_path_segment((tier_name.split() or ["Unrated"])[-1])
+        difficulty = make_safe_path_segment((tier_name.split() or ["Unrated"])[-1])
         folder = f"LeetCode/{difficulty}/{problem_reference}. {name}"
-        msg = f"[LeetCode] {problem_reference}. {name}"
+        message = f"[LeetCode] {problem_reference}. {name}"
     else:
-        raise unsupported_platform(platform)
-    return folder, msg
+        raise build_unsupported_platform_error(platform)
+    return folder, message
 
 
-def merged_github_target(repo_override: str = "", token_override: str = "") -> tuple[str, str]:
+def merge_github_target(repository_override: str = "", token_override: str = "") -> tuple[str, str]:
     """override 우선으로 GitHub 저장소/토큰을 병합, 둘 다 없으면 ("", "") 반환.
 
     저장소와 토큰은 **짝으로만** 받는다. 한쪽만 override 하면 나머지가 저장된 값으로
     폴백해, 요청자가 고른 저장소에 저장된 토큰으로 커밋하게 된다 — `scope=repo` 토큰이라
     그 계정이 쓰기 권한을 가진 모든 저장소가 대상이 된다.
     """
-    repo = (repo_override or "").strip()
+    repository = (repository_override or "").strip()
     token = (token_override or "").strip()
-    if repo or token:
-        if not (repo and token):
+    if repository or token:
+        if not (repository and token):
             raise HTTPException(
                 status_code=400,
                 detail="저장소와 토큰은 함께 지정해야 합니다. 한쪽만 주면 저장된 연결 정보와 "
                 "섞여 의도하지 않은 저장소에 커밋될 수 있습니다.",
             )
-        return repo, token
-    gh_settings = db.get_github_settings()
-    if not gh_settings:
+        return repository, token
+    github_settings = db.get_github_settings()
+    if not github_settings:
         return "", ""
-    return gh_settings["target_repository"], gh_settings["access_token"]
+    return github_settings["target_repository"], github_settings["access_token"]
 
 
-def _review_section_lines(review: dict) -> list[str]:
+def _build_review_section_lines(review: dict) -> list[str]:
     """README 의 '## 코드 리뷰' 섹션 줄 목록. 리뷰 대기 행이면 안내 한 줄만 넣는다."""
     lines = ["", "## 코드 리뷰", ""]
     if review.get("efficiency") == db.PENDING_EFFICIENCY:
@@ -113,33 +113,35 @@ def _review_section_lines(review: dict) -> list[str]:
     return lines
 
 
-def _readme_exists(repo: str, token: str, folder: str) -> bool:
+def _has_readme(repository: str, token: str, folder: str) -> bool:
     """저장소에 이 문제의 README 가 이미 있는지. 조회 실패는 "있다" 로 본다 —
     확실하지 않을 때 덮어쓰는 쪽으로 기울면 지켜야 할 문서를 지울 수 있다."""
     try:
-        return api_client.get_github_file_sha(repo, f"{folder}/README.md", token) is not None
+        return api_client.get_github_file_sha(repository, f"{folder}/README.md", token) is not None
     except (requests.RequestException, ValueError, AttributeError) as e:
-        logger.warning("README 존재 확인 실패 (repo=%s, folder=%s) — 보수적으로 '있다'로 본다: %s", repo, folder, e)
+        logger.warning(
+            "README 존재 확인 실패 (repo=%s, folder=%s) — 보수적으로 '있다'로 본다: %s", repository, folder, e
+        )
         return True
 
 
 def _scrape_statement_sections(
-    repo: str, token: str, folder: str, platform: str, problem_reference: str, require_sections: bool
+    repository: str, token: str, folder: str, platform: str, problem_reference: str, require_sections: bool
 ) -> tuple[str, str, str]:
     """플랫폼별 문제 본문을 스크래핑해 (문제 설명, 입력, 출력) 을 돌려준다."""
     if platform == "boj":
         sections = api_client.get_boj_problem_sections(int(problem_reference))
     elif platform == "codeforces":
-        sections = api_client.get_cf_problem_sections(problem_reference)
+        sections = api_client.get_codeforces_problem_sections(problem_reference)
     elif platform == "leetcode":
-        sections = api_client.get_lc_problem_sections(problem_reference)
+        sections = api_client.get_leetcode_problem_sections(problem_reference)
     else:
-        raise unsupported_platform(platform)
+        raise build_unsupported_platform_error(platform)
     if not sections or not any(sections.values()):
         # 스크래핑 실패를 빈 섹션으로 오인하면 README 를 본문 없이 재생성해 기존 문제 설명을
         # 지운다. None 뿐 아니라 "200 인데 본문이 비었다" 도 실패로 본다.
         # 다만 지킬 문서가 없을 때는 막지 않는다 — 최초 등록이 이유 없이 차단된다.
-        if require_sections and _readme_exists(repo, token, folder):
+        if require_sections and _has_readme(repository, token, folder):
             raise HTTPException(
                 status_code=502,
                 detail="문제 본문을 불러오지 못해 기존 README 를 덮어쓰지 않았습니다. "
@@ -151,7 +153,7 @@ def _scrape_statement_sections(
 
 
 def push_review_bundle(
-    repo: str,
+    repository: str,
     token: str,
     *,
     platform: str,
@@ -191,7 +193,7 @@ def push_review_bundle(
     # description="" + input_description/output_description 조합에서 호출자 값이 덮인다.
     if not (description or input_description or output_description):
         description, input_description, output_description = _scrape_statement_sections(
-            repo, token, folder, platform, problem_reference, require_sections
+            repository, token, folder, platform, problem_reference, require_sections
         )
 
     readme = build_readme(
@@ -211,7 +213,7 @@ def push_review_bundle(
         {"path": f"{folder}/README.md", "content": readme},
         {"path": f"{folder}/{problem_reference}{extension}", "content": code},
     ]
-    if not api_client.push_files_to_github(repo, token, files, message):
+    if not api_client.push_files_to_github(repository, token, files, message):
         # push_files_to_github 는 네트워크 오류·401·404·422 를 전부 False 로 삼킨다.
         # 상류 실패로 본다.
         raise HTTPException(status_code=502, detail="GitHub push에 실패했습니다.")
@@ -220,7 +222,7 @@ def push_review_bundle(
 
 def require_github_target() -> tuple[str, str]:
     """연결된 저장소/토큰을 반환한다. 미연결·미선택이면 400 으로 안내한다."""
-    github_repository, github_token = merged_github_target()
+    github_repository, github_token = merge_github_target()
     if not github_token:
         raise HTTPException(
             status_code=400, detail="GitHub 연결이 필요합니다. 헤더의 '🐙 GitHub 연결' 버튼을 눌러주세요."
@@ -230,7 +232,7 @@ def require_github_target() -> tuple[str, str]:
     return github_repository, github_token
 
 
-def _submitted_at_str(submitted_at: str) -> str:
+def _format_submitted_at(submitted_at: str) -> str:
     """'제출 일자' 표기. 재업로드는 원래 제출 시각을 그대로 써야 앱 기록과 어긋나지 않는다."""
     if submitted_at:
         try:
@@ -288,8 +290,8 @@ def build_readme(
     # 호출자가 입력/출력을 따로 주지 않았고 본문에 마커가 있으면 되쪼갠다.
     if description and not (input_description or output_description):
         description, input_description, output_description = split_statement_markers(description)
-    date_str = _submitted_at_str(submitted_at)
-    tags_str = ", ".join(f"`{t}`" for t in tags) if tags else "없음"
+    submitted_date = _format_submitted_at(submitted_at)
+    tags_text = ", ".join(f"`{tag}`" for tag in tags) if tags else "없음"
 
     lines = [
         f"# [{tier_name}] {title} - {problem_reference}",
@@ -302,20 +304,20 @@ def build_readme(
         "",
         "## 분류",
         "",
-        tags_str,
+        tags_text,
         "",
         "## 제출 일자",
         "",
-        date_str,
+        submitted_date,
     ]
     # CF 본문에는 수식 이미지 마커가 섞여 있다 — 저장소에 그대로 커밋되지 않도록
     # 마크다운 이미지로 바꾼다. 마커가 없는 BOJ 본문에는 아무 영향이 없다.
     if description:
-        lines += ["", "## 문제 설명", "", api_client.tex_markers_to_markdown(description)]
+        lines += ["", "## 문제 설명", "", api_client.convert_tex_markers_to_markdown(description)]
     if input_description:
-        lines += ["", "## 입력", "", api_client.tex_markers_to_markdown(input_description)]
+        lines += ["", "## 입력", "", api_client.convert_tex_markers_to_markdown(input_description)]
     if output_description:
-        lines += ["", "## 출력", "", api_client.tex_markers_to_markdown(output_description)]
+        lines += ["", "## 출력", "", api_client.convert_tex_markers_to_markdown(output_description)]
     if review is not None:
-        lines += _review_section_lines(review)
+        lines += _build_review_section_lines(review)
     return "\n".join(lines) + "\n"

@@ -4,10 +4,10 @@ import analyzer
 import db
 from routes.problem_resolve import resolve_problem_information, resolve_statement
 from routes.request_validation import (
+    build_unsupported_platform_response,
     require_openai_key,
     require_platform,
     require_reviewable_code,
-    unsupported_platform_400,
 )
 from routes.review_response import save_and_build_response
 from routes.upstream_failures import run_llm
@@ -98,7 +98,7 @@ def _build_imported_problem_information(platform: str, problem_reference: str, p
             "tier_name": problem["tier_name"],  # normalize_common_row 가 항상 채운다
             "tags": problem["tags"],
         }
-    raise unsupported_platform_400(platform)
+    raise build_unsupported_platform_response(platform)
 
 
 @router.delete("/api/solved-history")
@@ -110,10 +110,10 @@ def clear_solved_history():
 @router.get("/api/solved-history/{platform}/{problem_reference}")
 def get_solved_history_detail(platform: str, problem_reference: str):
     platform = require_platform(platform)
-    p = db.get_solved_problem(platform, problem_reference)
-    if not p:
+    problem = db.get_solved_problem(platform, problem_reference)
+    if not problem:
         raise HTTPException(status_code=404, detail="없음")
-    return {"code": p.get("code", "")}
+    return {"code": problem.get("code", "")}
 
 
 @router.get("/api/solved-history")

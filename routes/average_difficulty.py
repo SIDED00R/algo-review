@@ -2,7 +2,7 @@
 
 import db
 from difficulty_levels import TIER_NAMES, get_leetcode_difficulty_label
-from platforms import unsupported_platform
+from platforms import build_unsupported_platform_error
 
 
 def get_average_difficulty(platform: str) -> tuple[float, bool, str]:
@@ -24,4 +24,4 @@ def get_average_difficulty(platform: str) -> tuple[float, bool, str]:
         average = db.get_average_tier("leetcode") if graded else 2.0
         # half-up — 프런트 배지(Math.round)와 같은 규칙이다(round() 는 2.5 를 2 로 낸다).
         return average, graded, get_leetcode_difficulty_label(int(average + 0.5)) if graded else "N/A"
-    raise unsupported_platform(platform)
+    raise build_unsupported_platform_error(platform)

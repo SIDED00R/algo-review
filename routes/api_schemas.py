@@ -2,7 +2,7 @@ import re
 
 from pydantic import BaseModel, Field, field_validator
 
-from platforms import is_supported_platform, normalize_platform, unsupported_platform
+from platforms import build_unsupported_platform_error, is_supported_platform, normalize_platform
 
 MAX_CODE_LENGTH = 50_000
 MAX_STATEMENT_LENGTH = 100_000
@@ -36,7 +36,7 @@ def validate_platform(value: str) -> str:
     """
     platform = normalize_platform(value)
     if not is_supported_platform(platform):
-        raise unsupported_platform(platform)
+        raise build_unsupported_platform_error(platform)
     return platform
 
 
@@ -53,18 +53,18 @@ class ReviewRequest(BaseModel):
 
     @field_validator("platform")
     @classmethod
-    def _validate_platform(cls, v):
-        return validate_platform(v)
+    def _validate_platform(cls, value):
+        return validate_platform(value)
 
     @field_validator("code")
     @classmethod
-    def code_max_length(cls, v):
-        return validate_code_length(v)
+    def check_code_length(cls, value):
+        return validate_code_length(value)
 
     @field_validator("problem_statement")
     @classmethod
-    def statement_max_length(cls, v):
-        return validate_statement_length(v)
+    def check_statement_length(cls, value):
+        return validate_statement_length(value)
 
 
 class GithubImportRequest(BaseModel):
@@ -98,16 +98,16 @@ class CodeforcesImportRequest(BaseModel):
 
     @field_validator("handle")
     @classmethod
-    def handle_required(cls, v):
-        value = (v or "").strip()
-        if not value:
+    def require_handle(cls, value):
+        handle = (value or "").strip()
+        if not handle:
             raise ValueError("Codeforces handle을 입력해주세요.")
-        return value
+        return handle
 
     @field_validator("count")
     @classmethod
-    def count_bounds(cls, v):
-        return max(1, min(v, max(CODEFORCES_IMPORT_COUNTS)))
+    def clamp_count(cls, value):
+        return max(1, min(value, max(CODEFORCES_IMPORT_COUNTS)))
 
 
 class LeetcodeImportRequest(BaseModel):
@@ -120,16 +120,16 @@ class LeetcodeImportRequest(BaseModel):
 
     @field_validator("username")
     @classmethod
-    def username_required(cls, v):
-        value = (v or "").strip()
-        if not value:
+    def require_username(cls, value):
+        username = (value or "").strip()
+        if not username:
             raise ValueError("LeetCode 사용자 이름을 입력해주세요.")
-        return value
+        return username
 
     @field_validator("count")
     @classmethod
-    def count_bounds(cls, v):
-        return max(1, min(v, max(LEETCODE_IMPORT_COUNTS)))
+    def clamp_count(cls, value):
+        return max(1, min(value, max(LEETCODE_IMPORT_COUNTS)))
 
 
 class SetRepositoryRequest(BaseModel):
@@ -159,50 +159,50 @@ class PushReviewRequest(BaseModel):
 
     @field_validator("platform")
     @classmethod
-    def _validate_platform(cls, v):
-        return validate_platform(v)
+    def _validate_platform(cls, value):
+        return validate_platform(value)
 
     @field_validator("problem_reference", "title", "code")
     @classmethod
-    def required_text_fields(cls, v):
-        value = (v or "").strip()
-        if not value:
+    def require_text_fields(cls, value):
+        text = (value or "").strip()
+        if not text:
             raise ValueError("필수 입력값이 비어 있습니다.")
-        return value
+        return text
 
     # /api/push-review 는 인증이 없고 값이 그대로 저장소에 커밋된다 — 리뷰 경로와 같은
     # 상한을 둔다. 여기에만 상한이 없으면 50,000자 게이트가 이 경로로 우회된다.
     @field_validator("code")
     @classmethod
-    def code_max_length(cls, v):
-        return validate_code_length(v)
+    def check_code_length(cls, value):
+        return validate_code_length(value)
 
     # title·tier_name 은 저장소 **경로 세그먼트**가 되고, tags·url 은 README 본문이 된다.
     # 상한이 없으면 요청 1건으로 수 MB 파일을 커밋하거나 경로 길이 한계를 넘길 수 있다.
     @field_validator("title", "tier_name", "language")
     @classmethod
-    def short_text_fields(cls, v):
-        if len(v or "") > MAX_TITLE_LENGTH:
+    def limit_short_text_fields(cls, value):
+        if len(value or "") > MAX_TITLE_LENGTH:
             raise ValueError(f"{MAX_TITLE_LENGTH}자를 초과할 수 없습니다.")
-        return v
+        return value
 
     @field_validator("url")
     @classmethod
-    def url_bounds(cls, v):
-        value = (v or "").strip()
-        if not value:
-            return value
-        if len(value) > MAX_URL_LENGTH:
+    def validate_url(cls, value):
+        url = (value or "").strip()
+        if not url:
+            return url
+        if len(url) > MAX_URL_LENGTH:
             raise ValueError(f"URL 은 {MAX_URL_LENGTH}자를 초과할 수 없습니다.")
         # README 의 링크가 되는 값이다 — 프론트 problemUrl 과 같은 허용목록을 쓴다.
-        if not re.match(r"^https?://", value, re.I):
+        if not re.match(r"^https?://", url, re.I):
             raise ValueError("문제 링크는 http(s) 주소여야 합니다.")
-        return value
+        return url
 
     @field_validator("tags")
     @classmethod
-    def tag_bounds(cls, v):
-        tags = v or []
+    def validate_tags(cls, value):
+        tags = value or []
         if len(tags) > MAX_TAGS:
             raise ValueError(f"태그는 {MAX_TAGS}개를 초과할 수 없습니다.")
         for tag in tags:
@@ -212,8 +212,8 @@ class PushReviewRequest(BaseModel):
 
     @field_validator("description", "input_description", "output_description")
     @classmethod
-    def statement_max_length(cls, v):
-        return validate_statement_length(v)
+    def check_statement_length(cls, value):
+        return validate_statement_length(value)
 
 
 class ExecuteRequest(BaseModel):
@@ -224,20 +224,20 @@ class ExecuteRequest(BaseModel):
 
     @field_validator("code")
     @classmethod
-    def code_max_length(cls, v):
-        return validate_code_length(v)
+    def check_code_length(cls, value):
+        return validate_code_length(value)
 
     @field_validator("stdin")
     @classmethod
-    def stdin_max_length(cls, v):
-        if len(v) > 10_000:
+    def check_stdin_length(cls, value):
+        if len(value) > 10_000:
             raise ValueError("입력은 10,000자를 초과할 수 없습니다.")
-        return v
+        return value
 
     @field_validator("timeout_seconds")
     @classmethod
-    def timeout_bounds(cls, v):
-        return max(1, min(v, 10))
+    def clamp_timeout_seconds(cls, value):
+        return max(1, min(value, 10))
 
 
 class LeetcodeRunRequest(BaseModel):
@@ -250,15 +250,15 @@ class LeetcodeRunRequest(BaseModel):
 
     @field_validator("code")
     @classmethod
-    def code_max_length(cls, v):
-        return validate_code_length(v)
+    def check_code_length(cls, value):
+        return validate_code_length(value)
 
     @field_validator("cases")
     @classmethod
-    def cases_max_length(cls, v):
-        if sum(len(c) for c in v) > 10_000:
+    def check_cases_length(cls, value):
+        if sum(len(case) for case in value) > 10_000:
             raise ValueError("입력은 합쳐서 10,000자를 초과할 수 없습니다.")
-        return v
+        return value
 
 
 class LeetcodeSubmitRequest(BaseModel):
@@ -270,8 +270,8 @@ class LeetcodeSubmitRequest(BaseModel):
 
     @field_validator("code")
     @classmethod
-    def code_max_length(cls, v):
-        return validate_code_length(v)
+    def check_code_length(cls, value):
+        return validate_code_length(value)
 
 
 class DraftSaveRequest(BaseModel):
@@ -283,8 +283,8 @@ class DraftSaveRequest(BaseModel):
 
     @field_validator("code")
     @classmethod
-    def code_max_length(cls, v):
-        return validate_code_length(v)
+    def check_code_length(cls, value):
+        return validate_code_length(value)
 
 
 MAX_QUESTION_LENGTH = 2_000
@@ -312,25 +312,25 @@ class ProblemAskRequest(BaseModel):
 
     @field_validator("platform")
     @classmethod
-    def _validate_platform(cls, v):
-        return validate_platform(v)
+    def _validate_platform(cls, value):
+        return validate_platform(value)
 
     @field_validator("question")
     @classmethod
-    def question_not_blank(cls, v):
-        if not v.strip():
+    def require_question(cls, value):
+        if not value.strip():
             raise ValueError("질문을 입력해주세요.")
-        return v.strip()
+        return value.strip()
 
     @field_validator("statement")
     @classmethod
-    def statement_max_length(cls, v):
-        return validate_statement_length(v)
+    def check_statement_length(cls, value):
+        return validate_statement_length(value)
 
     @field_validator("code")
     @classmethod
-    def code_max_length(cls, v):
-        return validate_code_length(v)
+    def check_code_length(cls, value):
+        return validate_code_length(value)
 
 
 class ReviewResponse(BaseModel):

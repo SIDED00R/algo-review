@@ -9,56 +9,56 @@ from pathlib import Path
 
 import pytest
 
-_JS_DIR = Path(__file__).resolve().parent.parent / "static" / "js"
+_JS_DIRECTORY = Path(__file__).resolve().parent.parent / "static" / "js"
 
 
-def _js_function_body(src, signature):
+def _extract_js_function_body(source, signature):
     """`signature` 로 시작하는 함수의 본문을 중괄호 균형으로 잘라낸다."""
-    start = src.index(signature)
+    start = source.index(signature)
     # 매개변수 목록 안의 중괄호(구조 분해 기본값 `({ force = false } = {})`)를 본문으로
     # 착각하면 안 된다 — 괄호 깊이 0 에서 처음 만나는 `{` 가 본문이다.
     depth = 0
     brace = None
-    for i in range(start, len(src)):
-        if src[i] == "(":
+    for i in range(start, len(source)):
+        if source[i] == "(":
             depth += 1
-        elif src[i] == ")":
+        elif source[i] == ")":
             depth -= 1
-        elif src[i] == "{" and depth == 0:
+        elif source[i] == "{" and depth == 0:
             brace = i
             break
     assert brace is not None, f"{signature} 의 본문 시작을 찾지 못했다"
     depth = 0
-    for i in range(brace, len(src)):
-        if src[i] == "{":
+    for i in range(brace, len(source)):
+        if source[i] == "{":
             depth += 1
-        elif src[i] == "}":
+        elif source[i] == "}":
             depth -= 1
             if depth == 0:
-                return src[brace : i + 1]
+                return source[brace : i + 1]
     raise AssertionError(f"{signature} 의 닫는 괄호를 찾지 못했다")
 
 
 @pytest.fixture(scope="module")
 def js():
     """static/js 파일 본문을 이름으로 읽는다."""
-    return {p.name: p.read_text(encoding="utf-8") for p in sorted(_JS_DIR.glob("*.js"))}
+    return {path.name: path.read_text(encoding="utf-8") for path in sorted(_JS_DIRECTORY.glob("*.js"))}
 
 
 def test_render_markdown_parsed_html_is_sanitized(js):
     """리뷰·답변은 LLM 출력이다. HTML 로 그리기 전에 정화한다."""
-    body = _js_function_body(js["safe-html.js"], "function renderMarkdown")
+    body = _extract_js_function_body(js["safe-html.js"], "function renderMarkdown")
     assert re.search(r"DOMPurify\s*\.\s*sanitize\(\s*getMarkdownParser\(\)\s*\.\s*parse\(", body)
 
 
 def test_render_markdown_without_dompurify_escapes_text(js):
     """DOMPurify 가 로드되지 않았으면 정화 없이 그리지 않고 글자로 보여 준다."""
-    body = _js_function_body(js["safe-html.js"], "function renderMarkdown")
+    body = _extract_js_function_body(js["safe-html.js"], "function renderMarkdown")
     assert re.search(r"typeof\s+DOMPurify\s*===\s*['\"]undefined['\"]", body)
     assert re.search(r"escapeHtml\(\s*raw\s*\)", body)
 
 
-@pytest.mark.parametrize("path", sorted(_JS_DIR.glob("*.js")), ids=lambda p: p.name)
+@pytest.mark.parametrize("path", sorted(_JS_DIRECTORY.glob("*.js")), ids=lambda path: path.name)
 def test_js_file_markdown_rendering_never_calls_marked_parse_directly(path):
     """marked 를 직접 부르면 renderMarkdown 의 정화를 건너뛴다."""
     assert "marked.parse" not in path.read_text(encoding="utf-8")
@@ -66,25 +66,25 @@ def test_js_file_markdown_rendering_never_calls_marked_parse_directly(path):
 
 def test_build_sections_html_html_sections_are_sanitized(js):
     """백준 본문 섹션은 원문 HTML 이다. 정화 없이 넣으면 본문으로 스크립트가 들어온다."""
-    body = _js_function_body(js["problem-modal.js"], "function buildSectionsHtml")
+    body = _extract_js_function_body(js["problem-modal.js"], "function buildSectionsHtml")
     assert re.search(r"sanitizeHtml\(\s*sections\[key\]\s*\)", body)
 
 
 def test_save_draft_before_successful_load_skips_autosave(js):
     """저장본을 읽지 못한 자리에서 자동 저장하면 첫 타이핑이 그 저장본을 덮어쓴다."""
-    body = _js_function_body(js["draft.js"], "async function saveDraft")
+    body = _extract_js_function_body(js["draft.js"], "async function saveDraft")
     assert re.search(r"!\s*state\.loaded\s*&&\s*!\s*manual", body)
 
 
 def test_bind_draft_load_failure_keeps_autosave_off(js):
     """조회가 실패하면 loaded 를 세우지 않는다. 세우면 위의 자동 저장 가드가 풀린다."""
-    body = _js_function_body(js["draft.js"], "async function bindDraft")
+    body = _extract_js_function_body(js["draft.js"], "async function bindDraft")
     assert body.index("state.loaded = true") > body.index("catch")
 
 
 def test_open_problem_modal_clears_editor_before_binding_draft(js):
     """순서가 뒤집히면 복원한 코드를 곧바로 지우고, 그 빈 값이 임시 저장본을 덮어쓴다."""
-    body = _js_function_body(js["problem-modal.js"], "async function openProblemModal")
+    body = _extract_js_function_body(js["problem-modal.js"], "async function openProblemModal")
     clear = re.search(r"setEditorValue\(\s*['\"]pm-code['\"]\s*,\s*['\"]['\"]\s*\)", body)
     bind = re.search(r"bindDraft\(\s*['\"]pm-code['\"]", body)
     assert clear and bind, "문제 뷰어가 에디터를 비우거나 임시 저장에 붙지 않는다"
@@ -97,6 +97,6 @@ def test_push_github_change_check_compares_against_code_sent_for_review(js):
     응답이 온 뒤 입력칸을 다시 읽어 기준으로 삼으면 기다리는 사이 고친 코드가 확인 없이 올라가,
     README 의 리뷰와 저장소의 코드가 어긋난 채 덮어써진다.
     """
-    src = js["review.js"]
-    assert re.search(r"\brenderReview\(\s*result\s*,\s*data\s*,\s*payload\s*\)", src)
-    assert not re.search(r"\breviewed\s*=\s*currentCodeAndLanguage\(\)", src)
+    source = js["review.js"]
+    assert re.search(r"\brenderReview\(\s*result\s*,\s*data\s*,\s*payload\s*\)", source)
+    assert not re.search(r"\breviewed\s*=\s*currentCodeAndLanguage\(\)", source)

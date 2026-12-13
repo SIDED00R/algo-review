@@ -7,18 +7,18 @@ from fastapi import HTTPException
 logger = logging.getLogger("uvicorn.error")
 
 
-def upstream_failure(action: str, exc: Exception) -> HTTPException:
+def build_upstream_failure(action: str, error: Exception) -> HTTPException:
     """예외 원문을 응답에 싣지 않는다 — 타입명만 노출하고 세부는 로그로 보낸다.
 
     openai SDK 의 `APIStatusError` 메시지에는 제공자 응답 본문이 그대로 들어간다.
     """
     logger.exception("%s", action)
-    return HTTPException(status_code=502, detail=f"{action} ({type(exc).__name__})")
+    return HTTPException(status_code=502, detail=f"{action} ({type(error).__name__})")
 
 
 def run_llm(action: str, call, *args, **kwargs):
     """LLM 호출의 예외 매핑. analyzer 가 만든 사용자용 안내(ValueError)는 본문을 그대로
-    502 로 보내고, 그 밖의 예외는 upstream_failure 가 타입명만 노출한다.
+    502 로 보내고, 그 밖의 예외는 build_upstream_failure 가 타입명만 노출한다.
 
     HTTPException 을 먼저 통과시킨다 — 삼키면 호출부가 만든 400 이 502 로 바뀐다.
     """
@@ -29,4 +29,4 @@ def run_llm(action: str, call, *args, **kwargs):
     except ValueError as e:
         raise HTTPException(status_code=502, detail=str(e)) from e
     except Exception as e:
-        raise upstream_failure(action, e) from e
+        raise build_upstream_failure(action, e) from e

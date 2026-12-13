@@ -10,7 +10,7 @@ import claude_client
 from claude_client import ClaudeUnavailableError
 
 
-def _result(text="답", *, is_error=False, stop_reason="end_turn", status=None):
+def _build_result(text="답", *, is_error=False, stop_reason="end_turn", status=None):
     return ResultMessage(
         subtype="success",
         duration_ms=1,
@@ -24,16 +24,16 @@ def _result(text="답", *, is_error=False, stop_reason="end_turn", status=None):
     )
 
 
-def _fake_query(messages, calls=None):
+def _build_fake_query(messages, calls=None):
     """SDK query 대역(Claude 구독 호출 경계). calls 에는 넘겨받은 (prompt, options) 를 남긴다."""
 
-    async def _query(*, prompt, options):
+    async def _yield_messages(*, prompt, options):
         if calls is not None:
             calls.append((prompt, options))
         for message in messages:
             yield message
 
-    return _query
+    return _yield_messages
 
 
 @pytest.fixture(autouse=True)
@@ -45,7 +45,7 @@ def configured(monkeypatch):
 def sent_options(monkeypatch):
     """complete() 가 SDK query 에 넘긴 옵션."""
     calls = []
-    monkeypatch.setattr(claude_client, "query", _fake_query([_result()], calls))
+    monkeypatch.setattr(claude_client, "query", _build_fake_query([_build_result()], calls))
     claude_client.complete("시스템", "질문")
     return calls[0][1]
 
@@ -63,21 +63,23 @@ def test_complete_sdk_options_become_cli_flags_without_tools(sent_options):
     """SDK 가 `tools=[]` 를 CLI 인자로 옮기는 방식이 바뀌면(예: 빈 목록을 생략) 도구가 기본값으로 돌아온다."""
     transport = SubprocessCLITransport(prompt="x", options=sent_options)
     transport._cli_path = "claude"
-    cmd = transport._build_command()
-    assert cmd[cmd.index("--tools") + 1] == ""
-    assert "--setting-sources=" in cmd
-    assert "--strict-mcp-config" in cmd
+    command = transport._build_command()
+    assert command[command.index("--tools") + 1] == ""
+    assert "--setting-sources=" in command
+    assert "--strict-mcp-config" in command
 
 
 @pytest.mark.parametrize(
     "messages",
     [
-        pytest.param([AssistantMessage(content=[], model="m", error="rate_limit"), _result()], id="assistant-error"),
-        pytest.param([_result(is_error=True, status=429)], id="result-error"),
-        pytest.param([_result(stop_reason="max_tokens")], id="truncated"),
+        pytest.param(
+            [AssistantMessage(content=[], model="m", error="rate_limit"), _build_result()], id="assistant-error"
+        ),
+        pytest.param([_build_result(is_error=True, status=429)], id="result-error"),
+        pytest.param([_build_result(stop_reason="max_tokens")], id="truncated"),
     ],
 )
 def test_complete_unusable_sdk_answer_raises_claude_unavailable(monkeypatch, messages):
-    monkeypatch.setattr(claude_client, "query", _fake_query(messages))
+    monkeypatch.setattr(claude_client, "query", _build_fake_query(messages))
     with pytest.raises(ClaudeUnavailableError):
         claude_client.complete("sys", "user")

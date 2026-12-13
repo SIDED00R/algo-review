@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 import analyzer
 import db
 from routes.problem_resolve import resolve_statement
-from routes.repository_upload import merged_github_target, push_review_bundle
+from routes.repository_upload import merge_github_target, push_review_bundle
 from routes.request_validation import require_openai_key, require_platform, require_reviewable_code
 from routes.upstream_failures import run_llm
 
@@ -47,7 +47,7 @@ def _run_review(platform: str, review: dict) -> dict:
 
 def _repush_bundle(platform: str, problem_reference: str, review: dict) -> tuple[bool, str | None]:
     """리뷰 내용을 담은 README + 코드를 다시 올린다. 실패해도 리뷰 저장은 유지하고 이유만 돌려준다."""
-    github_repository, github_token = merged_github_target()
+    github_repository, github_token = merge_github_target()
     if not github_repository or not github_token:
         return False, "GitHub 연결·저장소 선택이 필요합니다. 리뷰는 저장되었습니다."
     if not review.get("language"):
@@ -81,7 +81,7 @@ def _repush_bundle(platform: str, problem_reference: str, review: dict) -> tuple
         # 500 으로 터뜨리면 "리뷰는 유지한다"는 계약이 깨진다.
         logger.exception("재업로드 실패 (%s/%s)", platform, problem_reference)
         # 타입명만 싣는다 — 하류에 requests 호출이 하나 늘면 예외 메시지에 요청 URL 전문이
-        # 들어오고, 그것이 그대로 응답이 된다(routes/upstream_failures.py upstream_failure 와 같은 정책).
+        # 들어오고, 그것이 그대로 응답이 된다(routes/upstream_failures.py build_upstream_failure 와 같은 정책).
         return False, f"GitHub 업로드 실패({type(e).__name__}). 리뷰는 저장되었습니다."
     return True, None
 
@@ -112,7 +112,9 @@ def rereview_problem(platform: str, problem_reference: str):
         reviewed = True
         # 방금 채운 회차를 다시 읽는다 — 그 사이 더 최신 회차가 생겼을 수 있어 [0] 을
         # 집으면 README 에 다른 회차의 코드가 올라간다.
-        latest = next(r for r in db.get_reviews_by_problem(platform, problem_reference) if r["id"] == latest["id"])
+        latest = next(
+            review for review in db.get_reviews_by_problem(platform, problem_reference) if review["id"] == latest["id"]
+        )
 
     pushed, detail = _repush_bundle(platform, problem_reference, latest)
     # 갱신된 리뷰 내용은 프론트가 기록 조회로 다시 읽는다 — 코드 전문을 응답에 싣지 않는다.

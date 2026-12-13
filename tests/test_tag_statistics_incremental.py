@@ -7,21 +7,21 @@
 from sqlalchemy import select
 
 import db
-from db.connection import session_scope
+from db.connection import open_session
 from db.tables import TagStatistic
 
 
-def raw_tag_statistics() -> dict:
+def read_raw_tag_statistics() -> dict:
     """tag_stats 표를 그대로 읽는다 — 재계산을 타지 않는다."""
-    with session_scope() as session:
+    with open_session() as session:
         return {
-            r.tag: {"good": r.good_count, "poor": r.poor_count, "total": r.total_count}
-            for r in session.scalars(select(TagStatistic)).all()
+            row.tag: {"good": row.good_count, "poor": row.poor_count, "total": row.total_count}
+            for row in session.scalars(select(TagStatistic)).all()
         }
 
 
-def mk_review(**kw):
-    args = {
+def add_review(**overrides):
+    arguments = {
         "problem_id": 1,
         "title": "문제",
         "tier": 10,
@@ -33,21 +33,21 @@ def mk_review(**kw):
         "problem_reference": "1",
         "tier_name": "",
     }
-    args.update(kw)
-    db.save_review(**args)
+    arguments.update(overrides)
+    db.save_review(**arguments)
 
 
 def test_save_review_first_boj_submission_increments_tag_statistics():
-    mk_review(tags=["dp", "greedy"], efficiency="good")
-    stats = raw_tag_statistics()
-    assert stats["dp"] == {"good": 1, "poor": 0, "total": 1}
-    assert stats["greedy"] == {"good": 1, "poor": 0, "total": 1}
+    add_review(tags=["dp", "greedy"], efficiency="good")
+    statistics = read_raw_tag_statistics()
+    assert statistics["dp"] == {"good": 1, "poor": 0, "total": 1}
+    assert statistics["greedy"] == {"good": 1, "poor": 0, "total": 1}
 
 
 def test_save_review_ok_verdict_counted_as_poor():
     """good 이 아닌 것은 전부 poor 다. 증분과 전면 재계산이 같은 규칙이라야 재계산 전후로 값이 흔들리지 않는다."""
-    mk_review(tags=["dp"], efficiency="ok")
-    assert raw_tag_statistics()["dp"] == {"good": 0, "poor": 1, "total": 1}
+    add_review(tags=["dp"], efficiency="ok")
+    assert read_raw_tag_statistics()["dp"] == {"good": 0, "poor": 1, "total": 1}
 
     db.reset_tag_statistics_rebuild_flag()
     assert db.get_tag_statistics() == [{"tag": "dp", "good_count": 0, "poor_count": 1, "total_count": 1}]
@@ -55,60 +55,60 @@ def test_save_review_ok_verdict_counted_as_poor():
 
 def test_save_review_resubmission_does_not_increment(at_time):
     at_time("2026-01-01T00:00:00")
-    mk_review(tags=["dp"], efficiency="good")
+    add_review(tags=["dp"], efficiency="good")
     at_time("2026-01-02T00:00:00")
-    mk_review(tags=["dp"], efficiency="poor")
+    add_review(tags=["dp"], efficiency="poor")
     # 한 문제는 한 번만 센다 — 재제출로 통계가 부풀면 취약 태그 순위가 흔들린다.
-    assert raw_tag_statistics()["dp"] == {"good": 1, "poor": 0, "total": 1}
+    assert read_raw_tag_statistics()["dp"] == {"good": 1, "poor": 0, "total": 1}
 
 
 def test_save_review_pending_round_does_not_increment():
     """판정이 없는 대기 행을 세면 통계가 poor 쪽으로 왜곡된다."""
-    mk_review(tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
-    assert raw_tag_statistics() == {}
+    add_review(tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
+    assert read_raw_tag_statistics() == {}
 
 
 def test_save_review_codeforces_does_not_increment():
     """tag_stats 는 BOJ 전용이다 — CF 태그는 별도 경로로 센다."""
-    mk_review(platform="codeforces", problem_reference="4A", tags=["math"], tier=0, tier_name="Codeforces 800")
-    assert raw_tag_statistics() == {}
+    add_review(platform="codeforces", problem_reference="4A", tags=["math"], tier=0, tier_name="Codeforces 800")
+    assert read_raw_tag_statistics() == {}
 
 
 def test_save_review_after_pending_round_increments_once(at_time):
     """대기 등록 뒤 리뷰 탭에서 다시 리뷰하면 대기 행이 있어도 그 리뷰가 첫 집계다."""
     at_time("2026-01-01T00:00:00")
-    mk_review(tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
+    add_review(tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
     at_time("2026-01-02T00:00:00")
-    mk_review(tags=["dp"], efficiency="good")
-    assert raw_tag_statistics()["dp"] == {"good": 1, "poor": 0, "total": 1}
+    add_review(tags=["dp"], efficiency="good")
+    assert read_raw_tag_statistics()["dp"] == {"good": 1, "poor": 0, "total": 1}
 
 
 def test_update_pending_review_first_review_increments_once(at_time):
     """대기로 올린 뒤 나중에 리뷰를 채우면, 미뤘던 첫 집계가 그때 수행된다."""
     at_time("2026-01-01T00:00:00")
-    mk_review(tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
+    add_review(tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
     target = db.get_reviews_by_problem("boj", "1")[0]["id"]
-    assert raw_tag_statistics() == {}
+    assert read_raw_tag_statistics() == {}
 
     db.update_pending_review("boj", "1", {"efficiency": "good"}, review_id=target)
-    assert raw_tag_statistics()["dp"] == {"good": 1, "poor": 0, "total": 1}
+    assert read_raw_tag_statistics()["dp"] == {"good": 1, "poor": 0, "total": 1}
 
 
 def test_update_pending_review_already_reviewed_problem_does_not_increment(at_time):
     """이미 리뷰된 문제의 대기 회차를 채우는 것은 재제출이다 — 다시 세면 안 된다."""
     at_time("2026-01-01T00:00:00")
-    mk_review(tags=["dp"], efficiency="good")
+    add_review(tags=["dp"], efficiency="good")
     at_time("2026-01-02T00:00:00")
-    mk_review(tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
+    add_review(tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
     target = db.get_reviews_by_problem("boj", "1")[0]["id"]
 
     db.update_pending_review("boj", "1", {"efficiency": "poor"}, review_id=target)
-    assert raw_tag_statistics()["dp"] == {"good": 1, "poor": 0, "total": 1}
+    assert read_raw_tag_statistics()["dp"] == {"good": 1, "poor": 0, "total": 1}
 
 
 def test_save_review_second_problem_adds_to_tag_counts(at_time):
     at_time("2026-01-01T00:00:00")
-    mk_review(problem_id=1, problem_reference="1", tags=["dp"], efficiency="good")
+    add_review(problem_id=1, problem_reference="1", tags=["dp"], efficiency="good")
     at_time("2026-01-02T00:00:00")
-    mk_review(problem_id=2, problem_reference="2", tags=["dp"], efficiency="poor")
-    assert raw_tag_statistics()["dp"] == {"good": 1, "poor": 1, "total": 2}
+    add_review(problem_id=2, problem_reference="2", tags=["dp"], efficiency="poor")
+    assert read_raw_tag_statistics()["dp"] == {"good": 1, "poor": 1, "total": 2}

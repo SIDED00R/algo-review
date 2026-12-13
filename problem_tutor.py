@@ -4,9 +4,9 @@ claude_gate 의 Claude 답을 먼저 쓰고, 없으면 OpenAI 호환 엔드포�
 답과 함께 답한 모델의 표시 이름을 돌려준다(뷰어가 답 옆에 적는다).
 """
 
-from claude_gate import claude_answer
+from claude_gate import ask_claude
 from config import settings
-from llm_client import choice_text, get_client, require_choice
+from llm_client import get_choice_text, get_client, require_choice
 from platforms import PLATFORM_LABELS
 
 _MAX_TOKENS = settings.openai_max_tokens or 2048
@@ -55,7 +55,7 @@ def answer_question(
     """(답, 답한 모델 표시 이름). 빈 답은 사람이 읽을 수 있는 ValueError 로 알린다."""
     user_prompt = build_user_prompt(platform, problem_reference, title, statement, question, code, history)
 
-    claude_text = claude_answer(_SYSTEM_PROMPT, user_prompt)
+    claude_text = ask_claude(_SYSTEM_PROMPT, user_prompt)
     if claude_text is not None:
         return claude_text, "Claude"
 
@@ -69,7 +69,7 @@ def answer_question(
         max_tokens=_MAX_TOKENS,
     )
     require_choice(response)
-    text = choice_text(response)
+    text = get_choice_text(response)
     if not text:
         raise ValueError("AI 가 빈 응답을 돌려줬습니다. 잠시 후 다시 시도해주세요.")
     if response.choices[0].finish_reason == "length":

@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 import analyzer
 import db
-from db.connection import session_scope
+from db.connection import open_session
 from db.tables import Review
 
 _NULLED = {
@@ -46,8 +46,8 @@ def test_normalize_review_result_null_fields_become_storable_defaults():
 
 
 def test_normalize_review_result_string_in_list_field_becomes_empty_list():
-    out = analyzer.normalize_review_result({"strengths": "not a list", "weaknesses": "not a list"})
-    assert (out["strengths"], out["weaknesses"]) == ([], [])
+    normalized = analyzer.normalize_review_result({"strengths": "not a list", "weaknesses": "not a list"})
+    assert (normalized["strengths"], normalized["weaknesses"]) == ([], [])
 
 
 def test_update_pending_review_null_lists_store_empty_lists():
@@ -65,6 +65,6 @@ def test_save_review_null_lists_store_empty_json_arrays():
     """API 응답이 아니라 컬럼 값을 직접 본다 — 정규화가 읽기 쪽에만 있으면 통과해 버린다."""
     db.save_review(**dict(_BASE, tags=None), feedback="f", efficiency="good", strengths=None, weaknesses=None)
 
-    with session_scope() as session:
+    with open_session() as session:
         stored = session.execute(select(Review.strengths, Review.weaknesses, Review.tags)).one()
     assert tuple(stored) == ("[]", "[]", "[]")

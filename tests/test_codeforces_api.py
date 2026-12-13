@@ -15,11 +15,11 @@ from clients import codeforces
 class _SignedErrorResponse:
     """오류 응답. raise_for_status 를 부르면 실제 requests 처럼 서명된 요청 URL 이 메시지에 들어간다."""
 
-    def __init__(self, status, payload, params):
+    def __init__(self, status, payload, parameters):
         self.status_code = status
         self.ok = False
         self._payload = payload
-        self._params = params
+        self._parameters = parameters
 
     def json(self):
         if self._payload is None:
@@ -27,7 +27,7 @@ class _SignedErrorResponse:
         return self._payload
 
     def raise_for_status(self):
-        raise requests.HTTPError(f"{self.status_code} Error for url: .../user.status?{urlencode(self._params)}")
+        raise requests.HTTPError(f"{self.status_code} Error for url: .../user.status?{urlencode(self._parameters)}")
 
 
 def _fake_get(status, payload):

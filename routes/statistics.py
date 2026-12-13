@@ -2,7 +2,7 @@ from fastapi import APIRouter
 
 import db
 from routes.average_difficulty import get_average_difficulty
-from routes.request_validation import require_platform, unsupported_platform_400
+from routes.request_validation import build_unsupported_platform_response, require_platform
 
 router = APIRouter()
 
@@ -13,7 +13,7 @@ def get_tier_history():
 
 
 @router.get("/api/stats")
-def get_stats(platform: str | None = "boj"):
+def get_statistics(platform: str | None = "boj"):
     platform = require_platform(platform)
 
     history = db.get_review_history(20, platform=platform)
@@ -25,7 +25,7 @@ def get_stats(platform: str | None = "boj"):
         return _build_boj_statistics(history, total_reviews)
     if platform == "leetcode":
         return _build_leetcode_statistics(history, total_reviews)
-    raise unsupported_platform_400(platform)
+    raise build_unsupported_platform_response(platform)
 
 
 def _build_codeforces_statistics(history: list[dict], total_reviews: int) -> dict:

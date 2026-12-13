@@ -4,11 +4,11 @@ import pytest
 import requests
 
 import db
-from clients import leetcode as lc
+from clients import leetcode
 from clients.errors import UpstreamUnavailableError
 
 
-class _Resp:
+class _Response:
     def __init__(self, payload, status=200):
         self._payload = payload
         self.status_code = status
@@ -21,31 +21,31 @@ class _Resp:
             raise requests.HTTPError(f"HTTP {self.status_code}")
 
 
-def _q(slug, fid, difficulty, tags, paid=False, category="Algorithms"):
+def _build_question(slug, frontend_id, difficulty, tags, paid=False, category="Algorithms"):
     return {
         "titleSlug": slug,
         "title": slug.replace("-", " ").title(),
-        "questionFrontendId": str(fid),
+        "questionFrontendId": str(frontend_id),
         "difficulty": difficulty,
         "isPaidOnly": paid,
         "categoryTitle": category,
-        "topicTags": [{"name": t, "slug": t.lower().replace(" ", "-")} for t in tags],
+        "topicTags": [{"name": tag, "slug": tag.lower().replace(" ", "-")} for tag in tags],
     }
 
 
 _QUESTIONS = [
-    _q("two-sum", 1, "Easy", ["Array", "Hash Table"]),
-    _q("add-two-numbers", 2, "Medium", ["Linked List", "Math"]),
-    _q("climbing-stairs", 70, "Easy", ["Dynamic Programming", "Math"]),
-    _q("edit-distance", 72, "Hard", ["Dynamic Programming", "String"]),
-    _q("combine-two-tables", 175, "Easy", ["Database"], category="Database"),
-    _q("consecutive-available-seats", 603, "Easy", ["Database"], paid=True, category="Database"),
+    _build_question("two-sum", 1, "Easy", ["Array", "Hash Table"]),
+    _build_question("add-two-numbers", 2, "Medium", ["Linked List", "Math"]),
+    _build_question("climbing-stairs", 70, "Easy", ["Dynamic Programming", "Math"]),
+    _build_question("edit-distance", 72, "Hard", ["Dynamic Programming", "String"]),
+    _build_question("combine-two-tables", 175, "Easy", ["Database"], category="Database"),
+    _build_question("consecutive-available-seats", 603, "Easy", ["Database"], paid=True, category="Database"),
 ]
 # questionList 는 한 번에 100개까지 준다 — 둘째 페이지가 생기도록 채운다.
-_FILLERS = [_q(f"filler-{number}", number, "Medium", ["Filler"]) for number in range(1000, 1100)]
+_FILLERS = [_build_question(f"filler-{number}", number, "Medium", ["Filler"]) for number in range(1000, 1100)]
 _PROBLEMSET = _QUESTIONS + _FILLERS
 # 목록 순서와 인기순이 달라야 정렬이 보인다(edit-distance 가 climbing-stairs 보다 뒤에 있지만 더 많이 풀렸다).
-_ACS = {
+_ACCEPTED_COUNTS = {
     "two-sum": 100,
     "add-two-numbers": 50,
     "climbing-stairs": 80,
@@ -57,9 +57,9 @@ _CONTENT = "<p>Given <code>nums</code>, 10<sup>9</sup></p><pre>Input: a\nOutput:
 
 
 def _build_question_response(query, slug):
-    found = next((q for q in _PROBLEMSET if q["titleSlug"] == slug), None)
+    found = next((candidate for candidate in _PROBLEMSET if candidate["titleSlug"] == slug), None)
     if found is None:
-        return _Resp({"data": {"question": None}})
+        return _Response({"data": {"question": None}})
     question = {
         **found,
         "questionId": str(int(found["questionFrontendId"]) + 1000),
@@ -75,7 +75,7 @@ def _build_question_response(query, slug):
             {"langSlug": "", "code": "x"},
             {"langSlug": "rust", "code": ""},
         ]
-    return _Resp({"data": {"question": question}})
+    return _Response({"data": {"question": question}})
 
 
 def _build_recent_accepted_submissions():
@@ -118,53 +118,58 @@ def _build_submission_list_response(page):
         ],
     ]
     submissions = rows[page] if page < 2 else []
-    return _Resp({"data": {"submissionList": {"lastKey": "k", "hasNext": page == 0, "submissions": submissions}}})
+    return _Response({"data": {"submissionList": {"lastKey": "k", "hasNext": page == 0, "submissions": submissions}}})
 
 
 def _respond_to_post(url, json=None, headers=None, cookies=None, timeout=None):
     query, variables = json["query"], json["variables"]
     if "questionList(" in query:
         skip, limit = variables["skip"], variables["limit"]
-        return _Resp(
+        return _Response(
             {"data": {"questionList": {"totalNum": len(_PROBLEMSET), "data": _PROBLEMSET[skip : skip + limit]}}}
         )
     if "question(titleSlug" in query:
         return _build_question_response(query, variables["slug"])
     if "recentAcSubmissionList" in query:
-        return _Resp({"data": {"recentAcSubmissionList": _build_recent_accepted_submissions()}})
+        return _Response({"data": {"recentAcSubmissionList": _build_recent_accepted_submissions()}})
     if "userStatus" in query:
         signed = bool(cookies) and cookies.get("LEETCODE_SESSION") == "good"
-        return _Resp({"data": {"userStatus": {"isSignedIn": signed, "username": "me" if signed else ""}}})
+        return _Response({"data": {"userStatus": {"isSignedIn": signed, "username": "me" if signed else ""}}})
     if "submissionList(" in query:
         return _build_submission_list_response(variables["offset"] // 20)
     if "submissionDetails" in query:
         # 제출 코드는 로그인 세션 쿠키가 있어야 읽힌다.
         if cookies != {"LEETCODE_SESSION": "good"}:
-            return _Resp({"data": {"submissionDetails": None}})
-        return _Resp({"data": {"submissionDetails": {"code": f"code-{variables['id']}", "lang": {"name": "x"}}}})
+            return _Response({"data": {"submissionDetails": None}})
+        return _Response({"data": {"submissionDetails": {"code": f"code-{variables['id']}", "lang": {"name": "x"}}}})
     raise AssertionError(f"대역이 모르는 쿼리: {query[:60]}")
 
 
 def _respond_to_get(url, headers=None, timeout=None):
-    return _Resp(
-        {"stat_status_pairs": [{"stat": {"question__title_slug": slug, "total_acs": n}} for slug, n in _ACS.items()]}
+    return _Response(
+        {
+            "stat_status_pairs": [
+                {"stat": {"question__title_slug": slug, "total_acs": accepted_count}}
+                for slug, accepted_count in _ACCEPTED_COUNTS.items()
+            ]
+        }
     )
 
 
 @pytest.fixture
 def fake_api(monkeypatch):
     """requests.post/get 대역. 연속 호출 사이 대기는 없앤다."""
-    monkeypatch.setattr(lc.time, "sleep", lambda seconds: None)
-    monkeypatch.setattr(lc.requests, "post", _respond_to_post)
-    monkeypatch.setattr(lc.requests, "get", _respond_to_get)
+    monkeypatch.setattr(leetcode.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(leetcode.requests, "post", _respond_to_post)
+    monkeypatch.setattr(leetcode.requests, "get", _respond_to_get)
 
 
 def test_get_leetcode_problem_information_number_on_second_page_is_found(fake_api):
-    assert lc.get_leetcode_problem_information("1099")["problem_reference"] == "filler-1099"
+    assert leetcode.get_leetcode_problem_information("1099")["problem_reference"] == "filler-1099"
 
 
-def test_get_leetcode_problem_information_question_list_item_maps_to_problem_meta(fake_api):
-    assert lc.get_leetcode_problem_information("175") == {
+def test_get_leetcode_problem_information_question_list_item_maps_to_problem_metadata(fake_api):
+    assert leetcode.get_leetcode_problem_information("175") == {
         "id": 175,
         "platform": "leetcode",
         "problem_reference": "combine-two-tables",
@@ -177,32 +182,32 @@ def test_get_leetcode_problem_information_question_list_item_maps_to_problem_met
 
 
 def test_get_leetcode_problem_information_fresh_fetch_stores_snapshot_in_day_cache(fake_api):
-    lc.get_leetcode_problem_information("two-sum")
-    cached = db.cache_get(lc.SNAPSHOT_CACHE_KEY, lc.SNAPSHOT_TTL_SEC)
+    leetcode.get_leetcode_problem_information("two-sum")
+    cached = db.get_cache(leetcode.SNAPSHOT_CACHE_KEY, leetcode.SNAPSHOT_TTL_SECONDS)
     assert cached is not None
     assert len(cached) == 106
 
 
 def test_get_leetcode_problem_information_failed_second_page_caches_nothing(fake_api, monkeypatch):
-    problemset_post = lc.requests.post
+    problemset_post = leetcode.requests.post
 
-    def _second_page_down(url, json=None, **kwargs):
+    def _fail_second_page(url, json=None, **kwargs):
         if "questionList(" in json["query"] and json["variables"]["skip"] > 0:
             raise requests.ConnectionError("down")
         return problemset_post(url, json=json, **kwargs)
 
-    monkeypatch.setattr(lc.requests, "post", _second_page_down)
+    monkeypatch.setattr(leetcode.requests, "post", _fail_second_page)
     with pytest.raises(UpstreamUnavailableError):
-        lc.get_leetcode_problem_information("two-sum")
-    assert db.cache_get_stale(lc.SNAPSHOT_CACHE_KEY) is None
+        leetcode.get_leetcode_problem_information("two-sum")
+    assert db.get_stale_cache(leetcode.SNAPSHOT_CACHE_KEY) is None
 
 
 def test_get_leetcode_problem_statement_html_keeps_pre_lines_and_marks_superscripts(fake_api):
-    assert lc.get_leetcode_problem_statement("two-sum") == "Given nums, 10^9\n\nInput: a\nOutput: b"
+    assert leetcode.get_leetcode_problem_statement("two-sum") == "Given nums, 10^9\n\nInput: a\nOutput: b"
 
 
-def test_scrape_lc_problem_question_response_maps_viewer_and_judge_fields(fake_api):
-    assert lc.scrape_lc_problem("two-sum") == {
+def test_scrape_leetcode_problem_question_response_maps_viewer_and_judge_fields(fake_api):
+    assert leetcode.scrape_leetcode_problem("two-sum") == {
         "title": "Two Sum",
         "problem_id": 1,
         # 채점기 호출용 내부 번호는 문제 번호와 다르고 문자열이다.
@@ -213,7 +218,7 @@ def test_scrape_lc_problem_question_response_maps_viewer_and_judge_fields(fake_a
         "is_paid_only": False,
         "content_html": _CONTENT,
         "example_testcases": "[2,7]\n9",
-        "meta_data": '{"params":[{},{}]}',
+        "metadata": '{"params":[{},{}]}',
         # 슬러그나 코드가 빈 스텁은 버린다.
         "code_snippets": {"python3": "class Solution:\n    pass", "java": "class Solution {}"},
         "tags": ["Array", "Hash Table"],
@@ -221,8 +226,8 @@ def test_scrape_lc_problem_question_response_maps_viewer_and_judge_fields(fake_a
     }
 
 
-def test_search_lc_problems_by_tag_name_sorts_by_popularity(fake_api):
-    assert lc.search_lc_problems_by_tag("Dynamic Programming", 1, 3, set()) == [
+def test_search_leetcode_problems_by_tag_name_sorts_by_popularity(fake_api):
+    assert leetcode.search_leetcode_problems_by_tag("Dynamic Programming", 1, 3, set()) == [
         {
             "id": "edit-distance",
             "problem_id": 72,
@@ -242,8 +247,8 @@ def test_search_lc_problems_by_tag_name_sorts_by_popularity(fake_api):
     ]
 
 
-def test_search_lc_problems_by_tag_paid_problem_is_excluded(fake_api):
-    assert lc.search_lc_problems_by_tag("database", 1, 3, set()) == [
+def test_search_leetcode_problems_by_tag_paid_problem_is_excluded(fake_api):
+    assert leetcode.search_leetcode_problems_by_tag("database", 1, 3, set()) == [
         {
             "id": "combine-two-tables",
             "problem_id": 175,
@@ -255,12 +260,12 @@ def test_search_lc_problems_by_tag_paid_problem_is_excluded(fake_api):
     ]
 
 
-def test_search_lc_problems_by_tag_solved_problem_is_excluded(fake_api):
-    assert lc.search_lc_problems_by_tag("dynamic-programming", 3, 3, {"edit-distance"}) == []
+def test_search_leetcode_problems_by_tag_solved_problem_is_excluded(fake_api):
+    assert leetcode.search_leetcode_problems_by_tag("dynamic-programming", 3, 3, {"edit-distance"}) == []
 
 
 def test_get_leetcode_user_submissions_public_list_keeps_latest_submission_per_problem(fake_api):
-    assert lc.get_leetcode_user_submissions("someone", 20) == [
+    assert leetcode.get_leetcode_user_submissions("someone", 20) == [
         {
             "problem_reference": "two-sum",
             "problem_id": 1,
@@ -287,7 +292,7 @@ def test_get_leetcode_user_submissions_public_list_keeps_latest_submission_per_p
 
 
 def test_get_leetcode_user_submissions_session_reads_accepted_code_across_pages(fake_api):
-    assert lc.get_leetcode_user_submissions("me", 20, session="good") == [
+    assert leetcode.get_leetcode_user_submissions("me", 20, session="good") == [
         {
             "problem_reference": "two-sum",
             "problem_id": 1,
@@ -315,22 +320,22 @@ def test_get_leetcode_user_submissions_session_reads_accepted_code_across_pages(
 
 def test_get_leetcode_user_submissions_signed_out_session_is_rejected(fake_api):
     with pytest.raises(ValueError):
-        lc.get_leetcode_user_submissions("me", 5, session="bad")
+        leetcode.get_leetcode_user_submissions("me", 5, session="bad")
 
 
 def test_get_leetcode_user_submissions_session_of_another_account_is_rejected(fake_api):
     with pytest.raises(ValueError):
-        lc.get_leetcode_user_submissions("other", 5, session="good")
+        leetcode.get_leetcode_user_submissions("other", 5, session="good")
 
 
 def test_get_leetcode_user_submissions_graphql_errors_raise_instead_of_empty_list(fake_api, monkeypatch):
-    problemset_post = lc.requests.post
+    problemset_post = leetcode.requests.post
 
-    def _submission_list_errors(url, json=None, **kwargs):
+    def _return_submission_list_errors(url, json=None, **kwargs):
         if "submissionList(" in json["query"]:
-            return _Resp({"errors": [{"message": "rate limited"}]})
+            return _Response({"errors": [{"message": "rate limited"}]})
         return problemset_post(url, json=json, **kwargs)
 
-    monkeypatch.setattr(lc.requests, "post", _submission_list_errors)
+    monkeypatch.setattr(leetcode.requests, "post", _return_submission_list_errors)
     with pytest.raises(ValueError):
-        lc.get_leetcode_user_submissions("me", 20, session="good")
+        leetcode.get_leetcode_user_submissions("me", 20, session="good")

@@ -3,13 +3,13 @@
 import db
 
 
-def test_cache_set_existing_key_overwrites_payload():
-    db.cache_set("k", {"v": 1})
-    db.cache_set("k", {"v": 2})
-    assert db.cache_get_stale("k") == {"v": 2}
+def test_set_cache_existing_key_overwrites_payload():
+    db.set_cache("k", {"v": 1})
+    db.set_cache("k", {"v": 2})
+    assert db.get_stale_cache("k") == {"v": 2}
 
 
-def test_cache_get_older_than_max_age_returns_none():
-    db.cache_set("k", {"v": 1})
-    # max_age_sec=0 이면 방금 쓴 값도 만료로 판정된다.
-    assert db.cache_get("k", max_age_sec=0) is None
+def test_get_cache_older_than_max_age_returns_none():
+    db.set_cache("k", {"v": 1})
+    # max_age_seconds=0 이면 방금 쓴 값도 만료로 판정된다.
+    assert db.get_cache("k", max_age_seconds=0) is None

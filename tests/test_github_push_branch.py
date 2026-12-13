@@ -11,7 +11,7 @@ from clients import github
 _FILES = [{"path": "1000/1000.py", "content": "print(1)"}]
 
 
-class _Resp:
+class _Response:
     def __init__(self, status=200, payload=None):
         self.status_code = status
         self._payload = payload or {}
@@ -32,17 +32,17 @@ def _install_fake_github(monkeypatch, default_branch: str) -> list[str]:
         if "/git/ref/heads/" in url:
             branch = url.rsplit("/", 1)[1]
             if branch != default_branch:
-                return _Resp(404)
-            return _Resp(200, {"object": {"sha": "headsha"}})
-        return _Resp(200, {"tree": {"sha": "treesha"}})
+                return _Response(404)
+            return _Response(200, {"object": {"sha": "headsha"}})
+        return _Response(200, {"tree": {"sha": "treesha"}})
 
     def _post(url, **kwargs):
-        return _Resp(201, {"sha": "newsha"})
+        return _Response(201, {"sha": "newsha"})
 
     def _patch(url, **kwargs):
         patched_urls.append(url)
         branch = url.rsplit("/", 1)[1]
-        return _Resp(200 if branch == default_branch else 404)
+        return _Response(200 if branch == default_branch else 404)
 
     monkeypatch.setattr(github.requests, "get", _get)
     monkeypatch.setattr(github.requests, "post", _post)

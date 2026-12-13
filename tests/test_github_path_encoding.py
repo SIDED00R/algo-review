@@ -7,26 +7,26 @@ GitHub 는 양쪽 모두 2xx 를 주므로 호출부는 성공으로 집계한�
 
 from unittest.mock import MagicMock
 
-from clients import github as gh
+from clients import github
 
 
-def test_push_file_to_github_title_with_query_and_fragment_chars_puts_to_encoded_path(monkeypatch):
+def test_push_file_to_github_title_with_query_and_fragment_characters_puts_to_encoded_path(monkeypatch):
     put_urls = []
 
     def fake_get(url, **kwargs):
-        resp = MagicMock()
-        resp.status_code = 404
-        return resp
+        response = MagicMock()
+        response.status_code = 404
+        return response
 
     def fake_put(url, **kwargs):
         put_urls.append(url)
-        resp = MagicMock()
-        resp.status_code = 201
-        resp.raise_for_status.return_value = None
-        return resp
+        response = MagicMock()
+        response.status_code = 201
+        response.raise_for_status.return_value = None
+        return response
 
-    monkeypatch.setattr(gh.requests, "get", fake_get)
-    monkeypatch.setattr(gh.requests, "put", fake_put)
+    monkeypatch.setattr(github.requests, "get", fake_get)
+    monkeypatch.setattr(github.requests, "put", fake_put)
 
-    assert gh.push_file_to_github("me/solutions", "t", "Codeforces/20C. Tag#1?/README.md", "x", "m") is True
+    assert github.push_file_to_github("me/solutions", "t", "Codeforces/20C. Tag#1?/README.md", "x", "m") is True
     assert put_urls == ["https://api.github.com/repos/me/solutions/contents/Codeforces/20C.%20Tag%231%3F/README.md"]

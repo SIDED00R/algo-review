@@ -14,14 +14,14 @@ MAX_PAGE_SIZE = 100
 PAGE_SIZE_OPTIONS = (10, 20, 50)
 
 
-def paging_bounds(page, per_page) -> tuple[int, int]:
+def clamp_paging_bounds(page, per_page) -> tuple[int, int]:
     """(page, per_page) 를 안전한 범위로 자른다."""
     page = max(1, int(page or 1))
     per_page = min(MAX_PAGE_SIZE, max(1, int(per_page or DEFAULT_PAGE_SIZE)))
     return page, per_page
 
 
-def search_filter(columns, query: str):
+def build_search_filter(columns, query: str):
     """제목·문제번호·태그를 한 덩어리로 보는 검색 술어.
 
     검색 판정은 여기 한 곳에만 둔다 — 프론트가 받은 목록을 다시 거르면 같은 검색어가

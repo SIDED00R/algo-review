@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 
 import analyzer
 import db
-from routes.request_validation import require_openai_key, require_platform, unsupported_platform_400
+from routes.request_validation import build_unsupported_platform_response, require_openai_key, require_platform
 from routes.upstream_failures import run_llm
 
 router = APIRouter()
@@ -22,13 +22,17 @@ def get_report(platform: str = "boj"):
     elif platform in ("codeforces", "leetcode"):
         tag_statistics = db.get_platform_tag_statistics(platform)
     else:
-        raise unsupported_platform_400(platform)
+        raise build_unsupported_platform_response(platform)
     if not tag_statistics:
         # 자료 없음을 400 으로 낸다 — 프론트(report.js)가 이 코드를 안내 문구 조건으로 쓴다.
         raise HTTPException(status_code=400, detail="아직 저장된 기록이 없습니다.")
 
     # 대기 행은 판정이 없어 프롬프트에 '→ pending' 으로 새어 나간다 — 리포트에서는 제외한다.
-    history = [r for r in db.get_review_history(20, platform=platform) if r["efficiency"] != db.PENDING_EFFICIENCY][:10]
+    history = [
+        review
+        for review in db.get_review_history(20, platform=platform)
+        if review["efficiency"] != db.PENDING_EFFICIENCY
+    ][:10]
 
     report = run_llm("리포트 생성 실패", analyzer.get_cumulative_analysis, tag_statistics, history)
 

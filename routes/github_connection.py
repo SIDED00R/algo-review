@@ -11,7 +11,7 @@ import clients as api_client
 import db
 from config import settings
 from routes.api_schemas import SetRepositoryRequest
-from routes.upstream_failures import upstream_failure
+from routes.upstream_failures import build_upstream_failure
 
 _logger = logging.getLogger("uvicorn.error")
 
@@ -160,5 +160,5 @@ def get_github_repositories():
     try:
         repositories = api_client.get_github_user_repositories(github_settings["access_token"])
     except Exception as e:
-        raise upstream_failure("레포지토리 조회 실패", e) from e
+        raise build_upstream_failure("레포지토리 조회 실패", e) from e
     return {"repositories": repositories}

@@ -21,7 +21,7 @@ from routes.repository_upload import build_readme
 FOUR_PER_EM = " "
 
 
-def _baekjoonhub_readme(title, number, description):
+def _build_baekjoonhub_readme(title, number, description):
     """BaekjoonHub 가 쓰는 형태 — ### 헤더, 헤더 뒤 공백, 본문이 HTML."""
     return (
         f"# [Silver II] {title} - {number} \n\n"
@@ -63,7 +63,7 @@ def test_parse_readme_sections_build_readme_output_returns_statement_sections_on
 
 
 def test_parse_readme_sections_baekjoonhub_html_readme_returns_plain_statement():
-    readme = _baekjoonhub_readme(
+    readme = _build_baekjoonhub_readme(
         "부분수열의 합", 1182, "N개의 정수로 이루어진 수열에서 합이 S가 되는 경우의 수를 구하시오."
     )
 
@@ -88,15 +88,15 @@ def test_parse_readme_sections_readme_without_statement_returns_empty():
     assert backfill.parse_readme_sections(readme) == ""
 
 
-def _github_get(tree, readme_by_path):
+def _fake_github_get(tree, readme_by_path):
     """GitHub 트리 API 와 raw 파일 요청에 답하는 requests.get 대역."""
 
     def get(url, headers=None, timeout=None):
-        resp = MagicMock()
-        resp.raise_for_status.return_value = None
-        resp.json.return_value = {"tree": tree}
-        resp.text = next((text for path, text in readme_by_path.items() if unquote(url).endswith(path)), "")
-        return resp
+        response = MagicMock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"tree": tree}
+        response.text = next((text for path, text in readme_by_path.items() if unquote(url).endswith(path)), "")
+        return response
 
     return get
 
@@ -109,9 +109,9 @@ def test_fetch_boj_statement_first_candidate_without_body_uses_next(monkeypatch)
         empty: build_readme(
             problem_reference="1182", title="부분수열의 합", tier_name="Unrated", tags=[], language="Python 3", url=""
         ),
-        good: _baekjoonhub_readme("부분수열의 합", 1182, "합이 S가 되는 경우의 수를 구하시오."),
+        good: _build_baekjoonhub_readme("부분수열의 합", 1182, "합이 S가 되는 경우의 수를 구하시오."),
     }
-    monkeypatch.setattr(github_client.requests, "get", _github_get([], readme_by_path))
+    monkeypatch.setattr(github_client.requests, "get", _fake_github_get([], readme_by_path))
 
     statement, source = backfill.fetch_boj_statement(
         {"problem_reference": "1182"}, "me/solutions", "tok", {1182: [empty, good]}
@@ -163,30 +163,30 @@ def test_set_problem_statement_empty_rows_of_problem_all_filled(at_time):
     assert (rows[0]["problem_statement"], rows[1]["problem_statement"]) == ("【문제】\n본문", "【문제】\n본문")
 
 
-def _blocked_get(*args, **kwargs):
+def _raise_connection_error(*args, **kwargs):
     raise requests.ConnectionError("blocked")
 
 
 def test_resolve_statement_boj_scrape_failure_returns_empty(monkeypatch):
     """수집 실패 문자열이 LLM 프롬프트의 문제 설명 자리로 흘러가면 안 된다."""
-    monkeypatch.setattr(requests, "get", _blocked_get)
+    monkeypatch.setattr(requests, "get", _raise_connection_error)
 
     assert problem_resolve.resolve_statement("boj", {"problem_reference": "1000"}) == ""
 
 
-def test_get_boj_readme_paths_repo_tree_returns_readmes_by_problem_number(monkeypatch):
+def test_get_boj_readme_paths_repository_tree_returns_readmes_by_problem_number(monkeypatch):
     """폴더명을 조립하지 않고 번호로 트리를 뒤진다.
 
     BaekjoonHub 는 공백을 U+2005 로, 특수문자를 전각으로 바꾸고 `번` 을 붙이지 않으며, 티어 폴더도 저장 당시 값이라
     DB 와 다를 수 있다.
     """
     baekjoonhub_readme = "백준/Silver/1182." + FOUR_PER_EM + "부분수열의 합/README.md"
-    app_readme = "백준/Gold/1182번. 부분수열의 합/README.md"
+    application_readme = "백준/Gold/1182번. 부분수열의 합/README.md"
     english_root_readme = "boj/Bronze/1000. A＋B/README.md"
     tree = [
         {"type": "blob", "path": baekjoonhub_readme},
         {"type": "blob", "path": "백준/Silver/1182." + FOUR_PER_EM + "부분수열의 합/solution.py"},
-        {"type": "blob", "path": app_readme},
+        {"type": "blob", "path": application_readme},
         {"type": "blob", "path": english_root_readme},
         # 번호 뒤에 `.` 이 없으면 문제 폴더가 아니다.
         {"type": "blob", "path": "백준/Gold/2024 대회 후기/README.md"},
@@ -198,20 +198,23 @@ def test_get_boj_readme_paths_repo_tree_returns_readmes_by_problem_number(monkey
         {"type": "blob", "path": "Codeforces/Div2/777. Watermelon/README.md"},
         {"type": "tree", "path": "백준/Gold/8888. 제목/README.md"},
     ]
-    monkeypatch.setattr(github_client.requests, "get", _github_get(tree, {}))
+    monkeypatch.setattr(github_client.requests, "get", _fake_github_get(tree, {}))
 
     assert github_client.get_boj_readme_paths("me/solutions", "tok") == {
-        1182: [baekjoonhub_readme, app_readme],
+        1182: [baekjoonhub_readme, application_readme],
         1000: [english_root_readme],
     }
 
 
 def test_fetch_repository_tree_truncated_tree_raises(monkeypatch):
     """GitHub 가 잘라 준 트리를 성공으로 취급하면 가져오기와 백필이 조용히 일부 문제를 누락한다."""
-    resp = MagicMock()
-    resp.raise_for_status.return_value = None
-    resp.json.return_value = {"tree": [{"type": "blob", "path": "백준/Gold/1000. A+B/README.md"}], "truncated": True}
-    monkeypatch.setattr(github_client.requests, "get", lambda *a, **k: resp)
+    response = MagicMock()
+    response.raise_for_status.return_value = None
+    response.json.return_value = {
+        "tree": [{"type": "blob", "path": "백준/Gold/1000. A+B/README.md"}],
+        "truncated": True,
+    }
+    monkeypatch.setattr(github_client.requests, "get", lambda *args, **kwargs: response)
 
     with pytest.raises(ValueError):
         github_client.fetch_repository_tree("me/solutions", "tok")
@@ -226,19 +229,19 @@ def _run_backfill(monkeypatch, statement_body, *flags):
     db.save_github_settings("tok", "me", "me/solutions")
     readme = f"# A+B\n\n## 문제 설명\n\n{statement_body}\n"
     tree = [{"type": "blob", "path": _README_PATH}]
-    monkeypatch.setattr(github_client.requests, "get", _github_get(tree, {_README_PATH: readme}))
+    monkeypatch.setattr(github_client.requests, "get", _fake_github_get(tree, {_README_PATH: readme}))
     monkeypatch.setattr(sys, "argv", ["backfill_statements.py", *flags])
     backfill.main()
     return db.get_reviews_by_problem("boj", "1000")[0]["problem_statement"]
 
 
 def test_backfill_main_statement_one_short_of_minimum_is_not_stored(monkeypatch):
-    # 조립된 본문 `【문제】\n...` 이 39자다(MIN_STATEMENT_LEN 40).
+    # 조립된 본문 `【문제】\n...` 이 39자다(MIN_STATEMENT_LENGTH 40).
     assert _run_backfill(monkeypatch, "두 정수 A와 B를 받아 A+B를 출력하는 프로그램을 짜시오.", "--apply") == ""
 
 
 def test_backfill_main_statement_at_minimum_is_stored(monkeypatch):
-    # 조립된 본문 `【문제】\n...` 이 40자다(MIN_STATEMENT_LEN 40).
+    # 조립된 본문 `【문제】\n...` 이 40자다(MIN_STATEMENT_LENGTH 40).
     assert _run_backfill(monkeypatch, "두 정수 A와 B를 받아 A+B를 출력하는 프로그램을 작성하라.", "--apply") == (
         "【문제】\n두 정수 A와 B를 받아 A+B를 출력하는 프로그램을 작성하라."
     )
@@ -251,7 +254,7 @@ def test_backfill_main_without_apply_writes_nothing(monkeypatch):
 def test_backfill_main_codeforces_scrape_failure_is_not_stored(monkeypatch):
     """수집 실패 문자열을 저장하면 그 문제의 리뷰가 resolve_statement 를 통해 영구히 오염된다."""
     _seed("4A", platform="codeforces", title="Watermelon", tier_name="Codeforces 800")
-    monkeypatch.setattr(requests, "get", _blocked_get)
+    monkeypatch.setattr(requests, "get", _raise_connection_error)
     monkeypatch.setattr(backfill.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(sys, "argv", ["backfill_statements.py", "--apply"])
 

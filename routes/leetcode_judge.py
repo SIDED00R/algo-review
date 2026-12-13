@@ -33,7 +33,7 @@ _recent_calls: list[float] = []
 def _enforce_rate_limit() -> None:
     now = time.time()
     with _rate_lock:
-        _recent_calls[:] = [t for t in _recent_calls if t > now - 60]
+        _recent_calls[:] = [called_at for called_at in _recent_calls if called_at > now - 60]
         if len(_recent_calls) >= _GLOBAL_LIMIT_PER_MINUTE:
             raise HTTPException(status_code=429, detail="LeetCode 호출이 너무 잦습니다. 잠시 후 다시 시도해주세요.")
         _recent_calls.append(now)
@@ -45,7 +45,7 @@ def _resolve(problem_reference: str, language: str) -> tuple[str, str]:
         raise HTTPException(status_code=400, detail=f"LeetCode 채점기가 지원하지 않는 언어: {language}")
     try:
         slug = normalize_leetcode_problem_reference(problem_reference)
-        raw = api_client.scrape_lc_problem(slug)
+        raw = api_client.scrape_leetcode_problem(slug)
     except ProblemNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e)) from None
     except UpstreamUnavailableError as e:
@@ -57,9 +57,9 @@ def _resolve(problem_reference: str, language: str) -> tuple[str, str]:
     return slug, raw["question_id"]
 
 
-def _call_judge(action: str, fn, *args) -> dict:
+def _call_judge(action: str, call, *args) -> dict:
     try:
-        return fn(*args)
+        return call(*args)
     except LeetCodeSessionError as e:
         raise HTTPException(status_code=401, detail=str(e)) from None
     except LeetCodeRateLimitedError as e:
@@ -73,16 +73,16 @@ def _call_judge(action: str, fn, *args) -> dict:
 
 
 @router.post("/api/leetcode/run")
-def run_leetcode_examples(req: LeetcodeRunRequest):
-    if not req.cases:
+def run_leetcode_examples(request: LeetcodeRunRequest):
+    if not request.cases:
         raise HTTPException(status_code=400, detail="실행할 예제가 없습니다.")
     _enforce_rate_limit()
-    slug, question_id = _resolve(req.problem_reference, req.language)
-    return _call_judge("예제 실행", run_examples, slug, question_id, req.language, req.code, req.cases)
+    slug, question_id = _resolve(request.problem_reference, request.language)
+    return _call_judge("예제 실행", run_examples, slug, question_id, request.language, request.code, request.cases)
 
 
 @router.post("/api/leetcode/submit")
-def submit_to_leetcode(req: LeetcodeSubmitRequest):
+def submit_to_leetcode(request: LeetcodeSubmitRequest):
     _enforce_rate_limit()
-    slug, question_id = _resolve(req.problem_reference, req.language)
-    return _call_judge("제출", submit_solution, slug, question_id, req.language, req.code)
+    slug, question_id = _resolve(request.problem_reference, request.language)
+    return _call_judge("제출", submit_solution, slug, question_id, request.language, request.code)

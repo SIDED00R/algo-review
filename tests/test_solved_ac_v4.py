@@ -19,22 +19,24 @@ _TAGS = {
 }
 
 
-def _problem(pid, level=1, titles=None, tags=("math",), judges=("boj",)):
+def _build_problem(problem_id, level=1, titles=None, tags=("math",), judges=("boj",)):
     if titles is None:
         titles = [
             {"language": "en", "title": "A+B", "isOriginal": True},
             {"language": "ko", "title": "에이 더하기 비", "isOriginal": False},
         ]
     return {
-        "problemId": pid,
+        "problemId": problem_id,
         "level": level,
         "titles": titles,
-        "judgeIds": [{"ojId": oj, "problemId": str(pid), "subId": "", "solverCount": None} for oj in judges],
+        "judgeIds": [
+            {"ojId": judge, "problemId": str(problem_id), "subId": "", "solverCount": None} for judge in judges
+        ],
         "tags": [{"key": key, "isMeta": False} for key in tags],
     }
 
 
-class _Resp:
+class _Response:
     def __init__(self, payload, status=200):
         self.payload = payload
         self.status_code = status
@@ -62,15 +64,15 @@ def fake_api(monkeypatch):
     def get(url, params=None, headers=None, timeout=None):
         state["calls"].append({"url": url, "params": params or {}, "headers": headers or {}})
         if url.endswith("/tags"):
-            return _Resp(state["tags_payload"], state["tags_status"])
+            return _Response(state["tags_payload"], state["tags_status"])
         if url.endswith("/problems"):
             state["searches"].append(params["q"])
             if state["search_result"] is not None:
-                return _Resp({"problems": state["search_result"]})
+                return _Response({"problems": state["search_result"]})
             ids = [int(term.removeprefix("id:")) for term in params["q"].split("|") if term.startswith("id:")]
-            return _Resp({"problems": [_problem(pid) for pid in ids]})
-        pid = int(url.rsplit("/", 1)[1])
-        return _Resp(state["problems"].get(pid) or _problem(pid))
+            return _Response({"problems": [_build_problem(problem_id) for problem_id in ids]})
+        problem_id = int(url.rsplit("/", 1)[1])
+        return _Response(state["problems"].get(problem_id) or _build_problem(problem_id))
 
     monkeypatch.setattr(solved_ac.requests, "get", get)
     monkeypatch.setattr(solved_ac.settings, "solved_ac_client_id", "test-client-id")
@@ -86,7 +88,7 @@ def fake_api(monkeypatch):
         pytest.param(lambda: solved_ac.search_problems_by_tag("math", 1, 5, exclude_ids=set()), id="tag_search"),
     ],
 )
-def test_solved_ac_request_any_endpoint_sends_app_credentials(fake_api, request_problems):
+def test_solved_ac_request_any_endpoint_sends_application_credentials(fake_api, request_problems):
     request_problems()
 
     headers = fake_api["calls"][0]["headers"]
@@ -105,7 +107,7 @@ def test_get_problem_information_v4_response_returns_korean_title_and_tag_names(
 
 def test_get_problem_information_other_judge_korean_title_returns_boj_title(fake_api):
     """2884 실측 순서: 백준 영어 원문 → 정올 한국어 원문 → 백준 한국어 번역. 백준 제목은 `알람 시계`."""
-    fake_api["problems"][2884] = _problem(
+    fake_api["problems"][2884] = _build_problem(
         2884,
         judges=("boj", "jungol"),
         titles=[
@@ -120,14 +122,14 @@ def test_get_problem_information_other_judge_korean_title_returns_boj_title(fake
 
 def test_get_problem_information_number_only_on_other_judge_raises_not_found(fake_api):
     """v4 는 정올·doj 문제(번호 100022~)도 200 으로 준다. 받으면 그 메타가 백준 문제로 리뷰에 저장된다."""
-    fake_api["problems"][101001] = _problem(101001, judges=("doj",))
+    fake_api["problems"][101001] = _build_problem(101001, judges=("doj",))
 
     with pytest.raises(solved_ac.ProblemNotFoundError):
         solved_ac.get_problem_information(101001)
 
 
 def test_get_problem_information_no_korean_title_returns_original_title(fake_api):
-    fake_api["problems"][1000] = _problem(
+    fake_api["problems"][1000] = _build_problem(
         1000,
         titles=[
             {"language": "ja", "title": "訳", "isOriginal": False},
@@ -139,13 +141,13 @@ def test_get_problem_information_no_korean_title_returns_original_title(fake_api
 
 
 def test_get_problem_information_no_titles_returns_placeholder_title(fake_api):
-    fake_api["problems"][1000] = _problem(1000, titles=[])
+    fake_api["problems"][1000] = _build_problem(1000, titles=[])
 
     assert solved_ac.get_problem_information(1000)["title"] == "문제 1000"
 
 
 def test_get_problem_information_tag_missing_from_catalog_returns_key(fake_api):
-    fake_api["problems"][1000] = _problem(1000, tags=("math", "hidden_tag"))
+    fake_api["problems"][1000] = _build_problem(1000, tags=("math", "hidden_tag"))
 
     assert solved_ac.get_problem_information(1000)["tags"] == ["수학", "hidden_tag"]
 
@@ -169,7 +171,7 @@ def test_get_problem_information_catalog_broken_midway_fetches_whole_catalog_nex
         solved_ac.get_problem_information(1000)
 
     fake_api["tags_payload"] = _TAGS
-    fake_api["problems"][1001] = _problem(1001, tags=("math", "impl"))
+    fake_api["problems"][1001] = _build_problem(1001, tags=("math", "impl"))
 
     assert solved_ac.get_problem_information(1001)["tags"] == ["수학", "구현"]
 
@@ -186,7 +188,7 @@ def test_get_problems_bulk_nine_ids_searches_eight_then_one(fake_api):
 
 def test_search_problems_by_tag_tier_range_and_floor_queries_boj_only(fake_api):
     """v4 는 다른 OJ 문제도 돌려준다. `oj:boj` 가 빠지면 백준에 없는 번호가 추천된다."""
-    fake_api["search_result"] = [_problem(1541, level=9), _problem(1000, level=9)]
+    fake_api["search_result"] = [_build_problem(1541, level=9), _build_problem(1000, level=9)]
 
     found = solved_ac.search_problems_by_tag("math", 9, 13, exclude_ids={1000}, min_solved=200)
 

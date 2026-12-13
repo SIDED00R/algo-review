@@ -61,7 +61,7 @@ _BADGE_SIZES = (("short", 2), ("medium", 4), ("long", 6))
 
 def _pick_badge_size(levels: list[dict]) -> str:
     longest = max(len(level["short"]) for level in levels)
-    return next((name for name, chars in _BADGE_SIZES if longest <= chars), _BADGE_SIZES[-1][0])
+    return next((name for name, capacity in _BADGE_SIZES if longest <= capacity), _BADGE_SIZES[-1][0])
 
 
 def _build_boj_levels() -> tuple[list[dict], list[dict]]:

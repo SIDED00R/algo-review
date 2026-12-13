@@ -7,13 +7,13 @@ from db.tables import Base
 target_metadata = Base.metadata
 
 
-def _url():
+def _get_url():
     return Settings().sqlalchemy_url
 
 
 def run_migrations_offline() -> None:
     context.configure(
-        url=_url(),
+        url=_get_url(),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -24,7 +24,7 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    connectable = create_engine(_url(), poolclass=pool.NullPool)
+    connectable = create_engine(_get_url(), poolclass=pool.NullPool)
     with connectable.connect() as connection:
         context.configure(
             connection=connection,

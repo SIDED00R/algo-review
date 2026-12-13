@@ -45,7 +45,7 @@ def require_choice(response) -> None:
         raise ValueError("AI 응답에 결과가 없습니다. 제공자 설정(OPENAI_BASE_URL·모델)을 확인해주세요.")
 
 
-def choice_text(response) -> str:
+def get_choice_text(response) -> str:
     """첫 choice 의 본문. content 가 None 인 응답(도구 호출만 담긴 경우 등)도 있으므로
     `.strip()` 을 바로 붙이지 않는다 — AttributeError 로 새면 원인을 알 수 없다."""
     require_choice(response)

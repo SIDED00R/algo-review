@@ -121,7 +121,7 @@ const PLATFORMS = {
     help: 'LeetCode: 번호, slug, 문제 URL 중 하나. 예) 175, two-sum',
     averageLabel: '평균 난이도',
     averageMonospace: false,
-    // 서버 라벨(lc_difficulty_label(int(avg + 0.5)))과 같은 half-up 반올림 — 2.5 는 양쪽 다 Hard 다.
+    // 서버 라벨(get_leetcode_difficulty_label(int(average + 0.5)))과 같은 half-up 반올림 — 2.5 는 양쪽 다 Hard 다.
     roundAverageTier: average => Math.round(average),
     // problem_reference 는 slug 라 화면에는 번호를 쓴다. 번호가 없는 행(뷰어에서 넘어온 폼)은 slug 다.
     getProblemLabel: problem =>

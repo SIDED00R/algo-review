@@ -1,14 +1,14 @@
 from clients.boj_problem import scrape_boj_problem
 from clients.codeforces import (
-    get_cf_problem_sections,
+    convert_tex_markers_to_markdown,
     get_codeforces_problem_information,
+    get_codeforces_problem_sections,
     get_codeforces_problem_statement,
     get_codeforces_user_information,
     get_codeforces_user_submissions,
     normalize_codeforces_problem_reference,
-    scrape_cf_problem,
-    search_cf_problems_by_tag,
-    tex_markers_to_markdown,
+    scrape_codeforces_problem,
+    search_codeforces_problems_by_tag,
 )
 from clients.errors import (
     ProblemNotFoundError,
@@ -32,13 +32,13 @@ from clients.google_oauth import (
     exchange_google_code,
 )
 from clients.leetcode import (
-    get_lc_problem_sections,
     get_leetcode_problem_information,
+    get_leetcode_problem_sections,
     get_leetcode_problem_statement,
     get_leetcode_user_submissions,
     normalize_leetcode_problem_reference,
-    scrape_lc_problem,
-    search_lc_problems_by_tag,
+    scrape_leetcode_problem,
+    search_leetcode_problems_by_tag,
 )
 from clients.problem_urls import get_problem_url
 from clients.solved_ac import (
@@ -58,18 +58,18 @@ __all__ = [
     "scrape_boj_problem",
     "get_codeforces_problem_information",
     "get_codeforces_problem_statement",
-    "get_cf_problem_sections",
-    "scrape_cf_problem",
-    "tex_markers_to_markdown",
+    "get_codeforces_problem_sections",
+    "scrape_codeforces_problem",
+    "convert_tex_markers_to_markdown",
     "get_codeforces_user_information",
     "get_codeforces_user_submissions",
-    "search_cf_problems_by_tag",
+    "search_codeforces_problems_by_tag",
     "normalize_leetcode_problem_reference",
     "get_leetcode_problem_information",
     "get_leetcode_problem_statement",
-    "get_lc_problem_sections",
-    "scrape_lc_problem",
-    "search_lc_problems_by_tag",
+    "get_leetcode_problem_sections",
+    "scrape_leetcode_problem",
+    "search_leetcode_problems_by_tag",
     "get_leetcode_user_submissions",
     "exchange_github_code",
     "get_github_user",

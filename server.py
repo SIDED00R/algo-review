@@ -17,7 +17,7 @@ import db
 import warmup
 from application_metadata import build_application_metadata_script_json
 from config import settings
-from db.connection import session_scope
+from db.connection import open_session
 from login_gate import LoginGateMiddleware
 from routes import (
     drafts,
@@ -49,7 +49,7 @@ logger = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
-async def lifespan(application: FastAPI):
+async def manage_lifespan(application: FastAPI):
     try:
         db.run_migrations()
     except OperationalError as e:
@@ -63,7 +63,7 @@ async def lifespan(application: FastAPI):
         warm_task.cancel()
 
 
-application = FastAPI(title="알고리즘 코드 리뷰 & 문제 추천", lifespan=lifespan)
+application = FastAPI(title="알고리즘 코드 리뷰 & 문제 추천", lifespan=manage_lifespan)
 
 
 # 커넥션 풀 고갈은 OperationalError 가 아니라 sqlalchemy.exc.TimeoutError 다 — 같은
@@ -147,7 +147,7 @@ def get_health():
     # 상태코드는 항상 200(프로브가 온디맨드 DB 정지에 묶이면 안 된다). db 필드는 진단용.
     db_status = "unavailable"
     try:
-        with session_scope() as session:
+        with open_session() as session:
             session.execute(text("SELECT 1"))
         db_status = "ok"
     except (SQLAlchemyError, ValueError, ImportError):

@@ -4,7 +4,7 @@ import problem_pool
 import recommender
 from clients import ProblemSearchError
 from routes.average_difficulty import get_average_difficulty
-from routes.request_validation import require_platform, unsupported_platform_400
+from routes.request_validation import build_unsupported_platform_response, require_platform
 
 router = APIRouter()
 
@@ -36,7 +36,7 @@ def get_recommendations(
     # 응답에 싣는 평균. 추천 범위는 원래 평균값(BOJ 평균 티어 / CF 평균 레이팅)으로 계산한다 —
     # 기록이 없으면 평균은 추천용 기본값이라 화면에는 0 으로 낸다. CF 는 tier_name(CF 1200)으로만 보인다.
     display_average_tier = 0 if platform == "codeforces" or not has_average else average
-    band = recommender.bands(platform, average, min_level, max_level)
+    band = recommender.build_bands(platform, average, min_level, max_level)
 
     # 키 집합을 분기마다 같게 유지한다 — 다르면 프론트가 방어 코드로 메꾸게 되고,
     # 나중에 키 하나를 지워도 아무 데서도 드러나지 않는다.
@@ -45,7 +45,7 @@ def get_recommendations(
     response = {
         "average_tier": display_average_tier,
         "tier_name": tier_name,
-        "tier_range": recommender.range_description(platform, band),
+        "tier_range": recommender.describe_range(platform, band),
         "range": {"min": band[0], "max": band[3]},
         "weak_tags": [],
         "recommendations": [],
@@ -77,20 +77,20 @@ def _parse_excludes(platform: str, exclude: str) -> set:
                 # 저장된 problem_reference 는 소문자 slug 다.
                 extra_exclude.add(raw.lower())
             else:
-                raise unsupported_platform_400(platform)
+                raise build_unsupported_platform_response(platform)
     return extra_exclude
 
 
 def _fill_recommendations(response: dict, platform: str, band, extra_exclude: set, average: float) -> dict:
     """약한 태그로 추천을 찾아 response 의 weak_tags·recommendations·error·empty_reason 을 채운다."""
-    candidates = recommender.weak_core_tags(platform, average)
+    candidates = recommender.find_weak_core_tags(platform, average)
     if not candidates:
         response["empty_reason"] = "no_history"
         return response
     try:
         recommendations = recommender.get_recommendations(candidates, platform, band, extra_exclude, average=average)
     except ProblemSearchError as e:
-        response["weak_tags"] = [candidate["tag"] for candidate in candidates[: recommender.WANT_TAGS]]
+        response["weak_tags"] = [candidate["tag"] for candidate in candidates[: recommender.WANTED_TAG_COUNT]]
         response["error"] = str(e)
         return response
     response["recommendations"] = recommendations

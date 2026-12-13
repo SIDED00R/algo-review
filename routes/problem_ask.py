@@ -11,17 +11,17 @@ router = APIRouter()
 
 
 @router.post("/api/problem/ask")
-def ask_about_problem(req: ProblemAskRequest):
+def ask_about_problem(request: ProblemAskRequest):
     require_openai_key()
     answer, model = run_llm(
         "질문 답변 실패",
         problem_tutor.answer_question,
-        req.platform,
-        req.problem_reference,
-        req.title,
-        req.statement,
-        req.question,
-        req.code,
-        [turn.model_dump() for turn in req.history],
+        request.platform,
+        request.problem_reference,
+        request.title,
+        request.statement,
+        request.question,
+        request.code,
+        [turn.model_dump() for turn in request.history],
     )
     return {"answer": answer, "model": model}

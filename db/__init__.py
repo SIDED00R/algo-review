@@ -1,7 +1,7 @@
 from db.cache import (
-    cache_get,
-    cache_get_stale,
-    cache_set,
+    get_cache,
+    get_stale_cache,
+    set_cache,
 )
 from db.drafts import (
     get_draft,
@@ -83,9 +83,9 @@ __all__ = [
     "save_github_settings",
     "update_github_target_repository",
     "delete_github_settings",
-    "cache_get",
-    "cache_get_stale",
-    "cache_set",
+    "get_cache",
+    "get_stale_cache",
+    "set_cache",
     "get_draft",
     "save_draft",
 ]

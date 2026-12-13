@@ -3,8 +3,8 @@
 import db
 
 
-def mk_solved(**kw):
-    args = {
+def save_solved(**overrides):
+    arguments = {
         "problem_id": 1000,
         "title": "풀이 문제",
         "tier": 10,
@@ -15,13 +15,13 @@ def mk_solved(**kw):
         "problem_reference": None,
         "tier_name": "",
     }
-    args.update(kw)
-    db.save_solved_problem(**args)
+    arguments.update(overrides)
+    db.save_solved_problem(**arguments)
 
 
 def test_save_solved_problem_existing_key_keeps_first_row():
-    mk_solved(problem_id=1, problem_reference="1", title="첫 제목")
-    mk_solved(problem_id=1, problem_reference="1", title="둘째 제목")
+    save_solved(problem_id=1, problem_reference="1", title="첫 제목")
+    save_solved(problem_id=1, problem_reference="1", title="둘째 제목")
     history = db.get_solved_history()["problems"]
     assert len(history) == 1
     assert history[0]["title"] == "첫 제목"
@@ -32,8 +32,8 @@ def test_claim_solved_problem_restored_row_keeps_imported_at():
 
     가져온 시각이 오늘로 바뀌면 목록 순서가 뒤집힌다.
     """
-    mk_solved(problem_id=1000, problem_reference="1000", imported_at="2026-01-01T00:00:00+00:00")
-    mk_solved(problem_id=2000, problem_reference="2000", imported_at="2026-06-01T00:00:00+00:00")
+    save_solved(problem_id=1000, problem_reference="1000", imported_at="2026-01-01T00:00:00+00:00")
+    save_solved(problem_id=2000, problem_reference="2000", imported_at="2026-06-01T00:00:00+00:00")
 
     claimed = db.claim_solved_problem("boj", "1000")
     db.save_solved_problem(

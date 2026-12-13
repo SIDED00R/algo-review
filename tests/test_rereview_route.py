@@ -26,12 +26,12 @@ _LLM_ANSWER = json.dumps(
 
 
 @pytest.fixture
-def minimal_client(minimal_app):
-    return minimal_app(rereview.router)
+def minimal_client(minimal_application):
+    return minimal_application(rereview.router)
 
 
-def _save(efficiency, **kw):
-    args = {
+def _save(efficiency, **overrides):
+    arguments = {
         "problem_id": 1000,
         "title": "A+B",
         "tier": 1,
@@ -42,8 +42,8 @@ def _save(efficiency, **kw):
         "problem_reference": "1000",
         "language": "Python 3",
     }
-    args.update(kw)
-    db.save_review(**args)
+    arguments.update(overrides)
+    db.save_review(**arguments)
 
 
 def _capture_github_push(monkeypatch):
@@ -51,7 +51,7 @@ def _capture_github_push(monkeypatch):
     db.save_github_settings("tok", "me", "me/solutions")
     pushed = {}
 
-    def _push(repo, token, files, commit_message):
+    def _push(repository, token, files, commit_message):
         pushed["files"] = files
         return True
 
@@ -59,7 +59,7 @@ def _capture_github_push(monkeypatch):
     return pushed
 
 
-def _llm_answers(monkeypatch, complete):
+def _install_fake_llm(monkeypatch, complete):
     """Claude 호출 대역. 돌려준 JSON 은 analyzer 가 실제로 해석한다."""
     monkeypatch.setattr(settings, "openai_api_key", "test-key")
     monkeypatch.setattr(claude_client, "is_configured", lambda: True)
@@ -74,7 +74,7 @@ def test_rereview_latest_round_without_statement_pushes_earlier_round_statement(
     _save("good", feedback="f2", problem_statement="")
     pushed = _capture_github_push(monkeypatch)
     monkeypatch.setattr(clients, "get_boj_problem_sections", lambda problem_id: {"description": ""})
-    monkeypatch.setattr(clients, "get_github_file_sha", lambda repo, path, token: None)
+    monkeypatch.setattr(clients, "get_github_file_sha", lambda repository, path, token: None)
 
     minimal_client.post("/api/rereview/boj/1000")
 
@@ -95,7 +95,7 @@ def test_rereview_new_pending_round_during_llm_call_result_and_push_use_reviewed
         _save(db.PENDING_EFFICIENCY, code="코드 B")
         return _LLM_ANSWER
 
-    _llm_answers(monkeypatch, _answer_while_user_resubmits)
+    _install_fake_llm(monkeypatch, _answer_while_user_resubmits)
 
     minimal_client.post("/api/rereview/boj/1000")
 

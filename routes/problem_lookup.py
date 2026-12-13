@@ -13,12 +13,12 @@ from fastapi import APIRouter, HTTPException
 import clients as api_client
 from routes.problem_resolve import resolve_problem_information
 from routes.request_validation import require_platform, require_problem_reference
-from routes.upstream_failures import upstream_failure
+from routes.upstream_failures import build_upstream_failure
 
 router = APIRouter()
 
 
-def _lookup_boj(reference: str) -> dict:
+def _look_up_boj(reference: str) -> dict:
     """백준 번호 → solved.ac 메타. DB 를 읽지 않는다. 없는 문제는 400, solved.ac 장애는 502."""
     reference = require_problem_reference("boj", reference)
     try:
@@ -29,9 +29,9 @@ def _lookup_boj(reference: str) -> dict:
     except requests.HTTPError as e:
         if e.response is not None and e.response.status_code == 404:
             raise HTTPException(status_code=400, detail=f"백준에 없는 문제입니다: {reference}") from None
-        raise upstream_failure("solved.ac 문제 조회 실패", e) from e
+        raise build_upstream_failure("solved.ac 문제 조회 실패", e) from e
     except Exception as e:
-        raise upstream_failure("solved.ac 문제 조회 실패", e) from e
+        raise build_upstream_failure("solved.ac 문제 조회 실패", e) from e
     return {
         **information,
         "problem_reference": str(information["id"]),
@@ -40,12 +40,12 @@ def _lookup_boj(reference: str) -> dict:
 
 
 @router.get("/api/problem/lookup")
-async def lookup_problem(platform: str, reference: str = ""):
+async def look_up_problem(platform: str, reference: str = ""):
     platform = require_platform(platform)
     # 동기 requests(스냅샷 수 MB·30초) — 이벤트 루프를 막지 않게 스레드로 뺀다.
     # 빈 입력·형식 오류·없는 문제는 400, 상류 장애는 502 다.
     if platform == "boj":
-        information = await asyncio.to_thread(_lookup_boj, reference)
+        information = await asyncio.to_thread(_look_up_boj, reference)
     else:
         information = await asyncio.to_thread(resolve_problem_information, platform, None, reference)
     return {

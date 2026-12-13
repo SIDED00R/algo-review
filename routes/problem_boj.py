@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException
 import clients as api_client
 from routes import problem_cache
 from routes.request_validation import require_problem_reference
-from routes.upstream_failures import upstream_failure
+from routes.upstream_failures import build_upstream_failure
 
 router = APIRouter()
 
@@ -32,7 +32,7 @@ async def _scrape(cache_key: str, problem_id: int) -> dict:
         # 없는 문제다 — 502 는 절대 성공하지 않을 재시도를 유도한다.
         raise HTTPException(status_code=404, detail=str(e)) from None
     except Exception as e:
-        raise upstream_failure("백준 문제 페이지 로딩 실패", e) from e
+        raise build_upstream_failure("백준 문제 페이지 로딩 실패", e) from e
 
     result = {
         "problem_id": raw["problem_id"],
@@ -45,5 +45,5 @@ async def _scrape(cache_key: str, problem_id: int) -> dict:
         "url": raw["url"],
     }
     # 번역이 없어 실패 재시도가 필요 없다 — 성공 결과는 만료 없이 둔다.
-    problem_cache.cache_set(cache_key, result, True)
+    problem_cache.set_cached(cache_key, result, True)
     return result

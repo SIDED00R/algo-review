@@ -54,7 +54,7 @@ def get_github_user_repositories(token: str) -> list[dict]:
     return repositories
 
 
-def _url_path(path: str) -> str:
+def _encode_url_path(path: str) -> str:
     """저장소 경로를 URL 경로로 인코딩한다. `/` 는 구분자로 남긴다.
 
     폴더명에 문제 제목이 그대로 들어가므로(routes.repository_upload.build_solution_target) `?` `#`
@@ -73,7 +73,7 @@ def get_github_file_sha(repository: str, path: str, token: str) -> str | None:
         "Accept": "application/vnd.github.v3+json",
         "Authorization": f"token {token}",
     }
-    url = f"https://api.github.com/repos/{repository}/contents/{_url_path(path)}"
+    url = f"https://api.github.com/repos/{repository}/contents/{_encode_url_path(path)}"
     response = requests.get(url, headers=headers, timeout=10)
     if response.status_code == 404:
         return None
@@ -86,7 +86,7 @@ def push_file_to_github(repository: str, token: str, path: str, content: str, co
         "Accept": "application/vnd.github.v3+json",
         "Authorization": f"token {token}",
     }
-    url = f"https://api.github.com/repos/{repository}/contents/{_url_path(path)}"
+    url = f"https://api.github.com/repos/{repository}/contents/{_encode_url_path(path)}"
     encoded = base64.b64encode(content.encode("utf-8")).decode("ascii")
     try:
         sha = get_github_file_sha(repository, path, token)
@@ -106,16 +106,16 @@ def _resolve_branch_head(base: str, headers: dict) -> tuple[str, str]:
     # 기본 브랜치를 여기서 확정해 아래 PATCH 까지 그대로 쓴다 — 다시 추측하면 실패 PATCH 를
     # 낭비하고, 폴백 조건에 걸리지 않는 응답에서 tree·commit 객체가 고아로 남는다.
     branch = "main"
-    ref_response = requests.get(f"{base}/git/ref/heads/main", headers=headers, timeout=10)
-    if ref_response.status_code == 404:
+    reference_response = requests.get(f"{base}/git/ref/heads/main", headers=headers, timeout=10)
+    if reference_response.status_code == 404:
         # main 이 없으면 저장소에 직접 물어본다 — main/master 만 가정하면 develop 등
         # 다른 기본 브랜치에서 두 GET 이 모두 404 가 되어 원인 불명 실패로 끝난다.
         repository_response = requests.get(base, headers=headers, timeout=10)
         repository_response.raise_for_status()
         branch = repository_response.json().get("default_branch") or "master"
-        ref_response = requests.get(f"{base}/git/ref/heads/{branch}", headers=headers, timeout=10)
-    ref_response.raise_for_status()
-    return branch, ref_response.json()["object"]["sha"]
+        reference_response = requests.get(f"{base}/git/ref/heads/{branch}", headers=headers, timeout=10)
+    reference_response.raise_for_status()
+    return branch, reference_response.json()["object"]["sha"]
 
 
 def _create_commit(base: str, headers: dict, head_sha: str, files: list[dict], commit_message: str) -> str:
@@ -193,7 +193,7 @@ def fetch_repository_tree(repository: str, token: str | None = None) -> list[dic
     return tree
 
 
-def _leading_problem_number(folder: str) -> int | None:
+def _parse_leading_problem_number(folder: str) -> int | None:
     """폴더명 앞의 문제 번호를 뗀다. `1000. A＋B` 와 `1000번. A+B` 를 모두 받는다.
 
     숫자 뒤에 `.` 이 와야 하고 그 앞의 `번` 은 있어도 된다.
@@ -218,7 +218,7 @@ def get_boj_readme_paths(repository: str, token: str | None = None) -> dict[int,
         parts = item["path"].split("/")
         if len(parts) != 4 or parts[0] not in BOJ_ROOT_NAMES or parts[3] != "README.md":
             continue
-        problem_id = _leading_problem_number(parts[2])
+        problem_id = _parse_leading_problem_number(parts[2])
         if problem_id is None:
             continue
         paths.setdefault(problem_id, []).append(item["path"])
@@ -245,7 +245,7 @@ def get_baekjoonhub_problems(repository: str, token: str | None = None) -> list[
             continue
 
         # BaekjoonHub 는 "1000. A+B", 이 앱이 올린 폴더는 "1000번. 제목" 형태다 — 둘 다 받는다.
-        problem_id = _leading_problem_number(parts[2])
+        problem_id = _parse_leading_problem_number(parts[2])
         if problem_id is None:
             continue
 
@@ -260,7 +260,7 @@ def get_baekjoonhub_problems(repository: str, token: str | None = None) -> list[
 
 
 def get_raw_github_content(repository: str, path: str, token: str | None = None) -> str:
-    url = f"https://raw.githubusercontent.com/{repository}/HEAD/{_url_path(path)}"
+    url = f"https://raw.githubusercontent.com/{repository}/HEAD/{_encode_url_path(path)}"
     headers = {}
     if token:
         headers["Authorization"] = f"token {token}"
