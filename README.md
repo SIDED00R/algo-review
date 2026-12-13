@@ -1,59 +1,66 @@
-# BOJ / Codeforces 코드 리뷰 & 문제 추천
+# 알고리즘 코드 리뷰 & 문제 추천
 
-알고리즘 풀이 코드를 AI로 분석하고, 학습 기록을 바탕으로 약한 태그를 추적하는 웹앱입니다.
+백준, Codeforces, LeetCode 풀이 코드를 AI로 리뷰하고, 쌓인 기록에서 약한 태그를 찾아 문제를 추천하는 웹앱입니다.
+
+```bash
+pip install -r requirements.txt
+python -m uvicorn server:application --reload --port 8080
+```
+
+`.env.example` 을 `.env` 로 복사해 `OPENAI_API_KEY` 를 채운 뒤 실행하고 `http://localhost:8080` 을 엽니다. 자세한 절차는 아래 「로컬 실행」에 있습니다.
 
 현재 지원 범위:
-- `BOJ`: 코드 리뷰, 문제 추천, 통계
+- `BOJ`: 코드 리뷰, 문제 추천, 통계, BaekjoonHub 저장소 import, 인앱 문제 뷰어
 - `Codeforces`: 코드 리뷰, 문제 추천, 통계, 제출 기록 import, 인앱 문제 뷰어
 - `LeetCode`: 코드 리뷰(알고리즘 + Database/SQL), 문제 추천, 통계, 제출 기록 import, 인앱 문제 뷰어
 
 ## 주요 기능
 
 - **코드 리뷰**
-  - BOJ·Codeforces·LeetCode 문제 번호와 코드를 입력하면 AI가 시간복잡도, 공간복잡도, 효율성, 개선점, 강점/약점을 분석합니다.
-  - LeetCode 는 번호(`175`)·slug(`two-sum`)·문제 URL 중 아무거나 입력합니다. 언어를 `MySQL` 로 두면(SQL 은 자동 감지됨) 결과 집합 정확성·조인/서브쿼리 선택·스캔 비용 관점의 SQL 쿼리 리뷰로 분석합니다.
+  - BOJ, Codeforces, LeetCode 문제 번호와 코드를 입력하면 AI가 시간복잡도, 공간복잡도, 효율성, 개선점, 강점/약점을 분석합니다.
+  - LeetCode 는 번호(`175`), slug(`two-sum`), 문제 URL 중 아무거나 입력합니다. 언어를 `MySQL` 로 두면(SQL 은 자동 감지됨) 결과 집합 정확성, 조인/서브쿼리 선택, 스캔 비용 관점의 SQL 쿼리 리뷰로 분석합니다.
   - 리뷰 결과는 GitHub 저장소에 코드 + README(리뷰 섹션 포함)로 push 할 수 있습니다.
-- **리뷰 없이 먼저 등록 → 나중에 AI 리뷰**
+- **리뷰 없이 먼저 등록하고 나중에 AI 리뷰**
   - LLM 토큰이 없어 리뷰가 실패해도 코드와 문제 정보만으로 GitHub에 올릴 수 있습니다(`리뷰 대기` 상태로 기록).
   - 나중에 '리뷰 기록' 탭에서 AI 리뷰를 실행하면 같은 기록이 채워지고(제출 회차는 늘지 않음) README의 리뷰 섹션도 갱신됩니다.
   - 대기 상태는 태그 통계에 섞이지 않고, 실제 리뷰가 채워질 때 처음 집계됩니다.
-- **인앱 문제 뷰어 (백준 · Codeforces · LeetCode)**
-  - 문제를 앱 내에서 바로 보고, Codeforces·LeetCode 는 한국어 번역까지 제공합니다. 백준은 원문(그림·수식 포함)을 그대로 보여 주고 시간·메모리 제한과 힌트·제한 섹션도 함께 표시합니다.
-  - 백준·Codeforces 는 예제 입출력 직접 실행 (Python / C++) 지원 — 결과는 통과 / 출력 불일치 / 런타임 오류(exit 코드) / 컴파일 오류 / 시간 초과 / 실행 불가(실행 환경 없음)로 표시되고, stderr(트레이스백·컴파일러 메시지)는 부분 출력과 함께 별도 블록에 보입니다(통과한 케이스는 접힘). LeetCode 는 **LeetCode 채점기**로 예제 실행(Python 3 / C++ / MySQL 전부, 기대 출력은 LeetCode 가 계산)과 **실제 제출**(`LeetCode 에 제출` 버튼 → Accepted/오답·통과 케이스 수·실행 시간·제출 기록 링크)을 지원합니다. 커스텀 예제는 입력만(인자당 한 줄) 넣습니다. 유료(Premium) 문제는 본문 없이 링크만 보여줍니다. Database 문제는 에디터 언어가 MySQL 로 시작합니다. LeetCode 문제를 처음 열면 에디터에 LeetCode 공식 코드 스텁(알고리즘 문제는 `class Solution` 시그니처, Database 문제는 SQL 주석 한 줄)이 채워지고, 언어를 바꾸면 그 언어 스텁으로 바뀝니다. 임시 저장본이 있으면 스텁 대신 그 코드가 복원되며, 손대지 않은 스텁은 저장·제출되지 않습니다.
-  - 뷰어는 화면 전체로 열립니다. 문제문·에디터 사이와 에디터·실행 결과 사이의 손잡이를 끌거나(포커스 후 화살표 키, 더블클릭은 기본값) 칸 크기를 바꿀 수 있고, 비율은 브라우저에 저장됩니다. 좁은 화면(860px 이하)에서는 한 열이고 손잡이가 없습니다.
+- **인앱 문제 뷰어 (백준, Codeforces, LeetCode)**
+  - 문제를 앱 내에서 바로 보고, Codeforces 와 LeetCode 는 한국어 번역까지 제공합니다. 백준은 원문(그림과 수식 포함)을 그대로 보여 주고 시간 제한, 메모리 제한과 힌트, 제한 섹션도 함께 표시합니다.
+  - 백준과 Codeforces 는 예제 입출력 직접 실행 (Python / C++) 을 지원합니다. 결과는 통과 / 출력 불일치 / 런타임 오류(exit 코드) / 컴파일 오류 / 시간 초과 / 실행 불가(실행 환경 없음)로 표시되고, stderr(트레이스백, 컴파일러 메시지)는 부분 출력과 함께 별도 블록에 보입니다(통과한 케이스는 접힘). LeetCode 는 **LeetCode 채점기**로 예제 실행(Python 3 / C++ / MySQL 전부, 기대 출력은 LeetCode 가 계산)과 **실제 제출**(`LeetCode 에 제출` 버튼을 누르면 Accepted/오답, 통과 케이스 수, 실행 시간, 제출 기록 링크를 보여 줌)을 지원합니다. 커스텀 예제는 입력만(인자당 한 줄) 넣습니다. 유료(Premium) 문제는 본문 없이 링크만 보여줍니다. Database 문제는 에디터 언어가 MySQL 로 시작합니다. LeetCode 문제를 처음 열면 에디터에 LeetCode 공식 코드 스텁(알고리즘 문제는 `class Solution` 시그니처, Database 문제는 SQL 주석 한 줄)이 채워지고, 언어를 바꾸면 그 언어 스텁으로 바뀝니다. 임시 저장본이 있으면 스텁 대신 그 코드가 복원되며, 손대지 않은 스텁은 저장되거나 제출되지 않습니다.
+  - 뷰어는 화면 전체로 열립니다. 문제문과 에디터 사이, 에디터와 실행 결과 사이의 손잡이를 끌거나(포커스 후 화살표 키, 더블클릭은 기본값) 칸 크기를 바꿀 수 있고, 비율은 브라우저에 저장됩니다. 좁은 화면(860px 이하)에서는 한 열이고 손잡이가 없습니다.
   - 코드를 쓰는 창이라 `Esc` 로는 닫히지 않습니다 (닫기는 ✕ 버튼). 에디터 안에서 `Esc` 는 포커스만 빼냅니다.
-  - 문제 추천 탭의 **문제 직접 열기** 카드에서 백준 번호(`1000`), Codeforces 번호(`1530D`, `4/A`)나 LeetCode 번호·slug·URL 을 입력하면 추천 목록에 없는 문제도 뷰어로 바로 엽니다.
-  - 본문 아래 **질문하기** 칸에서 그 문제에 대해 묻고 답을 받습니다(힌트·풀이 방향·반례 등, `Ctrl+Enter` 로 보내기). '에디터 코드 함께 보내기'를 켜면 작성 중인 코드도 함께 보냅니다. 같은 창 안에서는 앞선 문답을 이어 받고, 다른 문제를 열면 대화가 새로 시작됩니다. 답 위에 답한 모델 이름이 표시됩니다(Claude 구독 토큰이 설정돼 있으면 Claude, 없거나 실패하면 설정된 OpenAI 호환 모델).
+  - 문제 추천 탭의 **문제 직접 열기** 카드에서 백준 번호(`1000`), Codeforces 번호(`1530D`, `4/A`)나 LeetCode 번호, slug, URL 을 입력하면 추천 목록에 없는 문제도 뷰어로 바로 엽니다.
+  - 본문 아래 **질문하기** 칸에서 그 문제에 대해 묻고 답을 받습니다(힌트, 풀이 방향, 반례 등, `Ctrl+Enter` 로 보내기). '에디터 코드 함께 보내기'를 켜면 작성 중인 코드도 함께 보냅니다. 같은 창 안에서는 앞선 문답을 이어 받고, 다른 문제를 열면 대화가 새로 시작됩니다. 답 위에 답한 모델 이름이 표시됩니다(Claude 구독 토큰이 설정돼 있으면 Claude, 없거나 실패하면 설정된 OpenAI 호환 모델).
 - **코드 연습장**
   - 상단 헤더나 문제 뷰어 헤더의 `코드 연습장` 버튼으로 여는 창에서, 풀이와 별개로 코드 조각을 입력값(stdin)과 함께 실행해 봅니다(Python 3 / C++). `itertools.combinations` 처럼 라이브러리가 어떻게 동작하는지 바로 확인할 때 씁니다.
   - 결과는 정상 종료 / 런타임 오류(exit 코드) / 컴파일 오류 / 시간 초과 / 실행 불가와 실행 시간, 출력(stdout), 오류 출력(stderr)으로 보입니다.
-  - 창은 뒤 화면을 막지 않아 문제문·풀이 에디터와 함께 쓸 수 있습니다. 머리 줄을 끌어 옮기고 오른쪽 아래 모서리로 크기를 바꿉니다. 닫아도 코드·입력·결과가 남고, 새로고침하면 사라집니다(서버에 저장하지 않음). `Esc` 로는 닫히지 않습니다(닫기는 ✕ 버튼).
+  - 창은 뒤 화면을 막지 않아 문제문, 풀이 에디터와 함께 쓸 수 있습니다. 머리 줄을 끌어 옮기고 오른쪽 아래 모서리로 크기를 바꿉니다. 닫아도 코드, 입력, 결과가 남고, 새로고침하면 사라집니다(서버에 저장하지 않음). `Esc` 로는 닫히지 않습니다(닫기는 ✕ 버튼).
 - **코드 임시 저장**
-  - 문제 뷰어 에디터(문제 추천·테마별 문제에서 여는 창)에서 작성 중인 코드가 서버에 자동 저장됩니다(입력이 멎으면 1.5초 뒤, 계속 입력해도 5초마다). 코드 리뷰 탭 에디터는 저장하지 않습니다.
+  - 문제 뷰어 에디터(문제 추천과 테마별 문제에서 여는 창)에서 작성 중인 코드가 서버에 자동 저장됩니다(입력이 멎으면 1.5초 뒤, 계속 입력해도 5초마다). 코드 리뷰 탭 에디터는 저장하지 않습니다.
   - 창을 닫거나 새로고침해도 같은 문제를 다시 열면 코드와 언어 선택이 복원됩니다. 임시 저장본은 문제마다 따로 남습니다.
   - `임시 저장` 버튼으로 즉시 저장할 수 있고, 에디터를 비우면 그 임시 저장본도 지워집니다.
 - **기록 import**
   - `BaekjoonHub GitHub` 저장소 import
   - `Codeforces handle` 기반 import
-  - `LeetCode 사용자 이름` 기반 import — 세션 쿠키(`LEETCODE_SESSION`)가 있으면 본인 AC 코드까지, 없으면 최근 AC 20개 목록만
-- **지난 제출 불러오기 → 고쳐서 재제출**
+  - `LeetCode 사용자 이름` 기반 import. 세션 쿠키(`LEETCODE_SESSION`)가 있으면 본인 AC 코드까지, 없으면 최근 AC 20개 목록만 가져옵니다.
+- **지난 제출을 불러와 고쳐서 재제출**
   - 효율성 지적을 받은 코드를 리뷰 폼으로 다시 불러와 수정하고 재제출합니다. 새 제출은 회차로 쌓이고 과거 회차는 그대로 남습니다.
   - 코드 리뷰 탭의 `지난 제출 불러오기`(입력한 문제의 최신 회차) 또는 리뷰 기록 모달의 `이 코드로 다시 풀기`(원하는 회차)로 들어갑니다.
-  - 코드·언어·문제 번호·문제 설명이 함께 복원됩니다.
+  - 코드, 언어, 문제 번호, 문제 설명이 함께 복원됩니다.
 - **명령 팔레트 (⌘K / Ctrl+K)**
-  - 탭 이동과 지난 제출 불러오기를 한 곳에서 합니다. 문제 번호를 기억하지 못할 때 제목·태그로 검색해 회차를 골라 불러옵니다.
+  - 탭 이동과 지난 제출 불러오기를 한 곳에서 합니다. 문제 번호를 기억하지 못할 때 제목이나 태그로 검색해 회차를 골라 불러옵니다.
 - **리뷰 기록 조회**
-  - 문제별 제출 이력과 상세 피드백을 다시 확인할 수 있습니다. 회차는 제출 원장(날짜·시간복잡도·판정)으로 표시됩니다.
+  - 문제별 제출 이력과 상세 피드백을 다시 확인할 수 있습니다. 회차는 제출 원장(날짜, 시간복잡도, 판정)으로 표시됩니다.
 - **통계 / 리포트**
-  - BOJ / Codeforces 플랫폼 전환 탭 제공
+  - BOJ / Codeforces / LeetCode 플랫폼 전환 탭 제공
   - 태그 통계, 티어(레이팅) 변화, 누적 분석 리포트
 - **문제 추천**
-  - 코딩 테스트 단골 분야(구현·DP·그래프·이분 탐색 등 플랫폼마다 20~30개) 중 약한 태그 3개를 골라, 태그마다 쉬운 쪽 1문제와 어려운 쪽 2문제를 추천합니다. 약한 정도는 지금 수준 근처에서 푼 문제 수(백준은 평균 티어 −3 이상만 셉니다)·비효율 판정 비율·마지막 기록 이후 경과일로 매기고, 아직 안 푼 분야도 후보에 들어갑니다. 태그마다 왜 골랐는지 한 줄로 보여줍니다.
+  - 코딩 테스트 단골 분야(구현, DP, 그래프, 이분 탐색 등 플랫폼마다 20~30개) 중 약한 태그 3개를 골라, 태그마다 쉬운 쪽 1문제와 어려운 쪽 2문제를 추천합니다. 약한 정도는 지금 수준 근처에서 푼 문제 수(백준은 평균 티어 −3 이상만 셉니다), 비효율 판정 비율, 마지막 기록 이후 경과일로 매기고, 아직 안 푼 분야도 후보에 들어갑니다. 태그마다 왜 골랐는지 한 줄로 보여줍니다.
   - 안 푼 문제가 없는 태그는 건너뛰고 다음 약한 태그로 넘어갑니다(최대 6개까지 시도).
   - 난이도는 기본이 '자동'(평균 −1 ~ +5, 백준 티어 기준)이고, 최소~최대 드롭다운으로 직접 고르면 그 범위의 아래 절반에서 1문제, 위 절반에서 2문제를 고릅니다. 범위 안에 추천할 문제가 없으면 범위를 넓히라고 안내합니다.
   - BOJ / Codeforces / LeetCode 각각 지원 (LeetCode 는 Easy/Medium/Hard 3단계, SQL 문제는 `Database` 태그로 묶임)
 - **테마별 문제**
-  - 사용자 데이터와 무관하게 알고리즘 분야별(DP·그리디·그래프 등 10개) 대표 문제를 플랫폼(Codeforces/백준/LeetCode) 토글 + 테마 칩으로 둘러봅니다. `SQL (Database)` 테마는 LeetCode 에만 있습니다.
+  - 사용자 데이터와 무관하게 알고리즘 분야별(DP, 그리디, 그래프 등 10개) 대표 문제를 플랫폼(Codeforces/백준/LeetCode) 토글 + 테마 칩으로 둘러봅니다. `SQL (Database)` 테마는 LeetCode 에만 있습니다.
   - 테마 칩은 여러 개 켤 수 있고, 켠 테마의 문제를 합쳐서(중복은 한 번) 보여줍니다. 난이도는 최소~최대 드롭다운으로 고릅니다(백준 Bronze V~Ruby I, CF 800~3500, LeetCode Easy~Hard). 목록은 티어 계열별로 나뉩니다.
   - 난이도는 사이트 네이티브 그대로 표시합니다 (CF: 레이팅 + 공식 색상 배지, 백준: solved.ac 실제 티어 배지, LeetCode: Easy/Medium/Hard 배지). 이미 푼 문제는 목록에서 제외됩니다.
   - 같은 난이도(CF 레이팅 / 백준 티어)는 테마마다 2개, 여러 테마를 합쳐도 4개까지만 담아 난이도가 고르게 퍼지게 합니다. LeetCode 는 난이도가 3단계라 테마마다 8개, 합쳐서 16개까지입니다.
@@ -70,11 +77,9 @@ python backfill_statements.py --limit 10          # 앞 10건만 시험
 python backfill_statements.py --apply             # 실제 기록
 ```
 
-| 대상 | 소스 | 비고 |
-|------|------|------|
-| BOJ (`--platform boj`) | GitHub 저장소 README | GitHub 에 push 했던 문제만 복구된다(acmicpc.net 은 재수집하지 않는다) |
-| CF (`--platform codeforces`) | codeforces.com 재수집 | 동작한다 |
-| LeetCode | — | 미지원(리뷰 시점에 본문을 바로 받아온다) |
+- BOJ (`--platform boj`): GitHub 저장소 README 에서 되살린다. GitHub 에 push 했던 문제만 복구된다(acmicpc.net 은 재수집하지 않는다).
+- CF (`--platform codeforces`): codeforces.com 에서 다시 수집한다.
+- LeetCode: 지원하지 않는다(리뷰 시점에 본문을 바로 받아온다).
 
 이미 값이 있는 행은 덮어쓰지 않고, 수집 실패 문자열은 저장하지 않는다. 백필 대상 시기에는 사용자가
 붙여 넣은 원문이 저장되지 않았으므로 복구 대상이 아니다(현재는 `/api/review` 가 그 원문을 저장한다).
@@ -105,7 +110,7 @@ pip install -r requirements.txt
 
 ### 3. 환경변수 설정
 
-`.env.example` 을 `.env` 로 복사해 값을 채웁니다 (전체 변수 목록·기본값은 `.env.example` 참고).
+`.env.example` 을 `.env` 로 복사해 값을 채웁니다 (전체 변수 목록과 기본값은 `.env.example` 참고).
 
 ```bash
 cp .env.example .env
@@ -125,20 +130,22 @@ OPENAI_API_KEY=your_openai_key
 python -m uvicorn server:application --reload --port 8080
 ```
 
-브라우저에서 `http://localhost:8080` 접속 (CORS 기본 허용 출처·컨테이너 포트와 동일한 8080 사용)
+브라우저에서 `http://localhost:8080` 접속 (CORS 기본 허용 출처, 컨테이너 포트와 같은 8080 사용)
 
-헬스체크: `GET /health` → `{"status": "ok", "db": "ok"|"unavailable"}` (상태코드는 항상 200 — 온디맨드 DB 정지와 무관).
+헬스체크: `GET /health` 는 `{"status": "ok", "db": "ok"|"unavailable"}` 를 돌려줍니다(상태코드는 항상 200, 온디맨드 DB 정지와 무관).
 
 ### 5. 테스트 / 린트 (개발)
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                       # DB·라우트·마이그레이션·클라이언트·프론트 불변식·실행 서비스·소스 위생 테스트 (기본 SQLite)
+pytest                       # 전체 테스트 (기본 SQLite)
 ruff check .                 # 린트
-bash scripts/check_js.sh     # JS 구문·전역 충돌·index.html 로드 누락 검사
+ruff format --check .        # 포맷 검사
+bash scripts/check_js.sh     # JS 구문, 전역 충돌, index.html 로드 누락 검사
+npm ci && npm run lint       # JS 포맷과 린트 (prettier, eslint)
 ```
 
-CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR·push 마다 lint(ruff) · lint-js · test(SQLite/PostgreSQL 두 방언)를 돌리고, 셋이 통과해야 배포한다. deploy(두 서비스) → smoke(서비스별 `/health`·`/run` 확인) · verify-execute(운영 앱의 예제 실행 확인)는 PR 이 아닌 main 실행에서만 돈다.
+CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR 과 push 마다 lint(`ruff check`, `ruff format --check`), lint-js(`check_js.sh`, `npm run lint`), test(SQLite 와 PostgreSQL 두 방언)를 돌리고, 셋이 통과해야 배포한다. deploy(두 서비스) 뒤에 smoke(서비스별 `/health`, `/run` 확인)와 verify-execute(운영 앱의 예제 실행 확인)가 이어지며, 이 셋은 PR 이 아닌 main 실행에서만 돈다.
 
 ## Codeforces 관련 주의사항
 
@@ -148,11 +155,11 @@ CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR·push 마
 
 ## LeetCode 관련 주의사항
 
-- 문제 목록·본문·태그는 공개 GraphQL 로 받습니다. 전체 목록(약 4,000문제)은 42회 요청으로 받아 하루 동안 `api_cache` 에 두므로, 하루 첫 LeetCode 요청은 1분 가까이 걸릴 수 있습니다(기동 시 백그라운드 예열이 대신 받습니다).
-- 내 제출 코드 import 는 로그인 세션 쿠키 `LEETCODE_SESSION` 이 필요합니다. 브라우저에서 leetcode.com 로그인 후 개발자 도구 → Application → Cookies 에서 복사해 `.env` 에 두거나 가져오기 폼에 넣습니다. 쿠키는 주기적으로 만료됩니다. 쿠키가 없으면 최근 AC 20개 목록만(코드 없이) 가져옵니다.
-- 유료(Premium) 문제는 본문을 받을 수 없어 리뷰는 제목·난이도·태그로만 진행되고, 추천·테마 목록에서는 제외됩니다.
-- 뷰어의 예제 실행·제출은 이 앱의 실행기가 아니라 **LeetCode 채점기**(웹사이트가 쓰는 비공개 엔드포인트 `interpret_solution`·`submit`)가 합니다. 서버에 설정된 계정 하나로 호출하므로 `LEETCODE_SESSION` 과 `LEETCODE_CSRF_TOKEN`(둘 다 브라우저 쿠키) 이 필요하고, 없으면 401 입니다. 예제 실행은 제출 기록을 남기지 않고, 제출은 계정의 제출 목록에 남습니다.
-- 세션 쿠키는 호출마다 LeetCode 가 만료를 **요청 시점 기준 2주 뒤**로 미룬 새 값을 내려 주며, 앱은 그 값을 `api_cache`(`lc:judge-session:v1`)에 저장해 다음 호출에 씁니다. 2주 안에 한 번이라도 쓰면 수동 갱신이 필요 없습니다(채점기 경로에만 해당하고, 제출 기록 가져오기는 저장된 갱신값을 쓰지 않습니다 — 폼 입력 또는 환경변수). 만료돼 401 이 나면 브라우저에서 쿠키를 다시 복사해 환경변수를 갱신하면 됩니다(저장값이 실패하면 환경변수 값으로 한 번 더 시도하고, DB 를 읽을 수 없으면 환경변수 값만 씁니다). 짧은 시간에 여러 번 부르면 LeetCode 가 429 나 Cloudflare 봇 확인(502)을 돌려줍니다 — 잠시 뒤 다시 누르면 됩니다.
+- 문제 목록, 본문, 태그는 공개 GraphQL 로 받습니다. 전체 목록(약 4,000문제)은 42회 요청으로 받아 하루 동안 `api_cache` 에 두므로, 하루 첫 LeetCode 요청은 1분 가까이 걸릴 수 있습니다(기동 시 백그라운드 예열이 대신 받습니다).
+- 내 제출 코드 import 는 로그인 세션 쿠키 `LEETCODE_SESSION` 이 필요합니다. 브라우저에서 leetcode.com 로그인 후 개발자 도구의 Application, Cookies 에서 복사해 `.env` 에 두거나 가져오기 폼에 넣습니다. 쿠키는 주기적으로 만료됩니다. 쿠키가 없으면 최근 AC 20개 목록만(코드 없이) 가져옵니다.
+- 유료(Premium) 문제는 본문을 받을 수 없어 리뷰는 제목, 난이도, 태그로만 진행되고, 추천과 테마 목록에서는 제외됩니다.
+- 뷰어의 예제 실행과 제출은 이 앱의 실행기가 아니라 **LeetCode 채점기**(웹사이트가 쓰는 비공개 엔드포인트 `interpret_solution`, `submit`)가 합니다. 서버에 설정된 계정 하나로 호출하므로 `LEETCODE_SESSION` 과 `LEETCODE_CSRF_TOKEN`(둘 다 브라우저 쿠키) 이 필요하고, 없으면 401 입니다. 예제 실행은 제출 기록을 남기지 않고, 제출은 계정의 제출 목록에 남습니다.
+- 세션 쿠키는 호출마다 LeetCode 가 만료를 **요청 시점 기준 2주 뒤**로 미룬 새 값을 내려 주며, 앱은 그 값을 `api_cache`(`lc:judge-session:v1`)에 저장해 다음 호출에 씁니다. 2주 안에 한 번이라도 쓰면 수동 갱신이 필요 없습니다(채점기 경로에만 해당하고, 제출 기록 가져오기는 저장된 갱신값을 쓰지 않고 폼 입력이나 환경변수 값을 씁니다). 만료돼 401 이 나면 브라우저에서 쿠키를 다시 복사해 환경변수를 갱신하면 됩니다(저장값이 실패하면 환경변수 값으로 한 번 더 시도하고, DB 를 읽을 수 없으면 환경변수 값만 씁니다). 짧은 시간에 여러 번 부르면 LeetCode 가 429 나 Cloudflare 봇 확인(502)을 돌려줍니다. 잠시 뒤 다시 누르면 됩니다.
 - 사용자 인증이 없는 공개 엔드포인트라 프로세스 전역 분당 20회 상한을 둡니다. 비공개 엔드포인트라 LeetCode 쪽 변경으로 언제든 깨질 수 있습니다.
 
 ## 배포
@@ -172,7 +179,7 @@ gcloud run deploy algo-review \
 
 컨테이너는 non-root 로 돌고 `/app` 은 root 소유라 `DB_PATH` 를 쓰기 가능한 경로로 지정하지 않으면 모든 DB 호출이 503 이 된다. 인스턴스가 재생성되면 `/tmp` 의 데이터는 사라진다.
 
-`--set-env-vars` 는 **치환**이다 — 이미 떠 있는 `algo-review` 에 쓰면 `EXECUTOR_URL`·`DB_TYPE`·`OPENAI_API_KEY` 가 함께 지워진다. 값 하나만 더할 때는 `--update-env-vars` 를 쓴다.
+`--set-env-vars` 는 **치환**이다. 이미 떠 있는 `algo-review` 에 쓰면 `EXECUTOR_URL`, `DB_TYPE`, `OPENAI_API_KEY` 가 함께 지워진다. 값 하나만 더할 때는 `--update-env-vars` 를 쓴다.
 
 ### Cloud Run + Cloud SQL (PostgreSQL)
 
@@ -190,14 +197,14 @@ OPENAI_API_KEY=...
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 LOGIN_ALLOWED_EMAILS=you@gmail.com
-# 서버 공개 https 주소 — 구글 로그인·GitHub OAuth 콜백 주소와 쿠키 Secure 판정의 기준
+# 서버 공개 https 주소. 구글 로그인, GitHub OAuth 콜백 주소와 쿠키 Secure 판정의 기준
 APPLICATION_URL=https://your-cloud-run-url
 DB_TYPE=postgres
 DB_NAME=boj_review
 DB_USER=boj_user
 DB_PASSWORD=...
 DB_SOCKET=/cloudsql/PROJECT:REGION:INSTANCE
-# solved.ac v4 앱 — 백준 추천·테마·문제 메타
+# solved.ac v4 앱. 백준 추천, 테마, 문제 메타
 SOLVED_AC_CLIENT_ID=...
 SOLVED_AC_CLIENT_SECRET=...
 
@@ -212,13 +219,13 @@ CODEFORCES_API_SECRET=...
 
 ### 실행 전용 서비스 배포
 
-'예제 실행'은 앱이 아니라 격리된 실행 서비스가 담당합니다(이유는 `ARCHITECTURE.md` 보안 경계 1·11번).
+'예제 실행'은 앱이 아니라 격리된 실행 서비스가 담당합니다(이유는 `ARCHITECTURE.md` 보안 경계 1번과 11번).
 
 ```bash
 gcloud run deploy algo-executor   --source executor   --region asia-northeast3   --no-allow-unauthenticated   --service-account algo-executor-run@PROJECT.iam.gserviceaccount.com   --network executor-net --subnet executor-subnet --vpc-egress all-traffic   --clear-env-vars --memory 512Mi --cpu 1 --concurrency 1 --max-instances 5 --timeout 120
 ```
 
-1회 구성(서비스 계정·VPC·권한)은 다음과 같습니다. **실행 SA 에는 어떤 IAM 역할도 부여하지 않습니다** —
+1회 구성(서비스 계정, VPC, 권한)은 다음과 같습니다. **실행 SA 에는 어떤 IAM 역할도 부여하지 않습니다.**
 제출 코드가 메타데이터 서버에서 토큰을 받아도 할 수 있는 일이 없어야 하기 때문입니다.
 
 ```bash
@@ -237,26 +244,32 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 
 ```
 .
-├── server.py               # FastAPI 앱 초기화, 미들웨어·라우터 등록
-├── analyzer.py             # OpenAI GPT 코드 분석
+├── server.py               # FastAPI 앱 초기화, 미들웨어와 라우터 등록
+├── analyzer.py             # LLM 코드 분석과 응답 파싱
 ├── recommender.py          # 취약 태그 기반 문제 추천 알고리즘
 ├── themes.py               # 테마 목록 + 고른 테마들의 범위 내 문제 합집합 응답
 ├── problem_pool.py         # 플랫폼×태그×난이도 그룹 문제 풀 조회 + DB 캐시
-├── statement_translator.py # OpenAI를 이용한 문제 본문 한국어 번역 (뷰어)
+├── statement_translator.py # LLM 문제 본문 한국어 번역 (뷰어)
 ├── warmup.py               # 기동 직후 테마 문제 풀(기본 범위) 백그라운드 예열
-├── constants.py            # 플랫폼·티어 상수
-├── llm_client.py           # OpenAI 클라이언트 싱글턴·응답 가드
+├── platforms.py            # 플랫폼 목록과 이름
+├── difficulty_levels.py    # 티어, CF 등급, LeetCode 난이도 표
+├── programming_languages.py # 리뷰 언어와 실행 언어 목록
+├── review_efficiency.py    # 효율 판정 이름
+├── application_metadata.py # 화면이 쓰는 선택지와 등급표
+├── llm_client.py           # OpenAI 클라이언트 싱글턴과 응답 가드
 ├── claude_client.py        # Claude 구독 원샷 호출 (Claude Agent SDK, 도구 없음)
 ├── claude_gate.py          # 토큰이 있으면 Claude 먼저, 실패하면 OpenAI 호환 경로로
 ├── login_gate.py           # 운영 구글 로그인 게이트 (세션 쿠키 검증 미들웨어)
-├── problem_tutor.py        # 문제 뷰어 질문 답변 (본문·질문·앞선 문답 → 답)
+├── problem_tutor.py        # 문제 뷰어 질문 답변 (본문, 질문, 앞선 문답으로 답을 만든다)
 ├── timestamps.py           # 저장 시각 규약
 ├── markdown_escape.py      # README 리뷰 텍스트의 물결표 한 개 이스케이프 (취소선 방지)
 ├── backfill_statements.py  # 문제 설명 백필 CLI
 ├── ARCHITECTURE.md         # 레이어 다이어그램 & 호출관계 문서
 ├── requirements.txt        # Python 의존성
 ├── requirements-dev.txt    # 개발용 의존성 (pytest, ruff 등)
-├── pyproject.toml          # ruff·pytest 설정
+├── pyproject.toml          # ruff, pytest 설정
+├── package.json            # JS 포맷과 린트 도구 (prettier, eslint)
+├── eslint.config.mjs       # eslint 설정
 ├── alembic.ini             # Alembic 설정
 ├── .env.example            # 환경변수 템플릿
 ├── Dockerfile              # Cloud Run 컨테이너 이미지 (uvicorn, 8080 포트)
@@ -264,22 +277,22 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 ├── .github/workflows/deploy.yml  # main 머지 시 Cloud Run 자동 배포 (prod + executor)
 ├── LICENSE                 # MIT
 │
-├── clients/                # 외부 API 클라이언트 (플랫폼별 분리) — 파일별 책임은 ARCHITECTURE.md 참조
+├── clients/                # 외부 API 클라이언트 (플랫폼별 분리). 파일별 책임은 ARCHITECTURE.md 참조
 │
-├── config.py               # 환경변수 → SQLAlchemy 접속 URL (pydantic-settings)
-├── db/                     # DB 레이어 (SQLAlchemy 2.0 ORM) — 파일별 책임은 ARCHITECTURE.md 참조
+├── config.py               # 환경변수를 읽는 중앙 설정 (pydantic-settings), SQLAlchemy 접속 URL 조립
+├── db/                     # DB 레이어 (SQLAlchemy 2.0 ORM). 파일별 책임은 ARCHITECTURE.md 참조
 ├── migrations/             # Alembic (env.py + versions/)
 │
-├── routes/                 # FastAPI 라우터 (도메인별 분리) — 엔드포인트 목록은 ARCHITECTURE.md 참조
-├── executor/               # 실행 전용 서비스 (별도 Cloud Run) — 앱 코드·시크릿 없음
+├── routes/                 # FastAPI 라우터 (도메인별 분리). 엔드포인트 목록은 ARCHITECTURE.md 참조
+├── executor/               # 실행 전용 서비스 (별도 Cloud Run). 앱 코드와 시크릿 없음
 ├── scripts/                # JS 정적 검사
 │
-├── tests/                  # pytest — 상세는 「5. 테스트 / 린트」
+├── tests/                  # pytest. 상세는 「5. 테스트 / 린트」
 │
 └── static/
-    ├── index.html          # SPA 셸 (탭 7개 + 모달 3개 + 아이콘 SVG 스프라이트)
-    ├── css/                # 책임별 5개 — 파일별 책임은 ARCHITECTURE.md 참조
-    └── js/                 # UI 기능별 모듈 — 파일별 책임은 ARCHITECTURE.md 참조
+    ├── index.html          # SPA 셸 (탭 7개 + 모달과 창 4개 + 아이콘 SVG 스프라이트)
+    ├── css/                # 책임별 6개. 파일별 책임은 ARCHITECTURE.md 참조
+    └── js/                 # UI 기능별 모듈. 파일별 책임은 ARCHITECTURE.md 참조
 ```
 
 > 파일별 단일 책임, 엔드포인트 목록, 레이어 다이어그램, 호출관계, 보안 경계는
@@ -289,40 +302,40 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 
 - **Backend**: FastAPI + Uvicorn
 - **Frontend**: HTML / CSS / Vanilla JS
-- **AI**: OpenAI API (코드 리뷰·리포트: GPT-4o, 문제 번역(CF·LeetCode): GPT-4o-mini) — Claude 구독 토큰이 설정돼 있으면 Claude 구독(Claude Agent SDK)을 먼저 쓴다
+- **AI**: OpenAI API (코드 리뷰와 리포트: GPT-4o, CF 와 LeetCode 문제 번역: GPT-4o-mini). Claude 구독 토큰이 설정돼 있으면 Claude 구독(Claude Agent SDK)을 먼저 쓴다
 - **BOJ 데이터**: solved.ac API
 - **Codeforces 데이터**: Codeforces API + 크롤링
 - **LeetCode 데이터**: LeetCode GraphQL(공개) + 구 REST 문제 목록, 내 제출은 세션 쿠키
-- **DB**: SQLAlchemy 2.0 ORM + Alembic 마이그레이션 — SQLite (로컬) / PostgreSQL (배포)
+- **DB**: SQLAlchemy 2.0 ORM + Alembic 마이그레이션, SQLite (로컬) / PostgreSQL (배포)
 - **배포**: GCP Cloud Run
 
 ## 환경변수 전체 목록
 
 | 변수 | 필수 | 설명 |
 |------|------|------|
-| `OPENAI_API_KEY` | ✅ | AI 코드 리뷰·리포트 및 문제 번역(CF·LeetCode) |
+| `OPENAI_API_KEY` | ✅ | AI 코드 리뷰, 리포트와 CF, LeetCode 문제 번역 |
 | `GITHUB_CLIENT_ID` | 선택 | GitHub OAuth 앱 Client ID |
 | `GITHUB_CLIENT_SECRET` | 선택 | GitHub OAuth 앱 Client Secret |
-| `APPLICATION_URL` | 운영 필수 | 서버 공개 https 주소. 구글 로그인·GitHub OAuth 콜백 주소, 미로그인 `/` 를 보내는 로그인 주소, 쿠키 Secure 판정의 기준이다. 설정하지 않으면 기본값 `http://localhost:8080` 이 쓰인다 — Cloud Run 에서 https 주소가 아니면 로그인 게이트가 예외 경로(`/health` 등) 밖의 모든 요청을 503 으로 막는다 |
-| `SOLVED_AC_CLIENT_ID` | ✅ | solved.ac v4 앱 Client ID([Backstage](https://backstage.solved.ac/developer/apps)에서 등록). 백준 추천·테마·문제 직접 열기·BaekjoonHub 가져오기와 리뷰의 문제 메타(제목·티어·태그) 조회가 쓴다. 없으면 백준 직접 열기는 실패하고, 추천과 테마는 캐시가 남아 있을 때만 보이며, BaekjoonHub 가져오기는 전부 실패로 끝나고, 리뷰는 자리표시 메타(`문제 N`, Unrated)로 저장된다(나중에 조회가 성공하면 복구) |
+| `APPLICATION_URL` | 운영 필수 | 서버 공개 https 주소. 구글 로그인과 GitHub OAuth 콜백 주소, 미로그인 `/` 를 보내는 로그인 주소, 쿠키 Secure 판정의 기준이다. 설정하지 않으면 기본값 `http://localhost:8080` 이 쓰인다. Cloud Run 에서 https 주소가 아니면 로그인 게이트가 예외 경로(`/health` 등) 밖의 모든 요청을 503 으로 막는다 |
+| `SOLVED_AC_CLIENT_ID` | ✅ | solved.ac v4 앱 Client ID([Backstage](https://backstage.solved.ac/developer/apps)에서 등록). 백준 추천, 테마, 문제 직접 열기, BaekjoonHub 가져오기와 리뷰의 문제 메타(제목, 티어, 태그) 조회가 쓴다. 없으면 백준 직접 열기는 실패하고, 추천과 테마는 캐시가 남아 있을 때만 보이며, BaekjoonHub 가져오기는 전부 실패로 끝나고, 리뷰는 자리표시 메타(`문제 N`, Unrated)로 저장된다(나중에 조회가 성공하면 복구) |
 | `SOLVED_AC_CLIENT_SECRET` | ✅ | 위 앱의 Client Secret |
 | `CODEFORCES_API_KEY` | 선택 | CF 소스코드 import용 |
 | `CODEFORCES_API_SECRET` | 선택 | CF 소스코드 import용 |
-| `LEETCODE_SESSION` | 선택 | LeetCode 브라우저 로그인 쿠키. 내 제출 코드 import(없으면 최근 AC 목록만, 코드 없음)와 뷰어의 예제 실행·제출(LeetCode 채점기)에 쓴다 |
-| `LEETCODE_CSRF_TOKEN` | 선택 | LeetCode `csrftoken` 쿠키. 뷰어의 예제 실행·제출에 세션과 함께 필요하다(없으면 401) |
-| `OPENAI_MODEL` | 선택 | 사용할 OpenAI 모델 — 미설정 시 리뷰·리포트 `gpt-4o`, 번역 `gpt-4o-mini`. 설정하면 리뷰·번역 모두 이 값으로 대체 |
-| `OPENAI_BASE_URL` | 선택 | OpenAI 호환 엔드포인트 URL — 다른 제공자(예: Gemini)로 전환할 때만 지정 |
-| `OPENAI_MAX_TOKENS` | 선택 | 리뷰·번역 응답 최대 토큰 (기본값: 리뷰 `2048`, 번역 `2000`) |
+| `LEETCODE_SESSION` | 선택 | LeetCode 브라우저 로그인 쿠키. 내 제출 코드 import(없으면 최근 AC 목록만, 코드 없음)와 뷰어의 예제 실행과 제출(LeetCode 채점기)에 쓴다 |
+| `LEETCODE_CSRF_TOKEN` | 선택 | LeetCode `csrftoken` 쿠키. 뷰어의 예제 실행과 제출에 세션과 함께 필요하다(없으면 401) |
+| `OPENAI_MODEL` | 선택 | 사용할 OpenAI 모델. 미설정 시 리뷰와 리포트는 `gpt-4o`, 번역은 `gpt-4o-mini`. 설정하면 리뷰와 번역 모두 이 값으로 대체 |
+| `OPENAI_BASE_URL` | 선택 | OpenAI 호환 엔드포인트 URL. 다른 제공자(예: Gemini)로 전환할 때만 지정 |
+| `OPENAI_MAX_TOKENS` | 선택 | 리뷰와 번역 응답 최대 토큰 (기본값: 리뷰 `2048`, 번역 `2000`) |
 | `OPENAI_REPORT_MAX_TOKENS` | 선택 | 종합 리포트 응답 최대 토큰 (기본값: `1024`) |
 | `OPENAI_TEMPERATURE` | 선택 | 문제 번역 temperature (기본값: `0.3`) |
-| `OPENAI_TIMEOUT_SECONDS` | 선택 | LLM 호출(리뷰·리포트·번역) 공통 타임아웃(초) (기본값: `15`) |
+| `OPENAI_TIMEOUT_SECONDS` | 선택 | LLM 호출(리뷰, 리포트, 번역) 공통 타임아웃(초) (기본값: `15`) |
 | `OPENAI_MAX_RETRIES` | 선택 | LLM 호출 재시도 횟수 (기본값: `1`) |
 | `GOOGLE_CLIENT_ID` | 운영 필수 | 구글 로그인 OAuth 클라이언트 ID(웹 애플리케이션, 리디렉션 URI `<APPLICATION_URL>/auth/google/callback`) |
-| `GOOGLE_CLIENT_SECRET` | 운영 필수 | 구글 로그인 OAuth 클라이언트 보안 비밀. 세션 쿠키 서명 키도 여기서 파생한다 — 바꾸면 모든 로그인이 풀린다 |
-| `LOGIN_ALLOWED_EMAILS` | 운영 필수 | 로그인을 허용할 구글 이메일(쉼표 구분). 위 셋이 모두 있어야 로그인이 켜진다 — 로컬에서 비우면 로그인 없이 열리고, Cloud Run 에서 비면 모든 요청이 503 으로 막힌다 |
-| `CLAUDE_CODE_OAUTH_TOKEN` | 선택 | `claude setup-token` 으로 발급한 Claude 구독 장기 토큰. 설정하면 모든 LLM 호출이 Claude 를 먼저 쓰고, 실패하면(사용량 한도·토큰 만료 등) OpenAI 호환 경로로 넘어간다. 서비스에 들어올 수 있는 누구의 요청이든 이 구독으로 처리된다 |
-| `CLAUDE_MODEL` | 선택 | Claude CLI 모델 별칭(`sonnet`·`opus` 등) — 비우면 구독 계정의 기본 모델 |
-| `EXECUTOR_URL` | 선택 | 격리된 실행 전용 서비스(`executor/`)의 URL. `/api/execute` 는 이 서비스로 위임한다 — 비워 두면 403 이다 |
+| `GOOGLE_CLIENT_SECRET` | 운영 필수 | 구글 로그인 OAuth 클라이언트 보안 비밀. 세션 쿠키 서명 키도 여기서 파생한다. 바꾸면 모든 로그인이 풀린다 |
+| `LOGIN_ALLOWED_EMAILS` | 운영 필수 | 로그인을 허용할 구글 이메일(쉼표 구분). 위 셋이 모두 있어야 로그인이 켜진다. 로컬에서 비우면 로그인 없이 열리고, Cloud Run 에서 비면 모든 요청이 503 으로 막힌다 |
+| `CLAUDE_CODE_OAUTH_TOKEN` | 선택 | `claude setup-token` 으로 발급한 Claude 구독 장기 토큰. 설정하면 모든 LLM 호출이 Claude 를 먼저 쓰고, 실패하면(사용량 한도, 토큰 만료 등) OpenAI 호환 경로로 넘어간다. 서비스에 들어올 수 있는 누구의 요청이든 이 구독으로 처리된다 |
+| `CLAUDE_MODEL` | 선택 | Claude CLI 모델 별칭(`sonnet`, `opus` 등). 비우면 구독 계정의 기본 모델 |
+| `EXECUTOR_URL` | 선택 | 격리된 실행 전용 서비스(`executor/`)의 URL. `/api/execute` 는 이 서비스로 위임한다. 비워 두면 403 이다 |
 | `CORS_ORIGINS` | 선택 | 허용 CORS 출처 (기본값: `http://localhost:8080`) |
 | `DATABASE_URL` | 선택 | SQLAlchemy 접속 URL 직접 지정 (설정 시 아래 `DB_*` 무시) |
 | `DB_TYPE` | 선택 | `postgres` 설정 시 PostgreSQL 사용 (기본: SQLite) |
