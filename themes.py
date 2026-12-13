@@ -2,7 +2,7 @@ import time
 
 import db
 import problem_pool
-from constants import unsupported_platform
+from platforms import unsupported_platform
 
 # 테마별 문제 둘러보기 — 알고리즘 분야별 대표 문제를 플랫폼별 네이티브 난이도로 제공한다.
 # 테마를 여러 개 고르면 합집합을, 난이도는 고른 범위 안만 보여 준다.
@@ -44,7 +44,7 @@ THEMES = [
 _TAG_FIELD = {"boj": "boj_tag", "codeforces": "cf_tag", "leetcode": "lc_tag"}
 
 # 범위를 안 보낸 요청의 기본값(고를 수 있는 끝값은 problem_pool.LEVEL_LIMITS).
-# 화면의 기본 범위도 이 값이다(app_meta 가 페이지에 실어 보낸다).
+# 화면의 기본 범위도 이 값이다(application_metadata 가 페이지에 실어 보낸다).
 DEFAULT_RANGE = {"boj": (3, 20), "codeforces": (800, 2400), "leetcode": (1, 3)}
 
 # 응답 상한 — 같은 난이도에서 테마마다 새 문제 PER_THEME_CAP 개, 테마를 합친 뒤 PER_LEVEL_CAP 개.

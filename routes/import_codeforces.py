@@ -5,10 +5,10 @@ from fastapi import APIRouter, HTTPException
 
 import clients as api_client
 import db
-from clients import UpstreamUnavailable
+from clients import UpstreamUnavailableError
 from config import settings
-from routes.helpers import build_readme, build_solution_target, merged_github_target, push_solution
-from routes.models import CodeforcesImportRequest
+from routes.api_schemas import CodeforcesImportRequest
+from routes.repository_upload import build_readme, build_solution_target, merged_github_target, push_solution
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
@@ -26,32 +26,55 @@ def import_codeforces_history(req: CodeforcesImportRequest):
     if bool(api_key) != bool(api_secret):
         raise HTTPException(status_code=400, detail="Codeforces API Key와 Secret은 둘 다 입력하거나 둘 다 비워두세요.")
 
-    try:
-        user = api_client.get_codeforces_user_info(handle)
-        time.sleep(_CF_RATE_LIMIT_SEC)
-        submissions = api_client.get_codeforces_user_submissions(
-            handle,
-            count=req.count,
-            api_key=api_key,
-            api_secret=api_secret,
-        )
-    except UpstreamUnavailable as e:
-        # 상류 장애다 — 400 으로 주면 사용자가 자기 입력을 고치려 한다.
-        raise HTTPException(status_code=502, detail=str(e))
-    except ValueError as e:
-        # ValueError 는 clients.codeforces 가 직접 만든 안전한 메시지만 담는다.
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        # 서명 호출 경로다 — 예외 원문에 apiKey·apiSig 가 실린 URL 이 들어올 수 있으므로
-        # 타입명만 노출한다. 세부 내용은 서버 로그에서만 본다.
-        logger.exception("Codeforces 기록 조회 실패")
-        raise HTTPException(status_code=502, detail=f"Codeforces 기록 조회 실패 ({type(e).__name__})") from None
+    user, submissions = _fetch_codeforces_history(handle, req.count, api_key, api_secret)
 
     existing_keys = db.get_solved_problem_keys()
     new_subs = [s for s in submissions if ("codeforces", s["problem_ref"]) not in existing_keys]
     skipped = len(submissions) - len(new_subs)
 
     github_repo, github_token = merged_github_target(req.github_repo or "", req.github_token or "")
+    github_pushed = _save_and_push_submissions(new_subs, github_repo, github_token)
+
+    return {
+        "handle": user.get("handle", handle),
+        "total_found": len(submissions),
+        "imported": len(new_subs),
+        "skipped": skipped,
+        "has_source": any(bool(s.get("code")) for s in submissions),
+        "github_pushed": github_pushed,
+        "github_repo": github_repo or "",
+    }
+
+
+def _fetch_codeforces_history(
+    handle: str, count: int, api_key: str | None, api_secret: str | None
+) -> tuple[dict, list[dict]]:
+    """(사용자 정보, 제출 목록). 실패는 HTTPException 으로 바꾼다."""
+    try:
+        user = api_client.get_codeforces_user_info(handle)
+        time.sleep(_CF_RATE_LIMIT_SEC)
+        submissions = api_client.get_codeforces_user_submissions(
+            handle,
+            count=count,
+            api_key=api_key,
+            api_secret=api_secret,
+        )
+    except UpstreamUnavailableError as e:
+        # 상류 장애다 — 400 으로 주면 사용자가 자기 입력을 고치려 한다.
+        raise HTTPException(status_code=502, detail=str(e)) from e
+    except ValueError as e:
+        # ValueError 는 clients.codeforces 가 직접 만든 안전한 메시지만 담는다.
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except Exception as e:
+        # 서명 호출 경로다 — 예외 원문에 apiKey·apiSig 가 실린 URL 이 들어올 수 있으므로
+        # 타입명만 노출한다. 세부 내용은 서버 로그에서만 본다.
+        logger.exception("Codeforces 기록 조회 실패")
+        raise HTTPException(status_code=502, detail=f"Codeforces 기록 조회 실패 ({type(e).__name__})") from None
+    return user, submissions
+
+
+def _save_and_push_submissions(new_subs: list[dict], github_repo: str, github_token: str) -> int:
+    """새 제출을 저장하고, 저장소가 연결돼 있으면 코드가 있는 제출을 push 한다. push 성공 수를 돌려준다."""
     github_push_enabled = bool(github_repo and github_token)
     github_pushed = 0
 
@@ -75,13 +98,4 @@ def import_codeforces_history(req: CodeforcesImportRequest):
             readme = build_readme(ref, sub["title"], sub["tier_name"], sub["tags"], sub["language"], sub["problem_url"])
             if push_solution(github_repo, github_token, folder, ref, ext, sub["code"], readme, msg):
                 github_pushed += 1
-
-    return {
-        "handle": user.get("handle", handle),
-        "total_found": len(submissions),
-        "imported": len(new_subs),
-        "skipped": skipped,
-        "has_source": any(bool(s.get("code")) for s in submissions),
-        "github_pushed": github_pushed,
-        "github_repo": github_repo or "",
-    }
+    return github_pushed

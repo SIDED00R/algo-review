@@ -11,16 +11,16 @@ import time
 from fastapi import APIRouter, HTTPException
 
 import clients as api_client
-from clients import ProblemNotFound, UpstreamUnavailable
+from clients import ProblemNotFoundError, UpstreamUnavailableError
 from clients.leetcode import normalize_leetcode_problem_ref
 from clients.leetcode_judge import (
     JUDGE_LANGUAGES,
-    LeetCodeRateLimited,
+    LeetCodeRateLimitedError,
     LeetCodeSessionError,
     run_examples,
     submit_solution,
 )
-from routes.models import LeetcodeRunRequest, LeetcodeSubmitRequest
+from routes.api_schemas import LeetcodeRunRequest, LeetcodeSubmitRequest
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
@@ -46,9 +46,9 @@ def _resolve(problem_ref: str, language: str) -> tuple[str, str]:
     try:
         slug = normalize_leetcode_problem_ref(problem_ref)
         raw = api_client.scrape_lc_problem(slug)
-    except ProblemNotFound as e:
+    except ProblemNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e)) from None
-    except UpstreamUnavailable as e:
+    except UpstreamUnavailableError as e:
         raise HTTPException(status_code=502, detail=str(e)) from None
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
@@ -62,14 +62,14 @@ def _call_judge(action: str, fn, *args) -> dict:
         return fn(*args)
     except LeetCodeSessionError as e:
         raise HTTPException(status_code=401, detail=str(e)) from None
-    except LeetCodeRateLimited as e:
+    except LeetCodeRateLimitedError as e:
         raise HTTPException(status_code=429, detail=str(e)) from None
-    except UpstreamUnavailable as e:
+    except UpstreamUnavailableError as e:
         raise HTTPException(status_code=502, detail=str(e)) from None
     except Exception as e:
         # 쿠키를 실은 호출 경로다 — 예외 원문을 노출하지 않고 타입명만 노출한다.
         logger.warning("LeetCode %s 실패: %s", action, type(e).__name__)
-        raise HTTPException(status_code=502, detail=f"LeetCode {action} 실패 ({type(e).__name__})") from None
+        raise HTTPException(status_code=502, detail=f"LeetCode {action} 실패 ({type(e).__name__})") from e
 
 
 @router.post("/api/leetcode/run")

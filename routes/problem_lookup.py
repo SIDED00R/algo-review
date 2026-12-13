@@ -11,8 +11,9 @@ import requests
 from fastapi import APIRouter, HTTPException
 
 import clients as api_client
-from routes.helpers import require_platform, require_problem_ref, upstream_failure
 from routes.problem_resolve import resolve_problem_info
+from routes.request_validation import require_platform, require_problem_ref
+from routes.upstream_failures import upstream_failure
 
 router = APIRouter()
 
@@ -22,15 +23,15 @@ def _lookup_boj(ref: str) -> dict:
     ref = require_problem_ref("boj", ref)
     try:
         info = api_client.get_problem_info(int(ref))
-    except api_client.ProblemNotFound:
+    except api_client.ProblemNotFoundError:
         # solved.ac 에는 있지만 다른 OJ(정올 등)에만 있는 번호다.
         raise HTTPException(status_code=400, detail=f"백준에 없는 문제입니다: {ref}") from None
     except requests.HTTPError as e:
         if e.response is not None and e.response.status_code == 404:
             raise HTTPException(status_code=400, detail=f"백준에 없는 문제입니다: {ref}") from None
-        raise upstream_failure("solved.ac 문제 조회 실패", e)
+        raise upstream_failure("solved.ac 문제 조회 실패", e) from e
     except Exception as e:
-        raise upstream_failure("solved.ac 문제 조회 실패", e)
+        raise upstream_failure("solved.ac 문제 조회 실패", e) from e
     return {**info, "problem_ref": str(info["id"]), "url": api_client.get_problem_url("boj", info["id"])}
 
 

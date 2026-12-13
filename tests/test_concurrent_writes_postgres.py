@@ -12,8 +12,8 @@ from conftest import IS_POSTGRES
 
 import db
 from db.connection import session_scope
-from db.models import TagStat
 from db.reviews import _bump_tag_stats
+from db.tables import TagStat
 
 pytestmark = pytest.mark.skipif(
     not IS_POSTGRES, reason="SQLite 는 쓰기를 직렬화해 이 경합이 재현되지 않는다 (CI postgres 다리 전용)"

@@ -1,7 +1,4 @@
-"""라우터 공용 헬퍼 — GitHub push(README 조립, 저장 폴더·커밋 메시지, 저장소 타깃 병합,
-번들 push) · 요청 검증(require_platform · require_language · require_reviewable_code) ·
-상류 실패 매핑(upstream_failure · run_llm) · LLM 전제 검사(require_openai_key) ·
-평균 난이도 표기(average_difficulty).
+"""풀이 저장소 업로드 — GitHub push(README 조립, 저장 폴더·커밋 메시지, 저장소 타깃 병합, 번들 push).
 
 push_solution 은 파일별 PUT 이다(가져오기처럼 수백 건을 훑는 경로에서 한 문제가 실패해도
 나머지가 진행된다). push_review_bundle 은 README+코드를 한 커밋으로 묶는다(단건 등록은
@@ -12,14 +9,15 @@ import logging
 import re
 from datetime import UTC, datetime, timedelta, timezone
 
+import requests
 from fastapi import HTTPException
 
 import clients as api_client
 import db
-from config import settings
-from constants import EFFICIENCY_LABELS, TIER_NAMES, lc_difficulty_label, unsupported_platform
 from markdown_escape import escape_single_tildes
-from routes.models import MAX_CODE_LENGTH, validate_platform
+from platforms import unsupported_platform
+from review_efficiency import EFFICIENCY_LABELS
+from routes.request_validation import require_problem_ref
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -36,131 +34,6 @@ def push_solution(
         # README 만 실패하면 호출부가 성공으로 집계해 사용자에게 보고되는 숫자가 틀린다.
         logger.warning("README push 실패 (repo=%s, folder=%s) — 코드만 올라갔다", repo, folder)
     return code_ok and readme_ok
-
-
-def upstream_failure(action: str, exc: Exception) -> HTTPException:
-    """예외 원문을 응답에 싣지 않는다 — 타입명만 노출하고 세부는 로그로 보낸다.
-
-    openai SDK 의 `APIStatusError` 메시지에는 제공자 응답 본문이 그대로 들어간다.
-    """
-    logger.exception("%s", action)
-    return HTTPException(status_code=502, detail=f"{action} ({type(exc).__name__})")
-
-
-def run_llm(action: str, call, *args, **kwargs):
-    """LLM 호출의 예외 매핑. analyzer 가 만든 사용자용 안내(ValueError)는 본문을 그대로
-    502 로 보내고, 그 밖의 예외는 upstream_failure 가 타입명만 노출한다.
-
-    HTTPException 을 먼저 통과시킨다 — 삼키면 호출부가 만든 400 이 502 로 바뀐다.
-    """
-    try:
-        return call(*args, **kwargs)
-    except HTTPException:
-        raise
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=str(e))
-    except Exception as e:
-        raise upstream_failure(action, e)
-
-
-def require_openai_key(suffix: str = "") -> None:
-    """LLM 을 쓰는 라우터의 공통 전제. 설정 누락은 서버 문제라 500 이다."""
-    if not settings.openai_api_key:
-        raise HTTPException(status_code=500, detail="OPENAI_API_KEY가 설정되지 않았습니다." + suffix)
-
-
-def average_difficulty(platform: str) -> tuple[float, bool, str]:
-    """(평균 난이도, 등급 있는 기록 존재 여부, 표시 라벨).
-
-    두 번째 값이 False 면 평균은 추천용 기본값이라 화면에 그대로 쓰지 않는다.
-    """
-    if platform == "codeforces":
-        avg = db.get_average_cf_rating()
-        graded = db.has_cf_rating()
-        return avg, graded, f"CF {int(avg)}" if graded else "N/A"
-    if platform == "boj":
-        avg = db.get_average_tier("boj")
-        graded = db.has_graded_tier("boj")
-        return avg, graded, TIER_NAMES.get(int(avg), "N/A") if graded else "N/A"
-    if platform == "leetcode":
-        graded = db.has_graded_tier("leetcode")
-        # 등급 있는 기록이 없을 때의 추천 기본값은 Medium(2) — get_average_tier 의 기본값 10.0 은 BOJ 척도다.
-        avg = db.get_average_tier("leetcode") if graded else 2.0
-        # half-up — 프런트 배지(Math.round)와 같은 규칙이다(round() 는 2.5 를 2 로 낸다).
-        return avg, graded, lc_difficulty_label(int(avg + 0.5)) if graded else "N/A"
-    raise unsupported_platform(platform)
-
-
-def require_platform(value: str) -> str:
-    """플랫폼 문자열을 검증해 400 으로 바꾼다.
-
-    validate_platform 은 pydantic 검증용이라 ValueError 를 던진다.
-    """
-    try:
-        return validate_platform(value)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from None
-
-
-def unsupported_platform_400(platform: str) -> HTTPException:
-    """라우터 플랫폼 분기의 else. require_platform 을 통과한 값이 분기에 없으면 400 이다."""
-    return HTTPException(status_code=400, detail=str(unsupported_platform(platform)))
-
-
-def require_reviewable_code(code: str) -> str:
-    """LLM 에 넘길 코드의 길이 상한. 저장된 코드를 리뷰하는 경로가 공유한다.
-
-    `ReviewRequest` 는 pydantic 이 요청 본문에서 막지만, 가져오기로 들어온 코드는 그
-    검증을 거치지 않는다(`/api/import*` 는 크롤링·API 결과를 그대로 저장한다).
-    `analyzer.analyze_code` 는 문제 본문만 자르고 코드는 자르지 않는다.
-    """
-    if len(code or "") > MAX_CODE_LENGTH:
-        raise HTTPException(
-            status_code=400,
-            detail=f"코드가 {MAX_CODE_LENGTH:,}자를 넘어 리뷰할 수 없습니다. 리뷰 탭에서 핵심 부분만 붙여 넣어 주세요.",
-        )
-    return code
-
-
-def require_language(language: str) -> str:
-    """제출 언어를 강제한다. 사용자가 폼에서 언어를 고르는 세 엔드포인트
-    (/api/review, /api/review/pending, /api/push-review)가 이 규칙을 공유한다.
-
-    언어를 모르면 확장자가 `.txt` 가 된다. rereview 는 파일명을 재현하지 못해
-    재업로드를 거부한다.
-
-    `/api/review-imported` 는 부르지 않는다 — 그 경로의 language 는 가져오기 원본에서
-    오므로 요청자가 고칠 수단이 없다.
-    """
-    value = (language or "").strip()
-    if not value:
-        raise HTTPException(status_code=400, detail="언어를 선택해주세요. 파일 확장자를 정하는 데 필요합니다.")
-    return value
-
-
-def require_problem_ref(platform: str, problem_ref) -> str:
-    """저장소 경로·URL 에 쓸 문제 번호를 플랫폼 형식으로 검증한다.
-
-    통과시키면 `get_problem_url` 이 던지는 ValueError 가 라우터를 그대로 빠져나가
-    500 "서버 내부 오류" 가 된다.
-    """
-    ref = str(problem_ref or "").strip()
-    if platform == "boj":
-        if not ref.isdigit():
-            raise HTTPException(status_code=400, detail="BOJ 문제 번호는 숫자여야 합니다.")
-        return ref
-    if platform == "codeforces":
-        try:
-            contest_id, index = api_client.normalize_codeforces_problem_ref(ref)
-        except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e)) from None
-        return f"{contest_id}{index}"
-    if platform == "leetcode":
-        try:
-            return api_client.normalize_leetcode_problem_ref(ref)
-        except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e)) from None
-    raise unsupported_platform_400(platform)
 
 
 # 경로 세그먼트 구분자만 바꾼다. `/` 가 제목에 있으면 폴더가 깊어져 재가져오기 파서의
@@ -245,9 +118,36 @@ def _readme_exists(repo: str, token: str, folder: str) -> bool:
     확실하지 않을 때 덮어쓰는 쪽으로 기울면 지켜야 할 문서를 지울 수 있다."""
     try:
         return api_client.get_github_file_sha(repo, f"{folder}/README.md", token) is not None
-    except Exception as e:
+    except (requests.RequestException, ValueError, AttributeError) as e:
         logger.warning("README 존재 확인 실패 (repo=%s, folder=%s) — 보수적으로 '있다'로 본다: %s", repo, folder, e)
         return True
+
+
+def _scrape_statement_sections(
+    repo: str, token: str, folder: str, platform: str, problem_ref: str, require_sections: bool
+) -> tuple[str, str, str]:
+    """플랫폼별 문제 본문을 스크래핑해 (문제 설명, 입력, 출력) 을 돌려준다."""
+    if platform == "boj":
+        sections = api_client.get_boj_problem_sections(int(problem_ref))
+    elif platform == "codeforces":
+        sections = api_client.get_cf_problem_sections(problem_ref)
+    elif platform == "leetcode":
+        sections = api_client.get_lc_problem_sections(problem_ref)
+    else:
+        raise unsupported_platform(platform)
+    if not sections or not any(sections.values()):
+        # 스크래핑 실패를 빈 섹션으로 오인하면 README 를 본문 없이 재생성해 기존 문제 설명을
+        # 지운다. None 뿐 아니라 "200 인데 본문이 비었다" 도 실패로 본다.
+        # 다만 지킬 문서가 없을 때는 막지 않는다 — 최초 등록이 이유 없이 차단된다.
+        if require_sections and _readme_exists(repo, token, folder):
+            raise HTTPException(
+                status_code=502,
+                detail="문제 본문을 불러오지 못해 기존 README 를 덮어쓰지 않았습니다. "
+                "문제 설명을 직접 붙여 넣은 뒤 다시 올려주세요.",
+            )
+        # 지킬 기존 문서가 없다 — 본문 없이 진행한다.
+        sections = {}
+    return sections.get("description", ""), sections.get("input", ""), sections.get("output", "")
 
 
 def push_review_bundle(
@@ -290,29 +190,9 @@ def push_review_bundle(
     # 호출자가 섹션을 하나라도 직접 줬으면 스크래핑하지 않는다. description 만 보고 분기하면
     # description="" + input_desc/output_desc 조합에서 호출자 값이 덮인다.
     if not (description or input_desc or output_desc):
-        if platform == "boj":
-            sections = api_client.get_boj_problem_sections(int(problem_ref))
-        elif platform == "codeforces":
-            sections = api_client.get_cf_problem_sections(problem_ref)
-        elif platform == "leetcode":
-            sections = api_client.get_lc_problem_sections(problem_ref)
-        else:
-            raise unsupported_platform(platform)
-        if not sections or not any(sections.values()):
-            # 스크래핑 실패를 빈 섹션으로 오인하면 README 를 본문 없이 재생성해 기존 문제 설명을
-            # 지운다. None 뿐 아니라 "200 인데 본문이 비었다" 도 실패로 본다.
-            # 다만 지킬 문서가 없을 때는 막지 않는다 — 최초 등록이 이유 없이 차단된다.
-            if require_sections and _readme_exists(repo, token, folder):
-                raise HTTPException(
-                    status_code=502,
-                    detail="문제 본문을 불러오지 못해 기존 README 를 덮어쓰지 않았습니다. "
-                    "문제 설명을 직접 붙여 넣은 뒤 다시 올려주세요.",
-                )
-            # 지킬 기존 문서가 없다 — 본문 없이 진행한다.
-            sections = {}
-        description = sections.get("description", "")
-        input_desc = sections.get("input", "")
-        output_desc = sections.get("output", "")
+        description, input_desc, output_desc = _scrape_statement_sections(
+            repo, token, folder, platform, problem_ref, require_sections
+        )
 
     readme = build_readme(
         problem_ref, title, tier_name, tags, language, url, description, input_desc, output_desc, review, submitted_at

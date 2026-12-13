@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Query
 
 import db
-from routes.helpers import require_platform
+from routes.request_validation import require_platform
 
 router = APIRouter()
 

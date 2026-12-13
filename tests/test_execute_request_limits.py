@@ -6,7 +6,7 @@ timeout 은 거부가 아니라 clamp 다 — 상한을 넘겨 보내도 10 초�
 import pytest
 from pydantic import ValidationError
 
-from routes.models import ExecuteRequest
+from routes.api_schemas import ExecuteRequest
 
 _BASE = {"code": "print(1)", "language": "Python 3", "stdin": ""}
 

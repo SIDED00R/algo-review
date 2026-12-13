@@ -9,7 +9,7 @@ import openai
 import pytest
 from fastapi import HTTPException
 
-from routes.helpers import run_llm
+from routes.upstream_failures import run_llm
 
 _SECRET_BODY = {"error": {"message": "Invalid key sk-SECRET123 at https://internal-proxy.corp"}}
 

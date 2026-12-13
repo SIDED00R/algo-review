@@ -11,7 +11,8 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
-from clients.utils import BROWSER_USER_AGENT, ProblemNotFound
+from clients.errors import ProblemNotFoundError
+from clients.http_headers import BROWSER_USER_AGENT
 
 BOJ_BASE = "https://www.acmicpc.net"
 
@@ -35,10 +36,10 @@ def boj_problem_url(problem_id: int) -> str:
 
 
 def fetch_boj_soup(problem_id: int) -> BeautifulSoup:
-    """문제 페이지를 받아 파싱한다. 없는 문제는 ProblemNotFound, 그 밖의 실패는 예외 전파."""
+    """문제 페이지를 받아 파싱한다. 없는 문제는 ProblemNotFoundError, 그 밖의 실패는 예외 전파."""
     resp = requests.get(boj_problem_url(problem_id), headers=_HEADERS, timeout=10)
     if resp.status_code == 404:
-        raise ProblemNotFound(f"백준에 없는 문제입니다: {problem_id}")
+        raise ProblemNotFoundError(f"백준에 없는 문제입니다: {problem_id}")
     resp.raise_for_status()
     return BeautifulSoup(resp.text, "html.parser")
 
@@ -94,7 +95,7 @@ def _limits(soup: BeautifulSoup) -> tuple[str, str]:
         return "", ""
     headers = [th.get_text(strip=True) for th in table.select("thead th")]
     cells = [td.get_text(" ", strip=True) for td in table.select("tbody td")]
-    by_header = dict(zip(headers, cells))
+    by_header = dict(zip(headers, cells, strict=False))
     return by_header.get("시간 제한", ""), by_header.get("메모리 제한", "")
 
 
@@ -119,7 +120,7 @@ def _samples(soup: BeautifulSoup) -> list[dict]:
 
 
 def scrape_boj_problem(problem_id: int) -> dict:
-    """뷰어 응답의 원재료. 없는 문제는 ProblemNotFound, 요청 실패는 예외 전파.
+    """뷰어 응답의 원재료. 없는 문제는 ProblemNotFoundError, 요청 실패는 예외 전파.
 
     sections_text 는 질문 칸 문맥과 GitHub README 본문이 쓰는 텍스트판이다."""
     soup = fetch_boj_soup(problem_id)

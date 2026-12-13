@@ -122,7 +122,7 @@ def test_get_problem_info_number_only_on_other_judge_raises_not_found(fake_api):
     """v4 는 정올·doj 문제(번호 100022~)도 200 으로 준다. 받으면 그 메타가 백준 문제로 리뷰에 저장된다."""
     fake_api["problems"][101001] = _problem(101001, judges=("doj",))
 
-    with pytest.raises(solved_ac.ProblemNotFound):
+    with pytest.raises(solved_ac.ProblemNotFoundError):
         solved_ac.get_problem_info(101001)
 
 

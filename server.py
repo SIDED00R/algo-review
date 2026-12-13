@@ -10,30 +10,30 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as SQLTimeoutError
 
 import db
 import warmup
-from app_meta import app_meta_script_json
+from application_metadata import app_meta_script_json
 from config import settings
 from db.connection import session_scope
 from login_gate import LoginGateMiddleware
 from routes import (
-    auth,
     drafts,
     execute,
+    github_connection,
     github_push,
-    google_auth,
+    google_login,
     history,
     import_codeforces,
     import_github,
     import_leetcode,
     leetcode_judge,
     pending_review,
-    problem,
     problem_ask,
     problem_boj,
+    problem_codeforces,
     problem_leetcode,
     problem_lookup,
     recommend,
@@ -41,7 +41,7 @@ from routes import (
     rereview,
     review,
     solved,
-    stats,
+    statistics,
     themes,
 )
 
@@ -116,12 +116,12 @@ app.add_middleware(
 STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
-app.include_router(auth.router)
+app.include_router(github_connection.router)
 app.include_router(review.router)
 app.include_router(pending_review.router)
 app.include_router(rereview.router)
 app.include_router(github_push.router)
-app.include_router(problem.router)
+app.include_router(problem_codeforces.router)
 app.include_router(problem_leetcode.router)
 app.include_router(problem_boj.router)
 app.include_router(problem_lookup.router)
@@ -133,12 +133,12 @@ app.include_router(import_github.router)
 app.include_router(import_codeforces.router)
 app.include_router(import_leetcode.router)
 app.include_router(leetcode_judge.router)
-app.include_router(stats.router)
+app.include_router(statistics.router)
 app.include_router(report.router)
 app.include_router(themes.router)
 app.include_router(drafts.router)
 app.include_router(problem_ask.router)
-app.include_router(google_auth.router)
+app.include_router(google_login.router)
 
 
 @app.get("/health")
@@ -150,7 +150,7 @@ def health():
         with session_scope() as session:
             session.execute(text("SELECT 1"))
         db_status = "ok"
-    except Exception:
+    except (SQLAlchemyError, ValueError, ImportError):
         pass
     return {"status": "ok", "db": db_status}
 
@@ -161,7 +161,7 @@ def health():
 _ASSET_VERSION = os.getenv("K_REVISION") or str(
     int(max(p.stat().st_mtime for p in STATIC_DIR.rglob("*") if p.is_file()))
 )
-# 화면이 쓰는 선택지·등급표(app_meta)도 같은 때 한 번 실어 둔다 — 화면은 이 값을 다시 적지 않는다.
+# 화면이 쓰는 선택지·등급표(application_metadata)도 같은 때 한 번 실어 둔다 — 화면은 이 값을 다시 적지 않는다.
 _INDEX_HTML = (
     (STATIC_DIR / "index.html")
     .read_text(encoding="utf-8")

@@ -15,9 +15,11 @@ import requests
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as SQLTimeoutError
 
-from clients.utils import BROWSER_USER_AGENT, UpstreamUnavailable
+import db
+from clients.errors import UpstreamUnavailableError
+from clients.http_headers import BROWSER_USER_AGENT
 from config import settings
-from constants import RUN_LANGUAGES
+from programming_languages import RUN_LANGUAGES
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -35,11 +37,11 @@ class LeetCodeSessionError(ValueError):
     """세션 쿠키가 없거나 만료됐다 — 라우터가 401 로 바꾼다."""
 
 
-class LeetCodeRateLimited(UpstreamUnavailable):
+class LeetCodeRateLimitedError(UpstreamUnavailableError):
     """LeetCode 가 429 를 줬다(연속 실행 몇 번이면 걸린다) — 라우터가 429 로 그대로 넘긴다."""
 
 
-class LeetCodeChallenged(UpstreamUnavailable):
+class LeetCodeChallengedError(UpstreamUnavailableError):
     """Cloudflare 봇 확인(403 + `cf-mitigated: challenge`, HTML 본문). 세션 문제가 아니라 자격증명 폴백을 하지 않는다."""
 
 
@@ -68,8 +70,6 @@ def _credentials() -> list[tuple[str, str]]:
 
     DB 를 못 읽으면(온디맨드 DB 정지) 설정값만으로 진행한다 — 채점기 호출에 DB 는 필수가 아니다.
     """
-    import db  # 지연 import(clients.leetcode 와 같은 방식)
-
     candidates = []
     try:
         stored = db.cache_get_stale(SESSION_CACHE_KEY)
@@ -90,8 +90,6 @@ def _credentials() -> list[tuple[str, str]]:
 
 def _store_credentials(session: str, csrf: str) -> None:
     """갱신된 세션 저장. 부수 효과라 실패해도 호출 결과는 그대로 돌려준다 — 예외 문자열에는 바인딩 값(쿠키)이 실리므로 타입명만 남긴다."""
-    import db
-
     try:
         db.cache_set(SESSION_CACHE_KEY, {"session": session, "csrf": csrf})
     except SQLAlchemyError as e:
@@ -118,13 +116,13 @@ def _json_or_raise(resp: requests.Response, what: str) -> dict:
     content_type = resp.headers.get("Content-Type", "")
     if resp.headers.get("cf-mitigated") == "challenge":
         # 실측: 짧은 시간에 여러 번 부르면 인증된 요청도 이 페이지("Just a moment...")를 받는다.
-        raise LeetCodeChallenged("LeetCode 의 Cloudflare 봇 확인에 막혔습니다. 잠시 후 다시 시도해주세요.")
+        raise LeetCodeChallengedError("LeetCode 의 Cloudflare 봇 확인에 막혔습니다. 잠시 후 다시 시도해주세요.")
     if resp.status_code in (401, 403):
         raise LeetCodeSessionError("LeetCode 세션이 만료됐거나 잘못됐습니다. 브라우저 쿠키를 다시 넣어주세요.")
     if resp.status_code == 429:
-        raise LeetCodeRateLimited("LeetCode 가 호출을 제한했습니다. 잠시 후 다시 시도해주세요.")
+        raise LeetCodeRateLimitedError("LeetCode 가 호출을 제한했습니다. 잠시 후 다시 시도해주세요.")
     if resp.status_code >= 500:
-        raise UpstreamUnavailable(f"LeetCode 채점기 오류 (HTTP {resp.status_code})")
+        raise UpstreamUnavailableError(f"LeetCode 채점기 오류 (HTTP {resp.status_code})")
     try:
         payload = resp.json()
     except ValueError:
@@ -133,7 +131,7 @@ def _json_or_raise(resp: requests.Response, what: str) -> dict:
         # 로그인 페이지로 리다이렉트된 HTML 이 여기로 온다 — 세션이 죽은 것이다.
         if "text/html" in content_type:
             raise LeetCodeSessionError("LeetCode 세션이 만료됐거나 잘못됐습니다. 브라우저 쿠키를 다시 넣어주세요.")
-        raise UpstreamUnavailable(f"LeetCode {what} 응답을 해석할 수 없습니다.")
+        raise UpstreamUnavailableError(f"LeetCode {what} 응답을 해석할 수 없습니다.")
     return payload
 
 
@@ -145,7 +143,7 @@ def _post_with_credentials(slug: str, path: str, payload: dict) -> tuple[request
         try:
             resp = client.post(f"{_BASE}{path}", data=json.dumps(payload), timeout=_TIMEOUT)
         except requests.RequestException as e:
-            raise UpstreamUnavailable(f"LeetCode 연결 실패 ({type(e).__name__})") from None
+            raise UpstreamUnavailableError(f"LeetCode 연결 실패 ({type(e).__name__})") from None
         try:
             body = _json_or_raise(resp, "채점기")
         except LeetCodeSessionError as e:
@@ -166,12 +164,12 @@ def _poll(client: requests.Session, submission_id: str) -> dict:
         try:
             resp = client.get(f"{_BASE}/submissions/detail/{submission_id}/check/", timeout=_TIMEOUT)
         except requests.RequestException as e:
-            raise UpstreamUnavailable(f"LeetCode 연결 실패 ({type(e).__name__})") from None
+            raise UpstreamUnavailableError(f"LeetCode 연결 실패 ({type(e).__name__})") from None
         body = _json_or_raise(resp, "채점 결과")
         if body.get("state") == "SUCCESS":
             return body
         time.sleep(_POLL_INTERVAL_SEC)
-    raise UpstreamUnavailable("LeetCode 채점 결과를 기다리다 시간이 초과됐습니다.")
+    raise UpstreamUnavailableError("LeetCode 채점 결과를 기다리다 시간이 초과됐습니다.")
 
 
 def _error_text(body: dict) -> str:
@@ -243,9 +241,9 @@ def submit_solution(slug: str, question_id: str, language: str, code: str) -> di
     url = f"{_BASE}/submissions/detail/{submission_id}/"
     try:
         result = _poll(client, submission_id)
-    except (UpstreamUnavailable, LeetCodeSessionError):
+    except (UpstreamUnavailableError, LeetCodeSessionError):
         # 제출은 이미 접수됐다 — "다시 시도" 문구를 내면 중복 제출을 부른다.
-        raise UpstreamUnavailable(
+        raise UpstreamUnavailableError(
             f"제출은 접수됐지만 채점 결과를 받지 못했습니다. 다시 제출하지 말고 제출 기록에서 확인해주세요: {url}"
         ) from None
     return {

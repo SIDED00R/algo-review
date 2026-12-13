@@ -1,6 +1,6 @@
 import clients as api_client
 import db
-from routes.models import ReviewResponse
+from routes.api_schemas import ReviewResponse
 
 
 def save_and_build_response(

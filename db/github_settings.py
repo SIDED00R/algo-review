@@ -1,5 +1,5 @@
 from db.connection import session_scope
-from db.models import GithubSetting
+from db.tables import GithubSetting
 
 
 def get_github_settings() -> dict | None:

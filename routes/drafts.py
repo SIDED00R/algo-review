@@ -3,7 +3,7 @@ import re
 from fastapi import APIRouter, HTTPException
 
 import db
-from routes.models import DraftSaveRequest
+from routes.api_schemas import DraftSaveRequest
 
 router = APIRouter()
 

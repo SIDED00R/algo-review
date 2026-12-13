@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy.exc import IntegrityError
 
 from db.connection import session_scope
-from db.models import ApiCache
+from db.tables import ApiCache
 
 logger = logging.getLogger("uvicorn.error")
 

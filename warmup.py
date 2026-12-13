@@ -3,7 +3,7 @@ import logging
 
 import problem_pool
 import themes as theme_service
-from constants import PLATFORMS
+from platforms import PLATFORMS
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -29,7 +29,7 @@ async def warm_theme_caches():
                     if await asyncio.to_thread(problem_pool.group_is_fresh, platform, tag, group):
                         continue  # 외부 호출이 없다 — 예절 간격도 필요 없다
                     await asyncio.to_thread(problem_pool.get_group, platform, tag, group)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 항목별 처리
                     logger.warning("테마 캐시 예열 실패 %s/%s/%s: %s", platform, theme["id"], group, e)
                 await asyncio.sleep(WARMUP_DELAY_SEC)
     logger.info("테마 캐시 예열 완료")

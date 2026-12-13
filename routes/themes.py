@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query, Response
 
 import themes as theme_service
-from routes.helpers import require_platform
+from routes.request_validation import require_platform
 
 router = APIRouter()
 

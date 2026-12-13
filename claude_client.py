@@ -25,7 +25,7 @@ _slots = threading.BoundedSemaphore(_MAX_CONCURRENT)
 _CLI_ENV = {"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
 
 
-class ClaudeUnavailable(Exception):
+class ClaudeUnavailableError(Exception):
     """Claude 에게서 쓸 수 있는 답을 받지 못했다. 메시지는 로그용 사유다."""
 
 
@@ -34,18 +34,18 @@ def is_configured() -> bool:
 
 
 def complete(system_prompt: str, user_prompt: str) -> str:
-    """답 본문을 돌려준다. 쓸 수 있는 답이 없으면 ClaudeUnavailable 을 던진다.
+    """답 본문을 돌려준다. 쓸 수 있는 답이 없으면 ClaudeUnavailableError 를 던진다.
 
     동기 함수다 — 라우터의 스레드풀 워커에서 부르므로 호출마다 이벤트 루프를 따로 돌린다.
     """
     if not is_configured():
-        raise ClaudeUnavailable("CLAUDE_CODE_OAUTH_TOKEN 미설정")
+        raise ClaudeUnavailableError("CLAUDE_CODE_OAUTH_TOKEN 미설정")
     if not _slots.acquire(timeout=_SLOT_WAIT_SEC):
-        raise ClaudeUnavailable(f"동시 호출 {_MAX_CONCURRENT}개가 {_SLOT_WAIT_SEC}초 넘게 차 있음")
+        raise ClaudeUnavailableError(f"동시 호출 {_MAX_CONCURRENT}개가 {_SLOT_WAIT_SEC}초 넘게 차 있음")
     try:
         return anyio.run(_ask, system_prompt, user_prompt)
     except TimeoutError as e:
-        raise ClaudeUnavailable(f"{_TIMEOUT_SEC}초 안에 답이 없음") from e
+        raise ClaudeUnavailableError(f"{_TIMEOUT_SEC}초 안에 답이 없음") from e
     finally:
         _slots.release()
 
@@ -76,14 +76,14 @@ async def _ask(system_prompt: str, user_prompt: str) -> str:
                 elif isinstance(message, ResultMessage):
                     result = message
     if error:
-        raise ClaudeUnavailable(f"assistant error: {error}")
+        raise ClaudeUnavailableError(f"assistant error: {error}")
     if result is None:
-        raise ClaudeUnavailable("결과 메시지 없음")
+        raise ClaudeUnavailableError("결과 메시지 없음")
     if result.is_error:
-        raise ClaudeUnavailable(f"result error: subtype={result.subtype} status={result.api_error_status}")
+        raise ClaudeUnavailableError(f"result error: subtype={result.subtype} status={result.api_error_status}")
     if result.stop_reason == "max_tokens":
-        raise ClaudeUnavailable("출력 상한에 걸려 답이 잘림")
+        raise ClaudeUnavailableError("출력 상한에 걸려 답이 잘림")
     text = (result.result or "").strip()
     if not text:
-        raise ClaudeUnavailable("빈 답")
+        raise ClaudeUnavailableError("빈 답")
     return text

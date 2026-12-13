@@ -8,9 +8,9 @@ from sqlalchemy import distinct, func, select, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from db.connection import session_scope
-from db.models import Review, SolvedHistory, TagStat
 from db.normalize import normalize_common_row
 from db.paging import DEFAULT_PAGE_SIZE, paging_bounds, search_filter
+from db.tables import Review, SolvedHistory, TagStat
 from timestamps import utc_now_iso
 
 logger = logging.getLogger("uvicorn.error")
@@ -63,6 +63,15 @@ def _bump_tag_stats(session, tags: list, efficiency: str) -> None:
             stat.poor_count += 1
 
 
+def _count_judged_reviews(session, platform: str, problem_ref: str) -> int:
+    """그 문제의 판정이 있는(대기 행이 아닌) 리뷰 수."""
+    return session.scalar(
+        select(func.count())
+        .select_from(Review)
+        .where(Review.platform == platform, Review.problem_ref == problem_ref, Review.efficiency != PENDING_EFFICIENCY)
+    )
+
+
 def save_review(
     problem_id: int,
     title: str,
@@ -90,14 +99,7 @@ def save_review(
 
     with session_scope(commit=True) as session:
         # 대기 행은 첫 제출 판정에서 뺀다(update_pending_review 의 기준과 같아야 한다).
-        prior = session.scalar(
-            select(func.count())
-            .select_from(Review)
-            .where(
-                Review.platform == platform, Review.problem_ref == problem_ref, Review.efficiency != PENDING_EFFICIENCY
-            )
-        )
-        is_first_submission = prior == 0
+        is_first_submission = _count_judged_reviews(session, platform, problem_ref) == 0
 
         session.add(
             Review(
@@ -140,13 +142,7 @@ def update_pending_review(platform: str, problem_ref: str, result: dict, *, revi
     efficiency = result["efficiency"]
     with session_scope(commit=True) as session:
         # UPDATE 보다 먼저 센다 — 뒤면 방금 채운 자기 행이 포함된다.
-        reviewed_before = session.scalar(
-            select(func.count())
-            .select_from(Review)
-            .where(
-                Review.platform == platform, Review.problem_ref == problem_ref, Review.efficiency != PENDING_EFFICIENCY
-            )
-        )
+        reviewed_before = _count_judged_reviews(session, platform, problem_ref)
 
         claimed = session.execute(
             update(Review)
@@ -447,39 +443,8 @@ def get_problems_grouped(
     tier_min/tier_max 로 풀어서 보낸다. 서버가 같은 표를 또 가지면 두 벌이 갈린다.
     """
     page, per_page = paging_bounds(page, per_page)
-
-    # (platform, problem_ref) 로 묶는다 — 재제출 사이 제목/태그가 바뀌어도 한 문제다.
-    part = (Review.platform, Review.problem_ref)
-    latest = func.row_number().over(partition_by=part, order_by=Review.created_at.desc()).label("rn")
-    total_rounds = func.count().over(partition_by=part).label("submission_count")
-    last_at = func.max(Review.created_at).over(partition_by=part).label("last_submitted")
-
-    ranked = select(
-        Review.problem_id,
-        Review.platform,
-        Review.problem_ref,
-        Review.title,
-        Review.tier,
-        Review.tier_name,
-        Review.tags,
-        Review.efficiency.label("last_efficiency"),
-        latest,
-        total_rounds,
-        last_at,
-    ).subquery()
-
-    stmt = select(ranked).where(ranked.c.rn == 1)
-    if platform:
-        stmt = stmt.where(ranked.c.platform == platform.strip().lower())
-    if tier_min is not None:
-        stmt = stmt.where(ranked.c.tier >= tier_min)
-    if tier_max is not None:
-        stmt = stmt.where(ranked.c.tier <= tier_max)
-    if eff:
-        stmt = stmt.where(ranked.c.last_efficiency == eff)
-    if (q or "").strip():
-        stmt = stmt.where(search_filter((ranked.c.title, ranked.c.problem_ref, ranked.c.tags), q))
-
+    ranked = _build_ranked_reviews()
+    stmt = _filter_latest_rounds(ranked, q, platform, tier_min, tier_max, eff)
     order = {
         "tier_desc": (ranked.c.tier.desc(), ranked.c.problem_ref.asc()),
         "tier_asc": (ranked.c.tier.asc(), ranked.c.problem_ref.asc()),
@@ -501,6 +466,45 @@ def get_problems_grouped(
         item = {k: v for k, v in r.items() if k != "rn"}
         problems.append(normalize_common_row(item))
     return {"problems": problems, "total": total or 0}
+
+
+def _build_ranked_reviews():
+    """문제별 최신 회차 순위(rn)·회차 수·마지막 제출 시각을 붙인 리뷰 서브쿼리."""
+    # (platform, problem_ref) 로 묶는다 — 재제출 사이 제목/태그가 바뀌어도 한 문제다.
+    part = (Review.platform, Review.problem_ref)
+    latest = func.row_number().over(partition_by=part, order_by=Review.created_at.desc()).label("rn")
+    total_rounds = func.count().over(partition_by=part).label("submission_count")
+    last_at = func.max(Review.created_at).over(partition_by=part).label("last_submitted")
+
+    return select(
+        Review.problem_id,
+        Review.platform,
+        Review.problem_ref,
+        Review.title,
+        Review.tier,
+        Review.tier_name,
+        Review.tags,
+        Review.efficiency.label("last_efficiency"),
+        latest,
+        total_rounds,
+        last_at,
+    ).subquery()
+
+
+def _filter_latest_rounds(ranked, q: str, platform: str, tier_min: int | None, tier_max: int | None, eff: str):
+    """문제별 최신 회차만 남기고 필터를 건 select."""
+    stmt = select(ranked).where(ranked.c.rn == 1)
+    if platform:
+        stmt = stmt.where(ranked.c.platform == platform.strip().lower())
+    if tier_min is not None:
+        stmt = stmt.where(ranked.c.tier >= tier_min)
+    if tier_max is not None:
+        stmt = stmt.where(ranked.c.tier <= tier_max)
+    if eff:
+        stmt = stmt.where(ranked.c.last_efficiency == eff)
+    if (q or "").strip():
+        stmt = stmt.where(search_filter((ranked.c.title, ranked.c.problem_ref, ranked.c.tags), q))
+    return stmt
 
 
 def get_reviews_by_problem(platform: str, problem_ref: str) -> list:
@@ -687,6 +691,31 @@ def get_tag_weakness_data(
     tag_key 를 주면 행마다 태그 이름을 그 값으로 바꿔(한 행 안의 중복은 하나로) 센다 — 옛 이름과 새 이름을
     한 태그로 묶어도 같은 문제를 두 번 세거나 비효율 비율을 따로 내지 않는다. 결과의 tag 도 바꾼 값이다.
     """
+    review_rows, solved_rows = _read_tag_rows(platform, tag_key)
+    tag_data = _count_tag_solves(review_rows, solved_rows, min_tier)
+
+    # 위에서 읽어온 행으로 센다 — 같은 테이블을 다시 스캔하지 않는다.
+    counted = _first_judged_rows(review_rows) if platform == "boj" else review_rows
+    poor_map = {
+        tag: counts["poor_count"] / counts["total_count"]
+        for tag, counts in _tally_tag_efficiency(counted).items()
+        if counts["total_count"] > 0
+    }
+
+    return [
+        {
+            "tag": tag,
+            "solve_count": data["count"],
+            "near_count": data["near"],
+            "last_solved_at": data["last_date"],
+            "poor_ratio": poor_map.get(tag, 0.0),
+        }
+        for tag, data in tag_data.items()
+    ]
+
+
+def _read_tag_rows(platform: str, tag_key: Callable[[str], str] | None) -> tuple[list[dict], list[dict]]:
+    """(리뷰 행, 가져온 기록 행). tags 는 파싱해 두고, tag_key 가 있으면 그 값으로 바꾼다."""
     with session_scope() as session:
         rstmt = (
             select(Review.problem_ref, Review.tags, Review.efficiency, Review.created_at, Review.tier)
@@ -702,7 +731,11 @@ def get_tag_weakness_data(
     for row in review_rows + solved_rows:
         tags = json.loads(row["tags"])
         row["tags"] = list(dict.fromkeys(map(tag_key, tags))) if tag_key else tags
+    return review_rows, solved_rows
 
+
+def _count_tag_solves(review_rows: list[dict], solved_rows: list[dict], min_tier: int | None) -> dict:
+    """태그 → {"count": 푼 문제 수, "near": 수준 근처 문제 수, "last_date": 마지막 풀이일}."""
     # solve_count 는 문제 수다 — 회차를 세면 재제출이 많은 태그일수록 덜 취약해 보인다.
     tag_data = {}
     seen_refs: dict[str, set] = {}
@@ -727,22 +760,4 @@ def get_tag_weakness_data(
         _tally(row["tags"], row["problem_ref"], row.get("created_at", ""), row["tier"])
     for row in solved_rows:
         _tally(row["tags"], row["problem_ref"], row.get("imported_at", ""), row["tier"])
-
-    # 위에서 읽어온 행으로 센다 — 같은 테이블을 다시 스캔하지 않는다.
-    counted = _first_judged_rows(review_rows) if platform == "boj" else review_rows
-    poor_map = {
-        tag: counts["poor_count"] / counts["total_count"]
-        for tag, counts in _tally_tag_efficiency(counted).items()
-        if counts["total_count"] > 0
-    }
-
-    return [
-        {
-            "tag": tag,
-            "solve_count": data["count"],
-            "near_count": data["near"],
-            "last_solved_at": data["last_date"],
-            "poor_ratio": poor_map.get(tag, 0.0),
-        }
-        for tag, data in tag_data.items()
-    ]
+    return tag_data

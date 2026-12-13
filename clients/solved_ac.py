@@ -1,12 +1,15 @@
 import logging
 
 import requests
+from bs4 import ParserRejectedMarkup
 
-# TIER_NAMES 의 정본은 constants.py 다 — 여기 두면 DB 레이어가 이 모듈을 import 하게 된다.
 from clients.boj_problem import fetch_boj_soup
-from clients.utils import BROWSER_USER_AGENT, ProblemNotFound, ProblemSearchError
+from clients.errors import ProblemNotFoundError, ProblemSearchError
+from clients.http_headers import BROWSER_USER_AGENT
 from config import settings
-from constants import TIER_NAMES
+
+# TIER_NAMES 의 정본은 difficulty_levels.py 다 — 여기 두면 DB 레이어가 이 모듈을 import 하게 된다.
+from difficulty_levels import TIER_NAMES
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -85,7 +88,7 @@ def get_problems_bulk(problem_ids: list[int]) -> dict[int, dict]:
                 for data in resp.json().get("problems", [])
                 if data.get("problemId")
             ]
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 항목별 처리
             logger.warning("solved.ac 문제 묶음 조회 실패 — 이 묶음은 건너뛴다: %s", e)
             continue
 
@@ -95,14 +98,14 @@ def get_problems_bulk(problem_ids: list[int]) -> dict[int, dict]:
 
 
 def get_problem_info(problem_id: int) -> dict:
-    """없는 문제는 404 HTTPError, 다른 OJ(정올 등)에만 있는 번호는 ProblemNotFound, 그 밖의 실패도 예외 전파.
+    """없는 문제는 404 HTTPError, 다른 OJ(정올 등)에만 있는 번호는 ProblemNotFoundError, 그 밖의 실패도 예외 전파.
 
     v4 는 다른 OJ 문제(번호 100022~)도 200 으로 돌려준다 — 걸러내지 않으면 그 문제의 메타가 백준 문제로 저장된다."""
     resp = requests.get(f"{SOLVED_AC_BASE}/problems/{problem_id}", headers=_headers(), timeout=10)
     resp.raise_for_status()
     data = resp.json()
     if not any(judge.get("ojId") == "boj" for judge in data.get("judgeIds") or []):
-        raise ProblemNotFound(f"백준에 없는 문제입니다: {problem_id}")
+        raise ProblemNotFoundError(f"백준에 없는 문제입니다: {problem_id}")
     return _problem_meta(data, problem_id)
 
 
@@ -134,7 +137,7 @@ def get_problem_statement(problem_id: int) -> str:
             parts.append("【출력】\n" + sections["output"])
 
         return "\n\n".join(parts) if parts else "문제 설명을 가져올 수 없습니다."
-    except Exception as e:
+    except (requests.RequestException, ProblemNotFoundError, ParserRejectedMarkup) as e:
         return f"크롤링 실패: {e}"
 
 
@@ -146,7 +149,7 @@ def get_boj_problem_sections(problem_id: int) -> dict | None:
     200 응답인데 세 섹션이 모두 없는 경우(페이지 구조 변경)도 실패로 본다."""
     try:
         sections = _fetch_boj_sections(problem_id)
-    except Exception as e:
+    except (requests.RequestException, ProblemNotFoundError, ParserRejectedMarkup) as e:
         logger.warning("BOJ 문제 섹션 수집 실패 (problem_id=%s): %s", problem_id, e)
         return None
     if not any(sections.values()):
@@ -189,7 +192,10 @@ def search_problems_by_tag(
         # 전면 실패를 빈 목록으로 돌려주면 호출부가 "조건에 맞는 문제 없음"과 구분할 수 없다.
         logger.warning("solved.ac 태그 검색 실패: %s", e)
         raise ProblemSearchError("solved.ac 문제 검색에 실패했습니다.") from e
+    return _build_search_results(items, exclude_ids)
 
+
+def _build_search_results(items: list[dict], exclude_ids: set[int]) -> list[dict]:
     results = []
     for item in items:
         pid = item.get("problemId")

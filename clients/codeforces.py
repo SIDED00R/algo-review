@@ -9,8 +9,10 @@ from urllib.parse import urlencode, urljoin
 
 import requests
 from bs4 import BeautifulSoup
+from lxml import etree
 
-from clients.utils import BROWSER_USER_AGENT, ProblemSearchError, UpstreamUnavailable
+from clients.errors import ProblemSearchError, UpstreamUnavailableError
+from clients.http_headers import BROWSER_USER_AGENT
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -34,6 +36,11 @@ def normalize_codeforces_problem_ref(problem_ref: str) -> tuple[int, str]:
     return contest_id, index
 
 
+def build_codeforces_problem_url(problem_ref: str) -> str:
+    contest_id, index = normalize_codeforces_problem_ref(problem_ref)
+    return f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
+
+
 def cf_rating_label(rating) -> str:
     """저장·파싱되는 CF 난이도 표준 라벨: 있으면 'Codeforces {rating}', 없으면 'Codeforces Unrated'."""
     return f"Codeforces {rating}" if rating else "Codeforces Unrated"
@@ -51,8 +58,6 @@ _lookup: dict[tuple[int, str], dict] | None = None
 
 
 def get_codeforces_problem_info(problem_ref: str) -> dict:
-    from clients.utils import get_problem_url
-
     contest_id, index = normalize_codeforces_problem_ref(problem_ref)
     problem = _get_codeforces_problem_lookup().get((contest_id, index))
     if not problem:
@@ -71,7 +76,7 @@ def get_codeforces_problem_info(problem_ref: str) -> dict:
         "tier": 0,
         "tier_name": rating_label,
         "tags": problem.get("tags", []),
-        "url": get_problem_url("codeforces", f"{contest_id}{index}"),
+        "url": build_codeforces_problem_url(f"{contest_id}{index}"),
     }
 
 
@@ -90,7 +95,7 @@ def get_codeforces_problem_statement(problem_ref: str) -> str:
             statement = soup.select_one(".problem-statement")
             if statement:
                 return statement.get_text(separator="\n", strip=True)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 재시도 루프
             logger.warning("CF 문제 본문 수집 실패 (%s): %s", problem_ref, e)
             continue
 
@@ -244,8 +249,6 @@ def _fetch_cf_tree(problem_ref: str):
 
     호출마다 새 트리를 만든다 — cf_xpath_text 가 트리를 in-place 로 바꾸므로 공유할 수 없다.
     """
-    from lxml import etree
-
     contest_id, index = normalize_codeforces_problem_ref(problem_ref)
     url = f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
     resp = requests.get(url, headers=CODEFORCES_HEADERS, timeout=15)
@@ -258,7 +261,7 @@ def get_cf_problem_sections(problem_ref: str) -> dict | None:
     try:
         tree, _url, _contest_id, _index = _fetch_cf_tree(problem_ref)
         return _extract_cf_sections(tree)
-    except Exception as e:
+    except (ValueError, requests.RequestException, AttributeError, etree.LxmlError) as e:
         logger.warning("CF 문제 섹션 수집 실패 (%s): %s", problem_ref, e)
         return None
 
@@ -306,15 +309,7 @@ def _codeforces_api_request(
     params["lang"] = "en"
 
     if api_key and api_secret:
-        now = int(time.time())
-        rand = f"{random.randint(0, 999999):06d}"
-        signed_params = {**params, "apiKey": api_key, "time": now}
-        sorted_items = sorted((str(k), str(v)) for k, v in signed_params.items())
-        query = urlencode(sorted_items)
-        sig_base = f"{rand}/{method_name}?{query}#{api_secret}"
-        api_sig = rand + hashlib.sha512(sig_base.encode("utf-8")).hexdigest()
-        signed_params["apiSig"] = api_sig
-        params = signed_params
+        params = _sign_parameters(method_name, params, api_key, api_secret)
 
     # 쿼리스트링에 apiKey·apiSig 가 들어 있고 requests 예외 메시지는 요청 URL 전문을
     # 포함한다 — 이 함수를 나가는 예외는 전부 원문 없는 ValueError 로 치환한다.
@@ -326,8 +321,24 @@ def _codeforces_api_request(
             timeout=30,
         )
     except requests.RequestException as e:
-        # UpstreamUnavailable 이다 — 상류 장애를 400(입력 오류)으로 보고하면 안 된다.
-        raise UpstreamUnavailable(f"Codeforces API 연결 실패 ({type(e).__name__})") from None
+        # UpstreamUnavailableError 다 — 상류 장애를 400(입력 오류)으로 보고하면 안 된다.
+        raise UpstreamUnavailableError(f"Codeforces API 연결 실패 ({type(e).__name__})") from None
+    return _parse_api_response(resp)
+
+
+def _sign_parameters(method_name: str, params: dict, api_key: str, api_secret: str) -> dict:
+    now = int(time.time())
+    rand = f"{random.randint(0, 999999):06d}"
+    signed_params = {**params, "apiKey": api_key, "time": now}
+    sorted_items = sorted((str(k), str(v)) for k, v in signed_params.items())
+    query = urlencode(sorted_items)
+    sig_base = f"{rand}/{method_name}?{query}#{api_secret}"
+    api_sig = rand + hashlib.sha512(sig_base.encode("utf-8")).hexdigest()
+    signed_params["apiSig"] = api_sig
+    return signed_params
+
+
+def _parse_api_response(resp: requests.Response) -> dict:
     try:
         payload = resp.json()
     except ValueError:
@@ -339,7 +350,7 @@ def _codeforces_api_request(
     comment = payload.get("comment") if payload else None
     if status >= 500 or status in (403, 429):
         # 상태코드를 comment 보다 먼저 본다 — CF 는 레이트리밋·점검 응답에도 comment 를 실어 준다.
-        raise UpstreamUnavailable(f"Codeforces API 오류 (HTTP {status})")
+        raise UpstreamUnavailableError(f"Codeforces API 오류 (HTTP {status})")
     if 400 <= status < 500 and comment:
         # CF 가 준 메시지를 그대로 쓴다 — 요청 URL 을 담지 않아 서명이 새지 않는다.
         raise ValueError(comment)
@@ -347,11 +358,11 @@ def _codeforces_api_request(
         raise ValueError(f"Codeforces API 오류 (HTTP {status})")
     if payload is None or payload.get("status") != "OK":
         # 2xx 인데 JSON 이 아니거나 status 가 OK 가 아닌 응답이다.
-        raise UpstreamUnavailable("Codeforces API 응답을 해석할 수 없습니다.")
+        raise UpstreamUnavailableError("Codeforces API 응답을 해석할 수 없습니다.")
     result = payload.get("result")
     if result is None:
         # status 는 OK 인데 result 가 없다 — CF 가 자기 계약을 깬 경우다.
-        raise UpstreamUnavailable("Codeforces API 응답에 result 가 없습니다.")
+        raise UpstreamUnavailableError("Codeforces API 응답에 result 가 없습니다.")
     return result
 
 
@@ -431,7 +442,7 @@ def _try_refresh_snapshot() -> bool:
         _last_force_refresh = now
         try:
             fresh = _fetch_cf_problemset()
-        except Exception as e:
+        except (ValueError, AttributeError, TypeError) as e:
             # 기존 스냅샷을 그대로 둔다 — 여기서 비우면 CF 기능 전부가 열화된다.
             logger.warning("CF 스냅샷 갱신 실패 — 기존 스냅샷을 유지한다: %s", e)
             return False
@@ -451,8 +462,6 @@ def get_codeforces_user_info(handle: str) -> dict:
 def get_codeforces_user_submissions(
     handle: str, count: int = 1000, api_key: str | None = None, api_secret: str | None = None
 ) -> list[dict]:
-    from clients.utils import get_problem_url
-
     result = _codeforces_api_request(
         "user.status",
         {"handle": handle, "from": 1, "count": count, "includeSources": "true" if api_key and api_secret else None},
@@ -481,7 +490,7 @@ def get_codeforces_user_submissions(
                 "tags": problem.get("tags", []),
                 "language": sub.get("programmingLanguage", ""),
                 "code": sub.get("source", "") or "",
-                "problem_url": get_problem_url("codeforces", problem_ref),
+                "problem_url": build_codeforces_problem_url(problem_ref),
             }
         )
     return submissions

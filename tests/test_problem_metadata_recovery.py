@@ -6,6 +6,8 @@
 
 from unittest.mock import patch
 
+import requests
+
 import clients
 import db
 from routes.problem_resolve import resolve_problem_info
@@ -38,7 +40,7 @@ def _save(info, efficiency="poor"):
 
 
 def _resolve_while_solved_ac_down():
-    with patch.object(clients, "get_problem_info", side_effect=RuntimeError("503")):
+    with patch.object(clients, "get_problem_info", side_effect=requests.HTTPError("503")):
         return resolve_problem_info("boj", 1000, None)
 
 

@@ -3,7 +3,8 @@ from fastapi import APIRouter, HTTPException, Query
 import problem_pool
 import recommender
 from clients import ProblemSearchError
-from routes.helpers import average_difficulty, require_platform, unsupported_platform_400
+from routes.average_difficulty import average_difficulty
+from routes.request_validation import require_platform, unsupported_platform_400
 
 router = APIRouter()
 
@@ -24,32 +25,13 @@ def get_recommendations(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 
-    extra_exclude: set = set()
-    if exclude:
-        for raw in exclude.split(","):
-            raw = raw.strip()
-            if not raw:
-                continue
-            if platform == "boj":
-                try:
-                    extra_exclude.add(int(raw))
-                except ValueError:
-                    pass
-            elif platform == "codeforces":
-                # 저장 시 normalize_codeforces_problem_ref 가 대문자화하므로 여기서도 맞춘다 —
-                # `?exclude=4a` 가 저장된 `4A` 와 매칭되지 않으면 제외가 조용히 무효가 된다.
-                extra_exclude.add(raw.upper())
-            elif platform == "leetcode":
-                # 저장된 problem_ref 는 소문자 slug 다.
-                extra_exclude.add(raw.lower())
-            else:
-                raise unsupported_platform_400(platform)
+    extra_exclude = _parse_excludes(platform, exclude)
 
     try:
         avg, has_avg, tier_name = average_difficulty(platform)
     except ValueError as e:
         # average_difficulty 는 미지원 플랫폼에만 ValueError 를 낸다.
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
     # 응답에 싣는 평균. 추천 범위는 원래 평균값(BOJ 평균 티어 / CF 평균 레이팅)으로 계산한다 —
     # 기록이 없으면 평균은 추천용 기본값이라 화면에는 0 으로 낸다. CF 는 tier_name(CF 1200)으로만 보인다.
@@ -71,7 +53,36 @@ def get_recommendations(
         "error": "",
         "empty_reason": "",
     }
+    return _fill_recommendations(resp, platform, band, extra_exclude, avg)
 
+
+def _parse_excludes(platform: str, exclude: str) -> set:
+    """`?exclude=` 쉼표 목록을 저장된 식별자 형식으로 맞춘 집합."""
+    extra_exclude: set = set()
+    if exclude:
+        for raw in exclude.split(","):
+            raw = raw.strip()
+            if not raw:
+                continue
+            if platform == "boj":
+                try:
+                    extra_exclude.add(int(raw))
+                except ValueError:
+                    pass
+            elif platform == "codeforces":
+                # 저장 시 normalize_codeforces_problem_ref 가 대문자화하므로 여기서도 맞춘다 —
+                # `?exclude=4a` 가 저장된 `4A` 와 매칭되지 않으면 제외가 조용히 무효가 된다.
+                extra_exclude.add(raw.upper())
+            elif platform == "leetcode":
+                # 저장된 problem_ref 는 소문자 slug 다.
+                extra_exclude.add(raw.lower())
+            else:
+                raise unsupported_platform_400(platform)
+    return extra_exclude
+
+
+def _fill_recommendations(resp: dict, platform: str, band, extra_exclude: set, avg: float) -> dict:
+    """약한 태그로 추천을 찾아 resp 의 weak_tags·recommendations·error·empty_reason 을 채운다."""
     candidates = recommender.weak_core_tags(platform, avg)
     if not candidates:
         resp["empty_reason"] = "no_history"

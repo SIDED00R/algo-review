@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 import requests
 
-from clients.utils import _ext_to_language
+from clients.file_extensions import _ext_to_language
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -55,7 +55,7 @@ def get_github_user_repos(token: str) -> list[dict]:
 def _url_path(path: str) -> str:
     """저장소 경로를 URL 경로로 인코딩한다. `/` 는 구분자로 남긴다.
 
-    폴더명에 문제 제목이 그대로 들어가므로(routes.helpers.build_solution_target) `?` `#`
+    폴더명에 문제 제목이 그대로 들어가므로(routes.repository_upload.build_solution_target) `?` `#`
     같은 URL 구조 문자가 경로에 섞인다. 인코딩하지 않으면 `?` 뒤는 쿼리스트링, `#` 뒤는
     프래그먼트로 해석되어 요청이 **잘린 경로**로 나간다. push_solution 은 README 와 코드를
     각각 PUT 하므로 둘이 같은 잘린 경로를 가리키고, 뒤에 올라간 것이 앞을 덮어쓴다.
@@ -94,9 +94,52 @@ def push_file_to_github(repo: str, token: str, path: str, content: str, commit_m
         resp = requests.put(url, json=body, headers=headers, timeout=15)
         resp.raise_for_status()
         return True
-    except Exception as e:
+    except (requests.RequestException, ValueError, AttributeError) as e:
         logger.warning("GitHub 파일 push 실패 (repo=%s, path=%s): %s", repo, path, e)
         return False
+
+
+def _resolve_branch_head(base: str, headers: dict) -> tuple[str, str]:
+    """(기본 브랜치, 그 브랜치의 HEAD 커밋 sha)."""
+    # 기본 브랜치를 여기서 확정해 아래 PATCH 까지 그대로 쓴다 — 다시 추측하면 실패 PATCH 를
+    # 낭비하고, 폴백 조건에 걸리지 않는 응답에서 tree·commit 객체가 고아로 남는다.
+    branch = "main"
+    ref_resp = requests.get(f"{base}/git/ref/heads/main", headers=headers, timeout=10)
+    if ref_resp.status_code == 404:
+        # main 이 없으면 저장소에 직접 물어본다 — main/master 만 가정하면 develop 등
+        # 다른 기본 브랜치에서 두 GET 이 모두 404 가 되어 원인 불명 실패로 끝난다.
+        repo_resp = requests.get(base, headers=headers, timeout=10)
+        repo_resp.raise_for_status()
+        branch = repo_resp.json().get("default_branch") or "master"
+        ref_resp = requests.get(f"{base}/git/ref/heads/{branch}", headers=headers, timeout=10)
+    ref_resp.raise_for_status()
+    return branch, ref_resp.json()["object"]["sha"]
+
+
+def _create_commit(base: str, headers: dict, head_sha: str, files: list[dict], commit_message: str) -> str:
+    """head_sha 위에 files 를 얹은 커밋을 만들고 그 sha 를 돌려준다. 브랜치는 옮기지 않는다."""
+    commit_resp = requests.get(f"{base}/git/commits/{head_sha}", headers=headers, timeout=10)
+    commit_resp.raise_for_status()
+    base_tree_sha = commit_resp.json()["tree"]["sha"]
+
+    tree_items = [{"path": f["path"], "mode": "100644", "type": "blob", "content": f["content"]} for f in files]
+    tree_resp = requests.post(
+        f"{base}/git/trees",
+        json={"base_tree": base_tree_sha, "tree": tree_items},
+        headers=headers,
+        timeout=15,
+    )
+    tree_resp.raise_for_status()
+    new_tree_sha = tree_resp.json()["sha"]
+
+    new_commit_resp = requests.post(
+        f"{base}/git/commits",
+        json={"message": commit_message, "tree": new_tree_sha, "parents": [head_sha]},
+        headers=headers,
+        timeout=15,
+    )
+    new_commit_resp.raise_for_status()
+    return new_commit_resp.json()["sha"]
 
 
 def push_files_to_github(repo: str, token: str, files: list[dict], commit_message: str) -> bool:
@@ -106,43 +149,8 @@ def push_files_to_github(repo: str, token: str, files: list[dict], commit_messag
     }
     base = f"https://api.github.com/repos/{repo}"
     try:
-        # 기본 브랜치를 여기서 확정해 아래 PATCH 까지 그대로 쓴다 — 다시 추측하면 실패 PATCH 를
-        # 낭비하고, 폴백 조건에 걸리지 않는 응답에서 tree·commit 객체가 고아로 남는다.
-        branch = "main"
-        ref_resp = requests.get(f"{base}/git/ref/heads/main", headers=headers, timeout=10)
-        if ref_resp.status_code == 404:
-            # main 이 없으면 저장소에 직접 물어본다 — main/master 만 가정하면 develop 등
-            # 다른 기본 브랜치에서 두 GET 이 모두 404 가 되어 원인 불명 실패로 끝난다.
-            repo_resp = requests.get(base, headers=headers, timeout=10)
-            repo_resp.raise_for_status()
-            branch = repo_resp.json().get("default_branch") or "master"
-            ref_resp = requests.get(f"{base}/git/ref/heads/{branch}", headers=headers, timeout=10)
-        ref_resp.raise_for_status()
-        head_sha = ref_resp.json()["object"]["sha"]
-
-        commit_resp = requests.get(f"{base}/git/commits/{head_sha}", headers=headers, timeout=10)
-        commit_resp.raise_for_status()
-        base_tree_sha = commit_resp.json()["tree"]["sha"]
-
-        tree_items = [{"path": f["path"], "mode": "100644", "type": "blob", "content": f["content"]} for f in files]
-        tree_resp = requests.post(
-            f"{base}/git/trees",
-            json={"base_tree": base_tree_sha, "tree": tree_items},
-            headers=headers,
-            timeout=15,
-        )
-        tree_resp.raise_for_status()
-        new_tree_sha = tree_resp.json()["sha"]
-
-        new_commit_resp = requests.post(
-            f"{base}/git/commits",
-            json={"message": commit_message, "tree": new_tree_sha, "parents": [head_sha]},
-            headers=headers,
-            timeout=15,
-        )
-        new_commit_resp.raise_for_status()
-        new_commit_sha = new_commit_resp.json()["sha"]
-
+        branch, head_sha = _resolve_branch_head(base, headers)
+        new_commit_sha = _create_commit(base, headers, head_sha, files, commit_message)
         update_resp = requests.patch(
             f"{base}/git/refs/heads/{branch}",
             json={"sha": new_commit_sha},
@@ -151,7 +159,7 @@ def push_files_to_github(repo: str, token: str, files: list[dict], commit_messag
         )
         update_resp.raise_for_status()
         return True
-    except Exception as e:
+    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as e:
         logger.warning("GitHub 번들 push 실패 (repo=%s, files=%s): %s", repo, [f["path"] for f in files], e)
         return False
 

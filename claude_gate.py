@@ -16,7 +16,7 @@ def claude_answer(system_prompt: str, user_prompt: str) -> str | None:
         return None
     try:
         answer = claude_client.complete(system_prompt, user_prompt)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 재시도 루프(OpenAI 호환 엔드포인트로 다시 시도한다)
         logger.warning("Claude 호출 실패 — OpenAI 호환 엔드포인트로 넘어간다: %s: %s", type(e).__name__, e)
         return None
     logger.info("Claude 구독으로 답함 (%d자)", len(answer))

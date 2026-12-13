@@ -1,4 +1,4 @@
-"""Claude 구독 원샷 호출 — CLI 에 도구를 주지 않는 옵션과, 쓸 수 없는 답을 ClaudeUnavailable 로 가르는 것(CLI 를 띄우지 않는다)."""
+"""Claude 구독 원샷 호출 — CLI 에 도구를 주지 않는 옵션과, 쓸 수 없는 답을 ClaudeUnavailableError 로 가르는 것(CLI 를 띄우지 않는다)."""
 
 import pytest
 from claude_agent_sdk import AssistantMessage, ResultMessage
@@ -7,7 +7,7 @@ from claude_agent_sdk import AssistantMessage, ResultMessage
 from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
 
 import claude_client
-from claude_client import ClaudeUnavailable
+from claude_client import ClaudeUnavailableError
 
 
 def _result(text="답", *, is_error=False, stop_reason="end_turn", status=None):
@@ -79,5 +79,5 @@ def test_complete_sdk_options_become_cli_flags_without_tools(sent_options):
 )
 def test_complete_unusable_sdk_answer_raises_claude_unavailable(monkeypatch, messages):
     monkeypatch.setattr(claude_client, "query", _fake_query(messages))
-    with pytest.raises(ClaudeUnavailable):
+    with pytest.raises(ClaudeUnavailableError):
         claude_client.complete("sys", "user")

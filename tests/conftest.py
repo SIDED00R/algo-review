@@ -13,15 +13,23 @@ import pathlib
 from datetime import datetime
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from sqlalchemy import make_url, text
 
 import db
-from config import Settings
+import problem_pool
+import server
+import warmup
+from clients import codeforces, leetcode, solved_ac
+from config import Settings, settings
 from db.connection import dispose_engine, session_scope
+from db.tables import Base
+from routes import execute as execute_route
 
 # 모델에서 유도한다 — 손으로 적으면 새 테이블을 목록에 넣지 않아도 아무것도 실패하지 않고,
 # postgres 다리에서 그 테이블만 비워지지 않아 테스트 간 조용한 오염이 생긴다.
-TABLES = [t.name for t in db.models.Base.metadata.sorted_tables]
+TABLES = [t.name for t in Base.metadata.sorted_tables]
 _REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
@@ -50,8 +58,6 @@ def isolated_execute_route(monkeypatch):
     - 레이트리밋 카운터는 프로세스 전역이고 TestClient 는 모두 같은 IP 라, 초기화하지
       않으면 스위트 뒷부분의 /api/execute 테스트가 429 로 떨어진다.
     """
-    from routes import execute as execute_route
-
     monkeypatch.setattr(execute_route.settings, "executor_url", None)
     monkeypatch.setattr(execute_route, "_recent_calls", {})
     monkeypatch.setattr(execute_route, "_global_calls", [])
@@ -64,8 +70,6 @@ def no_login_gate(monkeypatch):
     개발자 `.env` 에 GOOGLE_*·AUTH_ALLOWED_EMAILS 가 있거나 K_SERVICE 가 잡혀 있으면 앱 전체가
     401·503 이 된다. 게이트를 보는 테스트는 스스로 설정을 넣는다.
     """
-    from config import settings
-
     monkeypatch.setattr(settings, "google_client_id", "")
     monkeypatch.setattr(settings, "google_client_secret", "")
     monkeypatch.setattr(settings, "auth_allowed_emails", "")
@@ -113,9 +117,6 @@ def clean_process_caches():
     DB 는 테스트마다 갈아끼우는데 이 값들은 모듈 전역이라 남는다 — 앞 테스트가 심은
     상태가 뒤 테스트의 판정을 바꾼다.
     """
-    import problem_pool
-    from clients import codeforces, leetcode, solved_ac
-
     db.reset_tag_stats_rebuild_flag()
     problem_pool._failed_at.clear()
     solved_ac._TAG_NAME_BY_KEY.clear()
@@ -161,8 +162,6 @@ def minimal_app():
     → 503, 미처리 예외 → 500 + 고정 문구). 최소 앱에는 그것이 없다. 두 픽스처가 같은
     이름이면 테스트 본문만 보고는 어느 쪽인지 알 수 없다.
     """
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
 
     def _make(*routers, **kwargs):
         app = FastAPI()
@@ -177,10 +176,6 @@ def minimal_app():
 def client(monkeypatch):
     """server.app 전체를 얹은 TestClient. lifespan 의 warmup 백그라운드 태스크(외부 API)를
     no-op 으로 막는다."""
-    from fastapi.testclient import TestClient
-
-    import server
-    import warmup
 
     async def _noop():
         return None

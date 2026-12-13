@@ -6,12 +6,12 @@ compare_digest 는 non-ASCII str 에 TypeError 를 던진다 — state 는 요�
 
 import pytest
 
-from routes import auth
+from routes import github_connection
 
 
 @pytest.fixture
 def minimal_client(minimal_app):
-    return minimal_app(auth.router)
+    return minimal_app(github_connection.router)
 
 
 def test_github_callback_non_ascii_state_signature_redirects_with_error(minimal_client):

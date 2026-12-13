@@ -7,9 +7,10 @@
 from fastapi import APIRouter, HTTPException
 
 import db
-from routes.helpers import push_review_bundle, require_github_target, require_language
-from routes.models import ReviewRequest
+from routes.api_schemas import ReviewRequest
 from routes.problem_resolve import resolve_problem_info
+from routes.repository_upload import push_review_bundle, require_github_target
+from routes.request_validation import require_language
 
 router = APIRouter()
 
@@ -43,13 +44,18 @@ def push_without_review(req: ReviewRequest):
     )
 
     # push 성공 후에만 기록한다 — 저장소에 없는 유령 기록이 남지 않는다.
+    _save_pending_review(info, req.code, language, req.problem_statement or "")
+    return {"pushed": True, "repo": github_repo, "path": folder}
+
+
+def _save_pending_review(info: dict, code: str, language: str, problem_statement: str) -> None:
     db.save_review(
         problem_id=info["id"],
         title=info["title"],
         tier=info["tier"],
         tier_name=info["tier_name"],
         tags=info["tags"],
-        code=req.code,
+        code=code,
         feedback="",
         efficiency=db.PENDING_EFFICIENCY,
         strengths=[],
@@ -57,6 +63,5 @@ def push_without_review(req: ReviewRequest):
         platform=info["platform"],
         problem_ref=info["problem_ref"],
         language=language,
-        problem_statement=req.problem_statement or "",
+        problem_statement=problem_statement,
     )
-    return {"pushed": True, "repo": github_repo, "path": folder}

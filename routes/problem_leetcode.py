@@ -8,13 +8,14 @@
 
 import asyncio
 
+import openai
 from fastapi import APIRouter, HTTPException
 
 import clients as api_client
 from clients.leetcode import lc_html_to_text, normalize_leetcode_problem_ref
 from clients.leetcode_judge import JUDGE_LANGUAGES, split_example_cases
 from routes import problem_cache
-from routes.helpers import upstream_failure
+from routes.upstream_failures import upstream_failure
 from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
 
 router = APIRouter()
@@ -31,19 +32,7 @@ async def get_lc_problem(problem_ref: str):
 
 
 async def _fetch_and_translate(cache_key: str, slug: str) -> dict:
-    try:
-        # 동기 HTTP 호출이라 이벤트 루프를 막지 않게 스레드로 뺀다 — 아래 번역과 같은 이유.
-        raw = await asyncio.to_thread(api_client.scrape_lc_problem, slug)
-    except api_client.ProblemNotFound as e:
-        # 형식은 맞지만 없는 문제다 — 502 는 절대 성공하지 않을 재시도를 유도한다.
-        raise HTTPException(status_code=404, detail=str(e)) from None
-    except api_client.UpstreamUnavailable as e:
-        raise HTTPException(status_code=502, detail=str(e)) from None
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from None
-    except Exception as e:
-        raise upstream_failure("LeetCode 문제 로딩 실패", e)
-
+    raw = await _fetch(slug)
     html = raw["content_html"]
     content_ko, translated = html, False
     if html and len(html) <= MAX_TRANSLATE_LENGTH:
@@ -51,7 +40,7 @@ async def _fetch_and_translate(cache_key: str, slug: str) -> dict:
         try:
             content_ko = await asyncio.to_thread(translate_statement, html, raw["title"], source="LeetCode", html=True)
             translated = True
-        except Exception:
+        except (openai.OpenAIError, ValueError, AttributeError):
             pass
 
     result = {
@@ -81,3 +70,18 @@ async def _fetch_and_translate(cache_key: str, slug: str) -> dict:
     # 번역 성공 시 영구 캐시, 실패 시 60초 뒤 재시도. 본문이 없는 유료 문제는 번역할 것이 없어 영구 캐시한다.
     problem_cache.cache_set(cache_key, result, translated or not html)
     return result
+
+
+async def _fetch(slug: str) -> dict:
+    try:
+        # 동기 HTTP 호출이라 이벤트 루프를 막지 않게 스레드로 뺀다 — 아래 번역과 같은 이유.
+        return await asyncio.to_thread(api_client.scrape_lc_problem, slug)
+    except api_client.ProblemNotFoundError as e:
+        # 형식은 맞지만 없는 문제다 — 502 는 절대 성공하지 않을 재시도를 유도한다.
+        raise HTTPException(status_code=404, detail=str(e)) from None
+    except api_client.UpstreamUnavailableError as e:
+        raise HTTPException(status_code=502, detail=str(e)) from None
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from None
+    except Exception as e:
+        raise upstream_failure("LeetCode 문제 로딩 실패", e) from e

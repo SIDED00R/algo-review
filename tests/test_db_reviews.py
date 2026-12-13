@@ -1,7 +1,7 @@
 """db.reviews 의 덮어쓰기(대기 회차 채우기)와 집계(평균 난이도, 태그 통계 재계산, 취약 태그 데이터)."""
 
 import db
-import db.models
+import db.tables
 from db.connection import session_scope
 
 
@@ -195,12 +195,12 @@ def test_get_tag_stats_emptied_table_rebuilt_from_reviews():
     mk_review(problem_id=1, problem_ref="1", tags=["dp"], efficiency="good")
     mk_review(problem_id=2, problem_ref="2", tags=["dp"], efficiency="poor")
     with session_scope(commit=True) as session:
-        session.query(db.models.TagStat).delete()
+        session.query(db.tables.TagStat).delete()
 
     assert db.get_tag_stats() == [{"tag": "dp", "good_count": 1, "poor_count": 1, "total_count": 2}]
     # 표에 다시 쓴다(읽기마다 계산하는 폴백이 아니다).
     with session_scope() as session:
-        assert session.query(db.models.TagStat).count() == 1
+        assert session.query(db.tables.TagStat).count() == 1
 
 
 def test_get_tag_stats_rebuild_resubmission_counted_once():
@@ -208,7 +208,7 @@ def test_get_tag_stats_rebuild_resubmission_counted_once():
     mk_review(problem_id=1, problem_ref="1", tags=["dp"], efficiency="good")
     mk_review(problem_id=1, problem_ref="1", tags=["dp"], efficiency="poor")  # 재제출
     with session_scope(commit=True) as session:
-        session.query(db.models.TagStat).delete()
+        session.query(db.tables.TagStat).delete()
 
     assert db.get_tag_stats() == [{"tag": "dp", "good_count": 1, "poor_count": 0, "total_count": 1}]
 
@@ -225,7 +225,7 @@ def test_get_tag_stats_rebuild_codeforces_and_pending_rows_skipped():
     )
     mk_review(problem_id=3, problem_ref="3", tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
     with session_scope(commit=True) as session:
-        session.query(db.models.TagStat).delete()
+        session.query(db.tables.TagStat).delete()
 
     assert db.get_tag_stats() == [{"tag": "dp", "good_count": 1, "poor_count": 0, "total_count": 1}]
 
@@ -240,7 +240,7 @@ def test_get_tag_stats_rebuild_pending_first_round_counts_next_judged_round(at_t
     at_time("2024-01-03T00:00:00")
     mk_review(problem_id=2, problem_ref="2", tags=["dp"], efficiency="poor")
     with session_scope(commit=True) as session:
-        session.query(db.models.TagStat).delete()
+        session.query(db.tables.TagStat).delete()
 
     assert db.get_tag_stats() == [{"tag": "dp", "good_count": 0, "poor_count": 1, "total_count": 1}]
 
@@ -305,7 +305,7 @@ def test_get_tag_stats_rebuild_tag_missing_from_reviews_deleted(at_time):
     assert db.get_tag_stats() == [{"tag": "dp", "good_count": 1, "poor_count": 0, "total_count": 1}]
 
     with session_scope(commit=True) as session:
-        session.query(db.models.Review).delete()
+        session.query(db.tables.Review).delete()
     db.reset_tag_stats_rebuild_flag()
     assert db.get_tag_stats() == []
 
@@ -330,7 +330,7 @@ def test_get_tag_weakness_data_emptied_tag_stats_table_keeps_ratio(at_time):
     at_time("2024-01-01T00:00:00")
     mk_review(problem_id=7000, problem_ref="7000", tags=["greedy"], efficiency="poor")
     with session_scope(commit=True) as session:
-        session.query(db.models.TagStat).delete()
+        session.query(db.tables.TagStat).delete()
 
     assert db.get_tag_weakness_data("boj")[0]["poor_ratio"] == 1.0
 

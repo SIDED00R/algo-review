@@ -29,7 +29,7 @@ _SAFE_ENV_KEYS = {"PATH", "HOME", "TEMP", "TMP", "TMPDIR", "SYSTEMROOT", "SYSTEM
 _TRUNCATED_NOTICE = f"\n[출력이 {MAX_OUTPUT_BYTES // 1024}KB 에서 잘렸습니다]"
 
 
-class UnsupportedLanguage(ValueError):
+class UnsupportedLanguageError(ValueError):
     """호출부가 400 으로 바꿀 수 있도록 언어 오류만 따로 구분한다."""
 
 
@@ -216,6 +216,6 @@ def run_code(language: str, code: str, stdin: str = "", timeout_sec: int = 5) ->
     elif "c++" in lang or "cpp" in lang or "gnu" in lang:
         result = _run_cpp(code, payload, timeout, COMPILE_TIMEOUT_SEC)
     else:
-        raise UnsupportedLanguage(f"지원하지 않는 언어: {language}")
+        raise UnsupportedLanguageError(f"지원하지 않는 언어: {language}")
     result["time_ms"] = int((time.time() - start) * 1000)
     return result

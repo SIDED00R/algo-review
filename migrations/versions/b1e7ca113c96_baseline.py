@@ -21,6 +21,13 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    _create_cache_and_settings_tables()
+    _create_reviews_table()
+    _create_solved_history_table()
+    _create_tag_stats_table()
+
+
+def _create_cache_and_settings_tables() -> None:
     op.create_table(
         "api_cache",
         sa.Column("cache_key", sa.Text(), nullable=False),
@@ -38,6 +45,9 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         if_not_exists=True,
     )
+
+
+def _create_reviews_table() -> None:
     op.create_table(
         "reviews",
         sa.Column("id", sa.Integer(), nullable=False),
@@ -65,6 +75,8 @@ def upgrade() -> None:
         "idx_reviews_platform_ref", "reviews", ["platform", "problem_ref"], unique=False, if_not_exists=True
     )
 
+
+def _create_solved_history_table() -> None:
     op.create_table(
         "solved_history",
         sa.Column("problem_id", sa.Integer(), nullable=False),
@@ -85,6 +97,8 @@ def upgrade() -> None:
         "idx_solved_platform_ref", "solved_history", ["platform", "problem_ref"], unique=False, if_not_exists=True
     )
 
+
+def _create_tag_stats_table() -> None:
     op.create_table(
         "tag_stats",
         sa.Column("tag", sa.Text(), nullable=False),

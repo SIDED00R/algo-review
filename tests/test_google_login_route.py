@@ -9,7 +9,7 @@ import pytest
 import login_gate
 from clients import google_oauth
 from login_gate import SESSION_COOKIE, session_email
-from routes import google_auth
+from routes import google_login
 
 # 13바이트 — base64 로 바꾸면 패딩(=)이 붙는 길이라 쿠키 값의 따옴표 여부를 가린다.
 _EMAIL = "you@gmail.com"
@@ -25,7 +25,7 @@ def login_on(monkeypatch):
 
 @pytest.fixture
 def auth_client(minimal_app):
-    return minimal_app(google_auth.router, follow_redirects=False)
+    return minimal_app(google_login.router, follow_redirects=False)
 
 
 def test_google_login_start_sets_http_only_state_cookie_matching_redirect_state(auth_client, login_on):
@@ -59,7 +59,7 @@ def _exchange_must_not_run(*args):
 @pytest.mark.parametrize("state", ["s2", "상태"], ids=["mismatch", "non_ascii"])
 def test_google_callback_invalid_state_returns_400_without_session(auth_client, login_on, monkeypatch, state):
     """비ASCII state 가 compare_digest 에 닿으면 TypeError 가 500 으로 샌다."""
-    monkeypatch.setattr(google_auth.api_client, "exchange_google_code", _exchange_must_not_run)
+    monkeypatch.setattr(google_login.api_client, "exchange_google_code", _exchange_must_not_run)
 
     r = _callback(auth_client, state)
 
@@ -79,7 +79,7 @@ def test_google_callback_non_ascii_state_cookie_returns_400(auth_client, login_o
 def test_google_callback_allowed_verified_email_sets_secure_session_cookie(auth_client, login_on, monkeypatch):
     exchanges = []
     monkeypatch.setattr(
-        google_auth.api_client,
+        google_login.api_client,
         "exchange_google_code",
         lambda *args: exchanges.append(args) or {"email": "You@Gmail.com", "email_verified": True},
     )
@@ -104,7 +104,7 @@ def test_google_callback_allowed_verified_email_sets_secure_session_cookie(auth_
     ids=["not_allowed", "unverified"],
 )
 def test_google_callback_unallowed_or_unverified_account_returns_403(auth_client, login_on, monkeypatch, claims):
-    monkeypatch.setattr(google_auth.api_client, "exchange_google_code", lambda *args: claims)
+    monkeypatch.setattr(google_login.api_client, "exchange_google_code", lambda *args: claims)
 
     r = _callback(auth_client)
 

@@ -6,7 +6,7 @@
 import requests
 
 from clients import codeforces
-from routes import problem as problem_route
+from routes import problem_codeforces
 
 # 본문 섹션이 비어 있어 번역(유료 LLM 호출)을 부르지 않는 페이지.
 _EMPTY_PAGE = b'<html><body><div class="title">A. Watermelon</div></body></html>'
@@ -29,7 +29,7 @@ def test_get_cf_problem_failed_fetch_retries_on_next_request(minimal_app, monkey
         return outcome
 
     monkeypatch.setattr(codeforces.requests, "get", get)
-    client = minimal_app(problem_route.router)
+    client = minimal_app(problem_codeforces.router)
 
     first = client.get("/api/problem/cf/4A")
     second = client.get("/api/problem/cf/4A")

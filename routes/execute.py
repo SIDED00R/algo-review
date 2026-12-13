@@ -15,7 +15,7 @@ import requests
 from fastapi import APIRouter, HTTPException, Request
 
 from config import settings
-from routes.models import ExecuteRequest
+from routes.api_schemas import ExecuteRequest
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")

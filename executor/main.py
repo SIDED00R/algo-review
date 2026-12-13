@@ -10,7 +10,7 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, field_validator
 
-from executor.runner import MAX_CODE_LENGTH, MAX_TIMEOUT_SEC, UnsupportedLanguage, run_code
+from executor.runner import MAX_CODE_LENGTH, MAX_TIMEOUT_SEC, UnsupportedLanguageError, run_code
 
 app = FastAPI(title="algo-review code executor")
 
@@ -47,7 +47,7 @@ class RunRequest(BaseModel):
 def run(req: RunRequest):
     try:
         return run_code(req.language, req.code, req.stdin, req.timeout_sec)
-    except UnsupportedLanguage as e:
+    except UnsupportedLanguageError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
 
 

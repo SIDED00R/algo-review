@@ -6,6 +6,8 @@
 
 from unittest.mock import MagicMock, patch
 
+import requests
+
 import clients as api_client
 from clients import codeforces, solved_ac
 from routes.problem_resolve import is_scrape_failure
@@ -21,7 +23,7 @@ def _html(body: str) -> MagicMock:
 
 
 def test_is_scrape_failure_boj_request_failure_returns_true():
-    with patch.object(solved_ac.requests, "get", side_effect=RuntimeError("blocked")):
+    with patch.object(solved_ac.requests, "get", side_effect=requests.ConnectionError("blocked")):
         result = api_client.get_problem_statement(1000)
 
     assert is_scrape_failure(result), f"판별자가 놓친 실패 문자열: {result!r}"

@@ -10,6 +10,12 @@ from clients.codeforces import (
     search_cf_problems_by_tag,
     tex_markers_to_markdown,
 )
+from clients.errors import (
+    ProblemNotFoundError,
+    ProblemSearchError,
+    UpstreamUnavailableError,
+)
+from clients.file_extensions import get_file_extension
 from clients.github import (
     exchange_github_code,
     get_baekjoonhub_problems,
@@ -34,19 +40,13 @@ from clients.leetcode import (
     scrape_lc_problem,
     search_lc_problems_by_tag,
 )
+from clients.problem_urls import get_problem_url
 from clients.solved_ac import (
     get_boj_problem_sections,
     get_problem_info,
     get_problem_statement,
     get_problems_bulk,
     search_problems_by_tag,
-)
-from clients.utils import (
-    ProblemNotFound,
-    ProblemSearchError,
-    UpstreamUnavailable,
-    get_file_extension,
-    get_problem_url,
 )
 
 __all__ = [
@@ -83,9 +83,9 @@ __all__ = [
     "get_raw_github_content",
     "exchange_google_code",
     "google_auth_url",
-    "ProblemNotFound",
+    "ProblemNotFoundError",
     "ProblemSearchError",
-    "UpstreamUnavailable",
+    "UpstreamUnavailableError",
     "get_problem_url",
     "get_file_extension",
 ]

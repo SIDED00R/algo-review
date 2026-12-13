@@ -4,9 +4,9 @@ from sqlalchemy import case, delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from db.connection import session_scope
-from db.models import Review, SolvedHistory
 from db.normalize import normalize_common_row, resolve_tier_name
 from db.paging import DEFAULT_PAGE_SIZE, paging_bounds, search_filter
+from db.tables import Review, SolvedHistory
 from timestamps import utc_now_iso
 
 
@@ -138,6 +138,31 @@ def get_solved_history(
     tier_min/tier_max 로 풀어서 보낸다. `code` 는 싣지 않고 `has_code` 만 준다.
     """
     page, per_page = paging_bounds(page, per_page)
+    stmt = _filter_solved_history(q, platform, tier_min, tier_max)
+    order = {
+        # 번호순은 problem_id(정수)로 센다 — problem_ref 는 문자열이라 `1000` 이 `999`
+        # 보다 앞선다(`get_problems_grouped` 의 pid_asc 와 같은 규약).
+        "id-asc": (SolvedHistory.problem_id.asc(), SolvedHistory.problem_ref.asc()),
+        "id-desc": (SolvedHistory.problem_id.desc(), SolvedHistory.problem_ref.desc()),
+        "tier-desc": (SolvedHistory.tier.desc(), SolvedHistory.problem_ref.asc()),
+        "tier-asc": (SolvedHistory.tier.asc(), SolvedHistory.problem_ref.asc()),
+    }.get(sort, (SolvedHistory.imported_at.desc(), SolvedHistory.problem_ref.asc()))
+
+    with session_scope() as session:
+        total = session.scalar(select(func.count()).select_from(stmt.subquery()))
+        rows = session.execute(stmt.order_by(*order).limit(per_page).offset((page - 1) * per_page)).mappings().all()
+
+    problems = []
+    for r in rows:
+        item = dict(r)
+        normalize_common_row(item)
+        item["has_code"] = bool(item["has_code"])
+        problems.append(item)
+    return {"problems": problems, "total": total or 0}
+
+
+def _filter_solved_history(q: str, platform: str, tier_min: int | None, tier_max: int | None):
+    """가져온 기록 목록 컬럼(code 대신 has_code)에 필터를 건 select."""
     has_code = case((SolvedHistory.code != "", 1), else_=0).label("has_code")
 
     stmt = select(
@@ -159,27 +184,7 @@ def get_solved_history(
         stmt = stmt.where(SolvedHistory.tier <= tier_max)
     if (q or "").strip():
         stmt = stmt.where(search_filter((SolvedHistory.title, SolvedHistory.problem_ref, SolvedHistory.tags), q))
-
-    order = {
-        # 번호순은 problem_id(정수)로 센다 — problem_ref 는 문자열이라 `1000` 이 `999`
-        # 보다 앞선다(`get_problems_grouped` 의 pid_asc 와 같은 규약).
-        "id-asc": (SolvedHistory.problem_id.asc(), SolvedHistory.problem_ref.asc()),
-        "id-desc": (SolvedHistory.problem_id.desc(), SolvedHistory.problem_ref.desc()),
-        "tier-desc": (SolvedHistory.tier.desc(), SolvedHistory.problem_ref.asc()),
-        "tier-asc": (SolvedHistory.tier.asc(), SolvedHistory.problem_ref.asc()),
-    }.get(sort, (SolvedHistory.imported_at.desc(), SolvedHistory.problem_ref.asc()))
-
-    with session_scope() as session:
-        total = session.scalar(select(func.count()).select_from(stmt.subquery()))
-        rows = session.execute(stmt.order_by(*order).limit(per_page).offset((page - 1) * per_page)).mappings().all()
-
-    problems = []
-    for r in rows:
-        item = dict(r)
-        normalize_common_row(item)
-        item["has_code"] = bool(item["has_code"])
-        problems.append(item)
-    return {"problems": problems, "total": total or 0}
+    return stmt
 
 
 def get_solved_refs(platform: str) -> set:

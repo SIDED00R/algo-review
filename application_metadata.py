@@ -9,21 +9,13 @@ import json
 
 import problem_pool
 import themes
-from constants import (
-    CF_RANKS,
-    DEFAULT_REVIEW_LANGUAGE,
-    EFFICIENCY_LABELS,
-    LC_DIFFICULTY_NAMES,
-    PLATFORM_LABELS,
-    REVIEW_LANGUAGES,
-    RUN_LANGUAGES,
-    TIER_GROUPS,
-    TIER_NAMES,
-    TIER_STEPS,
-)
 from db import PENDING_EFFICIENCY
 from db.paging import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
-from routes.models import CF_IMPORT_COUNTS, CF_IMPORT_DEFAULT, LC_IMPORT_COUNTS, LC_IMPORT_DEFAULT
+from difficulty_levels import CF_RANKS, LC_DIFFICULTY_NAMES, TIER_GROUPS, TIER_NAMES, TIER_STEPS
+from platforms import PLATFORM_LABELS
+from programming_languages import DEFAULT_REVIEW_LANGUAGE, REVIEW_LANGUAGES, RUN_LANGUAGES
+from review_efficiency import EFFICIENCY_LABELS
+from routes.api_schemas import CF_IMPORT_COUNTS, CF_IMPORT_DEFAULT, LC_IMPORT_COUNTS, LC_IMPORT_DEFAULT
 
 # 화면에 놓는 플랫폼 순서.
 PLATFORM_ORDER = ("boj", "codeforces", "leetcode")

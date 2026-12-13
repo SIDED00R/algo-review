@@ -10,8 +10,8 @@ from fastapi.responses import RedirectResponse
 import clients as api_client
 import db
 from config import settings
-from routes.helpers import upstream_failure
-from routes.models import SetRepoRequest
+from routes.api_schemas import SetRepoRequest
+from routes.upstream_failures import upstream_failure
 
 _logger = logging.getLogger("uvicorn.error")
 
@@ -160,5 +160,5 @@ def get_github_repos():
     try:
         repos = api_client.get_github_user_repos(gh_settings["access_token"])
     except Exception as e:
-        raise upstream_failure("레포지토리 조회 실패", e)
+        raise upstream_failure("레포지토리 조회 실패", e) from e
     return {"repos": repos}

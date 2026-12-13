@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from clients import github, utils
+from clients import file_extensions, github
 
 
 @pytest.mark.parametrize(
@@ -38,7 +38,7 @@ from clients import github, utils
     ],
 )
 def test_get_file_extension_judge_language_label_returns_extension(language, expected):
-    assert utils.get_file_extension(language) == expected
+    assert file_extensions.get_file_extension(language) == expected
 
 
 def test_get_baekjoonhub_problems_pushed_cpp_file_returns_language(monkeypatch):

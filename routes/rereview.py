@@ -6,15 +6,10 @@ from fastapi import APIRouter, HTTPException
 
 import analyzer
 import db
-from routes.helpers import (
-    merged_github_target,
-    push_review_bundle,
-    require_openai_key,
-    require_platform,
-    require_reviewable_code,
-    run_llm,
-)
 from routes.problem_resolve import resolve_statement
+from routes.repository_upload import merged_github_target, push_review_bundle
+from routes.request_validation import require_openai_key, require_platform, require_reviewable_code
+from routes.upstream_failures import run_llm
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
@@ -84,9 +79,9 @@ def _repush_bundle(platform: str, problem_ref: str, review: dict) -> tuple[bool,
     except Exception as e:
         # 본문 수집·URL 정규화 등에서 새는 예외까지 잡는다 — 리뷰는 이미 저장돼 있으므로
         # 500 으로 터뜨리면 "리뷰는 유지한다"는 계약이 깨진다.
-        logger.warning("재업로드 실패 (%s/%s): %s", platform, problem_ref, e)
+        logger.exception("재업로드 실패 (%s/%s)", platform, problem_ref)
         # 타입명만 싣는다 — 하류에 requests 호출이 하나 늘면 예외 메시지에 요청 URL 전문이
-        # 들어오고, 그것이 그대로 응답이 된다(routes/helpers.py upstream_failure 와 같은 정책).
+        # 들어오고, 그것이 그대로 응답이 된다(routes/upstream_failures.py upstream_failure 와 같은 정책).
         return False, f"GitHub 업로드 실패({type(e).__name__}). 리뷰는 저장되었습니다."
     return True, None
 

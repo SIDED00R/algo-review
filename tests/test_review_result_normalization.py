@@ -9,7 +9,7 @@ from sqlalchemy import select
 import analyzer
 import db
 from db.connection import session_scope
-from db.models import Review
+from db.tables import Review
 
 _NULLED = {
     "efficiency": None,

@@ -4,8 +4,8 @@ import re
 
 from claude_gate import claude_answer
 from config import settings
-from constants import PLATFORM_LABELS, unsupported_platform
 from llm_client import choice_text, get_client, require_choice
+from platforms import PLATFORM_LABELS, unsupported_platform
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -220,6 +220,15 @@ def analyze_code(problem_info: dict, problem_statement: str, code: str, language
 def get_cumulative_analysis(tag_stats: list[dict], review_history: list[dict]) -> str:
     # 빈 입력 안내는 라우터(routes/report.py)가 400 으로 낸다.
 
+    prompt = _build_cumulative_prompt(tag_stats, review_history)
+    claude_text = claude_answer("", prompt)
+    if claude_text is not None:
+        return claude_text
+    return _ask_cumulative_report(prompt)
+
+
+def _build_cumulative_prompt(tag_stats: list[dict], review_history: list[dict]) -> str:
+    """태그 통계 상위 20개와 최근 풀이 10개로 누적 분석 프롬프트를 만든다."""
     stats_text = "\n".join(
         f"- {s['tag']}: 총 {s['total_count']}회 (잘함 {s['good_count']}회, 부족 {s['poor_count']}회)"
         for s in tag_stats[:20]
@@ -247,11 +256,11 @@ def get_cumulative_analysis(tag_stats: list[dict], review_history: list[dict]) -
 4. 전반적인 성장 방향
 
 을 300자 이상으로 설명해주세요."""
+    return prompt
 
-    claude_text = claude_answer("", prompt)
-    if claude_text is not None:
-        return claude_text
 
+def _ask_cumulative_report(prompt: str) -> str:
+    """OpenAI 호환 엔드포인트에 누적 분석을 묻는다. 잘리거나 비면 ValueError."""
     client = get_client()
     response = client.chat.completions.create(
         model=GPT_MODEL,

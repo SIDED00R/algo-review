@@ -6,7 +6,7 @@ import problem_pool
 import themes
 from clients import ProblemSearchError
 from db.connection import session_scope
-from db.models import ApiCache
+from db.tables import ApiCache
 
 
 def _boj(problem_id, tier):

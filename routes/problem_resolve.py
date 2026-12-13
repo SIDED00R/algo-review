@@ -1,11 +1,12 @@
 """문제 식별자 → 문제 메타/본문 해석. 리뷰·리뷰 대기 등록·재리뷰 라우터가 공유한다."""
 
+import requests
 from fastapi import HTTPException
 
 import clients as api_client
 import db
-from constants import unsupported_platform
-from routes.helpers import unsupported_platform_400
+from platforms import unsupported_platform
+from routes.request_validation import unsupported_platform_400
 
 # solved.ac 조회가 실패했을 때 쓰는 자리표시 제목. BOJ 문제의 실제 제목이 이 형태가 될 수
 # 없으므로, 나중에 그 행을 캐시로 읽었을 때 "아직 해석되지 않은 메타" 임을 알아볼 수 있다.
@@ -58,13 +59,13 @@ def _resolve_remote(platform: str, problem_ref: str | None) -> dict:
         raise HTTPException(status_code=400, detail=empty_message)
     try:
         return getattr(api_client, fetch_name)(problem_ref.strip())
-    except api_client.UpstreamUnavailable as e:
+    except api_client.UpstreamUnavailableError as e:
         # 상류 장애다 — 400 으로 주면 사용자가 자기 입력을 고치려 한다.
-        raise HTTPException(status_code=502, detail=str(e))
+        raise HTTPException(status_code=502, detail=str(e)) from e
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"{label} 문제 조회 실패 ({type(e).__name__})") from None
+        raise HTTPException(status_code=502, detail=f"{label} 문제 조회 실패 ({type(e).__name__})") from e
 
 
 def resolve_problem_info(platform: str, problem_id: int | None, problem_ref: str | None) -> dict:
@@ -90,7 +91,7 @@ def resolve_problem_info(platform: str, problem_id: int | None, problem_ref: str
     # 일시 장애 중 만들어진 메타가 DB 수명 동안 고착된다.
     try:
         info = api_client.get_problem_info(problem_id)
-    except Exception:
+    except (requests.RequestException, api_client.ProblemNotFoundError, ValueError, AttributeError, TypeError):
         return _as_boj(cached or _unresolved_problem_info(problem_id))
 
     if cached:

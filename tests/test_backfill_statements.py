@@ -15,7 +15,7 @@ import backfill_statements as backfill
 import clients.github as github_client
 import db
 from routes import problem_resolve
-from routes.helpers import build_readme
+from routes.repository_upload import build_readme
 
 # BaekjoonHub 는 폴더명의 공백을 U+2005(four-per-em space)로 바꾼다.
 FOUR_PER_EM = " "
@@ -159,7 +159,7 @@ def test_set_problem_statement_empty_rows_of_problem_all_filled(at_time):
 
 
 def _blocked_get(*args, **kwargs):
-    raise RuntimeError("blocked")
+    raise requests.ConnectionError("blocked")
 
 
 def test_resolve_statement_boj_scrape_failure_returns_empty(monkeypatch):

@@ -11,7 +11,8 @@ from fastapi import APIRouter, HTTPException
 
 import clients as api_client
 from routes import problem_cache
-from routes.helpers import require_problem_ref, upstream_failure
+from routes.request_validation import require_problem_ref
+from routes.upstream_failures import upstream_failure
 
 router = APIRouter()
 
@@ -27,11 +28,11 @@ async def _scrape(cache_key: str, problem_id: int) -> dict:
     try:
         # 동기 HTTP 호출(최대 10초)이라 이벤트 루프를 막지 않게 스레드로 뺀다.
         raw = await asyncio.to_thread(api_client.scrape_boj_problem, problem_id)
-    except api_client.ProblemNotFound as e:
+    except api_client.ProblemNotFoundError as e:
         # 없는 문제다 — 502 는 절대 성공하지 않을 재시도를 유도한다.
         raise HTTPException(status_code=404, detail=str(e)) from None
     except Exception as e:
-        raise upstream_failure("백준 문제 페이지 로딩 실패", e)
+        raise upstream_failure("백준 문제 페이지 로딩 실패", e) from e
 
     result = {
         "problem_id": raw["problem_id"],

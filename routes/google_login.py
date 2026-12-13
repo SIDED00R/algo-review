@@ -8,6 +8,7 @@ import logging
 import secrets
 from html import escape
 
+import requests
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
@@ -83,7 +84,7 @@ def google_login_callback(request: Request, code: str = "", state: str = "", err
         claims = api_client.exchange_google_code(
             code, settings.google_client_id, settings.google_client_secret, _redirect_uri()
         )
-    except Exception as e:
+    except (requests.RequestException, ValueError, IndexError, AttributeError, TypeError) as e:
         logger.warning("구글 로그인 토큰 교환 실패: %s", type(e).__name__)
         return _login_failed("구글에서 로그인 정보를 받지 못했습니다. 다시 시도해주세요.", 502)
     email = str(claims.get("email") or "").lower()

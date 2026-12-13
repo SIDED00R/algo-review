@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 import db
 from db.connection import session_scope
-from db.models import TagStat
+from db.tables import TagStat
 
 
 def raw_tag_stats() -> dict:

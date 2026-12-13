@@ -1,7 +1,7 @@
 """GitHub 에 커밋하는 LeetCode 풀이 파일 경로."""
 
 import clients as api_client
-from routes import helpers
+from routes import repository_upload
 
 
 def test_push_review_bundle_leetcode_commits_readme_and_sql_file_to_difficulty_folder(monkeypatch):
@@ -13,7 +13,7 @@ def test_push_review_bundle_leetcode_commits_readme_and_sql_file_to_difficulty_f
 
     monkeypatch.setattr(api_client, "push_files_to_github", _push)
 
-    helpers.push_review_bundle(
+    repository_upload.push_review_bundle(
         "u/r",
         "t",
         platform="leetcode",

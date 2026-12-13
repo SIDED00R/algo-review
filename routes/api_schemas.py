@@ -2,7 +2,7 @@ import re
 
 from pydantic import BaseModel, Field, field_validator
 
-from constants import is_supported_platform, normalize_platform, unsupported_platform
+from platforms import is_supported_platform, normalize_platform, unsupported_platform
 
 MAX_CODE_LENGTH = 50_000
 MAX_STATEMENT_LENGTH = 100_000
@@ -32,7 +32,7 @@ def validate_platform(value: str) -> str:
     """플랫폼 문자열을 정규화·검증한다. 지원하지 않으면 ValueError.
 
     pydantic validator 가 직접 쓰는 형태다. 라우터는 이것을 감싸 400 으로 바꾸는
-    `routes.helpers.require_platform` 을 쓴다.
+    `routes.request_validation.require_platform` 을 쓴다.
     """
     platform = normalize_platform(value)
     if not is_supported_platform(platform):

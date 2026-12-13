@@ -3,8 +3,9 @@
 from fastapi import APIRouter
 
 import problem_tutor
-from routes.helpers import require_openai_key, run_llm
-from routes.models import ProblemAskRequest
+from routes.api_schemas import ProblemAskRequest
+from routes.request_validation import require_openai_key
+from routes.upstream_failures import run_llm
 
 router = APIRouter()
 

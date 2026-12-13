@@ -1,30 +1,6 @@
+"""채점 사이트의 제출 언어 표기와 저장소 파일 확장자 사이의 변환."""
+
 import re
-
-# 헤더 나머지는 사이트마다 다르므로 UA 만 공유한다.
-BROWSER_USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36"
-)
-
-
-class UpstreamUnavailable(ValueError):
-    """외부 서비스에 **도달하지 못했다** — 요청자 입력 문제가 아니다.
-
-    라우터는 이것을 502 로 매핑한다. 입력 형식 오류(400)와 같은 타입이면 사용자가
-    "연결 실패 (ConnectTimeout)" 를 400 과 함께 보고 자기 입력을 고치려 한다.
-    `ValueError` 를 상속하므로 이 타입을 모르는 `except ValueError` 도 그대로 동작한다.
-    """
-
-
-class ProblemSearchError(RuntimeError):
-    """문제 검색이 **실패**했다 — 빈 결과와 구분한다.
-
-    빈 목록으로 돌려주면 호출부가 "조건에 맞는 문제 없음"과 구분할 수 없다.
-    """
-
-
-class ProblemNotFound(LookupError):
-    """형식은 맞지만 그 사이트에 없는 문제다. 라우터는 404 로 매핑한다."""
-
 
 # BOJ 는 `C99`·`C11`·`C90`(+ `(Clang)` 변종), CF 는 `GNU C11`, 프론트는 `C` 를 쓴다.
 # 놓치면 확장자가 .txt 가 된다. rereview 는 재업로드를 거부한다.
@@ -37,23 +13,6 @@ _GO_LANG_RE = re.compile(r"(?:^|\s)(?:go|golang)(?:\s|$)")
 # `d` 도 같은 이유로 단어 경계가 필요하다 — `"d " in lang` 은 `Standard ML`·`Second Language`
 # 를 .d 로 잡는다. BOJ 채점 목록의 실제 표기는 `D`·`D DMD32 v2.101.2` 다.
 _D_LANG_RE = re.compile(r"(?:^|\s)d(?:\s|$)")
-
-
-def get_problem_url(platform: str, problem_ref: str | int) -> str:
-    from clients.codeforces import normalize_codeforces_problem_ref
-    from constants import unsupported_platform
-
-    platform = (platform or "boj").lower()
-    if platform == "codeforces":
-        contest_id, index = normalize_codeforces_problem_ref(str(problem_ref))
-        return f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
-    if platform == "boj":
-        return f"https://boj.kr/{problem_ref}"
-    if platform == "leetcode":
-        from clients.leetcode import normalize_leetcode_problem_ref
-
-        return f"https://leetcode.com/problems/{normalize_leetcode_problem_ref(str(problem_ref))}/"
-    raise unsupported_platform(platform)
 
 
 def get_file_extension(language: str) -> str:

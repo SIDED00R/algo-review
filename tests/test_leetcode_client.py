@@ -5,7 +5,7 @@ import requests
 
 import db
 from clients import leetcode as lc
-from clients.utils import UpstreamUnavailable
+from clients.errors import UpstreamUnavailableError
 
 
 class _Resp:
@@ -56,132 +56,107 @@ _ACS = {
 _CONTENT = "<p>Given <code>nums</code>, 10<sup>9</sup></p><pre>Input: a\nOutput: b</pre>"
 
 
+def _build_question_response(query, slug):
+    found = next((q for q in _PROBLEMSET if q["titleSlug"] == slug), None)
+    if found is None:
+        return _Resp({"data": {"question": None}})
+    question = {
+        **found,
+        "questionId": str(int(found["questionFrontendId"]) + 1000),
+        "content": None if found["isPaidOnly"] else _CONTENT,
+        "exampleTestcases": "[2,7]\n9",
+        "metaData": '{"params":[{},{}]}',
+    }
+    # 쿼리가 실제로 요청할 때만 싣는다 — 쿼리에서 필드가 빠지면 테스트가 빨개져야 한다.
+    if "codeSnippets{langSlug code}" in query:
+        question["codeSnippets"] = [
+            {"langSlug": "python3", "code": "class Solution:\n    pass"},
+            {"langSlug": "java", "code": "class Solution {}"},
+            {"langSlug": "", "code": "x"},
+            {"langSlug": "rust", "code": ""},
+        ]
+    return _Resp({"data": {"question": question}})
+
+
+def _build_recent_accepted_submissions():
+    return [
+        {"id": "1", "title": "Two Sum", "titleSlug": "two-sum", "timestamp": "2", "lang": "python3"},
+        {"id": "2", "title": "Two Sum", "titleSlug": "two-sum", "timestamp": "1", "lang": "java"},
+        {"id": "3", "title": "Add Two Numbers", "titleSlug": "add-two-numbers", "timestamp": "0", "lang": "mysql"},
+    ]
+
+
+def _build_submission_list_response(page):
+    rows = [
+        [
+            {
+                "id": "11",
+                "statusDisplay": "Wrong Answer",
+                "lang": "python3",
+                "timestamp": "3",
+                "title": "Two Sum",
+                "titleSlug": "two-sum",
+            },
+            {
+                "id": "12",
+                "statusDisplay": "Accepted",
+                "lang": "python3",
+                "timestamp": "2",
+                "title": "Two Sum",
+                "titleSlug": "two-sum",
+            },
+        ],
+        [
+            {
+                "id": "13",
+                "statusDisplay": "Accepted",
+                "lang": "mysql",
+                "timestamp": "1",
+                "title": "Combine Two Tables",
+                "titleSlug": "combine-two-tables",
+            }
+        ],
+    ]
+    submissions = rows[page] if page < 2 else []
+    return _Resp({"data": {"submissionList": {"lastKey": "k", "hasNext": page == 0, "submissions": submissions}}})
+
+
+def _respond_to_post(url, json=None, headers=None, cookies=None, timeout=None):
+    query, variables = json["query"], json["variables"]
+    if "questionList(" in query:
+        skip, limit = variables["skip"], variables["limit"]
+        return _Resp(
+            {"data": {"questionList": {"totalNum": len(_PROBLEMSET), "data": _PROBLEMSET[skip : skip + limit]}}}
+        )
+    if "question(titleSlug" in query:
+        return _build_question_response(query, variables["slug"])
+    if "recentAcSubmissionList" in query:
+        return _Resp({"data": {"recentAcSubmissionList": _build_recent_accepted_submissions()}})
+    if "userStatus" in query:
+        signed = bool(cookies) and cookies.get("LEETCODE_SESSION") == "good"
+        return _Resp({"data": {"userStatus": {"isSignedIn": signed, "username": "me" if signed else ""}}})
+    if "submissionList(" in query:
+        return _build_submission_list_response(variables["offset"] // 20)
+    if "submissionDetails" in query:
+        # 제출 코드는 로그인 세션 쿠키가 있어야 읽힌다.
+        if cookies != {"LEETCODE_SESSION": "good"}:
+            return _Resp({"data": {"submissionDetails": None}})
+        return _Resp({"data": {"submissionDetails": {"code": f"code-{variables['id']}", "lang": {"name": "x"}}}})
+    raise AssertionError(f"대역이 모르는 쿼리: {query[:60]}")
+
+
+def _respond_to_get(url, headers=None, timeout=None):
+    return _Resp(
+        {"stat_status_pairs": [{"stat": {"question__title_slug": slug, "total_acs": n}} for slug, n in _ACS.items()]}
+    )
+
+
 @pytest.fixture
 def fake_api(monkeypatch):
     """requests.post/get 대역. 연속 호출 사이 대기는 없앤다."""
     monkeypatch.setattr(lc.time, "sleep", lambda seconds: None)
-
-    def _post(url, json=None, headers=None, cookies=None, timeout=None):
-        query, variables = json["query"], json["variables"]
-        if "questionList(" in query:
-            skip, limit = variables["skip"], variables["limit"]
-            return _Resp(
-                {"data": {"questionList": {"totalNum": len(_PROBLEMSET), "data": _PROBLEMSET[skip : skip + limit]}}}
-            )
-        if "question(titleSlug" in query:
-            found = next((q for q in _PROBLEMSET if q["titleSlug"] == variables["slug"]), None)
-            if found is None:
-                return _Resp({"data": {"question": None}})
-            question = {
-                **found,
-                "questionId": str(int(found["questionFrontendId"]) + 1000),
-                "content": None if found["isPaidOnly"] else _CONTENT,
-                "exampleTestcases": "[2,7]\n9",
-                "metaData": '{"params":[{},{}]}',
-            }
-            # 쿼리가 실제로 요청할 때만 싣는다 — 쿼리에서 필드가 빠지면 테스트가 빨개져야 한다.
-            if "codeSnippets{langSlug code}" in query:
-                question["codeSnippets"] = [
-                    {"langSlug": "python3", "code": "class Solution:\n    pass"},
-                    {"langSlug": "java", "code": "class Solution {}"},
-                    {"langSlug": "", "code": "x"},
-                    {"langSlug": "rust", "code": ""},
-                ]
-            return _Resp({"data": {"question": question}})
-        if "recentAcSubmissionList" in query:
-            return _Resp(
-                {
-                    "data": {
-                        "recentAcSubmissionList": [
-                            {
-                                "id": "1",
-                                "title": "Two Sum",
-                                "titleSlug": "two-sum",
-                                "timestamp": "2",
-                                "lang": "python3",
-                            },
-                            {
-                                "id": "2",
-                                "title": "Two Sum",
-                                "titleSlug": "two-sum",
-                                "timestamp": "1",
-                                "lang": "java",
-                            },
-                            {
-                                "id": "3",
-                                "title": "Add Two Numbers",
-                                "titleSlug": "add-two-numbers",
-                                "timestamp": "0",
-                                "lang": "mysql",
-                            },
-                        ]
-                    }
-                }
-            )
-        if "userStatus" in query:
-            signed = bool(cookies) and cookies.get("LEETCODE_SESSION") == "good"
-            return _Resp({"data": {"userStatus": {"isSignedIn": signed, "username": "me" if signed else ""}}})
-        if "submissionList(" in query:
-            page = variables["offset"] // 20
-            rows = [
-                [
-                    {
-                        "id": "11",
-                        "statusDisplay": "Wrong Answer",
-                        "lang": "python3",
-                        "timestamp": "3",
-                        "title": "Two Sum",
-                        "titleSlug": "two-sum",
-                    },
-                    {
-                        "id": "12",
-                        "statusDisplay": "Accepted",
-                        "lang": "python3",
-                        "timestamp": "2",
-                        "title": "Two Sum",
-                        "titleSlug": "two-sum",
-                    },
-                ],
-                [
-                    {
-                        "id": "13",
-                        "statusDisplay": "Accepted",
-                        "lang": "mysql",
-                        "timestamp": "1",
-                        "title": "Combine Two Tables",
-                        "titleSlug": "combine-two-tables",
-                    }
-                ],
-            ]
-            return _Resp(
-                {
-                    "data": {
-                        "submissionList": {
-                            "lastKey": "k",
-                            "hasNext": page == 0,
-                            "submissions": rows[page] if page < 2 else [],
-                        }
-                    }
-                }
-            )
-        if "submissionDetails" in query:
-            # 제출 코드는 로그인 세션 쿠키가 있어야 읽힌다.
-            if cookies != {"LEETCODE_SESSION": "good"}:
-                return _Resp({"data": {"submissionDetails": None}})
-            return _Resp({"data": {"submissionDetails": {"code": f"code-{variables['id']}", "lang": {"name": "x"}}}})
-        raise AssertionError(f"대역이 모르는 쿼리: {query[:60]}")
-
-    def _get(url, headers=None, timeout=None):
-        return _Resp(
-            {
-                "stat_status_pairs": [
-                    {"stat": {"question__title_slug": slug, "total_acs": n}} for slug, n in _ACS.items()
-                ]
-            }
-        )
-
-    monkeypatch.setattr(lc.requests, "post", _post)
-    monkeypatch.setattr(lc.requests, "get", _get)
+    monkeypatch.setattr(lc.requests, "post", _respond_to_post)
+    monkeypatch.setattr(lc.requests, "get", _respond_to_get)
 
 
 def test_get_leetcode_problem_info_number_on_second_page_is_found(fake_api):
@@ -217,7 +192,7 @@ def test_get_leetcode_problem_info_failed_second_page_caches_nothing(fake_api, m
         return problemset_post(url, json=json, **kwargs)
 
     monkeypatch.setattr(lc.requests, "post", _second_page_down)
-    with pytest.raises(UpstreamUnavailable):
+    with pytest.raises(UpstreamUnavailableError):
         lc.get_leetcode_problem_info("two-sum")
     assert db.cache_get_stale(lc.SNAPSHOT_CACHE_KEY) is None
 

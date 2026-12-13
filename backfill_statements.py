@@ -14,7 +14,10 @@ import re
 import sys
 import time
 
+import requests
 from bs4 import BeautifulSoup
+from sqlalchemy import make_url  # db/connection.py 와 같은 경로로 맞춘다
+from sqlalchemy.exc import ArgumentError
 
 import clients as api_client
 import db
@@ -94,7 +97,7 @@ def fetch_boj_statement(problem: dict, repo: str, token: str, readme_paths: dict
     for path in candidates:
         try:
             markdown = api_client.get_raw_github_content(repo, path, token)
-        except Exception:
+        except Exception:  # noqa: BLE001 재시도 루프
             continue
         statement = parse_readme_sections(markdown)
         if statement:
@@ -111,15 +114,13 @@ def fetch_cf_statement(problem: dict) -> tuple[str, str]:
 
 def db_target_label() -> str:
     """접속 대상 DB 를 비밀 없이 한 줄로 표기한다."""
-    from sqlalchemy import make_url  # db/connection.py 와 같은 경로로 맞춘다
-
     try:
         return make_url(Settings().sqlalchemy_url).render_as_string(hide_password=True)
-    except Exception as e:
+    except (ValueError, OSError, ArgumentError) as e:
         return "DB 대상 판별 실패: " + str(e)
 
 
-def main() -> int:
+def _configure_utf8_stdout() -> None:
     # 출력에 cp949 로 인코딩할 수 없는 문자(em dash 등)가 있다.
     # Windows 콘솔 기본 코드페이지는 cp949 다.
     try:
@@ -127,24 +128,17 @@ def main() -> int:
     except (AttributeError, OSError):
         pass
 
+
+def _parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--platform", choices=["boj", "codeforces"], help="지정하지 않으면 둘 다")
     parser.add_argument("--apply", action="store_true", help="실제로 DB 에 쓴다. 없으면 dry-run")
     parser.add_argument("--limit", type=int, help="처리할 문제 수 상한(시험 실행용)")
-    args = parser.parse_args()
+    return parser.parse_args()
 
-    mode = "APPLY" if args.apply else "DRY-RUN"
-    # 접속 대상을 가장 먼저 찍는다 — config 의 env_file 은 CWD 상대 경로라, 리포 루트가
-    # 아닌 곳에서 돌리면 조용히 로컬 SQLite 로 붙는다.
-    print("[" + mode + "] " + db_target_label())
 
-    problems = db.get_problems_missing_statement(args.platform)
-    if args.limit is not None:
-        problems = problems[: args.limit]
-    if not problems:
-        print("문제 설명이 빈 기록이 없습니다.")
-        return 0
-
+def _load_boj_readme_source(problems: list[dict]) -> tuple[str, str, dict[int, list[str]]]:
+    """(저장소, 토큰, 문제 번호 → README 경로 후보). BOJ 문제가 없거나 연결이 없으면 빈 값이다."""
     repo = token = ""
     readme_paths: dict[int, list[str]] = {}
     if any(p["platform"] == "boj" for p in problems):
@@ -159,8 +153,87 @@ def main() -> int:
             try:
                 readme_paths = api_client.get_boj_readme_paths(repo, token)
                 print("저장소 BOJ README " + str(len(readme_paths)) + "개 확인\n")
-            except Exception as e:
+            except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as e:
                 print("경고: 저장소 트리를 받지 못했습니다 (" + str(e) + ") — BOJ 는 건너뜁니다.\n")
+    return repo, token, readme_paths
+
+
+def _fetch_statement(problem: dict, repo: str, token: str, readme_paths: dict[int, list[str]]) -> tuple[str, str]:
+    """(본문, 사유). 저장할 수 없는 본문이면 본문은 빈 문자열이다."""
+    # 문제 단위로 HTTP 수집·파싱 예외를 잡아 SKIP 사유로 집계한다.
+    # DB 쓰기 실패는 여기서 잡지 않고 스크립트를 중단시킨다.
+    try:
+        if problem["platform"] == "boj":
+            if not (repo and token):
+                statement, source = "", "GitHub 미연결"
+            elif not readme_paths:
+                statement, source = "", "저장소에 BOJ README 가 없다"
+            else:
+                statement, source = fetch_boj_statement(problem, repo, token, readme_paths)
+        else:
+            statement, source = fetch_cf_statement(problem)
+            time.sleep(CF_DELAY_SEC)
+    except Exception as e:  # noqa: BLE001 항목별 처리
+        statement, source = "", "처리 중 예외: " + type(e).__name__
+
+    # resolve_statement 는 저장된 값이 있으면 무조건 그것을 우선한다.
+    # 저장 직전에 한 번 더 막는다.
+    if statement and (is_scrape_failure(statement) or len(statement) < MIN_STATEMENT_LEN):
+        source = "본문이 너무 짧거나 실패 문자열 (" + str(len(statement)) + "자)"
+        statement = ""
+    return statement, source
+
+
+def _store_statement(problem: dict, label: str, statement: str, source: str, apply: bool) -> int:
+    """apply 면 DB 에 쓰고, 아니면 쓸 행 수만 출력한다. 쓴 행 수를 돌려준다."""
+    if apply:
+        n = db.set_problem_statement(problem["platform"], problem["problem_ref"], statement)
+        print(
+            "  OK    " + label.ljust(24) + " " + str(len(statement)).rjust(5) + "자 · 행 " + str(n) + "개 · " + source
+        )
+        return n
+    print(
+        "  OK    "
+        + label.ljust(24)
+        + " "
+        + str(len(statement)).rjust(5)
+        + "자 · 행 "
+        + str(problem["empty_rows"])
+        + "개 예정 · "
+        + source
+    )
+    return 0
+
+
+def _print_summary(filled: int, skipped: int, rows_written: int, reasons: dict[str, int], apply: bool) -> None:
+    print("\n복구 가능 " + str(filled) + "개 / 건너뜀 " + str(skipped) + "개")
+    if apply:
+        print("갱신한 행 " + str(rows_written) + "개")
+    else:
+        print("실제로 쓰려면 --apply 를 붙여 다시 실행하세요.")
+    if reasons:
+        print("\n건너뛴 이유:")
+        for reason, count in sorted(reasons.items(), key=lambda kv: -kv[1]):
+            print("  " + str(count).rjust(4) + "개  " + reason)
+
+
+def main() -> int:
+    _configure_utf8_stdout()
+    args = _parse_arguments()
+
+    mode = "APPLY" if args.apply else "DRY-RUN"
+    # 접속 대상을 가장 먼저 찍는다 — config 의 env_file 은 CWD 상대 경로라, 리포 루트가
+    # 아닌 곳에서 돌리면 조용히 로컬 SQLite 로 붙는다.
+    print("[" + mode + "] " + db_target_label())
+
+    problems = db.get_problems_missing_statement(args.platform)
+    if args.limit is not None:
+        problems = problems[: args.limit]
+    if not problems:
+        print("문제 설명이 빈 기록이 없습니다.")
+        return 0
+
+    repo, token, readme_paths = _load_boj_readme_source(problems)
 
     print("[" + mode + "] 대상 문제 " + str(len(problems)) + "개" + (" · GitHub " + repo if repo else "") + "\n")
 
@@ -168,30 +241,8 @@ def main() -> int:
     reasons: dict[str, int] = {}
 
     for problem in problems:
-        platform, ref = problem["platform"], problem["problem_ref"]
-        label = platform + "/" + ref
-
-        # 문제 단위로 HTTP 수집·파싱 예외를 잡아 SKIP 사유로 집계한다.
-        # DB 쓰기 실패는 여기서 잡지 않고 스크립트를 중단시킨다.
-        try:
-            if platform == "boj":
-                if not (repo and token):
-                    statement, source = "", "GitHub 미연결"
-                elif not readme_paths:
-                    statement, source = "", "저장소에 BOJ README 가 없다"
-                else:
-                    statement, source = fetch_boj_statement(problem, repo, token, readme_paths)
-            else:
-                statement, source = fetch_cf_statement(problem)
-                time.sleep(CF_DELAY_SEC)
-        except Exception as e:
-            statement, source = "", "처리 중 예외: " + type(e).__name__
-
-        # resolve_statement 는 저장된 값이 있으면 무조건 그것을 우선한다.
-        # 저장 직전에 한 번 더 막는다.
-        if statement and (is_scrape_failure(statement) or len(statement) < MIN_STATEMENT_LEN):
-            source = "본문이 너무 짧거나 실패 문자열 (" + str(len(statement)) + "자)"
-            statement = ""
+        label = problem["platform"] + "/" + problem["problem_ref"]
+        statement, source = _fetch_statement(problem, repo, token, readme_paths)
 
         if not statement:
             skipped += 1
@@ -201,40 +252,9 @@ def main() -> int:
             continue
 
         filled += 1
-        if args.apply:
-            n = db.set_problem_statement(platform, ref, statement)
-            rows_written += n
-            print(
-                "  OK    "
-                + label.ljust(24)
-                + " "
-                + str(len(statement)).rjust(5)
-                + "자 · 행 "
-                + str(n)
-                + "개 · "
-                + source
-            )
-        else:
-            print(
-                "  OK    "
-                + label.ljust(24)
-                + " "
-                + str(len(statement)).rjust(5)
-                + "자 · 행 "
-                + str(problem["empty_rows"])
-                + "개 예정 · "
-                + source
-            )
+        rows_written += _store_statement(problem, label, statement, source, args.apply)
 
-    print("\n복구 가능 " + str(filled) + "개 / 건너뜀 " + str(skipped) + "개")
-    if args.apply:
-        print("갱신한 행 " + str(rows_written) + "개")
-    else:
-        print("실제로 쓰려면 --apply 를 붙여 다시 실행하세요.")
-    if reasons:
-        print("\n건너뛴 이유:")
-        for reason, count in sorted(reasons.items(), key=lambda kv: -kv[1]):
-            print("  " + str(count).rjust(4) + "개  " + reason)
+    _print_summary(filled, skipped, rows_written, reasons, args.apply)
     return 0
 
 

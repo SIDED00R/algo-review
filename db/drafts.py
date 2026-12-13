@@ -7,7 +7,7 @@
 from sqlalchemy.exc import IntegrityError
 
 from db.connection import session_scope
-from db.models import CodeDraft
+from db.tables import CodeDraft
 from timestamps import utc_now_iso
 
 

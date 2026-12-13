@@ -6,9 +6,10 @@
 """
 
 import pytest
+import requests
 from fastapi import HTTPException
 
-from routes import helpers
+from routes import repository_upload
 
 _CF_KW = dict(
     platform="codeforces",
@@ -39,9 +40,9 @@ def _install_github_doubles(monkeypatch, sha_lookup) -> list:
     "있다" 로 삼켜져 틀린 이유로 초록이 된다.
     """
     pushed = []
-    monkeypatch.setattr(helpers.api_client, "get_github_file_sha", sha_lookup)
+    monkeypatch.setattr(repository_upload.api_client, "get_github_file_sha", sha_lookup)
     monkeypatch.setattr(
-        helpers.api_client,
+        repository_upload.api_client,
         "push_files_to_github",
         lambda repo, token, files, message: pushed.append(files) or True,
     )
@@ -60,11 +61,11 @@ def _readme_exists(repo, path, token):
 def test_push_review_bundle_scrape_failure_with_existing_readme_raises_502_without_push(
     monkeypatch, kw, fetcher, failure_value
 ):
-    monkeypatch.setattr(helpers.api_client, fetcher, lambda *args, **kwargs: failure_value)
+    monkeypatch.setattr(repository_upload.api_client, fetcher, lambda *args, **kwargs: failure_value)
     pushed = _install_github_doubles(monkeypatch, _readme_exists)
 
     with pytest.raises(HTTPException) as exc_info:
-        helpers.push_review_bundle("owner/repo", "token", **kw)
+        repository_upload.push_review_bundle("owner/repo", "token", **kw)
 
     assert exc_info.value.status_code == 502
     assert pushed == []
@@ -74,13 +75,13 @@ def test_push_review_bundle_readme_check_failure_raises_502_without_push(monkeyp
     """확인 자체가 실패하면 '있다'로 본다 — 불확실할 때 덮어쓰면 지켜야 할 문서를 지운다."""
 
     def _sha_lookup_fails(repo, path, token):
-        raise RuntimeError("network")
+        raise requests.ConnectionError("network")
 
-    monkeypatch.setattr(helpers.api_client, "get_boj_problem_sections", lambda *args, **kwargs: None)
+    monkeypatch.setattr(repository_upload.api_client, "get_boj_problem_sections", lambda *args, **kwargs: None)
     pushed = _install_github_doubles(monkeypatch, _sha_lookup_fails)
 
     with pytest.raises(HTTPException) as exc_info:
-        helpers.push_review_bundle("owner/repo", "token", **_BOJ_KW)
+        repository_upload.push_review_bundle("owner/repo", "token", **_BOJ_KW)
 
     assert exc_info.value.status_code == 502
     assert pushed == []
@@ -92,10 +93,10 @@ def test_push_review_bundle_stored_statement_markers_restore_three_readme_sectio
     백필·스크래핑이 만든 본문은 【문제】/【입력】/【출력】 을 한 덩어리로 묶고 있다.
     """
     stored = "【문제】\n두 정수 A와 B.\n\n【입력】\n첫 줄에 A와 B.\n\n【출력】\nA+B."
-    monkeypatch.setattr(helpers.api_client, "get_boj_problem_sections", lambda *args, **kwargs: None)
+    monkeypatch.setattr(repository_upload.api_client, "get_boj_problem_sections", lambda *args, **kwargs: None)
     pushed = _install_github_doubles(monkeypatch, _readme_exists)
 
-    helpers.push_review_bundle("owner/repo", "token", description=stored, **_BOJ_KW)
+    repository_upload.push_review_bundle("owner/repo", "token", description=stored, **_BOJ_KW)
 
     readme = pushed[0][0]["content"]
     assert "## 문제 설명\n\n두 정수 A와 B.\n" in readme

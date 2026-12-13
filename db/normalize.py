@@ -2,7 +2,8 @@
 
 import json
 
-from constants import TIER_NAMES, normalize_platform
+from difficulty_levels import TIER_NAMES
+from platforms import normalize_platform
 
 
 def resolve_tier_name(tier, tier_name) -> str:

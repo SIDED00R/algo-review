@@ -4,7 +4,8 @@ from datetime import UTC, datetime
 import db
 import problem_pool
 from clients import ProblemSearchError
-from constants import LC_DIFFICULTY_NAMES, TIER_NAMES, unsupported_platform
+from difficulty_levels import LC_DIFFICULTY_NAMES, TIER_NAMES
+from platforms import unsupported_platform
 from timestamps import parse_stored
 
 TIER_RANGE_LOW = 1
@@ -151,7 +152,7 @@ def _cf_bands(avg_rating: float) -> tuple[int, int, int, int]:
 def _lc_bands(avg_tier: float) -> tuple[int, int, int, int]:
     """(same_min, same_max, hard_min, hard_max) — 난이도가 3단계라 same 은 평균 난이도 하나,
     hard 는 한 단계 위부터 Hard 까지다. Hard 평균이면 둘이 같은 밴드가 된다(id 로 중복 제거).
-    반올림은 half-up — helpers.average_difficulty 의 라벨·프런트 배지와 같은 규칙이다."""
+    반올림은 half-up — routes.average_difficulty 의 라벨·프런트 배지와 같은 규칙이다."""
     level = min(LC_TIER_MAX, max(LC_TIER_MIN, int(avg_tier + 0.5)))
     return level, level, min(LC_TIER_MAX, level + 1), LC_TIER_MAX
 

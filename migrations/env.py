@@ -2,7 +2,7 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 from config import Settings
-from db.models import Base
+from db.tables import Base
 
 target_metadata = Base.metadata
 

@@ -8,7 +8,7 @@ import time
 
 import db
 from clients import ProblemSearchError, search_cf_problems_by_tag, search_lc_problems_by_tag, search_problems_by_tag
-from constants import unsupported_platform
+from platforms import unsupported_platform
 
 CACHE_TTL_SEC = 24 * 3600  # 대표 문제 목록은 하루면 충분
 POOL_PER_DIFFICULTY = 20  # 같은 난이도에서 담는 수 — 많이 푼 사용자가 상위를 다 풀었어도 남을 여유분

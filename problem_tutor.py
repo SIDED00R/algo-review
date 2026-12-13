@@ -6,8 +6,8 @@ claude_gate 의 Claude 답을 먼저 쓰고, 없으면 OpenAI 호환 엔드포�
 
 from claude_gate import claude_answer
 from config import settings
-from constants import PLATFORM_LABELS
 from llm_client import choice_text, get_client, require_choice
+from platforms import PLATFORM_LABELS
 
 _MAX_TOKENS = settings.openai_max_tokens or 2048
 
