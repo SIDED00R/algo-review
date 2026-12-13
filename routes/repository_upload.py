@@ -180,12 +180,12 @@ def push_review_bundle(
     description 을 직접 주면 input/output 은 호출자 책임이다. `【문제】/【입력】/【출력】`
     마커가 있으면 build_readme 가 세 섹션으로 되쪼갠다.
     """
-    ext = api_client.get_file_extension(language)
+    extension = api_client.get_file_extension(language)
     # 스크래핑 분기 밖에서 확인한다 — 안에 두면 본문을 함께 보낸 요청이 검증을 건너뛰어
     # `백준/Codeforces/abc번. …` 같은 경로가 저장소에 실제로 커밋된다.
     problem_reference = require_problem_reference(platform, problem_reference)
     url = url or api_client.get_problem_url(platform, problem_reference)
-    folder, msg = build_solution_target(platform, problem_reference, title, tier_name)
+    folder, message = build_solution_target(platform, problem_reference, title, tier_name)
 
     # 호출자가 섹션을 하나라도 직접 줬으면 스크래핑하지 않는다. description 만 보고 분기하면
     # description="" + input_description/output_description 조합에서 호출자 값이 덮인다.
@@ -207,16 +207,11 @@ def push_review_bundle(
         review,
         submitted_at,
     )
-    ok = api_client.push_files_to_github(
-        repo,
-        token,
-        [
-            {"path": f"{folder}/README.md", "content": readme},
-            {"path": f"{folder}/{problem_reference}{ext}", "content": code},
-        ],
-        msg,
-    )
-    if not ok:
+    files = [
+        {"path": f"{folder}/README.md", "content": readme},
+        {"path": f"{folder}/{problem_reference}{extension}", "content": code},
+    ]
+    if not api_client.push_files_to_github(repo, token, files, message):
         # push_files_to_github 는 네트워크 오류·401·404·422 를 전부 False 로 삼킨다.
         # 상류 실패로 본다.
         raise HTTPException(status_code=502, detail="GitHub push에 실패했습니다.")

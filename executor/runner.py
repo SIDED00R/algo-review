@@ -176,44 +176,52 @@ def _run_cpp(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_seco
         executable_path = os.path.join(temporary_directory, "sol.exe" if os.name == "nt" else "sol")
         with open(source_path, "w", encoding="utf-8") as file:
             file.write(code)
-        try:
-            process = _spawn(["g++", "-O2", "-std=c++17", "-o", executable_path, source_path], temporary_directory)
-        except FileNotFoundError:
-            return {"stdout": "", "stderr": "[g++ 컴파일러를 찾을 수 없습니다]", "exit_code": -1}
-        # g++ 가 cc1plus/as/ld 를 자식으로 띄우므로 타임아웃 시 그룹째 죽여야 한다.
-        process_group_id = process.pid if os.name == "posix" else None
-        _close(process.stdin)  # 컴파일은 입력을 읽지 않는다
-        stdout_buffer, stderr_buffer = bytearray(), bytearray()
-        stderr_truncated = [False]
-        workers = [
-            threading.Thread(target=_pump, args=(process.stdout, stdout_buffer, [False]), daemon=True),
-            threading.Thread(target=_pump, args=(process.stderr, stderr_buffer, stderr_truncated), daemon=True),
-        ]
-        for worker in workers:
-            worker.start()
-        try:
-            process.wait(timeout=compile_timeout_seconds)
-        except subprocess.TimeoutExpired:
-            # 컴파일도 실행과 같이 시간 초과를 잡는다. 잡지 않으면 과도한 템플릿 재귀 등으로
-            # 컴파일이 길어질 때 예외가 라우터를 탈출해 원인 불명 500 이 된다.
-            _kill_tree(process, process_group_id)
-            process.wait()
-            for worker in workers:
-                worker.join(timeout=1)
-            return {"stdout": "", "stderr": f"[컴파일 시간 초과 - {compile_timeout_seconds}초]", "exit_code": -1}
-        return_code = process.wait()
+        failure = _compile_cpp(source_path, executable_path, temporary_directory, compile_timeout_seconds)
+        if failure:
+            return failure
+        return _execute([executable_path], stdin, timeout_seconds, temporary_directory)
+
+
+def _compile_cpp(source_path: str, executable_path: str, directory: str, compile_timeout_seconds: int) -> dict | None:
+    """g++ 로 컴파일한다. 성공하면 None, 실패하면 그대로 응답할 결과 dict."""
+    try:
+        process = _spawn(["g++", "-O2", "-std=c++17", "-o", executable_path, source_path], directory)
+    except FileNotFoundError:
+        return {"stdout": "", "stderr": "[g++ 컴파일러를 찾을 수 없습니다]", "exit_code": -1}
+    # g++ 가 cc1plus/as/ld 를 자식으로 띄우므로 타임아웃 시 그룹째 죽여야 한다.
+    process_group_id = process.pid if os.name == "posix" else None
+    _close(process.stdin)  # 컴파일은 입력을 읽지 않는다
+    stdout_buffer, stderr_buffer = bytearray(), bytearray()
+    stderr_truncated = [False]
+    workers = [
+        threading.Thread(target=_pump, args=(process.stdout, stdout_buffer, [False]), daemon=True),
+        threading.Thread(target=_pump, args=(process.stderr, stderr_buffer, stderr_truncated), daemon=True),
+    ]
+    for worker in workers:
+        worker.start()
+    try:
+        process.wait(timeout=compile_timeout_seconds)
+    except subprocess.TimeoutExpired:
+        # 컴파일도 실행과 같이 시간 초과를 잡는다. 잡지 않으면 과도한 템플릿 재귀 등으로
+        # 컴파일이 길어질 때 예외가 라우터를 탈출해 원인 불명 500 이 된다.
+        _kill_tree(process, process_group_id)
+        process.wait()
         for worker in workers:
             worker.join(timeout=1)
-        if return_code != 0:
-            # stage 는 프런트가 컴파일 실패를 런타임 오류와 구분해 표시하는 데 쓴다 — g++ 의 종료 코드는
-            # 제출 프로그램의 종료 코드와 같은 자리에 실린다.
-            return {
-                "stdout": "",
-                "stderr": _decode(stderr_buffer, stderr_truncated[0]),
-                "exit_code": return_code,
-                "stage": "compile",
-            }
-        return _execute([executable_path], stdin, timeout_seconds, temporary_directory)
+        return {"stdout": "", "stderr": f"[컴파일 시간 초과 - {compile_timeout_seconds}초]", "exit_code": -1}
+    return_code = process.wait()
+    for worker in workers:
+        worker.join(timeout=1)
+    if return_code != 0:
+        # stage 는 프런트가 컴파일 실패를 런타임 오류와 구분해 표시하는 데 쓴다 — g++ 의 종료 코드는
+        # 제출 프로그램의 종료 코드와 같은 자리에 실린다.
+        return {
+            "stdout": "",
+            "stderr": _decode(stderr_buffer, stderr_truncated[0]),
+            "exit_code": return_code,
+            "stage": "compile",
+        }
+    return None
 
 
 def run_code(language: str, code: str, stdin: str = "", timeout_seconds: int = 5) -> dict:
