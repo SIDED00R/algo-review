@@ -5,33 +5,39 @@
 const _DROPDOWN_TYPEAHEAD_MILLISECONDS = 500;
 const _DROPDOWN_PAGE_STEP = 10;
 const _enhancedSelects = new WeakSet();
-let _dropdownSeq = 0;
-let _openDropdown = null; // 열린 드롭다운은 하나다 — 새로 열면 앞의 것을 닫는다
+let _dropdownSequence = 0;
+let _openedDropdown = null; // 열린 드롭다운은 하나다 — 새로 열면 앞의 것을 닫는다
 
-function _dropdownIcon(symbolId) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('aria-hidden', 'true');
-  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  use.setAttribute('href', `#${symbolId}`);
-  svg.append(use);
-  return svg;
+function _createDropdownIcon(symbolId) {
+  const iconElement = document.createElementNS(
+    'http://www.w3.org/2000/svg',
+    'svg'
+  );
+  iconElement.setAttribute('aria-hidden', 'true');
+  const useElement = document.createElementNS(
+    'http://www.w3.org/2000/svg',
+    'use'
+  );
+  useElement.setAttribute('href', `#${symbolId}`);
+  iconElement.append(useElement);
+  return iconElement;
 }
 
 // value·selectedIndex 대입은 이벤트가 없다 — 이 select 에만 접근자를 씌워 대입 뒤에 다시 그린다.
-function _watchSelectValue(select, onChange) {
+function _watchSelectValue(select, handleChange) {
   for (const property of ['value', 'selectedIndex']) {
-    const native = Object.getOwnPropertyDescriptor(
+    const nativeDescriptor = Object.getOwnPropertyDescriptor(
       HTMLSelectElement.prototype,
       property
     );
     Object.defineProperty(select, property, {
       configurable: true,
       get() {
-        return native.get.call(this);
+        return nativeDescriptor.get.call(this);
       },
-      set(next) {
-        native.set.call(this, next);
-        onChange();
+      set(nextValue) {
+        nativeDescriptor.set.call(this, nextValue);
+        handleChange();
       },
     });
   }
@@ -43,25 +49,25 @@ const _isTypeaheadKey = event =>
 class Dropdown {
   constructor(select) {
     this.select = select;
-    this.base = `dd-${select.id || ++_dropdownSeq}`;
+    this.idPrefix = `dd-${select.id || ++_dropdownSequence}`;
     this.items = []; // 보이는 option 과 그 li
-    this.active = -1;
-    this.typed = '';
-    this.typedAt = 0;
+    this.activeIndex = -1;
+    this.typedText = '';
+    this.typedAtMilliseconds = 0;
     // 리스너로 넘기는 함수는 한 번만 묶어 둔다 — 붙인 것과 같은 참조여야 뗄 수 있다.
     this.sync = this.sync.bind(this);
-    this.onOutsidePointer = this.onOutsidePointer.bind(this);
+    this.handleOutsidePointer = this.handleOutsidePointer.bind(this);
     this.build();
     this.bindEvents();
     this.sync();
   }
 
   build() {
-    this.wrap = document.createElement('div');
-    this.wrap.className = 'dropdown';
+    this.wrapper = document.createElement('div');
+    this.wrapper.className = 'dropdown';
     // 배치용 클래스(filter-fixed 등)는 감싸개가 받는다. .select 는 입력칸 모양이라 옮기지 않는다.
     for (const className of this.select.classList)
-      if (className !== 'select') this.wrap.classList.add(className);
+      if (className !== 'select') this.wrapper.classList.add(className);
 
     this.trigger = document.createElement('button');
     this.trigger.type = 'button';
@@ -69,7 +75,7 @@ class Dropdown {
     this.trigger.setAttribute('role', 'combobox');
     this.trigger.setAttribute('aria-haspopup', 'listbox');
     this.trigger.setAttribute('aria-expanded', 'false');
-    this.trigger.setAttribute('aria-controls', `${this.base}-list`);
+    this.trigger.setAttribute('aria-controls', `${this.idPrefix}-list`);
     this.valueText = document.createElement('span');
     this.valueText.className = 'dropdown-value';
     // 선택지 이름을 모두 숨겨 값과 한 칸에 겹친다 — 내용 폭으로 놓인 트리거는 가장 긴 선택지보다 좁아지지 않는다.
@@ -79,17 +85,17 @@ class Dropdown {
     const label = document.createElement('span');
     label.className = 'dropdown-label';
     label.append(this.valueText, this.sizer);
-    this.trigger.append(label, _dropdownIcon('i-caret'));
+    this.trigger.append(label, _createDropdownIcon('i-caret'));
 
     this.list = document.createElement('ul');
     this.list.className = 'dropdown-menu';
-    this.list.id = `${this.base}-list`;
+    this.list.id = `${this.idPrefix}-list`;
     this.list.setAttribute('role', 'listbox');
     this.list.hidden = true;
 
     this.copyAccessibleName();
-    this.select.before(this.wrap);
-    this.wrap.append(this.select, this.trigger, this.list);
+    this.select.before(this.wrapper);
+    this.wrapper.append(this.select, this.trigger, this.list);
     this.select.hidden = true;
   }
 
@@ -97,7 +103,7 @@ class Dropdown {
   copyAccessibleName() {
     const label = this.select.labels?.[0];
     if (label) {
-      if (!label.id) label.id = `${this.base}-label`;
+      if (!label.id) label.id = `${this.idPrefix}-label`;
       this.trigger.setAttribute('aria-labelledby', label.id);
       this.list.setAttribute('aria-labelledby', label.id);
       label.addEventListener('click', event => {
@@ -126,18 +132,18 @@ class Dropdown {
       else this.open();
     });
     this.trigger.addEventListener('keydown', event => {
-      if (this.isOpen()) this.onOpenKeydown(event);
-      else this.onClosedKeydown(event);
+      if (this.isOpen()) this.handleOpenKeydown(event);
+      else this.handleClosedKeydown(event);
     });
     // 항목을 누르는 동안 트리거가 포커스를 잃지 않게 한다 — 포커스가 목록으로 가면 aria-activedescendant 가 끊긴다.
     this.list.addEventListener('pointerdown', event => event.preventDefault());
     this.list.addEventListener('click', event => {
-      const index = this.indexOfItem(event.target);
+      const index = this.findItemIndex(event.target);
       if (index !== -1) this.choose(index);
     });
     this.list.addEventListener('pointermove', event => {
-      const index = this.indexOfItem(event.target);
-      if (index !== -1 && index !== this.active) this.setActive(index);
+      const index = this.findItemIndex(event.target);
+      if (index !== -1 && index !== this.activeIndex) this.setActive(index);
     });
     _watchSelectValue(this.select, this.sync);
     this.select.addEventListener('change', this.sync);
@@ -154,12 +160,12 @@ class Dropdown {
     return !this.list.hidden;
   }
 
-  indexOfItem(target) {
-    const li = target.closest('.dropdown-item');
-    return this.items.findIndex(item => item.li === li);
+  findItemIndex(target) {
+    const listItem = target.closest('.dropdown-item');
+    return this.items.findIndex(item => item.listItem === listItem);
   }
 
-  selectedIndex() {
+  findSelectedIndex() {
     return Math.max(
       0,
       this.items.findIndex(item => item.option.selected)
@@ -170,18 +176,18 @@ class Dropdown {
     this.items = [...this.select.options]
       .filter(option => !option.hidden)
       .map(option => {
-        const li = document.createElement('li');
-        li.id = `${this.base}-opt-${option.index}`;
-        li.className = 'dropdown-item';
-        li.setAttribute('role', 'option');
-        li.setAttribute('aria-selected', String(option.selected));
-        if (option.disabled) li.setAttribute('aria-disabled', 'true');
+        const listItem = document.createElement('li');
+        listItem.id = `${this.idPrefix}-opt-${option.index}`;
+        listItem.className = 'dropdown-item';
+        listItem.setAttribute('role', 'option');
+        listItem.setAttribute('aria-selected', String(option.selected));
+        if (option.disabled) listItem.setAttribute('aria-disabled', 'true');
         const text = document.createElement('span');
         text.textContent = option.textContent;
-        li.append(text, _dropdownIcon('i-check'));
-        return {option, li};
+        listItem.append(text, _createDropdownIcon('i-check'));
+        return {option, listItem};
       });
-    this.list.replaceChildren(...this.items.map(item => item.li));
+    this.list.replaceChildren(...this.items.map(item => item.listItem));
   }
 
   sync() {
@@ -191,62 +197,67 @@ class Dropdown {
       ...[...this.select.options]
         .filter(option => !option.hidden)
         .map(option => {
-          const span = document.createElement('span');
-          span.textContent = option.textContent;
-          return span;
+          const sizerText = document.createElement('span');
+          sizerText.textContent = option.textContent;
+          return sizerText;
         })
     );
     this.trigger.disabled = this.select.disabled;
     if (this.select.disabled && this.isOpen()) this.close();
     if (this.isOpen()) {
       this.renderItems();
-      this.setActive(this.selectedIndex());
+      this.setActive(this.findSelectedIndex());
     }
   }
 
   setActive(index) {
     if (!this.items.length) return;
-    this.active = Math.min(Math.max(index, 0), this.items.length - 1);
+    this.activeIndex = Math.min(Math.max(index, 0), this.items.length - 1);
     this.items.forEach((item, i) =>
-      item.li.classList.toggle('is-active', i === this.active)
+      item.listItem.classList.toggle('is-active', i === this.activeIndex)
     );
-    const li = this.items[this.active].li;
-    this.trigger.setAttribute('aria-activedescendant', li.id);
+    const listItem = this.items[this.activeIndex].listItem;
+    this.trigger.setAttribute('aria-activedescendant', listItem.id);
     // 목록 안에서만 스크롤한다 — scrollIntoView 는 페이지까지 움직인다.
-    if (li.offsetTop < this.list.scrollTop) this.list.scrollTop = li.offsetTop;
+    if (listItem.offsetTop < this.list.scrollTop)
+      this.list.scrollTop = listItem.offsetTop;
     else if (
-      li.offsetTop + li.offsetHeight >
+      listItem.offsetTop + listItem.offsetHeight >
       this.list.scrollTop + this.list.clientHeight
     ) {
       this.list.scrollTop =
-        li.offsetTop + li.offsetHeight - this.list.clientHeight;
+        listItem.offsetTop + listItem.offsetHeight - this.list.clientHeight;
     }
   }
 
-  onOutsidePointer(event) {
-    if (!this.wrap.contains(event.target)) this.close();
+  handleOutsidePointer(event) {
+    if (!this.wrapper.contains(event.target)) this.close();
   }
 
   open() {
     if (this.select.disabled || this.isOpen()) return;
-    _openDropdown?.close();
+    _openedDropdown?.close();
     this.renderItems();
     this.list.hidden = false;
-    this.wrap.classList.add('is-open');
+    this.wrapper.classList.add('is-open');
     this.trigger.setAttribute('aria-expanded', 'true');
-    this.setActive(this.selectedIndex());
-    _openDropdown = this;
-    document.addEventListener('pointerdown', this.onOutsidePointer, true);
+    this.setActive(this.findSelectedIndex());
+    _openedDropdown = this;
+    document.addEventListener('pointerdown', this.handleOutsidePointer, true);
   }
 
   close() {
     if (!this.isOpen()) return;
     this.list.hidden = true;
-    this.wrap.classList.remove('is-open');
+    this.wrapper.classList.remove('is-open');
     this.trigger.setAttribute('aria-expanded', 'false');
     this.trigger.removeAttribute('aria-activedescendant');
-    if (_openDropdown === this) _openDropdown = null;
-    document.removeEventListener('pointerdown', this.onOutsidePointer, true);
+    if (_openedDropdown === this) _openedDropdown = null;
+    document.removeEventListener(
+      'pointerdown',
+      this.handleOutsidePointer,
+      true
+    );
   }
 
   choose(index) {
@@ -266,23 +277,25 @@ class Dropdown {
   }
 
   // 글자를 치면 그 글자로 시작하는 항목으로 간다. 이어 치면 앞 글자와 합쳐 찾는다.
-  typeahead(key) {
-    const now = Date.now();
-    this.typed =
-      now - this.typedAt > _DROPDOWN_TYPEAHEAD_MILLISECONDS
+  jumpToTypedItem(key) {
+    const nowMilliseconds = Date.now();
+    this.typedText =
+      nowMilliseconds - this.typedAtMilliseconds >
+      _DROPDOWN_TYPEAHEAD_MILLISECONDS
         ? key
-        : this.typed + key;
-    this.typedAt = now;
-    const needle = this.typed.toLowerCase();
-    const start = this.typed.length === 1 ? this.active + 1 : this.active;
-    const order = this.items.map((_, i) => (start + i) % this.items.length);
-    const hit = order.find(i =>
+        : this.typedText + key;
+    this.typedAtMilliseconds = nowMilliseconds;
+    const needle = this.typedText.toLowerCase();
+    const start =
+      this.typedText.length === 1 ? this.activeIndex + 1 : this.activeIndex;
+    const order = this.items.map((item, i) => (start + i) % this.items.length);
+    const matchIndex = order.find(i =>
       this.items[i].option.textContent.trim().toLowerCase().startsWith(needle)
     );
-    if (hit !== undefined) this.setActive(hit);
+    if (matchIndex !== undefined) this.setActive(matchIndex);
   }
 
-  onClosedKeydown(event) {
+  handleClosedKeydown(event) {
     const key = event.key;
     if (['ArrowDown', 'ArrowUp', 'Enter', ' ', 'Home', 'End'].includes(key)) {
       event.preventDefault();
@@ -291,11 +304,11 @@ class Dropdown {
       if (key === 'End') this.setActive(this.items.length - 1);
     } else if (_isTypeaheadKey(event)) {
       this.open();
-      this.typeahead(key);
+      this.jumpToTypedItem(key);
     }
   }
 
-  onOpenKeydown(event) {
+  handleOpenKeydown(event) {
     const key = event.key;
     const step = {
       ArrowDown: 1,
@@ -316,14 +329,14 @@ class Dropdown {
       (key === 'ArrowUp' && event.altKey)
     ) {
       event.preventDefault();
-      this.choose(this.active);
+      this.choose(this.activeIndex);
     } else if (step !== undefined || key === 'Home' || key === 'End') {
       event.preventDefault();
       if (key === 'Home') this.setActive(0);
       else if (key === 'End') this.setActive(this.items.length - 1);
-      else this.setActive(this.active + step);
+      else this.setActive(this.activeIndex + step);
     } else if (_isTypeaheadKey(event)) {
-      this.typeahead(key);
+      this.jumpToTypedItem(key);
     }
   }
 }

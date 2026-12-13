@@ -47,13 +47,13 @@ def js():
 
 def test_render_markdown_parsed_html_is_sanitized(js):
     """리뷰·답변은 LLM 출력이다. HTML 로 그리기 전에 정화한다."""
-    body = _js_function_body(js["utils.js"], "function renderMarkdown")
-    assert re.search(r"DOMPurify\s*\.\s*sanitize\(\s*markdownParser\(\)\s*\.\s*parse\(", body)
+    body = _js_function_body(js["safe-html.js"], "function renderMarkdown")
+    assert re.search(r"DOMPurify\s*\.\s*sanitize\(\s*getMarkdownParser\(\)\s*\.\s*parse\(", body)
 
 
 def test_render_markdown_without_dompurify_escapes_text(js):
     """DOMPurify 가 로드되지 않았으면 정화 없이 그리지 않고 글자로 보여 준다."""
-    body = _js_function_body(js["utils.js"], "function renderMarkdown")
+    body = _js_function_body(js["safe-html.js"], "function renderMarkdown")
     assert re.search(r"typeof\s+DOMPurify\s*===\s*['\"]undefined['\"]", body)
     assert re.search(r"escapeHtml\(\s*raw\s*\)", body)
 
@@ -64,22 +64,22 @@ def test_js_file_markdown_rendering_never_calls_marked_parse_directly(path):
     assert "marked.parse" not in path.read_text(encoding="utf-8")
 
 
-def test_open_problem_modal_html_sections_are_sanitized(js):
+def test_build_sections_html_html_sections_are_sanitized(js):
     """백준 본문 섹션은 원문 HTML 이다. 정화 없이 넣으면 본문으로 스크립트가 들어온다."""
-    body = _js_function_body(js["problem-modal.js"], "async function openProblemModal")
+    body = _js_function_body(js["problem-modal.js"], "function buildSectionsHtml")
     assert re.search(r"sanitizeHtml\(\s*sections\[key\]\s*\)", body)
 
 
 def test_save_draft_before_successful_load_skips_autosave(js):
     """저장본을 읽지 못한 자리에서 자동 저장하면 첫 타이핑이 그 저장본을 덮어쓴다."""
     body = _js_function_body(js["draft.js"], "async function saveDraft")
-    assert re.search(r"!\s*st\.loaded\s*&&\s*!\s*manual", body)
+    assert re.search(r"!\s*state\.loaded\s*&&\s*!\s*manual", body)
 
 
 def test_bind_draft_load_failure_keeps_autosave_off(js):
     """조회가 실패하면 loaded 를 세우지 않는다. 세우면 위의 자동 저장 가드가 풀린다."""
     body = _js_function_body(js["draft.js"], "async function bindDraft")
-    assert body.index("st.loaded = true") > body.index("catch")
+    assert body.index("state.loaded = true") > body.index("catch")
 
 
 def test_open_problem_modal_clears_editor_before_binding_draft(js):

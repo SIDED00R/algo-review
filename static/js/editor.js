@@ -162,47 +162,48 @@
     'text/x-csrc': CPP_WORDS,
   };
 
-  function makeHintFn(keywords) {
-    return function (cm) {
-      const cursor = cm.getCursor();
-      const token = cm.getTokenAt(cursor);
+  function createHintFunction(keywords) {
+    return function (editor) {
+      const cursor = editor.getCursor();
+      const token = editor.getTokenAt(cursor);
       if (token.type === 'string' || token.type === 'comment') return;
       const prefix = token.string;
       if (!prefix || prefix.length < 1) return;
       // 숫자 리터럴 입력 중에는 자동완성하지 않음 (식별자는 숫자로 시작 불가)
       if (/^\d/.test(prefix)) return;
 
-      const anyResult = CodeMirror.hint.anyword(cm) || {
+      const anywordResult = CodeMirror.hint.anyword(editor) || {
         list: [],
         from: cursor,
         to: cursor,
       };
       // anyword는 문서 전체 단어를 반환하므로 prefix + 식별자 형태로 필터 (숫자 리터럴 제외)
-      const docWords = anyResult.list.filter(
-        w => w.startsWith(prefix) && !/^\d/.test(w)
+      const documentWords = anywordResult.list.filter(
+        word => word.startsWith(prefix) && !/^\d/.test(word)
       );
-      const docSet = new Set(docWords);
-      const kwMatches = keywords.filter(
-        k => k.startsWith(prefix) && !docSet.has(k)
+      const documentWordSet = new Set(documentWords);
+      const keywordMatches = keywords.filter(
+        keyword => keyword.startsWith(prefix) && !documentWordSet.has(keyword)
       );
-      const list = [...kwMatches, ...docWords];
+      const list = [...keywordMatches, ...documentWords];
       return list.length
-        ? {list, from: anyResult.from, to: anyResult.to}
+        ? {list, from: anywordResult.from, to: anywordResult.to}
         : undefined;
     };
   }
 
-  // 언어 → CodeMirror 모드는 서버 언어 목록(APP_META)에 함께 온다. 없는 값('자동 감지')은 기본 언어의 모드다.
-  const DEFAULT_MODE = languageMode(
-    APP_META.review_languages,
-    APP_META.default_review_language
+  // 언어 → CodeMirror 모드는 서버 언어 목록(APPLICATION_METADATA)에 함께 온다. 없는 값('자동 감지')은 기본 언어의 모드다.
+  const DEFAULT_MODE = getLanguageMode(
+    APPLICATION_METADATA.review_languages,
+    APPLICATION_METADATA.default_review_language
   );
-  const reviewMode = value =>
-    languageMode(APP_META.review_languages, value) || DEFAULT_MODE;
-  const runMode = value =>
-    languageMode(APP_META.run_languages, value) || DEFAULT_MODE;
+  const getReviewMode = value =>
+    getLanguageMode(APPLICATION_METADATA.review_languages, value) ||
+    DEFAULT_MODE;
+  const getRunMode = value =>
+    getLanguageMode(APPLICATION_METADATA.run_languages, value) || DEFAULT_MODE;
 
-  window.cmEditors = {};
+  window.codeMirrorEditors = {};
 
   const INDENT_WIDTH = 4;
 
@@ -210,18 +211,24 @@
   // 않는다 — 어중간한 폭을 탭/스페이스로 섞으면 파이썬이 TabError 로 거부한다.
   function tabifyIndent(code) {
     const indents = code.match(/^[ \t]+/gm) || [];
-    const colOf = ws => {
-      let col = 0;
-      for (const ch of ws)
-        col = ch === '\t' ? col + INDENT_WIDTH - (col % INDENT_WIDTH) : col + 1;
-      return col;
+    const getColumn = whitespace => {
+      let column = 0;
+      for (const character of whitespace)
+        column =
+          character === '\t'
+            ? column + INDENT_WIDTH - (column % INDENT_WIDTH)
+            : column + 1;
+      return column;
     };
-    if (!indents.every(ws => colOf(ws) % INDENT_WIDTH === 0)) return code;
-    return code.replace(/^[ \t]+/gm, ws => {
-      const col = colOf(ws);
+    if (
+      !indents.every(whitespace => getColumn(whitespace) % INDENT_WIDTH === 0)
+    )
+      return code;
+    return code.replace(/^[ \t]+/gm, whitespace => {
+      const column = getColumn(whitespace);
       return (
-        '\t'.repeat(Math.floor(col / INDENT_WIDTH)) +
-        ' '.repeat(col % INDENT_WIDTH)
+        '\t'.repeat(Math.floor(column / INDENT_WIDTH)) +
+        ' '.repeat(column % INDENT_WIDTH)
       );
     });
   }
@@ -230,11 +237,8 @@
     return document.documentElement.getAttribute('data-theme') !== 'light';
   }
 
-  function createEditor(id, mode) {
-    const container = document.getElementById(id);
-    if (!container) return;
-
-    const cm = CodeMirror(container, {
+  function buildEditorOptions(mode) {
+    return {
       value: '',
       mode: mode || DEFAULT_MODE,
       theme: isDark() ? 'dracula' : 'default',
@@ -250,21 +254,34 @@
         'Ctrl-/': 'toggleComment',
         'Cmd-/': 'toggleComment',
         // 기본 Shift-Tab 은 indentAuto(줄 재정렬)다 — 내어쓰기로 바꾼다.
-        'Shift-Tab': cm => cm.indentSelection('subtract'),
+        'Shift-Tab': instance => instance.indentSelection('subtract'),
         // Esc 는 에디터에서 포커스를 뺀다 — Tab·Shift-Tab 은 들여쓰기가 소비한다.
-        Esc: cm => cm.getInputField().blur(),
-        // cm._hintFn을 참조해 언어 변경 후에도 올바른 목록 사용
-        'Ctrl-Space': cm =>
-          CodeMirror.showHint(cm, cm._hintFn, {completeSingle: false}),
+        Esc: instance => instance.getInputField().blur(),
+        // instance._getHints 를 참조해 언어 변경 후에도 올바른 목록 사용
+        'Ctrl-Space': instance =>
+          CodeMirror.showHint(instance, instance._getHints, {
+            completeSingle: false,
+          }),
       },
-    });
+    };
+  }
+
+  function createEditor(id, mode) {
+    const container = document.getElementById(id);
+    if (!container) return;
+
+    const editor = CodeMirror(container, buildEditorOptions(mode));
 
     // aria-describedby 는 조상에서 상속되지 않는다 — 포커스를 받는 textarea 에 직접 건다.
-    cm.getInputField().setAttribute('aria-describedby', `${id}-escape-help`);
+    editor
+      .getInputField()
+      .setAttribute('aria-describedby', `${id}-escape-help`);
 
-    cm._hintFn = makeHintFn(MODE_WORDS[mode || DEFAULT_MODE] || []);
+    editor._getHints = createHintFunction(
+      MODE_WORDS[mode || DEFAULT_MODE] || []
+    );
 
-    cm.on('beforeChange', (editor, change) => {
+    editor.on('beforeChange', (instance, change) => {
       if (change.origin === 'paste') {
         change.update(
           change.from,
@@ -274,57 +291,71 @@
       }
     });
 
-    cm.on('inputRead', (editor, change) => {
-      if (!editor.state.completionActive && /\w/.test(change.text[0])) {
-        CodeMirror.showHint(editor, editor._hintFn, {completeSingle: false});
+    editor.on('inputRead', (instance, change) => {
+      if (!instance.state.completionActive && /\w/.test(change.text[0])) {
+        CodeMirror.showHint(instance, instance._getHints, {
+          completeSingle: false,
+        });
       }
     });
 
-    window.cmEditors[id] = cm;
-    return cm;
+    window.codeMirrorEditors[id] = editor;
+    return editor;
   }
 
-  window.getEditorValue = id => window.cmEditors[id]?.getValue() ?? '';
+  window.getEditorValue = id => window.codeMirrorEditors[id]?.getValue() ?? '';
   window.setEditorValue = (id, value) => {
-    const cm = window.cmEditors[id];
-    if (!cm) return;
-    cm.setValue(tabifyIndent(value ?? ''));
-    setTimeout(() => cm.refresh(), 0);
+    const editor = window.codeMirrorEditors[id];
+    if (!editor) return;
+    editor.setValue(tabifyIndent(value ?? ''));
+    setTimeout(() => editor.refresh(), 0);
   };
-  window.switchEditorLang = (id, mode) => {
-    const cm = window.cmEditors[id];
-    if (!cm) return;
-    cm.setOption('mode', mode);
-    cm._hintFn = makeHintFn(MODE_WORDS[mode] || []);
+  window.switchEditorLanguage = (id, mode) => {
+    const editor = window.codeMirrorEditors[id];
+    if (!editor) return;
+    editor.setOption('mode', mode);
+    editor._getHints = createHintFunction(MODE_WORDS[mode] || []);
   };
 
   createEditor(
     'code-input',
-    reviewMode(document.getElementById('code-language')?.value)
+    getReviewMode(document.getElementById('code-language')?.value)
   );
   createEditor(
     'pm-code',
-    runMode(document.getElementById('pm-language')?.value)
+    getRunMode(document.getElementById('pm-language')?.value)
   );
   createEditor(
     'scratch-code',
-    runMode(document.getElementById('scratch-language')?.value)
+    getRunMode(document.getElementById('scratch-language')?.value)
   );
 
-  document.getElementById('code-language')?.addEventListener('change', e => {
-    window.switchEditorLang('code-input', reviewMode(e.target.value));
-  });
-  document.getElementById('pm-language')?.addEventListener('change', e => {
-    window.switchEditorLang('pm-code', runMode(e.target.value));
+  document
+    .getElementById('code-language')
+    ?.addEventListener('change', event => {
+      window.switchEditorLanguage(
+        'code-input',
+        getReviewMode(event.target.value)
+      );
+    });
+  document.getElementById('pm-language')?.addEventListener('change', event => {
+    window.switchEditorLanguage('pm-code', getRunMode(event.target.value));
   });
   // 연습장 언어 값은 뷰어와 같은 실행기 값이다.
-  document.getElementById('scratch-language')?.addEventListener('change', e => {
-    window.switchEditorLang('scratch-code', runMode(e.target.value));
-  });
+  document
+    .getElementById('scratch-language')
+    ?.addEventListener('change', event => {
+      window.switchEditorLanguage(
+        'scratch-code',
+        getRunMode(event.target.value)
+      );
+    });
 
   new MutationObserver(() => {
     const theme = isDark() ? 'dracula' : 'default';
-    Object.values(window.cmEditors).forEach(cm => cm.setOption('theme', theme));
+    Object.values(window.codeMirrorEditors).forEach(editor =>
+      editor.setOption('theme', theme)
+    );
   }).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['data-theme'],
@@ -334,7 +365,7 @@
   if (modal) {
     new MutationObserver(() => {
       if (!modal.classList.contains('hidden')) {
-        setTimeout(() => window.cmEditors['pm-code']?.refresh(), 50);
+        setTimeout(() => window.codeMirrorEditors['pm-code']?.refresh(), 50);
       }
     }).observe(modal, {attributes: true, attributeFilter: ['class']});
   }

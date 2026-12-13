@@ -3,39 +3,39 @@ let _importToken = 0;
 
 // 진행 중인 AI 리뷰의 `platform-ref` 집합. 진행 중 상태를 버튼 노드에만 두면 검색·정렬·
 // 페이지 이동이 목록을 innerHTML 로 교체할 때 사라져, 같은 문제에 유료 호출이 두 번 나간다.
-const _reviewing = new Set();
+const _reviewingKeys = new Set();
 
 // 목록은 서버가 걸러 준다 — 전 행을 받아 클라이언트에서 거르면 응답이 기록 수에 비례해
-// 자라고(5천 행에서 1.07MB), 그 스냅샷을 잡은 클로저가 늦게 끝나 화면을 되돌린다.
+// 자라고, 그 스냅샷을 잡은 클로저가 늦게 끝나 화면을 되돌린다.
 let _importPage = 1;
-let _importTotal = 0;
+let _importTotalCount = 0;
 
 // per_page 는 DOM select 가 정본이다 — 별도 변수를 두면 change 핸들러가 대입을 놓칠 때
 // 요청 페이지 수와 총 페이지 계산이 서로 다른 값을 본다.
-function importPerPage() {
+function getImportPageSize() {
   return (
     Number(document.getElementById('import-per-page')?.value) ||
-    APP_META.page_sizes.default
+    APPLICATION_METADATA.page_sizes.default
   );
 }
 
-function importQuery() {
+function buildImportQuery() {
   const tierKey = document.getElementById('import-tier-filter')?.value || '';
-  const params = {
+  const parameters = {
     q: document.getElementById('import-search')?.value || '',
     sort:
       document.getElementById('import-sort')?.value ||
-      APP_META.import_sorts[0].value,
+      APPLICATION_METADATA.import_sorts[0].value,
     page: _importPage,
-    per_page: importPerPage(),
-    ...tierGroupParams(tierKey),
+    per_page: getImportPageSize(),
+    ...getTierGroupParameters(tierKey),
   };
   // 난이도 그룹은 BOJ 전용이라 platform 을 고정한다 — 그때는 플랫폼 필터가 덮지 않는다.
-  if (!params.platform) {
-    params.platform =
+  if (!parameters.platform) {
+    parameters.platform =
       document.getElementById('import-platform-filter')?.value || '';
   }
-  return listQuery(params);
+  return buildListQuery(parameters);
 }
 
 function hasImportFilter() {
@@ -75,7 +75,7 @@ function renderImportShell(list) {
   fillDataOptions(list);
 
   // 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
-  const reload = debounce(() => {
+  const reloadFirstPage = debounce(() => {
     _importPage = 1;
     refreshImportList();
   });
@@ -85,7 +85,7 @@ function renderImportShell(list) {
     'import-tier-filter',
     'import-sort',
   ].forEach(id =>
-    document.getElementById(id).addEventListener('input', reload)
+    document.getElementById(id).addEventListener('input', reloadFirstPage)
   );
   document.getElementById('import-per-page').addEventListener('change', () => {
     _importPage = 1;
@@ -101,7 +101,7 @@ async function refreshImportList() {
   let data;
   try {
     data = await fetchJsonOk(
-      `/api/solved-history?${importQuery()}`,
+      `/api/solved-history?${buildImportQuery()}`,
       undefined,
       '가져온 기록 로딩 실패'
     );
@@ -112,18 +112,51 @@ async function refreshImportList() {
   }
   if (token !== _importToken) return;
 
-  _importTotal = data.total || 0;
-  document.getElementById('import-count').textContent = _importTotal;
+  _importTotalCount = data.total || 0;
+  document.getElementById('import-count').textContent = _importTotalCount;
   renderImportCards(container, data.problems || []);
   renderPager(
     document.getElementById('import-pager'),
     _importPage,
-    Math.max(1, Math.ceil(_importTotal / importPerPage())),
+    Math.max(1, Math.ceil(_importTotalCount / getImportPageSize())),
     page => {
       _importPage = page;
       refreshImportList();
     }
   );
+}
+
+function buildImportActionButtonsHtml(problem, cardKey) {
+  if (!problem.has_code) return `<span class="hint">코드 없음</span>`;
+  const platform = escapeHtml(problem.platform || 'boj');
+  const problemReference = escapeHtml(
+    problem.problem_ref || problem.problem_id
+  );
+  return `<button class="btn-sm btn-code btn-view-code" data-platform="${platform}" data-problem-ref="${problemReference}" data-box-key="${escapeHtml(cardKey)}">코드 보기</button>
+         <button class="btn-sm btn-ai btn-review-imported" data-platform="${platform}" data-problem-ref="${problemReference}"${_reviewingKeys.has(cardKey) ? ' disabled' : ''}>AI 리뷰</button>`;
+}
+
+function buildImportCardHtml(problem) {
+  const badgeClass = getDifficultyClass(problem.platform, problem.tier);
+  const cardKey = `${problem.platform || 'boj'}-${problem.problem_ref || problem.problem_id}`;
+  const platformLabel = getPlatformSpecification(problem.platform).label;
+  return `
+      <div class="row row-static">
+        <div class="row-main">
+          <div class="row-title">
+            <a href="${escapeHtml(getProblemUrl(problem))}" target="_blank" rel="noopener noreferrer">
+              ${escapeHtml(getProblemLabel(problem))}. ${escapeHtml(problem.title)}
+            </a>
+          </div>
+          <div class="row-meta">${escapeHtml(platformLabel)}${problem.language ? ` · ${escapeHtml(problem.language)}` : ''}</div>
+        </div>
+        <div class="row-side">
+          ${buildTierBadgeHtml(badgeClass, escapeHtml(problem.tier_name || ''))}
+          ${buildImportActionButtonsHtml(problem, cardKey)}
+          <span class="row-dim">${escapeHtml(formatLocalDate(problem.imported_at))}</span>
+        </div>
+      </div>
+      <div id="code-view-${escapeHtml(cardKey)}" class="hidden"></div>`;
 }
 
 function renderImportCards(container, problems) {
@@ -134,53 +167,26 @@ function renderImportCards(container, problems) {
     return;
   }
 
-  container.innerHTML = problems
-    .map(p => {
-      const tc = difficultyClass(p.platform, p.tier);
-      const cardKey = `${p.platform || 'boj'}-${p.problem_ref || p.problem_id}`;
-      const platformBadge = platformSpec(p.platform).label;
-      const actionBtns = p.has_code
-        ? `<button class="btn-sm btn-code btn-view-code" data-platform="${escapeHtml(p.platform || 'boj')}" data-problem-ref="${escapeHtml(p.problem_ref || p.problem_id)}" data-box-key="${escapeHtml(cardKey)}">코드 보기</button>
-         <button class="btn-sm btn-ai btn-review-imported" data-platform="${escapeHtml(p.platform || 'boj')}" data-problem-ref="${escapeHtml(p.problem_ref || p.problem_id)}"${_reviewing.has(cardKey) ? ' disabled' : ''}>AI 리뷰</button>`
-        : `<span class="hint">코드 없음</span>`;
-      return `
-      <div class="row row-static">
-        <div class="row-main">
-          <div class="row-title">
-            <a href="${escapeHtml(problemUrl(p))}" target="_blank" rel="noopener noreferrer">
-              ${escapeHtml(problemLabel(p))}. ${escapeHtml(p.title)}
-            </a>
-          </div>
-          <div class="row-meta">${escapeHtml(platformBadge)}${p.language ? ` · ${escapeHtml(p.language)}` : ''}</div>
-        </div>
-        <div class="row-side">
-          ${tierBadgeHtml(tc, escapeHtml(p.tier_name || ''))}
-          ${actionBtns}
-          <span class="row-dim">${escapeHtml(localDate(p.imported_at))}</span>
-        </div>
-      </div>
-      <div id="code-view-${escapeHtml(cardKey)}" class="hidden"></div>`;
-    })
-    .join('');
+  container.innerHTML = problems.map(buildImportCardHtml).join('');
 
-  container.querySelectorAll('.btn-view-code').forEach(btn => {
-    btn.addEventListener('click', () => toggleCodeView(btn));
+  container.querySelectorAll('.btn-view-code').forEach(button => {
+    button.addEventListener('click', () => toggleCodeView(button));
   });
-  container.querySelectorAll('.btn-review-imported').forEach(btn => {
-    btn.addEventListener('click', () => requestImportedReview(btn));
+  container.querySelectorAll('.btn-review-imported').forEach(button => {
+    button.addEventListener('click', () => requestImportedReview(button));
   });
 }
 
-async function toggleCodeView(btn) {
-  const platform = btn.dataset.platform;
-  const problemRef = btn.dataset.problemRef;
-  const box = document.getElementById(`code-view-${btn.dataset.boxKey}`);
+async function toggleCodeView(button) {
+  const platform = button.dataset.platform;
+  const problemReference = button.dataset.problemRef;
+  const box = document.getElementById(`code-view-${button.dataset.boxKey}`);
   if (!box.classList.contains('hidden')) {
     box.classList.add('hidden');
-    btn.textContent = '코드 보기';
+    button.textContent = '코드 보기';
     return;
   }
-  btn.textContent = '닫기';
+  button.textContent = '닫기';
   if (box.dataset.loaded) {
     box.classList.remove('hidden');
     return;
@@ -192,7 +198,7 @@ async function toggleCodeView(btn) {
 
   try {
     const data = await fetchJsonOk(
-      `/api/solved-history/${encodeURIComponent(platform)}/${encodeURIComponent(problemRef)}`,
+      `/api/solved-history/${encodeURIComponent(platform)}/${encodeURIComponent(problemReference)}`,
       undefined,
       '코드 불러오기 실패'
     );
@@ -210,27 +216,27 @@ async function toggleCodeView(btn) {
 
 // 목록 데이터를 클로저에 잡지 않는다 — 서버가 정본이라 완료 후 그 페이지를 다시 받으면
 // 개수·페이지가 함께 맞는다. 클로저를 잡으면 늦게 끝난 호출이 옛 스냅샷을 되살린다.
-async function requestImportedReview(btn) {
-  const platform = btn.dataset.platform;
-  const problemRef = btn.dataset.problemRef;
-  const key = `${platform}-${problemRef}`;
-  if (_reviewing.has(key)) return;
-  _reviewing.add(key);
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span>';
+async function requestImportedReview(button) {
+  const platform = button.dataset.platform;
+  const problemReference = button.dataset.problemRef;
+  const key = `${platform}-${problemReference}`;
+  if (_reviewingKeys.has(key)) return;
+  _reviewingKeys.add(key);
+  button.disabled = true;
+  button.innerHTML = '<span class="spinner"></span>';
 
   try {
     await fetchJsonOk(
-      `/api/review-imported/${encodeURIComponent(platform)}/${encodeURIComponent(problemRef)}`,
+      `/api/review-imported/${encodeURIComponent(platform)}/${encodeURIComponent(problemReference)}`,
       {method: 'POST'},
       'AI 리뷰 실패'
     );
   } catch (e) {
-    _reviewing.delete(key);
+    _reviewingKeys.delete(key);
     await refreshImportList();
     alert('오류: ' + e.message);
     return;
   }
-  _reviewing.delete(key);
+  _reviewingKeys.delete(key);
   await refreshImportList();
 }
