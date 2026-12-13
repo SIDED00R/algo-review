@@ -171,7 +171,7 @@ def push_review_bundle(
     submitted_at: str = "",
     require_sections: bool = True,
 ) -> str:
-    """README + 코드 파일을 저장소에 push 하고 폴더 경로를 반환한다. 실패 시 HTTPException(500).
+    """README + 코드 파일을 저장소에 push 하고 폴더 경로를 반환한다. 실패 시 HTTPException(400: 문제 번호 형식, 502: 본문 수집·push 실패).
 
     description 이 비어 있으면 플랫폼별 문제 본문을 스크래핑한다.
 

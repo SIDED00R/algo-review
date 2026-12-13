@@ -99,9 +99,14 @@ def handle_github_oauth_callback(request: Request, code: str = "", error: str = 
     # 쿠키 nonce와 state nonce가 일치해야 콜백이 같은 브라우저에서 시작됐음을 보장
     cookie_nonce = request.cookies.get("oauth_nonce", "")
     state_nonce = state.split(".")[0] if state else ""
-    # compare_digest 는 non-ASCII str 에 TypeError 를 던진다 — state 는 요청 쿼리에서
-    # 오는 임의 문자열이라 그대로 넣으면 500 이 샌다. 이 경로의 정상 실패는 리다이렉트다.
-    if not cookie_nonce or not state_nonce.isascii() or not hmac.compare_digest(cookie_nonce, state_nonce):
+    # compare_digest 는 non-ASCII str 에 TypeError 를 던진다 — state 쿼리와 oauth_nonce 쿠키 모두 요청자가
+    # 정하는 임의 문자열이다(쿠키는 `"\351"` 같은 8진 이스케이프로도 비ASCII 가 된다). 이 경로의 정상 실패는 리다이렉트다.
+    if (
+        not cookie_nonce
+        or not cookie_nonce.isascii()
+        or not state_nonce.isascii()
+        or not hmac.compare_digest(cookie_nonce, state_nonce)
+    ):
         _logger.warning("GitHub OAuth callback: nonce mismatch (possible CSRF)")
         return RedirectResponse(f"{application_url}/?github=error")
     valid, nonce = _validate_state(state)

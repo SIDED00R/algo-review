@@ -7,8 +7,8 @@
 """
 
 import asyncio
+import logging
 
-import openai
 from fastapi import APIRouter, HTTPException
 
 import clients as api_client
@@ -19,6 +19,7 @@ from routes.upstream_failures import build_upstream_failure
 from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
 
 router = APIRouter()
+logger = logging.getLogger("uvicorn.error")
 
 
 @router.get("/api/problem/lc/{problem_reference}")
@@ -40,8 +41,8 @@ async def _fetch_and_translate(cache_key: str, slug: str) -> dict:
         try:
             content_ko = await asyncio.to_thread(translate_statement, html, raw["title"], source="LeetCode", html=True)
             translated = True
-        except (openai.OpenAIError, ValueError, AttributeError):
-            pass
+        except Exception as e:  # noqa: BLE001 항목별 처리(번역 실패는 원문으로 폴백)
+            logger.warning("LeetCode 본문 번역 실패, 원문으로 대신한다: %s: %s", type(e).__name__, e)
 
     result = {
         "title": raw["title"],

@@ -1,6 +1,6 @@
 import asyncio
+import logging
 
-import openai
 import requests
 from fastapi import APIRouter, HTTPException
 
@@ -11,6 +11,7 @@ from routes.upstream_failures import build_upstream_failure
 from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
 
 router = APIRouter()
+logger = logging.getLogger("uvicorn.error")
 
 
 @router.get("/api/problem/cf/{problem_reference}")
@@ -88,5 +89,6 @@ async def _translate_section(text: str, title: str) -> tuple[str, bool]:
     try:
         translated = await asyncio.to_thread(translate_statement, text, title, source="Codeforces")
         return translated, True
-    except (openai.OpenAIError, ValueError, AttributeError):
+    except Exception as e:  # noqa: BLE001 항목별 처리(번역 실패는 원문으로 폴백)
+        logger.warning("Codeforces 본문 번역 실패, 원문으로 대신한다: %s: %s", type(e).__name__, e)
         return text, False
