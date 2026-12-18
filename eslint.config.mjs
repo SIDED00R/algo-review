@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+
 import js from '@eslint/js';
 import globals from 'globals';
 
@@ -88,6 +90,25 @@ function buildGlobals(names) {
       WRITABLE_NAMES.has(name) ? 'writable' : 'readonly',
     ])
   );
+}
+
+// 목록에 남은 낡은 이름은 다른 파일의 미정의 호출을 가린다 — 선언이 없으면 설정을 읽을 때 멈춘다.
+for (const [file, names] of Object.entries(SHARED_NAMES_BY_FILE)) {
+  const source = readFileSync(
+    new URL(`static/js/${file}`, import.meta.url),
+    'utf8'
+  );
+  for (const name of names) {
+    const declaration = new RegExp(
+      `^(?:(?:async\\s+)?function|const|let|class)\\s+${name}\\b|\\bwindow\\.${name}\\s*=`,
+      'm'
+    );
+    if (!declaration.test(source)) {
+      throw new Error(
+        `SHARED_NAMES_BY_FILE: static/js/${file} 에 ${name} 선언이 없습니다`
+      );
+    }
+  }
 }
 
 export default [
