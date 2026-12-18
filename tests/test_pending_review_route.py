@@ -75,20 +75,26 @@ def _save_reviewed_round_with_statement():
     )
 
 
-@pytest.mark.parametrize(
-    "pasted_statement,save_earlier_round",
-    [(_STATEMENT, False), (None, True)],
-    ids=["pasted", "stored"],
-)
-def test_api_review_pending_scrape_failure_with_statement_keeps_statement_in_readme(
-    minimal_application, github_doubles, pasted_statement, save_earlier_round
+def test_api_review_pending_scrape_failure_with_pasted_statement_keeps_statement_in_readme(
+    minimal_application, github_doubles
 ):
-    if save_earlier_round:
-        _save_reviewed_round_with_statement()
-
     response = minimal_application(pending_review.router).post(
-        "/api/review/pending", json={**_REQUEST, "problem_statement": pasted_statement}
+        "/api/review/pending", json={**_REQUEST, "problem_statement": _STATEMENT}
     )
+
+    assert response.status_code == 200
+    readme = github_doubles[0][0]["content"]
+    assert "## 문제 설명\n\n두 정수 A와 B를 입력받는다.\n" in readme
+    assert "## 입력\n\n첫 줄에 A와 B.\n" in readme
+    assert "## 출력\n\nA+B.\n" in readme
+
+
+def test_api_review_pending_scrape_failure_with_stored_statement_keeps_statement_in_readme(
+    minimal_application, github_doubles
+):
+    _save_reviewed_round_with_statement()
+
+    response = minimal_application(pending_review.router).post("/api/review/pending", json=_REQUEST)
 
     assert response.status_code == 200
     readme = github_doubles[0][0]["content"]

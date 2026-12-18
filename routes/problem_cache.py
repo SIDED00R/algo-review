@@ -42,6 +42,12 @@ def set_cached(key: str, result: dict, translation_ok: bool) -> None:
     }
 
 
+def reset_problem_cache() -> None:
+    """응답 캐시와 진행 중 작업을 비운다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
+    _CACHE.clear()
+    _IN_FLIGHT.clear()
+
+
 def _release_in_flight(key: str, task: asyncio.Task) -> None:
     """끝난 작업을 맵에서 지운다 — 실패·취소도 지운다(다음 요청이 다시 수집한다)."""
     _IN_FLIGHT.pop(key, None)

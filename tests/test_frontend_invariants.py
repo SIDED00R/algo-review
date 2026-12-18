@@ -66,23 +66,30 @@ def test_js_file_markdown_rendering_never_calls_marked_parse_directly(path):
 
 # 제목을 이스케이프 없이 끼우는 곳. 모두 글자로 들어간다(아래 테스트가 그 자리를 고정한다).
 _RAW_TITLE_INTERPOLATIONS = {
-    "command-palette.js": ["${problem.title}", "${problem.title}"],
-    "problem-modal.js": ["${data.title}"],
+    "command-palette.js": ["problem.title", "problem.title"],
+    "problem-modal.js": ["title", "data.title"],
 }
 
 
 @pytest.mark.parametrize("path", sorted(_JS_DIRECTORY.glob("*.js")), ids=lambda path: path.name)
 def test_js_file_problem_title_interpolation_escaped_outside_text_sinks(path):
     """문제 제목은 외부 사이트와 가져온 GitHub 저장소에서 온다. HTML 템플릿에 그대로 넣으면 제목으로 스크립트가 들어온다."""
-    raw = re.findall(r"\$\{\s*[\w$]+\??\.title\s*\}", path.read_text(encoding="utf-8"))
+    # escapeHtml( 로 시작하지 않으면서 title 이라는 낱말이 든 보간 전부(폴백 `|| ''`·체인 접근 포함).
+    raw = re.findall(r"\$\{\s*(?!escapeHtml\()([^{}]*?\btitle\b[^{}]*?)\s*\}", path.read_text(encoding="utf-8"))
     assert raw == _RAW_TITLE_INTERPOLATIONS.get(path.name, [])
 
 
-def test_raw_title_sinks_render_as_text(js):
+def test_raw_title_interpolation_in_allowlist_assigned_as_text(js):
     """위 목록의 제목은 팔레트 항목 이름(그릴 때 이스케이프), 팔레트 경로 표시, 뷰어 제목으로 가며 모두 글자로 들어간다."""
     palette = js["command-palette.js"]
+    search = _extract_js_function_body(palette, "async function searchProblems")
+    assert re.search(r"label:\s*`[^`]*\$\{problem\.title\}", search)
     assert re.search(r"escapeHtml\(\s*row\.label\s*\)", _extract_js_function_body(palette, "function render()"))
+    ledger = _extract_js_function_body(palette, "async function showLedger")
+    assert re.search(r"setCrumb\(\s*`[^`]*\$\{problem\.title\}", ledger)
     assert re.search(r"crumbElement\.textContent\s*=\s*text\b", _extract_js_function_body(palette, "function setCrumb"))
+    reset = _extract_js_function_body(js["problem-modal.js"], "function resetProblemModal")
+    assert re.search(r"getElementById\(\s*['\"]pm-title['\"]\s*\)\.textContent\s*=\s*`[^`]*\$\{title\}", reset)
     header = _extract_js_function_body(js["problem-modal.js"], "function renderProblemHeader")
     assert re.search(r"getElementById\(\s*['\"]pm-title['\"]\s*\)\.textContent\s*=\s*`[^`]*\$\{data\.title\}", header)
 

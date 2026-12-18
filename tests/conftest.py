@@ -26,6 +26,7 @@ from config import Settings, settings
 from db.connection import dispose_engine, open_session
 from db.tables import Base
 from routes import execute as execute_route
+from routes import problem_cache
 
 # 모델에서 유도한다 — 손으로 적으면 새 테이블을 목록에 넣지 않아도 아무것도 실패하지 않고,
 # postgres 다리에서 그 테이블만 비워지지 않아 테스트 간 조용한 오염이 생긴다.
@@ -128,6 +129,7 @@ def clean_process_caches():
     leetcode._by_id = None
     leetcode._last_force_refresh = 0.0
     leetcode._question_cache.clear()
+    problem_cache.reset_problem_cache()
     yield
 
 

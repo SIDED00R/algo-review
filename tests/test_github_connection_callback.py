@@ -49,6 +49,7 @@ def test_github_callback_reconnect_as_another_account_clears_target_repository(m
     """이전 계정이 고른 저장소가 남으면 새 계정의 토큰(scope=repo)이 그 저장소로 push 한다."""
     db.save_github_settings("token-alice", "alice", "alice/solutions")
     monkeypatch.setattr(github_connection.settings, "github_client_id", "client-id")
+    monkeypatch.setattr(github_connection.settings, "application_url", "http://localhost:8080")
     monkeypatch.setattr(
         github_connection.api_client, "exchange_github_code", lambda code, client_id, client_secret: "token-bob"
     )
