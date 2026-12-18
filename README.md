@@ -121,11 +121,11 @@ pip install -r requirements-dev.txt
 pytest                       # 전체 테스트 (기본 SQLite)
 ruff check .                 # 린트
 ruff format --check .        # 포맷 검사
-bash scripts/check_js.sh     # JS 구문, 전역 충돌, index.html 로드 누락 검사
+python scripts/check_js.py   # JS 구문, 전역 충돌, index.html 로드 누락 검사
 npm ci && npm run lint       # JS 포맷과 린트 (prettier, eslint)
 ```
 
-CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR 과 push 마다 lint(`ruff check`, `ruff format --check`), lint-js(`check_js.sh`, `npm run lint`), test(SQLite 와 PostgreSQL 두 방언)를 돌리고, 셋이 통과해야 배포한다. deploy(두 서비스) 뒤에 smoke(서비스별 `/health`, `/run` 확인)와 verify-execute(운영 앱의 예제 실행 확인)가 이어지며, 이 셋은 PR 이 아닌 main 실행에서만 돈다.
+CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR 과 push 마다 lint(`ruff check`, `ruff format --check`), lint-js(`check_js.py`, `npm run lint`), test(SQLite 와 PostgreSQL 두 방언)를 돌리고, 셋이 통과해야 배포한다. deploy(두 서비스) 뒤에 smoke(서비스별 `/health`, `/run` 확인)와 verify-execute(운영 앱의 예제 실행 확인)가 이어지며, 이 셋은 PR 이 아닌 main 실행에서만 돈다.
 
 ## Codeforces 관련 주의사항
 
