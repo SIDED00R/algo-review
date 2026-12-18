@@ -117,8 +117,8 @@ def handle_github_oauth_callback(request: Request, code: str = "", error: str = 
         token = api_client.exchange_github_code(code, client_id, client_secret)
         user = api_client.get_github_user(token)
         username = user.get("login", "")
-        # target_repository 를 명시적으로 비운다. 생략하면 기존 값이 보존되어(단일 행 설계),
-        # 새로 연결한 계정의 토큰이 **이전 사용자가 고른 저장소**와 짝지어진다.
+        # 다시 연결하면 저장소를 비우고 새로 고르게 한다. 남기면(단일 행 설계) 새로 연결한 계정의 토큰이
+        # **이전 사용자가 고른 저장소**와 짝지어진다.
         db.save_github_settings(access_token=token, github_username=username, target_repository="")
     except Exception:
         _logger.exception("GitHub OAuth callback failed")

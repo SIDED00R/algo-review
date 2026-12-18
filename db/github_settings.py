@@ -29,9 +29,7 @@ def save_github_settings(access_token: str, github_username: str, target_reposit
             return
         setting.access_token = access_token
         setting.github_username = github_username
-        # target_repository 가 빈 문자열이면 기존 값을 보존한다.
-        if target_repository != "":
-            setting.target_repository = target_repository
+        setting.target_repository = target_repository
 
 
 def update_github_target_repository(target_repository: str):
