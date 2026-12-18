@@ -316,7 +316,7 @@ Cloud Run 은 공개(`--allow-unauthenticated`, 위 7번)라 URL 만 알면 요�
 격리 실행 서비스, 13번), 로그인 흐름, 정적 자산뿐이다. 로그인하지 않은 요청이 아래에 닿으면 401 이다:
 
 - `GET /auth/github/repos` — 비공개 저장소 이름 전량 조회
-- `POST /api/push-review` · `/api/import-codeforces` · `/api/import-leetcode` — 저장된 토큰으로 임의 저장소에 커밋
+- `POST /api/push-review` · `/api/import-codeforces` · `/api/import-leetcode` — 저장된 토큰으로 연결된 저장소에 커밋
 - `DELETE /auth/github` · `POST /auth/github/repo` — 연결 해제 / 대상 저장소 변경
 - `GET /api/reviews/problem/...` — 저장된 소스코드·리뷰 전문 열람
 - `/api/report` · `/api/problem/cf/...` — 무제한 유료 LLM 호출
@@ -340,7 +340,7 @@ Cloud Run 은 공개(`--allow-unauthenticated`, 위 7번)라 URL 만 알면 요�
 | 탭 전환 | 전환 로직을 복제하면 탭별 lazy loader 와 모바일 메뉴 닫기를 건너뛴다 | `activateTab()` 한 곳만 둔다 |
 | 본문 수집 함수 | `get_problem_statement()`·`get_codeforces_problem_statement()` 는 예외를 던지지 않고 **실패 문자열**을 반환한다. 그대로 넘기면 프롬프트의 문제 설명 자리에 `"크롤링 실패: 404 …"` 가 들어간다 | LLM 에 본문을 넘기는 **세 경로 전부**(`review`·`rereview`·`review-imported`)가 `resolve_statement()` 를 쓴다 — `is_scrape_failure()` 로 걸러 빈 본문을 준다. 백필도 저장 직전에 같은 검사를 한다(저장하면 그 문제의 리뷰가 영구히 오염된다). **수집 함수를 직접 부르는 경로를 새로 만들면 안 된다** — 그 경로는 이 필터를 우회한다 |
 | BOJ README 경로 |  저장소 폴더명은 BaekjoonHub 규칙이라 공백이 `U+2005`, 특수문자가 전각(`A＋B`)이고 `번` 이 없다. 티어 폴더도 저장 당시 값이라 DB 와 다르다(acmicpc 종료 후 조회 실패로 `Unrated` 인 행이 많다) → 경로를 조립하면 거의 다 404 다 | `get_boj_readme_paths()` 로 트리를 한 번 받아 번호로 찾는다. 번호 경계를 느슨하게 보면 `2024 대회 후기` 를 2024번 문제로 오인한다 |
-| BOJ README 재푸시 | 수집 실패를 빈 섹션으로 오인하면 본문 없는 README 로 덮어써 **이미 올라간 문제 설명이 지워진다** | 두 겹으로 막는다 — ① `get_boj_problem_sections()` 가 `get_codeforces_problem_sections()` 와 같은 계약으로 실패 시 `None` 을 반환한다(200 인데 세 섹션이 다 빈 경우도 실패로 본다), ② 저장소에 그 README 가 있으면 `None` 뿐 아니라 "모든 섹션이 빈 dict" 도 502 로 막는다(리뷰 대기 등록 포함 모든 push 경로). 여기에 `rereview`·`github_push`·`pending_review` 가 요청이나 저장된 `problem_statement` 를 `description` 으로 넘겨 스크래핑 자체를 건너뛴다(공백뿐인 본문은 스키마의 `clear_blank_statement` 가 빈 값으로 바꿔 본문 없음으로 본다). `tests/test_push_review_bundle_sections.py` 가 백준의 `None` 과 Codeforces 의 빈 섹션을, `tests/test_pending_review_route.py` 가 리뷰 대기 등록을 고정 |
+| BOJ README 재푸시 | 수집 실패를 빈 섹션으로 오인하면 본문 없는 README 로 덮어써 **이미 올라간 문제 설명이 지워진다** | 두 겹으로 막는다 — ① `get_boj_problem_sections()` 가 `get_codeforces_problem_sections()` 와 같은 계약으로 실패 시 `None` 을 반환한다(200 인데 세 섹션이 다 빈 경우도 실패로 본다), ② 저장소에 그 README 가 있으면 `None` 뿐 아니라 "모든 섹션이 빈 dict" 도 502 로 막는다(`push_review_bundle` 을 거치는 경로 — 리뷰 push·리뷰 대기 등록·재리뷰). 여기에 `rereview`·`github_push`·`pending_review` 가 요청이나 저장된 `problem_statement` 를 `description` 으로 넘겨 스크래핑 자체를 건너뛴다(공백뿐인 본문은 스키마의 `clear_blank_statement` 가 빈 값으로 바꿔 본문 없음으로 본다). `tests/test_push_review_bundle_sections.py` 가 백준의 `None` 과 Codeforces 의 빈 섹션을, `tests/test_pending_review_route.py` 가 리뷰 대기 등록을 고정 |
 | 가져오기 README | `/api/import-codeforces`·`/api/import-leetcode` 는 문제 설명 없이 README 를 만든다. DB 에 없는 문제만 올리지만 저장소에는 있을 수 있다(DB 초기화, 다른 도구로 올림) — 그대로 PUT 하면 **이미 올라간 문제 설명과 리뷰가 지워진다** | `push_solution` 은 저장소에 그 README 가 있으면(확인 실패도 있다로 본다) 그 문제를 올리지 않는다. `tests/test_import_leetcode_route.py` 가 고정 |
 | 재업로드 '제출 일자' | `db.save_review` 는 `timestamps.get_utc_now_iso()` 로 오프셋 있는 UTC 를 저장한다. 오프셋 없이 저장된 옛 행이 남아 있어, 읽는 쪽이 그 값을 어떤 시간대로 볼지 규칙을 정해야 한다 | `_format_kst` 가 naive 값을 UTC 로 간주해 KST 로 변환한다 |
 | 언어 ↔ 확장자 | `get_file_extension` 이 만든 확장자를 `convert_extension_to_language` 가 모르면 그 언어로 push 한 풀이를 다시 가져올 때 `language` 가 빈 문자열이 되고, `rereview` 가 파일명을 재현할 수 없다며 재업로드를 거부한다. BOJ 는 `C99`, CF 는 `GNU G++17 7.3.0` 처럼 `c`/`c++` 부분문자열이 없는 표기를 쓴다 | `tests/test_file_extensions.py` 가 채점 사이트의 실제 표기가 내는 확장자와, push 한 `.cpp` 파일이 언어로 되돌아오는 것을 고정 |

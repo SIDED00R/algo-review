@@ -70,8 +70,7 @@ def _repush_bundle(platform: str, problem_reference: str, review: dict) -> tuple
             code=review["code"],
             review=review,
             submitted_at=review.get("created_at", ""),
-            # 이 회차 본문 → 문제 단위 저장 본문 순으로 쓴다. description 이 비면
-            # push_review_bundle 이 스크래핑하고, 실패 시 빈 문제 설명 섹션을 올린다.
+            # 이 회차 본문 → 문제 단위 저장 본문 순으로 쓴다. 둘 다 비면 push_review_bundle 이 스크래핑한다.
             description=review.get("problem_statement") or db.get_stored_problem_statement(platform, problem_reference),
         )
     except HTTPException as e:
