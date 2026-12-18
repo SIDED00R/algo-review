@@ -170,8 +170,8 @@ class PushReviewRequest(BaseModel):
             raise ValueError("필수 입력값이 비어 있습니다.")
         return text
 
-    # /api/push-review 는 인증이 없고 값이 그대로 저장소에 커밋된다 — 리뷰 경로와 같은
-    # 상한을 둔다. 여기에만 상한이 없으면 50,000자 게이트가 이 경로로 우회된다.
+    # /api/push-review 는 값이 그대로 저장소에 커밋된다 — 리뷰 경로와 같은 상한을 둔다.
+    # 여기에만 상한이 없으면 50,000자 게이트가 이 경로로 우회된다.
     @field_validator("code")
     @classmethod
     def check_code_length(cls, value):

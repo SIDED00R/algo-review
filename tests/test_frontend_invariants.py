@@ -1,4 +1,4 @@
-"""프론트엔드 불변식: HTML 정화와, 임시 저장본·GitHub 저장소를 덮어쓰는 경로.
+"""프론트엔드 불변식: HTML 정화와 제목 이스케이프, 임시 저장본·GitHub 저장소를 덮어쓰는 경로.
 
 빌드 스텝과 JS 테스트 러너가 없어 소스 문자열을 정규식으로 검사한다. 공백·인용부호·줄바꿈이 바뀌어도
 거짓 빨강이 나지 않게 쓴다.
@@ -62,6 +62,29 @@ def test_render_markdown_without_dompurify_escapes_text(js):
 def test_js_file_markdown_rendering_never_calls_marked_parse_directly(path):
     """marked 를 직접 부르면 renderMarkdown 의 정화를 건너뛴다."""
     assert "marked.parse" not in path.read_text(encoding="utf-8")
+
+
+# 제목을 이스케이프 없이 끼우는 곳. 모두 글자로 들어간다(아래 테스트가 그 자리를 고정한다).
+_RAW_TITLE_INTERPOLATIONS = {
+    "command-palette.js": ["${problem.title}", "${problem.title}"],
+    "problem-modal.js": ["${data.title}"],
+}
+
+
+@pytest.mark.parametrize("path", sorted(_JS_DIRECTORY.glob("*.js")), ids=lambda path: path.name)
+def test_js_file_problem_title_interpolation_escaped_outside_text_sinks(path):
+    """문제 제목은 외부 사이트와 가져온 GitHub 저장소에서 온다. HTML 템플릿에 그대로 넣으면 제목으로 스크립트가 들어온다."""
+    raw = re.findall(r"\$\{\s*[\w$]+\??\.title\s*\}", path.read_text(encoding="utf-8"))
+    assert raw == _RAW_TITLE_INTERPOLATIONS.get(path.name, [])
+
+
+def test_raw_title_sinks_render_as_text(js):
+    """위 목록의 제목은 팔레트 항목 이름(그릴 때 이스케이프), 팔레트 경로 표시, 뷰어 제목으로 가며 모두 글자로 들어간다."""
+    palette = js["command-palette.js"]
+    assert re.search(r"escapeHtml\(\s*row\.label\s*\)", _extract_js_function_body(palette, "function render()"))
+    assert re.search(r"crumbElement\.textContent\s*=\s*text\b", _extract_js_function_body(palette, "function setCrumb"))
+    header = _extract_js_function_body(js["problem-modal.js"], "function renderProblemHeader")
+    assert re.search(r"getElementById\(\s*['\"]pm-title['\"]\s*\)\.textContent\s*=\s*`[^`]*\$\{data\.title\}", header)
 
 
 def test_build_sections_html_html_sections_are_sanitized(js):
