@@ -419,6 +419,15 @@ def _get_codeforces_problemset_snapshot() -> tuple[list[dict], dict]:
     return _snapshot
 
 
+def reset_codeforces_problemset() -> None:
+    """스냅샷과 강제 갱신 쿨다운을 기동 직후로 되돌린다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
+    global _snapshot, _lookup, _last_force_refresh
+    with _snapshot_lock:
+        _snapshot = None
+        _lookup = None
+        _last_force_refresh = 0.0
+
+
 def _get_codeforces_problem_lookup() -> dict[tuple[int, str], dict]:
     _get_codeforces_problemset_snapshot()
     return _lookup

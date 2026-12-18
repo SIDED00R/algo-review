@@ -39,6 +39,12 @@ def _enforce_rate_limit() -> None:
         _recent_calls.append(now)
 
 
+def reset_rate_limit() -> None:
+    """프로세스 로컬 호출 기록을 비운다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
+    with _rate_lock:
+        _recent_calls.clear()
+
+
 def _resolve(problem_reference: str, language: str) -> tuple[str, str]:
     """(slug, question_id). 형식 오류 400, 없는 문제 404, 채점기가 모르는 언어 400."""
     if language not in JUDGE_LANGUAGES:

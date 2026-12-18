@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from config import settings
 from routes.api_schemas import ExecuteRequest
+from routes.rate_limit import ClientRateLimit
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
@@ -30,14 +31,9 @@ _cached_token: tuple[str, str, float] | None = None
 
 # 이 엔드포인트에는 사용자 인증이 없다 — 남용을 IP 단위로만 막을 수 있다.
 # 실행 서비스의 max-instances 가 비용 상한이고, 이쪽은 한 명이 그 상한을 독점하지
-# 못하게 하는 몫이다.
-_RATE_LIMIT_PER_MINUTE = 30
-_GLOBAL_LIMIT = 120  # 분당 전체 실행 상한 — 키를 위조해도 이 값을 넘지 못한다
-_MAX_BUCKETS = 4096  # 버킷 수 상한 — _GLOBAL_LIMIT 이 이 값 이하인 동안은 도달하지 않는다
-_rate_lock = threading.Lock()
-# 프로세스 로컬이라 인스턴스가 둘 이상이면 상한도 인스턴스별로만 성립한다.
-_recent_calls: dict[str, list[float]] = {}
-_global_calls: list[float] = []
+# 못하게 하는 몫이다. 분당 전체 120회는 키를 위조해도 넘지 못한다. 키 수 상한(4096)은
+# 전체 상한이 그 이하인 동안 닿지 않는다.
+_rate_limit = ClientRateLimit(per_client_limit=30, total_limit=120, max_clients=4096)
 
 
 def _get_client_ip(request: Request) -> str:
@@ -50,27 +46,13 @@ def _get_client_ip(request: Request) -> str:
 
 
 def _enforce_rate_limit(ip: str) -> None:
-    now = time.time()
-    cutoff = now - 60
-    with _rate_lock:
-        # 조용해진 IP 는 지운다 — 지우지 않으면 dict 가 요청한 IP 수만큼 계속 자란다.
-        for key in [key for key, hits in _recent_calls.items() if not hits or hits[-1] <= cutoff]:
-            del _recent_calls[key]
-        hits = [called_at for called_at in _recent_calls.get(ip, []) if called_at > cutoff]
-        if len(hits) >= _RATE_LIMIT_PER_MINUTE:
-            raise HTTPException(status_code=429, detail="실행 요청이 너무 잦습니다. 잠시 후 다시 시도해주세요.")
-        # Cloud Run 은 클라이언트가 보낸 X-Forwarded-For 를 버리지 않는다 — 이 키는 요청자가 정할 수 있다.
-        # 개별 한도는 프록시 뒤 사용자를 위한 것이고, 비용 상한은 아래 전역 한도가 담당한다.
-        _global_calls[:] = [called_at for called_at in _global_calls if called_at > cutoff]
-        if len(_global_calls) >= _GLOBAL_LIMIT:
-            raise HTTPException(status_code=429, detail="실행 요청이 너무 잦습니다. 잠시 후 다시 시도해주세요.")
-        _global_calls.append(now)
-        hits.append(now)
-        _recent_calls[ip] = hits
-        if len(_recent_calls) > _MAX_BUCKETS:
-            oldest_first = sorted(_recent_calls, key=lambda key: _recent_calls[key][-1])
-            for key in oldest_first[: len(_recent_calls) - _MAX_BUCKETS]:
-                del _recent_calls[key]
+    if not _rate_limit.try_acquire(ip, time.time()):
+        raise HTTPException(status_code=429, detail="실행 요청이 너무 잦습니다. 잠시 후 다시 시도해주세요.")
+
+
+def reset_rate_limit() -> None:
+    """프로세스 로컬 호출 기록을 비운다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
+    _rate_limit.clear()
 
 
 def _get_identity_token(audience: str) -> str:

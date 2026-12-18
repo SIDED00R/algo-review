@@ -26,6 +26,7 @@ from config import Settings, settings
 from db.connection import dispose_engine, open_session
 from db.tables import Base
 from routes import execute as execute_route
+from routes import leetcode_judge as leetcode_judge_route
 from routes import problem_cache
 
 # 모델에서 유도한다 — 손으로 적으면 새 테이블을 목록에 넣지 않아도 아무것도 실패하지 않고,
@@ -57,11 +58,11 @@ def isolated_execute_route(monkeypatch):
     - `EXECUTOR_URL` 이 개발자 `.env` 에 있으면 테스트가 실제 실행 서비스를 호출한다.
       위임 경로를 보는 테스트는 스스로 URL 을 넣는다.
     - 레이트리밋 카운터는 프로세스 전역이고 TestClient 는 모두 같은 IP 라, 초기화하지
-      않으면 스위트 뒷부분의 /api/execute 테스트가 429 로 떨어진다.
+      않으면 스위트 뒷부분의 /api/execute·/api/leetcode/* 테스트가 429 로 떨어진다.
     """
     monkeypatch.setattr(execute_route.settings, "executor_url", None)
-    monkeypatch.setattr(execute_route, "_recent_calls", {})
-    monkeypatch.setattr(execute_route, "_global_calls", [])
+    execute_route.reset_rate_limit()
+    leetcode_judge_route.reset_rate_limit()
 
 
 @pytest.fixture(autouse=True)
@@ -119,16 +120,10 @@ def clean_process_caches():
     상태가 뒤 테스트의 판정을 바꾼다.
     """
     db.reset_tag_statistics_rebuild_flag()
-    problem_pool._failed_at.clear()
-    solved_ac._TAG_NAME_BY_KEY.clear()
-    codeforces._snapshot = None
-    codeforces._lookup = None
-    codeforces._last_force_refresh = 0.0
-    leetcode._snapshot = None
-    leetcode._by_slug = None
-    leetcode._by_id = None
-    leetcode._last_force_refresh = 0.0
-    leetcode._question_cache.clear()
+    problem_pool.reset_failure_backoff()
+    solved_ac.clear_tag_names()
+    codeforces.reset_codeforces_problemset()
+    leetcode.reset_leetcode_caches()
     problem_cache.reset_problem_cache()
     yield
 
