@@ -13,7 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-# 줄 맨 앞의 최상위 선언만 본다. 각 이름의 첫 선언자만 잡는다.
+# 줄 맨 앞의 최상위 선언만 본다. 키워드 바로 뒤의 이름 하나만 잡는다(`let a, b` 의 b 는 node 합본 파싱이 잡는다).
 LEXICAL_DECLARATION = re.compile(r"(?:const|let|class)\s+([A-Za-z_$][A-Za-z0-9_$]*)", re.ASCII)
 HOISTED_DECLARATION = re.compile(r"(?:(?:async\s+)?function|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)", re.ASCII)
 ERROR_LINE_NUMBER = re.compile(r":([0-9]+)$")
@@ -128,14 +128,14 @@ def _check_html_references(files: list[Path], html_file: Path, css_directory: Pa
 
 
 def main() -> None:
+    # node 가 직접 내보내는 오류(UTF-8)와 섞여도 순서와 인코딩이 맞도록 줄마다 UTF-8 로 내보낸다.
+    # Windows 에서 파이프로 받으면 기본 인코딩이 cp949 라 `—` 를 쓰다 죽는다.
+    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     parser = argparse.ArgumentParser(description="JS 정적 검사 — 구문, 최상위 선언 충돌, index.html 로드 누락")
     parser.add_argument("js_directory", nargs="?", default="static/js", type=Path)
     parser.add_argument("html_file", nargs="?", default="static/index.html", type=Path)
     parser.add_argument("css_directory", nargs="?", default="static/css", type=Path)
     arguments = parser.parse_args()
-    # node 가 직접 내보내는 오류(UTF-8)와 섞여도 순서와 인코딩이 맞도록 줄마다 UTF-8 로 내보낸다.
-    # Windows 에서 파이프로 받으면 기본 인코딩이 cp949 라 `—` 를 쓰다 죽는다.
-    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
 
     files = sorted(arguments.js_directory.glob("*.js"))
     if not files:
