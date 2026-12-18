@@ -9,7 +9,8 @@ import pytest
 import requests
 from fastapi import HTTPException
 
-from routes import repository_upload
+import db
+from routes import github_push, repository_upload
 
 _CODEFORCES_ARGUMENTS = dict(
     platform="codeforces",
@@ -87,6 +88,22 @@ def test_push_review_bundle_readme_check_failure_raises_502_without_push(monkeyp
         repository_upload.push_review_bundle("owner/repo", "token", **_BOJ_ARGUMENTS)
 
     assert caught.value.status_code == 502
+    assert pushed == []
+
+
+def test_api_push_review_blank_description_with_existing_readme_returns_502_without_push(
+    minimal_application, monkeypatch
+):
+    """공백뿐인 description 을 본문으로 보면 스크래핑과 README 확인을 건너뛰고 문제 설명을 공백으로 덮어쓴다."""
+    monkeypatch.setattr(repository_upload.api_client, "get_boj_problem_sections", lambda problem_id: None)
+    pushed = _install_github_doubles(monkeypatch, _return_readme_sha)
+    db.save_github_settings(access_token="token", github_username="me", target_repository="owner/repo")
+
+    response = minimal_application(github_push.router).post(
+        "/api/push-review", json={**_BOJ_ARGUMENTS, "description": " \n "}
+    )
+
+    assert response.status_code == 502
     assert pushed == []
 
 

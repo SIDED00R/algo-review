@@ -27,7 +27,13 @@ KST = timezone(timedelta(hours=9))
 def push_solution(
     repository: str, token: str, folder: str, file_stem: str, extension: str, code: str, readme: str, message: str
 ) -> bool:
-    """README + 코드 파일을 저장소에 push. 코드 push 성공 여부 반환."""
+    """README + 코드 파일을 저장소에 push 하고 둘 다 성공했는지 돌려준다.
+
+    저장소에 이 문제의 README 가 이미 있으면 아무것도 올리지 않고 False 다 — 가져오기의 README 에는
+    문제 설명이 없어서, 덮으면 이미 올린 문제 설명과 리뷰가 지워진다.
+    """
+    if _has_readme(repository, token, folder):
+        return False
     readme_ok = api_client.push_file_to_github(repository, token, f"{folder}/README.md", readme, message)
     code_ok = api_client.push_file_to_github(repository, token, f"{folder}/{file_stem}{extension}", code, message)
     if code_ok and not readme_ok:

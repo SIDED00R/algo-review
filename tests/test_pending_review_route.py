@@ -44,6 +44,18 @@ def test_api_review_pending_scrape_failure_with_existing_readme_returns_502_with
     assert db.get_reviews_by_problem("boj", "1000") == []
 
 
+def test_api_review_pending_scrape_failure_without_readme_pushes_without_statement(
+    minimal_application, github_doubles, monkeypatch
+):
+    """지킬 README 가 없는 최초 등록까지 502 로 막으면 본문을 못 받는 동안 그 문제는 올릴 수 없다(#101 회귀)."""
+    monkeypatch.setattr(repository_upload.api_client, "get_github_file_sha", lambda repository, path, token: None)
+
+    response = minimal_application(pending_review.router).post("/api/review/pending", json=_REQUEST)
+
+    assert response.status_code == 200
+    assert "## 문제 설명" not in github_doubles[0][0]["content"]
+
+
 def _save_reviewed_round_with_statement():
     db.save_review(
         problem_id=1000,
@@ -83,3 +95,18 @@ def test_api_review_pending_scrape_failure_with_statement_keeps_statement_in_rea
     assert "## 문제 설명\n\n두 정수 A와 B를 입력받는다.\n" in readme
     assert "## 입력\n\n첫 줄에 A와 B.\n" in readme
     assert "## 출력\n\nA+B.\n" in readme
+
+
+def test_api_review_pending_blank_statement_with_stored_statement_keeps_stored_statement(
+    minimal_application, github_doubles
+):
+    """공백뿐인 본문을 본문으로 보면 README 의 문제 설명이 공백으로 덮이고, 저장된 그 공백이 이후 회차의 폴백을 가린다."""
+    _save_reviewed_round_with_statement()
+
+    response = minimal_application(pending_review.router).post(
+        "/api/review/pending", json={**_REQUEST, "problem_statement": " \n "}
+    )
+
+    assert response.status_code == 200
+    assert "## 문제 설명\n\n두 정수 A와 B를 입력받는다.\n" in github_doubles[0][0]["content"]
+    assert db.get_stored_problem_statement("boj", "1000") == _STATEMENT
