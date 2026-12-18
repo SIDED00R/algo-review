@@ -5,10 +5,10 @@ historyButton.addEventListener('click', loadHistory);
 
 // 세대 토큰 — 호출처가 넷이고(버튼 · activateTab · 재리뷰 성공 후 · 필터 입력)
 // 그중 탭 전환은 버튼 상태와 무관하다.
-let _historyToken = 0;
+let historyToken = 0;
 // 현재 페이지·전체 개수. 목록은 서버가 걸러 주므로 클라이언트가 들고 있지 않는다.
-let _historyPage = 1;
-let _historyTotalCount = 0;
+let historyPage = 1;
+let historyTotalCount = 0;
 const HISTORY_PER_PAGE = APPLICATION_METADATA.page_sizes.default;
 
 function buildHistoryQuery() {
@@ -20,7 +20,7 @@ function buildHistoryQuery() {
     sort:
       document.getElementById('h-sort')?.value ||
       APPLICATION_METADATA.review_sorts[0].value,
-    page: _historyPage,
+    page: historyPage,
     per_page: HISTORY_PER_PAGE,
     ...getTierGroupParameters(tierKey),
   });
@@ -28,10 +28,10 @@ function buildHistoryQuery() {
 
 async function loadHistory({keepControls = false} = {}) {
   const list = document.getElementById('history-list');
-  const token = ++_historyToken;
+  const token = ++historyToken;
   setLoading(historyButton, true);
   if (!keepControls) {
-    _historyPage = 1;
+    historyPage = 1;
     (document.getElementById('h-rows') || list).innerHTML =
       '<div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>';
   }
@@ -42,28 +42,28 @@ async function loadHistory({keepControls = false} = {}) {
       undefined,
       '기록 로딩 실패'
     );
-    if (token !== _historyToken) return;
-    _historyTotalCount = data.total || 0;
+    if (token !== historyToken) return;
+    historyTotalCount = data.total || 0;
     if (!keepControls) renderHistoryControls(list);
     renderProblemList(
       document.getElementById('h-rows'),
       data.problems || [],
-      _historyTotalCount > 0 || hasHistoryFilter()
+      historyTotalCount > 0 || hasHistoryFilter()
     );
     renderPager(
       document.getElementById('h-pager'),
-      _historyPage,
-      Math.max(1, Math.ceil(_historyTotalCount / HISTORY_PER_PAGE)),
+      historyPage,
+      Math.max(1, Math.ceil(historyTotalCount / HISTORY_PER_PAGE)),
       page => {
-        _historyPage = page;
+        historyPage = page;
         loadHistory({keepControls: true});
       }
     );
   } catch (e) {
-    if (token !== _historyToken) return;
+    if (token !== historyToken) return;
     showError(document.getElementById('h-rows') || list, e.message);
   } finally {
-    if (token === _historyToken) setLoading(historyButton, false);
+    if (token === historyToken) setLoading(historyButton, false);
   }
 }
 
@@ -97,7 +97,7 @@ function renderHistoryControls(container) {
 
   // 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
   const reloadFirstPage = debounce(() => {
-    _historyPage = 1;
+    historyPage = 1;
     loadHistory({keepControls: true});
   });
   ['h-search', 'h-tier', 'h-eff', 'h-sort'].forEach(id => {
@@ -156,7 +156,7 @@ function renderProblemList(container, problems, hasAnyRecord = true) {
 
 // 요청 세대 토큰 — 목록의 행을 연달아 누르면 먼저 누른 문제의 늦은 응답이
 // 나중에 연 모달의 내용을 덮는다(problem-modal.js 와 같은 규약).
-let _modalToken = 0;
+let reviewModalToken = 0;
 
 // 제출 원장 — 회차·날짜·복잡도·판정을 모노로 정렬한다.
 function buildLedgerHtml(reviews) {
@@ -213,7 +213,7 @@ function bindLedgerRows(content, reviews) {
 async function openReviewModal(platform, problemReference) {
   const modal = document.getElementById('review-modal');
   const content = document.getElementById('modal-content');
-  const token = ++_modalToken;
+  const token = ++reviewModalToken;
   modal.classList.remove('hidden');
   content.innerHTML =
     '<div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>';
@@ -225,14 +225,14 @@ async function openReviewModal(platform, problemReference) {
       undefined,
       '실패'
     );
-    if (token !== _modalToken) return;
+    if (token !== reviewModalToken) return;
     const reviews = data.reviews;
     if (!reviews.length) throw new Error('기록이 없습니다.');
     content.innerHTML = buildReviewModalHtml(reviews);
     bindLedgerRows(content, reviews);
     renderReviewDetail(reviews, 0);
   } catch (e) {
-    if (token !== _modalToken) return;
+    if (token !== reviewModalToken) return;
     content.innerHTML = `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
   }
 }
@@ -345,7 +345,7 @@ async function runRereview(event) {
   const messageElement = document.getElementById('rereview-msg');
   const platform = button.dataset.platform;
   const problemReference = button.dataset.problemRef;
-  const modalToken = _modalToken; // 이 재리뷰를 시작한 모달의 세대
+  const modalToken = reviewModalToken; // 이 재리뷰를 시작한 모달의 세대
   setLoading(button, true);
   messageElement.textContent = '';
   messageElement.className = 'action-msg';
@@ -365,7 +365,7 @@ async function runRereview(event) {
     // 이 재리뷰를 시작한 모달이 그대로일 때만 재렌더한다 — 재리뷰는 10~20초라 그 사이
     // 사용자가 닫거나 다른 문제를 열 수 있다.
     if (
-      modalToken === _modalToken &&
+      modalToken === reviewModalToken &&
       !document.getElementById('review-modal').classList.contains('hidden')
     ) {
       await openReviewModal(platform, problemReference);
@@ -381,7 +381,7 @@ async function runRereview(event) {
 // 닫기 경로를 한 곳으로 모은다 — 세대 토큰 무효화와 .hidden 부여가 항상 함께 일어나야
 // 진행 중인 조회의 늦은 응답이 닫힌 모달에 렌더되지 않는다.
 function closeReviewModal() {
-  _modalToken++;
+  reviewModalToken++;
   document.getElementById('review-modal').classList.add('hidden');
 }
 

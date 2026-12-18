@@ -18,7 +18,7 @@ function syncOpenProblemInputUi() {
 
 // 조회 세대 — 입력칸 Enter 는 버튼 disabled 와 무관하게 조회를 다시 시작한다. 늦게 온 이전 응답이
 // 새 문제를 덮는다(모달이 다시 열리며 에디터가 비워진다).
-let _openProblemToken = 0;
+let openProblemToken = 0;
 
 async function openProblemByReference() {
   const platform = openProblemPlatform.value;
@@ -29,7 +29,7 @@ async function openProblemByReference() {
     openProblemReference.focus();
     return;
   }
-  const token = ++_openProblemToken;
+  const token = ++openProblemToken;
   setLoading(openProblemButton, true);
   try {
     const parameters = new URLSearchParams({platform, reference});
@@ -38,7 +38,7 @@ async function openProblemByReference() {
       undefined,
       '문제 조회 실패'
     );
-    if (token !== _openProblemToken) return;
+    if (token !== openProblemToken) return;
     openProblemModal(
       problem.platform,
       problem.problem_reference,
@@ -46,10 +46,10 @@ async function openProblemByReference() {
       problem.tier_name
     );
   } catch (e) {
-    if (token !== _openProblemToken) return;
+    if (token !== openProblemToken) return;
     openProblemMessage.textContent = e.message;
   } finally {
-    if (token === _openProblemToken) setLoading(openProblemButton, false);
+    if (token === openProblemToken) setLoading(openProblemButton, false);
   }
 }
 

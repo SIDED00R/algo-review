@@ -139,7 +139,7 @@ function resetProblemModal(specification, reference, title, tierName) {
   document.getElementById('pm-statement').innerHTML = '';
   document.getElementById('pm-test-results').innerHTML = '';
   document.getElementById('pm-custom-cases').innerHTML = '';
-  _customCaseCount = 0;
+  customCaseCount = 0;
   // 진행 중인 예제 실행을 무효화하고 버튼을 되돌린다.
   currentRunToken++;
   resetRunButton();
@@ -369,10 +369,10 @@ function closeProblemModal() {
   resetRunButton();
 }
 
-let _customCaseCount = 0;
+let customCaseCount = 0;
 
 function addCustomCase() {
-  const id = ++_customCaseCount;
+  const id = ++customCaseCount;
   const caseElement = document.createElement('div');
   caseElement.className = 'pm-custom-case';
   caseElement.id = `pm-custom-${id}`;
@@ -637,19 +637,19 @@ document.getElementById('pm-custom-cases').addEventListener('click', event => {
 // ── 분할 손잡이 ── 비율(%)은 localStorage 에 남는다.
 // 끌기 범위는 CSS clamp() 와 같은 토큰(tokens.css 의 --pm-*, 오른쪽 열 gap 은 surfaces.css 의 --pm-right-gap)에서
 // 읽는다 — 두 곳에 숫자를 따로 두지 않는다.
-const _problemModalBody = document.querySelector('#problem-modal .pm-body');
-const _readProblemModalPixels = name => readCssPixels(_problemModalBody, name);
+const problemModalBody = document.querySelector('#problem-modal .pm-body');
+const readProblemModalPixels = name => readCssPixels(problemModalBody, name);
 attachPaneSplitter({
   handle: document.getElementById('pm-split-v'),
-  container: _problemModalBody,
+  container: problemModalBody,
   orientation: 'vertical',
   cssVariable: '--pm-left-w',
   storageKey: 'viewer:split:v1:left',
   defaultPercent: 50,
-  minPixels: _readProblemModalPixels('--pm-left-min'),
+  minPixels: readProblemModalPixels('--pm-left-min'),
   minRemainingPixels:
-    _readProblemModalPixels('--pm-right-min') +
-    _readProblemModalPixels('--pm-split-w'),
+    readProblemModalPixels('--pm-right-min') +
+    readProblemModalPixels('--pm-split-w'),
   handleResize: refreshViewerEditor,
 });
 attachPaneSplitter({
@@ -659,11 +659,11 @@ attachPaneSplitter({
   cssVariable: '--pm-editor-h',
   storageKey: 'viewer:split:v1:editor',
   defaultPercent: 55,
-  minPixels: _readProblemModalPixels('--pm-top-min'),
+  minPixels: readProblemModalPixels('--pm-top-min'),
   minRemainingPixels:
-    _readProblemModalPixels('--pm-bottom-min') +
-    _readProblemModalPixels('--pm-split-w') +
-    2 * _readProblemModalPixels('--pm-right-gap'),
+    readProblemModalPixels('--pm-bottom-min') +
+    readProblemModalPixels('--pm-split-w') +
+    2 * readProblemModalPixels('--pm-right-gap'),
   handleResize: refreshViewerEditor,
 });
 // Esc·포커스 트랩·초기 포커스는 공통 모듈이 담당한다. Esc 리스너는 모달 루트에 걸려야

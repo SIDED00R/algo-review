@@ -7,12 +7,12 @@ statisticsButton.dataset.loadingLabel = '집계 중...';
 
 // 요청 세대 토큰 — 플랫폼을 연속으로 바꾸면 늦게 도착한 이전 플랫폼 응답이
 // 새 토글 상태와 함께 렌더된다(fetch 시작 시점의 platform 으로 조회되므로).
-let _statisticsToken = 0;
+let statisticsToken = 0;
 
 async function loadStatistics() {
   const result = document.getElementById('stats-result');
   const platform = selectedStatisticsPlatform;
-  const token = ++_statisticsToken;
+  const token = ++statisticsToken;
   setLoading(statisticsButton, true);
   result.innerHTML =
     '<div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>';
@@ -23,13 +23,13 @@ async function loadStatistics() {
       undefined,
       '실패'
     );
-    if (token !== _statisticsToken) return;
+    if (token !== statisticsToken) return;
     renderStatistics(result, data);
   } catch (e) {
-    if (token !== _statisticsToken) return;
+    if (token !== statisticsToken) return;
     showError(result, e.message);
   } finally {
-    if (token === _statisticsToken) setLoading(statisticsButton, false);
+    if (token === statisticsToken) setLoading(statisticsButton, false);
   }
 }
 

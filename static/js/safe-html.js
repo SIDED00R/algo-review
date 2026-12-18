@@ -23,10 +23,10 @@ function renderMarkdown(text) {
 // 막는다 — 렌더 단계에는 `~…~` 가 이미 한 토큰으로 잘려 와서 그 사이의 인라인 코드·굵게·링크가 깨져 있다.
 // GitHub README 는 markdown_escape.py 가 같은 규칙으로 이스케이프한다. marked 는 defer 로 이 파일보다
 // 늦게 로드되므로 첫 렌더 때 만든다.
-let _markdownParser = null;
+let markdownParser = null;
 function getMarkdownParser() {
-  if (!_markdownParser) {
-    _markdownParser = new marked.Marked({
+  if (!markdownParser) {
+    markdownParser = new marked.Marked({
       tokenizer: {
         // false → 기본 del 토크나이저(`~~` 취소선), undefined → del 토큰 없이 다음 규칙이 글자로 읽는다.
         del(source) {
@@ -35,7 +35,7 @@ function getMarkdownParser() {
       },
     });
   }
-  return _markdownParser;
+  return markdownParser;
 }
 
 /** 외부에서 온 HTML 조각(문제 본문)을 안전한 HTML 로. DOMPurify 가 막히면 평문으로 폴백한다. */

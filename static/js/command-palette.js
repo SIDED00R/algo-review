@@ -114,7 +114,7 @@
   }
 
   // 세대 토큰 — 목록 조회가 늦게 끝나면 이미 다른 모드로 넘어간 팔레트를 덮는다.
-  let _paletteToken = 0;
+  let paletteToken = 0;
 
   const PALETTE_RESULT_LIMIT = 40;
 
@@ -128,7 +128,7 @@
 
   // 검색어마다 서버에 묻는다. 입력이 멈춘 뒤 한 번만 나가도록 refresh 쪽에서 묶는다.
   async function searchProblems(query) {
-    const token = ++_paletteToken;
+    const token = ++paletteToken;
     setRows([], '불러오는 중...');
     render();
     try {
@@ -137,7 +137,7 @@
         undefined,
         '기록 조회 실패'
       );
-      if (token !== _paletteToken) return;
+      if (token !== paletteToken) return;
       const foundProblems = data.problems || [];
       const remainingCount = (data.total || 0) - foundProblems.length;
       setRows(
@@ -152,7 +152,7 @@
       );
       render();
     } catch (e) {
-      if (token !== _paletteToken) return;
+      if (token !== paletteToken) return;
       setRows([], e.message);
       render();
     }
@@ -172,7 +172,7 @@
   }
 
   async function showLedger(problem) {
-    const token = ++_paletteToken;
+    const token = ++paletteToken;
     mode = 'ledger';
     const platform = problem.platform || 'boj';
     const problemReference =
@@ -188,7 +188,7 @@
         undefined,
         '기록 조회 실패'
       );
-      if (token !== _paletteToken) return;
+      if (token !== paletteToken) return;
       const reviews = data.reviews || [];
       setRows(
         buildLedgerRows(reviews),
@@ -196,7 +196,7 @@
       );
       render();
     } catch (e) {
-      if (token !== _paletteToken) return;
+      if (token !== paletteToken) return;
       setRows([], e.message);
       render();
     }
@@ -238,7 +238,7 @@
 
   function closePalette() {
     // 진행 중인 조회를 무효화한다 — 닫는 사이 도착한 응답이 다시 연 팔레트에 렌더된다.
-    _paletteToken++;
+    paletteToken++;
     overlay.classList.add('hidden');
   }
 
@@ -248,7 +248,7 @@
       return true;
     }
     if (mode === 'problems') {
-      _paletteToken++;
+      paletteToken++;
       mode = 'root';
       setCrumb('');
       input.value = '';
