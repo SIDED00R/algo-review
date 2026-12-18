@@ -9,9 +9,8 @@ import threading
 class ClientRateLimit:
     """최근 60초 호출을 요청자 키별로 센다.
 
-    키(X-Forwarded-For 첫 항목)는 요청자가 정할 수 있다. 키별 상한은 프록시 뒤 사용자를 위한 몫이고,
-    비용 상한은 키를 위조해도 넘지 못하는 전체 상한이 맡는다. 키 수 상한은 위조 키로 기록이 끝없이
-    자라는 것을 막는다(가장 오래 조용한 키부터 버린다).
+    키별 상한과 키에 관계없는 전체 상한을 함께 건다. 기록한 키 수가 상한을 넘으면 가장 오래 조용한 키부터
+    버려, 키가 끝없이 바뀌어도 기록이 자라지 않는다.
     """
 
     def __init__(self, per_client_limit: int, total_limit: int, max_clients: int) -> None:

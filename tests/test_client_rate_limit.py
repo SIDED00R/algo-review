@@ -4,7 +4,7 @@ from routes.rate_limit import ClientRateLimit
 
 
 def test_client_rate_limit_clients_over_cap_forget_oldest_client_only():
-    """키는 요청자가 정한다(X-Forwarded-For) — 키 수 상한을 넘으면 가장 오래 조용한 키의 기록만 버린다."""
+    """키 수 상한을 넘으면 가장 오래 조용한 키의 기록만 버린다."""
     limit = ClientRateLimit(per_client_limit=1, total_limit=100, max_clients=2)
     limit.try_acquire("a", now=1000.0)
     limit.try_acquire("b", now=1001.0)

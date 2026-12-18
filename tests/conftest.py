@@ -52,7 +52,7 @@ def _truncate_all():
 
 
 @pytest.fixture(autouse=True)
-def isolated_execute_route(monkeypatch):
+def isolated_code_run_routes(monkeypatch):
     """실행 위임 설정과 레이트리밋 상태를 테스트마다 초기화한다.
 
     - `EXECUTOR_URL` 이 개발자 `.env` 에 있으면 테스트가 실제 실행 서비스를 호출한다.
