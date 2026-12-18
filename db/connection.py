@@ -26,7 +26,8 @@ def get_engine():
     with _engine_lock:
         if _engine is None:
             url = Settings().sqlalchemy_url  # 매 생성마다 환경변수를 새로 읽는다(테스트에서 URL 교체 가능).
-            kwargs = {"pool_pre_ping": True}
+            # 예외 문자열에 바인딩 값을 싣지 않는다 — GitHub 토큰과 LeetCode 세션 쿠키가 바인딩 값으로 저장된다.
+            kwargs = {"pool_pre_ping": True, "hide_parameters": True}
             if make_url(url).get_backend_name() == "sqlite":
                 # FastAPI 동기 라우트는 스레드풀에서 돌고 커넥션이 스레드를 넘나든다.
                 kwargs["connect_args"] = {"check_same_thread": False}

@@ -28,6 +28,14 @@ def validate_statement_length(value: str | None) -> str | None:
     return value
 
 
+def clear_blank_statement(value: str | None) -> str | None:
+    """공백뿐인 본문을 빈 문자열로 바꾼다. 그대로 두면 본문이 있는 것으로 판정돼
+    README 보호(502)와 저장된 본문 폴백을 건너뛰고, 저장되면 이후 회차의 폴백까지 가린다."""
+    if value is not None and not value.strip():
+        return ""
+    return value
+
+
 def validate_platform(value: str) -> str:
     """플랫폼 문자열을 정규화·검증한다. 지원하지 않으면 ValueError.
 
@@ -65,6 +73,11 @@ class ReviewRequest(BaseModel):
     @classmethod
     def check_statement_length(cls, value):
         return validate_statement_length(value)
+
+    @field_validator("problem_statement")
+    @classmethod
+    def treat_blank_statement_as_missing(cls, value):
+        return clear_blank_statement(value)
 
 
 class GithubImportRequest(BaseModel):
@@ -170,8 +183,8 @@ class PushReviewRequest(BaseModel):
             raise ValueError("필수 입력값이 비어 있습니다.")
         return text
 
-    # /api/push-review 는 인증이 없고 값이 그대로 저장소에 커밋된다 — 리뷰 경로와 같은
-    # 상한을 둔다. 여기에만 상한이 없으면 50,000자 게이트가 이 경로로 우회된다.
+    # /api/push-review 는 값이 그대로 저장소에 커밋된다 — 리뷰 경로와 같은 상한을 둔다.
+    # 여기에만 상한이 없으면 50,000자 게이트가 이 경로로 우회된다.
     @field_validator("code")
     @classmethod
     def check_code_length(cls, value):
@@ -214,6 +227,11 @@ class PushReviewRequest(BaseModel):
     @classmethod
     def check_statement_length(cls, value):
         return validate_statement_length(value)
+
+    @field_validator("description", "input_description", "output_description")
+    @classmethod
+    def treat_blank_statement_as_missing(cls, value):
+        return clear_blank_statement(value)
 
 
 class ExecuteRequest(BaseModel):

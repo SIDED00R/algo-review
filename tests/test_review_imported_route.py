@@ -1,4 +1,4 @@
-"""/api/review-imported — 문제 본문 해석과 선점한 가져온 기록의 복구.
+"""/api/review-imported — 문제 본문 해석, 코드 길이 상한, 선점한 가져온 기록의 복구.
 
 LLM 은 Claude 호출을, 본문 수집은 clients 의 수집 함수를 대역으로 끊는다.
 """
@@ -66,6 +66,18 @@ def test_review_imported_scrape_failure_string_kept_out_of_llm_prompt(minimal_cl
     minimal_client.post("/api/review-imported/boj/1000")
 
     assert "크롤링 실패" not in prompts["user"]
+
+
+def test_review_imported_code_over_50000_characters_returns_400_without_llm_call(minimal_client, monkeypatch):
+    """가져온 코드는 요청 검증 없이 저장된다. 막지 않으면 큰 소스가 그대로 유료 LLM 프롬프트가 된다."""
+    monkeypatch.setattr(clients, "get_problem_statement", lambda problem_id: "본문")
+    prompts = _capture_llm_prompts(monkeypatch)
+    db.save_solved_problem(**{**_SOLVED_BOJ, "code": "x" * 50_001})
+
+    response = minimal_client.post("/api/review-imported/boj/1000")
+
+    assert response.status_code == 400
+    assert prompts == {}
 
 
 def test_review_imported_review_fails_restores_claimed_row_with_original_imported_at(minimal_client):

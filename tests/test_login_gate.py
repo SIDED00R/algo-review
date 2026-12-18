@@ -66,8 +66,23 @@ def test_login_gate_signed_out_shell_redirects_to_application_url_login(client, 
     assert response.headers["location"] == "https://app.example/auth/google"
 
 
-def test_login_gate_signed_out_api_request_returns_401(client, login_on):
-    assert _disable_redirects(client).get("/api/stats?platform=boj").status_code == 401
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/stats?platform=boj",
+        "/auth/github/status",
+        "/auth/github/callback",
+        "/health/",
+        "/api/execute/",
+        "/auth/google/x",
+        "/static",
+        "/staticx/js/tabs.js",
+        "/openapi.json",
+    ],
+)
+def test_login_gate_signed_out_path_outside_public_list_returns_401(client, login_on, path):
+    """공개 경로는 정확히 일치할 때만, 정적 자산은 `/static/` 아래만 연다. 접두어로 넓히면 그 아래가 로그인 없이 열린다."""
+    assert _disable_redirects(client).get(path).status_code == 401
 
 
 def test_login_gate_signed_in_request_reaches_application(client, login_on):

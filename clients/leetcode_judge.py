@@ -89,7 +89,7 @@ def _list_credentials() -> list[tuple[str, str]]:
 
 
 def _store_credentials(session: str, csrf: str) -> None:
-    """갱신된 세션 저장. 부수 효과라 실패해도 호출 결과는 그대로 돌려준다 — 예외 문자열에는 바인딩 값(쿠키)이 실리므로 타입명만 남긴다."""
+    """갱신된 세션 저장. 부수 효과라 실패해도 호출 결과는 그대로 돌려준다 — 쿠키를 쓰는 저장이라 예외는 타입명만 남긴다."""
     try:
         db.set_cache(SESSION_CACHE_KEY, {"session": session, "csrf": csrf})
     except SQLAlchemyError as e:
