@@ -126,7 +126,7 @@ def _has_readme(repository: str, token: str, folder: str) -> bool:
 
 
 def _scrape_statement_sections(
-    repository: str, token: str, folder: str, platform: str, problem_reference: str, require_sections: bool
+    repository: str, token: str, folder: str, platform: str, problem_reference: str
 ) -> tuple[str, str, str]:
     """플랫폼별 문제 본문을 스크래핑해 (문제 설명, 입력, 출력) 을 돌려준다."""
     if platform == "boj":
@@ -141,7 +141,7 @@ def _scrape_statement_sections(
         # 스크래핑 실패를 빈 섹션으로 오인하면 README 를 본문 없이 재생성해 기존 문제 설명을
         # 지운다. None 뿐 아니라 "200 인데 본문이 비었다" 도 실패로 본다.
         # 다만 지킬 문서가 없을 때는 막지 않는다 — 최초 등록이 이유 없이 차단된다.
-        if require_sections and _has_readme(repository, token, folder):
+        if _has_readme(repository, token, folder):
             raise HTTPException(
                 status_code=502,
                 detail="문제 본문을 불러오지 못해 기존 README 를 덮어쓰지 않았습니다. "
@@ -169,15 +169,11 @@ def push_review_bundle(
     input_description: str = "",
     output_description: str = "",
     submitted_at: str = "",
-    require_sections: bool = True,
 ) -> str:
     """README + 코드 파일을 저장소에 push 하고 폴더 경로를 반환한다. 실패 시 HTTPException(400: 문제 번호 형식, 502: 본문 수집·push 실패).
 
-    description 이 비어 있으면 플랫폼별 문제 본문을 스크래핑한다.
-
-    require_sections: 스크래핑 실패 시 막을지 여부. 기본 True 이되 **저장소에 그 README 가
-    실제로 있을 때만** 막는다(지킬 문서가 없으면 최초 등록이 차단된다).
-    False 면 확인조차 하지 않는다.
+    description 이 비어 있으면 플랫폼별 문제 본문을 스크래핑한다. 스크래핑이 실패하면 저장소에
+    그 README 가 실제로 있을 때만 502 로 막는다(지킬 문서가 없으면 최초 등록이 차단된다).
 
     description 을 직접 주면 input/output 은 호출자 책임이다. `【문제】/【입력】/【출력】`
     마커가 있으면 build_readme 가 세 섹션으로 되쪼갠다.
@@ -193,7 +189,7 @@ def push_review_bundle(
     # description="" + input_description/output_description 조합에서 호출자 값이 덮인다.
     if not (description or input_description or output_description):
         description, input_description, output_description = _scrape_statement_sections(
-            repository, token, folder, platform, problem_reference, require_sections
+            repository, token, folder, platform, problem_reference
         )
 
     readme = build_readme(

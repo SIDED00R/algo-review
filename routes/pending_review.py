@@ -25,8 +25,8 @@ def push_without_review(request: ReviewRequest):
 
     information = resolve_problem_information(request.platform, request.problem_id, request.problem_reference)
     github_repository, github_token = require_github_target()
-    # 문제 본문은 넘기지 않고 push_review_bundle 의 스크래핑에 맡긴다 — 재리뷰 push 도
-    # 같은 방식이라, 붙여 넣은 본문을 실었다가 나중에 조용히 덮어쓰는 일이 없다.
+    # 이미 올린 문제도 이 경로로 다시 올라온다. 붙여 넣은 본문 → 저장된 본문 순으로 넘기고
+    # 둘 다 없을 때만 스크래핑한다 — 재리뷰 push 가 같은 순서로 이 회차 본문을 싣는다.
     folder = push_review_bundle(
         github_repository,
         github_token,
@@ -39,8 +39,8 @@ def push_without_review(request: ReviewRequest):
         code=request.code,
         url=information.get("url", ""),
         review=_PENDING_REVIEW,
-        # 아직 저장소에 문서가 없는 최초 등록 경로 — 스크래핑이 실패해도 본문 없이 등록을 진행한다.
-        require_sections=False,
+        description=request.problem_statement
+        or db.get_stored_problem_statement(information["platform"], information["problem_reference"]),
     )
 
     # push 성공 후에만 기록한다 — 저장소에 없는 유령 기록이 남지 않는다.
