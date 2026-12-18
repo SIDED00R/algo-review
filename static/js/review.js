@@ -244,9 +244,9 @@ function buildReviewResultHtml(review) {
 
 // 뷰어가 받아 둔 본문 섹션은 같은 플랫폼의 같은 문제일 때만 쓴다.
 function findViewerSections(review) {
-  return _currentProblem?.platform === review.platform &&
-    _currentProblem?.reference === review.problem_reference
-    ? _currentProblem.sections
+  return currentProblem?.platform === review.platform &&
+    currentProblem?.reference === review.problem_reference
+    ? currentProblem.sections
     : null;
 }
 

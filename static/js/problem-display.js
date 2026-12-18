@@ -153,15 +153,15 @@ function getDifficultyClass(platform, tier) {
 
 // 효율 판정 키·이름은 서버 표(APPLICATION_METADATA.efficiencies)에서 온다. PENDING_EFFICIENCY 는 리뷰 없이 등록한 행의 마커다.
 const PENDING_EFFICIENCY = APPLICATION_METADATA.pending_efficiency;
-const _findEfficiency = key =>
+const findEfficiency = key =>
   APPLICATION_METADATA.efficiencies.find(efficiency => efficiency.key === key);
 
 function getEfficiencyClass(efficiency) {
-  return _findEfficiency(efficiency) ? `eff-${efficiency}` : '';
+  return findEfficiency(efficiency) ? `eff-${efficiency}` : '';
 }
 
 function getEfficiencyLabel(efficiency) {
-  const found = _findEfficiency(efficiency);
+  const found = findEfficiency(efficiency);
   return found ? `${found.mark} ${found.label}` : efficiency;
 }
 

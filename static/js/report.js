@@ -3,7 +3,7 @@ reportButton.dataset.label = '리포트 생성';
 reportButton.dataset.loadingLabel = '리포트 생성 중...';
 
 // 요청 세대 토큰 — 플랫폼을 바꿔 연속 생성하면 늦게 온 이전 플랫폼 응답이 새 결과를 덮는다.
-let _reportToken = 0;
+let reportToken = 0;
 
 let selectedReportPlatform = APPLICATION_METADATA.default_statistics_platform;
 document.querySelectorAll('[data-report-platform]').forEach(button => {
@@ -23,7 +23,7 @@ document.querySelectorAll('[data-report-platform]').forEach(button => {
     if (result.innerHTML.trim()) {
       // 진행 중인 이전 플랫폼 요청을 무효화한다. 그 요청의 finally 는 토큰이 갈려
       // 버튼을 되돌리지 않으므로, 무효화한 쪽에서 버튼 상태도 함께 되돌린다.
-      _reportToken++;
+      reportToken++;
       setLoading(reportButton, false);
       result.innerHTML =
         '<div class="alert alert-info">플랫폼을 바꿨습니다. \'리포트 생성\'을 눌러주세요.</div>';
@@ -33,7 +33,7 @@ document.querySelectorAll('[data-report-platform]').forEach(button => {
 
 reportButton.addEventListener('click', async () => {
   const result = document.getElementById('report-result');
-  const token = ++_reportToken;
+  const token = ++reportToken;
   setLoading(reportButton, true);
   result.innerHTML =
     '<div class="alert alert-info"><span class="spinner"></span> 종합 분석 중입니다... (10~20초 소요)</div>';
@@ -44,7 +44,7 @@ reportButton.addEventListener('click', async () => {
       undefined,
       '실패'
     );
-    if (token !== _reportToken) return;
+    if (token !== reportToken) return;
     result.innerHTML = `
       <div class="result-card">
         <div class="feedback-box">
@@ -53,9 +53,9 @@ reportButton.addEventListener('click', async () => {
         </div>
       </div>`;
   } catch (e) {
-    if (token !== _reportToken) return;
+    if (token !== reportToken) return;
     showError(result, e.message);
   } finally {
-    if (token === _reportToken) setLoading(reportButton, false);
+    if (token === reportToken) setLoading(reportButton, false);
   }
 });

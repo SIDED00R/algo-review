@@ -66,7 +66,7 @@ function getTierFilterGroups() {
   return getLevelGroups('boj').concat([APPLICATION_METADATA.unrated_group]);
 }
 
-function _buildCountItems({options, default: fallback}, formatLabel) {
+function buildCountItems({options, default: fallback}, formatLabel) {
   return [
     options.map(count => ({value: count, label: formatLabel(count)})),
     fallback,
@@ -74,7 +74,7 @@ function _buildCountItems({options, default: fallback}, formatLabel) {
 }
 
 // 선택칸 이름(data-options) → [선택지, 기본값]. 기본값이 null 이면 첫 항목이다.
-const _SELECT_SOURCES = {
+const SELECT_SOURCES = {
   platforms: () => [getPlatformItems(), APPLICATION_METADATA.default_platform],
   'platform-filter': () => [
     [{value: '', label: '전체 플랫폼'}].concat(getPlatformItems()),
@@ -100,17 +100,17 @@ const _SELECT_SOURCES = {
     null,
   ],
   'cf-import-counts': () =>
-    _buildCountItems(
+    buildCountItems(
       APPLICATION_METADATA.import_counts.codeforces,
       count => `최근 ${count}개`
     ),
   'lc-import-counts': () =>
-    _buildCountItems(
+    buildCountItems(
       APPLICATION_METADATA.import_counts.leetcode,
       count => `최근 ${count}개`
     ),
   'page-sizes': () =>
-    _buildCountItems(APPLICATION_METADATA.page_sizes, count => `${count}개`),
+    buildCountItems(APPLICATION_METADATA.page_sizes, count => `${count}개`),
   // 라벨의 '(백준)' — 난이도 그룹은 BOJ 티어 체계라 CF 행은 어느 그룹에도 속하지 않는다.
   'tier-filter': () => [
     [{value: '', label: '전체 난이도'}].concat(
@@ -137,7 +137,7 @@ const _SELECT_SOURCES = {
 /** root 아래의 data-options 선택칸을 모두 채운다. 화면이 나중에 그리는 선택칸(기록 탭 필터)도 이걸 부른다. */
 function fillDataOptions(root) {
   root.querySelectorAll('select[data-options]').forEach(select => {
-    const [items, selected] = _SELECT_SOURCES[select.dataset.options]();
+    const [items, selected] = SELECT_SOURCES[select.dataset.options]();
     fillSelect(select, items, selected);
   });
 }

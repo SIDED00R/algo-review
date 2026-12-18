@@ -1,6 +1,6 @@
 // 코드 본문에서 제출 언어를 추론한다. 반환값 도메인은 #code-language 의 option value 와
 // 같고, 맞는 것이 없으면 '' 다. 순서가 규칙이다 — 좁은 마커가 먼저, 공유 마커가 나중.
-const _LANGUAGE_PATTERNS = [
+const LANGUAGE_PATTERNS = [
   // 1) 한 언어에만 나타나는 선언·호출 형태
   ['Kotlin', /\bfun\s+\w+\s*\(|\breadLine\(\)!!|\bval\s+\w+\s*=/],
   ['Rust', /\bfn\s+main\s*\(|\blet\s+mut\b|\buse\s+std::/],
@@ -43,7 +43,7 @@ const _LANGUAGE_PATTERNS = [
 
 function detectLanguage(code) {
   const source = code || '';
-  for (const [language, pattern] of _LANGUAGE_PATTERNS) {
+  for (const [language, pattern] of LANGUAGE_PATTERNS) {
     if (pattern.test(source)) return language;
   }
   return '';

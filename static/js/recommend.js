@@ -4,13 +4,13 @@ recommendButton.dataset.loadingLabel = '추천 계산 중...';
 
 // 이번 세션에서 이미 본 문제 ID. `&exclude=` 쿼리스트링에 통째로 실리므로 상한을 둔다.
 // Set 은 삽입 순서를 유지하므로 앞(오래된 것)부터 버린다.
-const _SHOWN_ID_LIMIT = 300;
-const _shownIds = new Set();
+const SHOWN_ID_LIMIT = 300;
+const shownIds = new Set();
 
 // 세대 토큰 — 플랫폼을 바꿔 연속 요청하면 늦게 온 이전 플랫폼 응답이 새 결과를 덮는다.
-let _recommendToken = 0;
+let recommendToken = 0;
 
-function _getRecommendPlatform() {
+function getRecommendPlatform() {
   return (
     document.getElementById('recommend-platform')?.value ||
     APPLICATION_METADATA.default_platform
@@ -19,12 +19,12 @@ function _getRecommendPlatform() {
 
 // 조건(플랫폼·범위)을 바꾸면 이전 결과를 지운다 — 고른 조건과 화면이 다른 걸 가리키면 안 된다.
 // 자동 재요청은 하지 않는다(추천은 외부 검색 API 를 여러 번 친다).
-function _invalidateRecommend(changedLabel) {
+function invalidateRecommend(changedLabel) {
   const result = document.getElementById('recommend-result');
   if (!result.innerHTML.trim()) return;
   // 진행 중인 이전 요청을 무효화한다. 그 요청의 finally 는 토큰이 갈려
   // 버튼을 되돌리지 않으므로, 무효화한 쪽에서 버튼 상태도 함께 되돌린다.
-  _recommendToken++;
+  recommendToken++;
   setLoading(recommendButton, false);
   result.innerHTML = `<div class="alert alert-info">${changedLabel} 바꿨습니다. '추천받기'를 눌러주세요.</div>`;
 }
@@ -32,7 +32,7 @@ function _invalidateRecommend(changedLabel) {
 // 범위 드롭다운 — 첫 선택지 '자동'(빈 값)은 평균 난이도로 서버가 정한다.
 function renderRecommendRange() {
   const items = [{value: '', label: '자동'}].concat(
-    getLevelItems(_getRecommendPlatform())
+    getLevelItems(getRecommendPlatform())
   );
   for (const id of ['recommend-min', 'recommend-max']) {
     fillSelect(document.getElementById(id), items);
@@ -51,15 +51,15 @@ function changeRecommendRange(end) {
     if (end === 'min') maxSelect.value = minSelect.value;
     else minSelect.value = maxSelect.value;
   }
-  _invalidateRecommend('난이도 범위를');
+  invalidateRecommend('난이도 범위를');
 }
 
 document
   .getElementById('recommend-platform')
   ?.addEventListener('change', () => {
-    _shownIds.clear(); // 세션 캐시도 플랫폼별이다 — CF id 가 BOJ 요청의 exclude 로 나간다
+    shownIds.clear(); // 세션 캐시도 플랫폼별이다 — CF id 가 BOJ 요청의 exclude 로 나간다
     renderRecommendRange();
-    _invalidateRecommend('플랫폼을');
+    invalidateRecommend('플랫폼을');
   });
 document
   .getElementById('recommend-min')
@@ -70,21 +70,21 @@ document
 renderRecommendRange();
 
 function rememberShownId(id) {
-  _shownIds.add(String(id));
-  while (_shownIds.size > _SHOWN_ID_LIMIT) {
-    _shownIds.delete(_shownIds.values().next().value);
+  shownIds.add(String(id));
+  while (shownIds.size > SHOWN_ID_LIMIT) {
+    shownIds.delete(shownIds.values().next().value);
   }
 }
 
 async function fetchRecommendations(excludeIds = new Set()) {
   const result = document.getElementById('recommend-result');
-  const token = ++_recommendToken;
+  const token = ++recommendToken;
   setLoading(recommendButton, true);
   result.innerHTML =
     '<div class="alert alert-info"><span class="spinner"></span> 추천 문제를 검색 중입니다...</div>';
 
   try {
-    const parameters = new URLSearchParams({platform: _getRecommendPlatform()});
+    const parameters = new URLSearchParams({platform: getRecommendPlatform()});
     if (excludeIds.size > 0)
       parameters.set('exclude', [...excludeIds].join(','));
     for (const end of ['min', 'max']) {
@@ -96,13 +96,13 @@ async function fetchRecommendations(excludeIds = new Set()) {
       undefined,
       '추천 실패'
     );
-    if (token !== _recommendToken) return;
+    if (token !== recommendToken) return;
     renderRecommendations(result, data);
   } catch (e) {
-    if (token !== _recommendToken) return;
+    if (token !== recommendToken) return;
     showError(result, e.message);
   } finally {
-    if (token === _recommendToken) setLoading(recommendButton, false);
+    if (token === recommendToken) setLoading(recommendButton, false);
   }
 }
 
@@ -184,5 +184,5 @@ function renderRecommendations(container, data) {
 
   document
     .getElementById('recommend-reset-btn')
-    .addEventListener('click', () => fetchRecommendations(new Set(_shownIds)));
+    .addEventListener('click', () => fetchRecommendations(new Set(shownIds)));
 }

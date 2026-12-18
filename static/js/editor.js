@@ -257,9 +257,9 @@
         'Shift-Tab': instance => instance.indentSelection('subtract'),
         // Esc 는 에디터에서 포커스를 뺀다 — Tab·Shift-Tab 은 들여쓰기가 소비한다.
         Esc: instance => instance.getInputField().blur(),
-        // instance._getHints 를 참조해 언어 변경 후에도 올바른 목록 사용
+        // instance.getHints 를 참조해 언어 변경 후에도 올바른 목록 사용
         'Ctrl-Space': instance =>
-          CodeMirror.showHint(instance, instance._getHints, {
+          CodeMirror.showHint(instance, instance.getHints, {
             completeSingle: false,
           }),
       },
@@ -277,7 +277,7 @@
       .getInputField()
       .setAttribute('aria-describedby', `${id}-escape-help`);
 
-    editor._getHints = createHintFunction(
+    editor.getHints = createHintFunction(
       MODE_WORDS[mode || DEFAULT_MODE] || []
     );
 
@@ -293,7 +293,7 @@
 
     editor.on('inputRead', (instance, change) => {
       if (!instance.state.completionActive && /\w/.test(change.text[0])) {
-        CodeMirror.showHint(instance, instance._getHints, {
+        CodeMirror.showHint(instance, instance.getHints, {
           completeSingle: false,
         });
       }
@@ -314,7 +314,7 @@
     const editor = window.codeMirrorEditors[id];
     if (!editor) return;
     editor.setOption('mode', mode);
-    editor._getHints = createHintFunction(MODE_WORDS[mode] || []);
+    editor.getHints = createHintFunction(MODE_WORDS[mode] || []);
   };
 
   createEditor(

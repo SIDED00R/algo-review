@@ -38,6 +38,11 @@ FAILURE_BACKOFF_SECONDS = 60
 _failed_at: dict[str, float] = {}
 
 
+def reset_failure_backoff() -> None:
+    """플랫폼별 검색 실패 기록을 비운다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
+    _failed_at.clear()
+
+
 def get_groups(platform: str) -> list[tuple[int, int]]:
     if platform == "boj":
         return list(_BOJ_MIN_SOLVED)

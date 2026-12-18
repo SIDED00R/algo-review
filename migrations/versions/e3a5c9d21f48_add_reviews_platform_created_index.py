@@ -27,7 +27,7 @@ _INDEX = "idx_reviews_platform_created"
 
 
 def _has_index() -> bool:
-    names = {ix["name"] for ix in sa.inspect(op.get_bind()).get_indexes("reviews")}
+    names = {index["name"] for index in sa.inspect(op.get_bind()).get_indexes("reviews")}
     return _INDEX in names
 
 

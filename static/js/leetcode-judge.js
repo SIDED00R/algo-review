@@ -1,5 +1,5 @@
 // LeetCode 채점기 경로 — 뷰어의 예제 실행(/api/leetcode/run)과 제출(/api/leetcode/submit).
-// problem-modal.js 의 _currentProblem·_runToken·resetRunButton·setReviewOutcome 을 공유한다.
+// problem-modal.js 의 currentProblem·currentRunToken·resetRunButton·setReviewOutcome 을 공유한다.
 // 예제는 CF 처럼 케이스마다 요청하지 않고 한 번에 보낸다 — 채점기가 케이스별 결과를 준다.
 
 function formatLeetcodeCaseLabel(index, builtinCount) {
@@ -78,28 +78,28 @@ async function runLeetcodeSamples(allCases, code, language) {
   );
 
   // 요청 중 모달을 닫거나 다른 문제를 열면 세대가 바뀐다 — 늦은 응답을 그리지 않는다.
-  const runToken = ++_runToken;
+  const runToken = ++currentRunToken;
   let allPassed = false;
   try {
     const result = await postToLeetcodeJudge(
       '/api/leetcode/run',
       {
-        problem_reference: _currentProblem.reference,
+        problem_reference: currentProblem.reference,
         language,
         code,
         cases: allCases.map(testCase => testCase.input),
       },
       '예제 실행 실패'
     );
-    if (runToken !== _runToken) return;
+    if (runToken !== currentRunToken) return;
     allPassed =
       result.run_success && result.cases.every(testCase => testCase.passed);
     resultsElement.innerHTML = renderLeetcodeRun(result, builtinCount);
   } catch (e) {
-    if (runToken !== _runToken) return;
+    if (runToken !== currentRunToken) return;
     resultsElement.innerHTML = buildLeetcodeErrorHtml(e.message);
   } finally {
-    if (runToken === _runToken) resetRunButton();
+    if (runToken === currentRunToken) resetRunButton();
   }
   setReviewOutcome(allPassed);
 }
@@ -136,12 +136,12 @@ function renderLeetcodeSubmit(result) {
 }
 
 async function submitToLeetcode() {
-  if (_currentProblem?.judge !== 'leetcode') return;
+  if (currentProblem?.judge !== 'leetcode') return;
   const raw = window.getEditorValue('pm-code');
   const code = raw.trim();
   const resultsElement = document.getElementById('pm-test-results');
   // 손대지 않은 기본 코드 스텁도 막는다. 예제 실행은 막지 않는다.
-  if (!code || raw === _currentProblem.appliedSnippet) {
+  if (!code || raw === currentProblem.appliedSnippet) {
     resultsElement.innerHTML =
       '<div class="alert alert-info">코드를 먼저 작성해주세요.</div>';
     return;
@@ -154,21 +154,21 @@ async function submitToLeetcode() {
     'LeetCode 에 제출 중...'
   );
 
-  const runToken = ++_runToken;
+  const runToken = ++currentRunToken;
   try {
     const result = await postToLeetcodeJudge(
       '/api/leetcode/submit',
-      {problem_reference: _currentProblem.reference, language, code},
+      {problem_reference: currentProblem.reference, language, code},
       '제출 실패'
     );
-    if (runToken !== _runToken) return;
+    if (runToken !== currentRunToken) return;
     resultsElement.innerHTML = renderLeetcodeSubmit(result);
     setReviewOutcome(result.accepted);
   } catch (e) {
-    if (runToken !== _runToken) return;
+    if (runToken !== currentRunToken) return;
     resultsElement.innerHTML = buildLeetcodeErrorHtml(e.message);
   } finally {
-    if (runToken === _runToken) resetRunButton();
+    if (runToken === currentRunToken) resetRunButton();
   }
 }
 

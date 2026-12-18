@@ -1,5 +1,115 @@
+import {readFileSync} from 'node:fs';
+
 import js from '@eslint/js';
 import globals from 'globals';
+
+// index.html 이 CDN 에서 읽는 라이브러리.
+const LIBRARY_NAMES = [
+  'Chart',
+  'CodeMirror',
+  'DOMPurify',
+  'marked',
+  'renderMathInElement',
+];
+
+// 모듈이 아니라 index.html 이 차례로 읽는 일반 script 라 파일끼리 전역 이름을 나눠 쓴다.
+// 선언한 파일 → 다른 파일이 쓰는 이름. 선언한 파일에는 넣지 않는다 — 넣으면 no-redeclare 가
+// 자기 선언을 전역 재선언으로 본다. 새 이름을 다른 파일에서 쓰면 no-undef 가 여기에 넣으라고 알린다.
+const SHARED_NAMES_BY_FILE = {
+  'api-requests.js': [
+    'buildListQuery',
+    'fetchJsonOk',
+    'getTierGroupParameters',
+  ],
+  'application-metadata.js': [
+    'APPLICATION_METADATA',
+    'fillDataOptions',
+    'fillSelect',
+    'findLevel',
+    'findLevelGroup',
+    'getLanguageMode',
+    'getLevelGroups',
+    'getLevels',
+    'getTierFilterGroups',
+  ],
+  'history.js': ['loadHistory'],
+  'import-history.js': ['loadImportedHistory'],
+  'language-detection.js': ['detectLanguage'],
+  'leetcode-judge.js': ['runLeetcodeSamples'],
+  'load-submission.js': ['confirmEditorOverwrite', 'fillReviewForm'],
+  'local-storage.js': ['readLocalStorage', 'writeLocalStorage'],
+  'modal-accessibility.js': ['recoverModalFocus', 'registerModal'],
+  'pane-splitter.js': ['attachPaneSplitter'],
+  'problem-ask.js': ['resetProblemAsk', 'showProblemAsk'],
+  'problem-display.js': [
+    'PENDING_EFFICIENCY',
+    'buildProblemRowHtml',
+    'buildTierBadgeHtml',
+    'getBadgeSizeClass',
+    'getDifficultyClass',
+    'getEfficiencyClass',
+    'getEfficiencyLabel',
+    'getLevelGroupTitle',
+    'getLevelItems',
+    'getPlatformSpecification',
+    'getProblemLabel',
+    'getProblemUrl',
+  ],
+  'problem-modal.js': [
+    'SAMPLE_VERDICT_LABELS',
+    'bindProblemClicks',
+    'currentProblem',
+    'currentRunToken',
+    'getSampleVerdict',
+    'openProblemModal',
+    'resetRunButton',
+    'setReviewOutcome',
+  ],
+  'safe-html.js': ['escapeHtml', 'renderMarkdown', 'sanitizeHtml'],
+  'tabs.js': ['activateTab'],
+  'themes.js': ['loadThemes'],
+  'tier-chart.js': ['loadTierChart'],
+  'time-format.js': ['formatLocalDate', 'parseStoredTime'],
+  'ui-controls.js': [
+    'debounce',
+    'makeRowActivatable',
+    'readCssPixels',
+    'renderPager',
+    'setLoading',
+    'showError',
+  ],
+};
+
+// 선언한 파일 밖에서 값을 바꾸는 이름. 나머지는 읽기 전용이라 다른 파일이 덮어쓰면 no-global-assign 이 잡는다.
+const WRITABLE_NAMES = new Set(['currentRunToken']);
+
+function buildGlobals(names) {
+  return Object.fromEntries(
+    names.map(name => [
+      name,
+      WRITABLE_NAMES.has(name) ? 'writable' : 'readonly',
+    ])
+  );
+}
+
+// 목록에 남은 낡은 이름은 다른 파일의 미정의 호출을 가린다 — 선언이 없으면 설정을 읽을 때 멈춘다.
+for (const [file, names] of Object.entries(SHARED_NAMES_BY_FILE)) {
+  const source = readFileSync(
+    new URL(`static/js/${file}`, import.meta.url),
+    'utf8'
+  );
+  for (const name of names) {
+    const declaration = new RegExp(
+      `^(?:(?:async\\s+)?function|const|let|class)\\s+${name}\\b|\\bwindow\\.${name}\\s*=`,
+      'm'
+    );
+    if (!declaration.test(source)) {
+      throw new Error(
+        `SHARED_NAMES_BY_FILE: static/js/${file} 에 ${name} 선언이 없습니다`
+      );
+    }
+  }
+}
 
 export default [
   js.configs.recommended,
@@ -8,15 +118,19 @@ export default [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'script',
-      globals: {...globals.browser},
+      globals: {...globals.browser, ...buildGlobals(LIBRARY_NAMES)},
     },
     rules: {
-      // 모듈이 아니라 index.html 이 차례로 읽는 일반 script 라 파일끼리 전역 이름을 나눠 쓴다.
-      'no-undef': 'off',
+      // 다른 파일이 쓰는 최상위 함수가 이 파일 안에서는 안 쓰는 것으로 보인다.
       'no-unused-vars': 'off',
       eqeqeq: 'error',
       'no-var': 'error',
       'prefer-const': 'error',
     },
   },
+  ...Object.entries(SHARED_NAMES_BY_FILE).map(([file, names]) => ({
+    files: ['static/js/**/*.js'],
+    ignores: [`static/js/${file}`],
+    languageOptions: {globals: buildGlobals(names)},
+  })),
 ];

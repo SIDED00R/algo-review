@@ -84,13 +84,13 @@ function renderHtmlStatement(data) {
   return `${notice}<div class="pm-section-card pm-html">${sanitizeHtml(data.content_html_ko)}</div>`;
 }
 
-let _currentProblem = null;
+let currentProblem = null;
 
 // 선택 언어의 기본 코드(LeetCode 공식 스텁)를 에디터에 채운다. 사용자가 쓴 코드는
 // 덮지 않는다 — 비어 있거나, 직전에 이 함수가 채운 스텁 그대로일 때만 바꾼다. 문제 응답과 임시
 // 저장본 조회가 둘 다 끝난 뒤에만 동작한다(임시 저장본이 스텁보다 우선이다).
 function fillCodeSnippet() {
-  const problem = _currentProblem;
+  const problem = currentProblem;
   if (!problem || !problem.snippets || !problem.draftChecked) return;
   const current = window.getEditorValue('pm-code');
   if (current.trim() && current !== problem.appliedSnippet) return;
@@ -105,7 +105,7 @@ function fillCodeSnippet() {
 
 // 예제 실행 세대. 실행 중 모달을 닫거나 다른 문제를 열면 결과 노드가 사라지므로,
 // 진행 중인 루프가 자기 세대가 지났는지 확인해 멈춘다.
-let _runToken = 0;
+let currentRunToken = 0;
 
 function resetRunButton() {
   const runButton = document.getElementById('pm-run-btn');
@@ -139,9 +139,9 @@ function resetProblemModal(specification, reference, title, tierName) {
   document.getElementById('pm-statement').innerHTML = '';
   document.getElementById('pm-test-results').innerHTML = '';
   document.getElementById('pm-custom-cases').innerHTML = '';
-  _customCaseCount = 0;
+  customCaseCount = 0;
   // 진행 중인 예제 실행을 무효화하고 버튼을 되돌린다.
-  _runToken++;
+  currentRunToken++;
   resetRunButton();
   // 응답을 받기 전에는 예제 실행 영역을 숨긴다 — 예제가 없는 플랫폼에서 버튼이 잠깐 보였다 사라진다.
   setSampleUiVisible(false);
@@ -153,18 +153,18 @@ function applyProblemData(data) {
   // 예제는 CF·백준(stdin/stdout, 이 앱의 실행기)과 LeetCode(judge: 'leetcode', LeetCode 채점기)에 있다.
   // 없는 응답은 실행 영역을 숨긴 채 둔다. 제출 버튼은 채점기가 있는 플랫폼에만 보인다.
   const hasSamples = Array.isArray(data.samples);
-  _currentProblem.samples = hasSamples ? data.samples : [];
-  _currentProblem.judge = data.judge || null;
+  currentProblem.samples = hasSamples ? data.samples : [];
+  currentProblem.judge = data.judge || null;
   // sections 는 GitHub push 의 README 본문이 된다(review.js). LeetCode 는 본문이 HTML 한 덩어리라
   // 서버가 텍스트판(statement_text_ko)을 따로 준다 — 없으면 push 서버가 영문 원문을 긁어 넣는다.
-  _currentProblem.sections =
+  currentProblem.sections =
     data.statement_sections_ko ||
     (data.statement_text_ko ? {statement: data.statement_text_ko} : {});
-  _currentProblem.snippets = data.code_snippets || {};
+  currentProblem.snippets = data.code_snippets || {};
   setSampleUiVisible(hasSamples);
   document
     .getElementById('pm-submit-btn')
-    .classList.toggle('hidden', _currentProblem.judge !== 'leetcode');
+    .classList.toggle('hidden', currentProblem.judge !== 'leetcode');
 }
 
 // SQL 언어는 SQL 을 받는 플랫폼에서만 고를 수 있고, Database 문제면 기본값이다.
@@ -190,7 +190,7 @@ function renderProblemHeader(platform, reference, data) {
   // 식별자가 slug 인 플랫폼은 응답의 번호(problem_id)를 제목에 쓴다. CF 응답에는 없어 reference 그대로다.
   document.getElementById('pm-title').textContent =
     `${data.problem_id ?? reference}. ${data.title}`;
-  _currentProblem.title = data.title;
+  currentProblem.title = data.title;
   const linkUrl = getProblemUrl({
     platform,
     problem_reference: reference,
@@ -324,7 +324,7 @@ function createViewerProblem(platform, reference, title) {
 async function openProblemModal(platform, reference, title, tierName) {
   const specification = getPlatformSpecification(platform);
   const problem = createViewerProblem(platform, reference, title);
-  _currentProblem = problem;
+  currentProblem = problem;
   // 질문 대화는 문제마다 새로 시작한다(problem-ask.js).
   resetProblemAsk(problem);
   resetProblemModal(specification, reference, title, tierName);
@@ -332,7 +332,7 @@ async function openProblemModal(platform, reference, title, tierName) {
   // 임시 저장 키는 문제마다 다르다. bindDraft 는 에디터를 비운 뒤에 부른다.
   // 조회가 끝난 뒤에야 기본 코드를 채울 수 있다 — 먼저 채우면 저장본 복원이 "이미 내용 있음"으로 막힌다.
   window.bindDraft('pm-code', `${platform}:${reference}`).then(() => {
-    if (_currentProblem !== problem) return;
+    if (currentProblem !== problem) return;
     problem.draftChecked = true;
     fillCodeSnippet();
   });
@@ -346,7 +346,7 @@ async function openProblemModal(platform, reference, title, tierName) {
 
     // 응답이 아직 유효한지 확인한다 — /api/problem/cf 는 수 초~십수 초라, 늦은 응답이
     // 나중에 연 문제의 본문·samples·sections 를 덮는다.
-    if (_currentProblem?.reference !== reference) return;
+    if (currentProblem?.reference !== reference) return;
 
     applyProblemData(data);
     applyViewerLanguage(specification, data.category);
@@ -354,7 +354,7 @@ async function openProblemModal(platform, reference, title, tierName) {
     renderProblemStatement(data);
   } catch (e) {
     // 성공 경로와 같은 세대 가드 — 없으면 늦게 도착한 실패가 다른 모달에 그려진다.
-    if (_currentProblem?.reference !== reference) return;
+    if (currentProblem?.reference !== reference) return;
     document.getElementById('pm-loading').innerHTML =
       `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
   }
@@ -365,20 +365,20 @@ function closeProblemModal() {
   // unbindDraft 는 대기 중인 임시 저장을 먼저 보낸다.
   window.unbindDraft('pm-code');
   // 진행 중인 예제 실행이 사라진 노드를 건드리지 않게 세대를 넘긴다.
-  _runToken++;
+  currentRunToken++;
   resetRunButton();
 }
 
-let _customCaseCount = 0;
+let customCaseCount = 0;
 
 function addCustomCase() {
-  const id = ++_customCaseCount;
+  const id = ++customCaseCount;
   const caseElement = document.createElement('div');
   caseElement.className = 'pm-custom-case';
   caseElement.id = `pm-custom-${id}`;
   // LeetCode 는 stdin 이 아니라 함수 인자(한 줄씩)고, 기대 출력은 채점기가 정답 코드로 계산해
   // 주므로 입력 칸만 둔다.
-  const usesLeetcodeJudge = _currentProblem?.judge === 'leetcode';
+  const usesLeetcodeJudge = currentProblem?.judge === 'leetcode';
   const outputFieldHtml = usesLeetcodeJudge
     ? ''
     : `
@@ -487,7 +487,7 @@ function renderSampleResult(sample, label, result) {
 
 // 기본 예제 뒤에 커스텀 예제를 붙인 실행 목록.
 function collectRunCases() {
-  const builtinSamples = _currentProblem?.samples || [];
+  const builtinSamples = currentProblem?.samples || [];
   return [
     ...builtinSamples.map(sample => ({...sample, isCustom: false})),
     ...getCustomCases().map(customCase => ({
@@ -530,7 +530,7 @@ async function runCasesInOrder(allCases, code, language, runToken) {
   const builtinCount = allCases.filter(runCase => !runCase.isCustom).length;
   let allPassed = true;
   for (let i = 0; i < allCases.length; i++) {
-    if (runToken !== _runToken) return null;
+    if (runToken !== currentRunToken) return null;
     const sample = allCases[i];
     const caseElementId = `tc-${i}`;
     const label = sample.isCustom
@@ -542,7 +542,7 @@ async function runCasesInOrder(allCases, code, language, runToken) {
     );
     const rendered = await runSampleCase(sample, label, code, language);
     if (!rendered.passed) allPassed = false;
-    if (runToken !== _runToken) return null;
+    if (runToken !== currentRunToken) return null;
     // 노드가 사라졌을 수 있다. 확인 없이 쓰면 TypeError 가 함수를 탈출해
     // 아래 버튼 복원에 도달하지 못하고 버튼이 진행 중 상태로 고착된다.
     const caseElement = document.getElementById(caseElementId);
@@ -569,7 +569,7 @@ async function runSamples() {
 
   const language = document.getElementById('pm-language').value;
   // LeetCode 는 이 앱의 실행기가 아니라 LeetCode 채점기가 한 번에 전부 돌린다(leetcode-judge.js).
-  if (_currentProblem?.judge === 'leetcode') {
+  if (currentProblem?.judge === 'leetcode') {
     return runLeetcodeSamples(allCases, code, language);
   }
   const runButton = document.getElementById('pm-run-btn');
@@ -580,14 +580,14 @@ async function runSamples() {
 
   // 이 실행이 아직 유효한지 판단하는 세대 토큰. 실행 중(케이스당 최대 5초) 모달을 닫고
   // 다른 문제를 열면 결과 노드가 사라지므로, 갈렸으면 루프를 멈춘다.
-  const runToken = ++_runToken;
+  const runToken = ++currentRunToken;
   let allPassed;
   try {
     allPassed = await runCasesInOrder(allCases, code, language, runToken);
   } finally {
     // 내 세대일 때만 되돌린다 — 무효화된 옛 실행의 늦은 응답이 진행 중인 실행의 버튼을
     // 활성으로 만들면 안 된다.
-    if (runToken === _runToken) resetRunButton();
+    if (runToken === currentRunToken) resetRunButton();
   }
   if (allPassed !== null) setReviewOutcome(allPassed);
 }
@@ -595,14 +595,14 @@ async function runSamples() {
 // 뷰어의 코드를 리뷰 폼으로 넘긴다. 폼 채우기·탭 전환·#code-language 의 change 발생은
 // 전부 fillReviewForm 이 담당한다.
 function proceedToReview() {
-  if (!_currentProblem) return;
+  if (!currentProblem) return;
   // fillReviewForm 진입점 넷이 같은 규약을 따른다 — 여기만 확인을 건너뛰어
   // 메인 에디터에 작성 중이던 코드가 무경고로 날아간다.
   if (!confirmEditorOverwrite()) return;
   closeProblemModal();
   fillReviewForm({
-    platform: _currentProblem.platform,
-    problem_reference: _currentProblem.reference,
+    platform: currentProblem.platform,
+    problem_reference: currentProblem.reference,
     code: window.getEditorValue('pm-code'),
     // 뷰어 언어 값(python3) → 리뷰 폼의 언어 값(Python 3).
     language: APPLICATION_METADATA.run_languages.find(
@@ -637,19 +637,19 @@ document.getElementById('pm-custom-cases').addEventListener('click', event => {
 // ── 분할 손잡이 ── 비율(%)은 localStorage 에 남는다.
 // 끌기 범위는 CSS clamp() 와 같은 토큰(tokens.css 의 --pm-*, 오른쪽 열 gap 은 surfaces.css 의 --pm-right-gap)에서
 // 읽는다 — 두 곳에 숫자를 따로 두지 않는다.
-const _problemModalBody = document.querySelector('#problem-modal .pm-body');
-const _readProblemModalPixels = name => readCssPixels(_problemModalBody, name);
+const problemModalBody = document.querySelector('#problem-modal .pm-body');
+const readProblemModalPixels = name => readCssPixels(problemModalBody, name);
 attachPaneSplitter({
   handle: document.getElementById('pm-split-v'),
-  container: _problemModalBody,
+  container: problemModalBody,
   orientation: 'vertical',
   cssVariable: '--pm-left-w',
   storageKey: 'viewer:split:v1:left',
   defaultPercent: 50,
-  minPixels: _readProblemModalPixels('--pm-left-min'),
+  minPixels: readProblemModalPixels('--pm-left-min'),
   minRemainingPixels:
-    _readProblemModalPixels('--pm-right-min') +
-    _readProblemModalPixels('--pm-split-w'),
+    readProblemModalPixels('--pm-right-min') +
+    readProblemModalPixels('--pm-split-w'),
   handleResize: refreshViewerEditor,
 });
 attachPaneSplitter({
@@ -659,11 +659,11 @@ attachPaneSplitter({
   cssVariable: '--pm-editor-h',
   storageKey: 'viewer:split:v1:editor',
   defaultPercent: 55,
-  minPixels: _readProblemModalPixels('--pm-top-min'),
+  minPixels: readProblemModalPixels('--pm-top-min'),
   minRemainingPixels:
-    _readProblemModalPixels('--pm-bottom-min') +
-    _readProblemModalPixels('--pm-split-w') +
-    2 * _readProblemModalPixels('--pm-right-gap'),
+    readProblemModalPixels('--pm-bottom-min') +
+    readProblemModalPixels('--pm-split-w') +
+    2 * readProblemModalPixels('--pm-right-gap'),
   handleResize: refreshViewerEditor,
 });
 // Esc·포커스 트랩·초기 포커스는 공통 모듈이 담당한다. Esc 리스너는 모달 루트에 걸려야

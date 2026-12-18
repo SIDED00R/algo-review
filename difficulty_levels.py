@@ -3,6 +3,8 @@
 레이어 어디서나 참조하는 순수 값만 둔다(platforms.py 와 같은 이유).
 """
 
+import itertools
+
 # LeetCode 난이도. reviews.tier 에 1~3 으로 저장하고 tier_name 은 아래 라벨을 쓴다.
 LEETCODE_DIFFICULTY_NAMES = {1: "Easy", 2: "Medium", 3: "Hard"}
 
@@ -26,9 +28,8 @@ TIER_STEPS = ("V", "IV", "III", "II", "I")
 
 # 저장·파싱되는 표준 이름("Gold IV"). reviews.tier_name 과 solved.ac 응답 해석이 이 표를 쓴다.
 TIER_NAMES = {0: "Unrated"} | {
-    group_index * len(TIER_STEPS) + step_index + 1: f"{name} {step}"
-    for group_index, (_, name, _, _) in enumerate(TIER_GROUPS)
-    for step_index, step in enumerate(TIER_STEPS)
+    tier: f"{name} {step}"
+    for tier, ((_, name, _, _), step) in enumerate(itertools.product(TIER_GROUPS, TIER_STEPS), start=1)
 }
 
 # Codeforces 레이팅 등급 — (key, 이름, 하한). 상한은 다음 등급 하한 - 1. key 는 배지 색 클래스(cf-<key>)다.

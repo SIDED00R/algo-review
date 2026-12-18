@@ -45,23 +45,25 @@ _RENAMES = {
 _TABLE_KEYS = {"reviews": ("id",), "solved_history": ("platform", "problem_ref")}
 
 
-def _renamed(tags: list) -> list:
+def _rename_tags(tags: list) -> list:
     """옛 이름을 새 이름으로 바꾼다. 새 이름이 이미 목록에 있으면 옛 이름은 지운다(중복 방지)."""
     result = []
     for name in tags:
-        new = _RENAMES.get(name)
-        if new is None:
+        new_name = _RENAMES.get(name)
+        if new_name is None:
             result.append(name)
-        elif new not in tags and new not in result:
-            result.append(new)
+        elif new_name not in tags and new_name not in result:
+            result.append(new_name)
     return result
 
 
 def upgrade() -> None:
-    conn = op.get_bind()
+    connection = op.get_bind()
     for table, keys in _TABLE_KEYS.items():
         columns = ", ".join(keys)
-        rows = conn.execute(sa.text(f"SELECT {columns}, tags FROM {table} WHERE platform = 'boj'")).mappings().all()
+        rows = (
+            connection.execute(sa.text(f"SELECT {columns}, tags FROM {table} WHERE platform = 'boj'")).mappings().all()
+        )
         where = " AND ".join(f"{key} = :{key}" for key in keys)
         for row in rows:
             try:
@@ -70,11 +72,11 @@ def upgrade() -> None:
                 continue  # 깨진 JSON 은 이 마이그레이션이 고칠 대상이 아니다 — 건드리지 않는다
             if not isinstance(tags, list):
                 continue
-            new_tags = _renamed(tags)
+            new_tags = _rename_tags(tags)
             if new_tags != tags:
-                conn.execute(
+                connection.execute(
                     sa.text(f"UPDATE {table} SET tags = :tags WHERE {where}"),
-                    {"tags": json.dumps(new_tags, ensure_ascii=False), **{k: row[k] for k in keys}},
+                    {"tags": json.dumps(new_tags, ensure_ascii=False), **{key: row[key] for key in keys}},
                 )
 
 

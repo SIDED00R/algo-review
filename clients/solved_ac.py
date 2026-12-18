@@ -236,6 +236,11 @@ def _fetch_tag_catalog() -> None:
     _TAG_NAME_BY_KEY.update(name_by_key)
 
 
+def clear_tag_names() -> None:
+    """key→이름 캐시를 비운다. 다음 조회가 `/tags` 를 다시 받는다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
+    _TAG_NAME_BY_KEY.clear()
+
+
 def _build_tier_key_map() -> dict[int, str]:
     codes = [
         "b5",

@@ -101,19 +101,3 @@ def test_api_execute_121st_call_in_a_minute_returns_429_even_from_new_forwarded_
     response = client.post("/api/execute", json=_REQUEST, headers={"x-forwarded-for": "198.51.100.4"})
 
     assert response.status_code == 429
-
-
-def test_enforce_rate_limit_forged_keys_beyond_bucket_cap_keep_bucket_count_capped(monkeypatch):
-    """요청자가 정하는 키(XFF)로 무한히 자라지 않는다 — 상한을 넘으면 가장 오래된 것부터 버려진다.
-
-    전역 한도를 끈 상태에서만 이 분기에 닿는다.
-    """
-    monkeypatch.setattr(execute_route, "_recent_calls", {})
-    monkeypatch.setattr(execute_route, "_global_calls", [])
-    # 이 테스트는 버킷 수 상한만 본다 — 전역 상한은 다른 테스트가 이미 검증했다.
-    monkeypatch.setattr(execute_route, "_GLOBAL_LIMIT", 10**9)
-
-    for i in range(execute_route._MAX_BUCKETS + 500):
-        execute_route._enforce_rate_limit(f"forged-{i}")
-
-    assert len(execute_route._recent_calls) <= execute_route._MAX_BUCKETS

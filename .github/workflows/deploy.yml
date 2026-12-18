@@ -46,9 +46,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      # 빌드 스텝이 없어 JS 는 브라우저에서만 파싱된다. 검사 내용은 scripts/check_js.sh 에 둔다.
+      # 빌드 스텝이 없어 JS 는 브라우저에서만 파싱된다. 검사 내용은 scripts/check_js.py 에 둔다(러너 기본 python3).
       - name: JS 정적 검사
-        run: bash scripts/check_js.sh
+        run: python3 scripts/check_js.py
       - run: npm ci
       - name: prettier 와 eslint
         run: npm run lint

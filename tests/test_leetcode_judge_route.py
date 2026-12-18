@@ -47,9 +47,8 @@ def _submit_repeatedly(client, count: int, body: dict) -> None:
         client.post("/api/leetcode/submit", json=body)
 
 
-def test_api_leetcode_submit_21st_call_in_a_minute_returns_429(minimal_application, monkeypatch):
-    # 호출 기록은 프로세스 전역이다 — 빈 기록으로 시작하고, 끝나면 monkeypatch 가 원래 목록으로 돌린다.
-    monkeypatch.setattr(route, "_recent_calls", [])
+def test_api_leetcode_submit_21st_call_in_a_minute_returns_429(minimal_application):
+    # 호출 기록은 프로세스 전역이다 — conftest 가 테스트마다 비운다.
     client = minimal_application(route.router)
     # 채점기가 모르는 언어라 상한을 센 뒤 400 으로 끝난다 — LeetCode 를 부르지 않는다.
     body = {"problem_reference": "two-sum", "language": "java", "code": "x"}

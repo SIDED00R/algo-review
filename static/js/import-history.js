@@ -1,14 +1,14 @@
 // 요청 세대 토큰 — 탭 전환과 가져오기 3종 완료에서 불려 겹쳐 실행된다.
-let _importToken = 0;
+let importToken = 0;
 
 // 진행 중인 AI 리뷰의 `platform-ref` 집합. 진행 중 상태를 버튼 노드에만 두면 검색·정렬·
 // 페이지 이동이 목록을 innerHTML 로 교체할 때 사라져, 같은 문제에 유료 호출이 두 번 나간다.
-const _reviewingKeys = new Set();
+const reviewingKeys = new Set();
 
 // 목록은 서버가 걸러 준다 — 전 행을 받아 클라이언트에서 거르면 응답이 기록 수에 비례해
 // 자라고, 그 스냅샷을 잡은 클로저가 늦게 끝나 화면을 되돌린다.
-let _importPage = 1;
-let _importTotalCount = 0;
+let importPage = 1;
+let importTotalCount = 0;
 
 // per_page 는 DOM select 가 정본이다 — 별도 변수를 두면 change 핸들러가 대입을 놓칠 때
 // 요청 페이지 수와 총 페이지 계산이 서로 다른 값을 본다.
@@ -26,7 +26,7 @@ function buildImportQuery() {
     sort:
       document.getElementById('import-sort')?.value ||
       APPLICATION_METADATA.import_sorts[0].value,
-    page: _importPage,
+    page: importPage,
     per_page: getImportPageSize(),
     ...getTierGroupParameters(tierKey),
   };
@@ -47,7 +47,7 @@ function hasImportFilter() {
 async function loadImportedHistory() {
   const list = document.getElementById('import-history-list');
   if (!list) return;
-  _importPage = 1;
+  importPage = 1;
   renderImportShell(list);
   await refreshImportList();
 }
@@ -76,7 +76,7 @@ function renderImportShell(list) {
 
   // 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
   const reloadFirstPage = debounce(() => {
-    _importPage = 1;
+    importPage = 1;
     refreshImportList();
   });
   [
@@ -88,13 +88,13 @@ function renderImportShell(list) {
     document.getElementById(id).addEventListener('input', reloadFirstPage)
   );
   document.getElementById('import-per-page').addEventListener('change', () => {
-    _importPage = 1;
+    importPage = 1;
     refreshImportList();
   });
 }
 
 async function refreshImportList() {
-  const token = ++_importToken;
+  const token = ++importToken;
   const container = document.getElementById('import-cards');
   if (!container) return;
 
@@ -106,21 +106,21 @@ async function refreshImportList() {
       '가져온 기록 로딩 실패'
     );
   } catch (e) {
-    if (token !== _importToken) return;
+    if (token !== importToken) return;
     container.innerHTML = `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
     return;
   }
-  if (token !== _importToken) return;
+  if (token !== importToken) return;
 
-  _importTotalCount = data.total || 0;
-  document.getElementById('import-count').textContent = _importTotalCount;
+  importTotalCount = data.total || 0;
+  document.getElementById('import-count').textContent = importTotalCount;
   renderImportCards(container, data.problems || []);
   renderPager(
     document.getElementById('import-pager'),
-    _importPage,
-    Math.max(1, Math.ceil(_importTotalCount / getImportPageSize())),
+    importPage,
+    Math.max(1, Math.ceil(importTotalCount / getImportPageSize())),
     page => {
-      _importPage = page;
+      importPage = page;
       refreshImportList();
     }
   );
@@ -133,7 +133,7 @@ function buildImportActionButtonsHtml(problem, cardKey) {
     problem.problem_reference || problem.problem_id
   );
   return `<button class="btn-sm btn-code btn-view-code" data-platform="${platform}" data-problem-ref="${problemReference}" data-box-key="${escapeHtml(cardKey)}">코드 보기</button>
-         <button class="btn-sm btn-ai btn-review-imported" data-platform="${platform}" data-problem-ref="${problemReference}"${_reviewingKeys.has(cardKey) ? ' disabled' : ''}>AI 리뷰</button>`;
+         <button class="btn-sm btn-ai btn-review-imported" data-platform="${platform}" data-problem-ref="${problemReference}"${reviewingKeys.has(cardKey) ? ' disabled' : ''}>AI 리뷰</button>`;
 }
 
 function buildImportCardHtml(problem) {
@@ -220,8 +220,8 @@ async function requestImportedReview(button) {
   const platform = button.dataset.platform;
   const problemReference = button.dataset.problemRef;
   const key = `${platform}-${problemReference}`;
-  if (_reviewingKeys.has(key)) return;
-  _reviewingKeys.add(key);
+  if (reviewingKeys.has(key)) return;
+  reviewingKeys.add(key);
   button.disabled = true;
   button.innerHTML = '<span class="spinner"></span>';
 
@@ -232,11 +232,11 @@ async function requestImportedReview(button) {
       'AI 리뷰 실패'
     );
   } catch (e) {
-    _reviewingKeys.delete(key);
+    reviewingKeys.delete(key);
     await refreshImportList();
     alert('오류: ' + e.message);
     return;
   }
-  _reviewingKeys.delete(key);
+  reviewingKeys.delete(key);
   await refreshImportList();
 }

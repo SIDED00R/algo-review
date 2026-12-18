@@ -261,6 +261,17 @@ def _try_refresh_snapshot() -> bool:
         _snapshot_lock.release()
 
 
+def reset_leetcode_caches() -> None:
+    """스냅샷·강제 갱신 쿨다운·문제 응답 캐시를 기동 직후로 되돌린다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
+    global _snapshot, _by_slug, _by_id, _last_force_refresh
+    with _snapshot_lock:
+        _snapshot = None
+        _by_slug = None
+        _by_id = None
+        _last_force_refresh = 0.0
+    _question_cache.clear()
+
+
 def _find_snapshot_item(reference: str) -> dict | None:
     """번호면 by_id, 아니면 slug 로 찾는다. 형식 오류는 ValueError."""
     _get_leetcode_snapshot()

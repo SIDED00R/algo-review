@@ -16,11 +16,11 @@
   //   loaded    : 저장본을 읽었는지. 읽었을 때만 자동 저장한다.
   //   token     : 자리 세대. 늦게 온 응답을 버리는 데 쓴다.
   //   blankCode : 빈 코드로 취급하는 내용(프로그램이 채운 문제 스텁). 저장 때 '' 로 바꾼다.
-  const _drafts = {};
+  const drafts = {};
 
   function getDraftState(editorId) {
-    if (!_drafts[editorId]) {
-      _drafts[editorId] = {
+    if (!drafts[editorId]) {
+      drafts[editorId] = {
         key: null,
         token: 0,
         savedCode: '',
@@ -30,7 +30,7 @@
         blankCode: '',
       };
     }
-    return _drafts[editorId];
+    return drafts[editorId];
   }
 
   function setDraftStatus(editorId, text, isError) {

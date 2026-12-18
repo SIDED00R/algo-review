@@ -13,14 +13,14 @@ const ASK_SECTION_LABELS = {
   hint: '힌트',
 };
 
-// 대화가 속한 문제(problem-modal.js 의 _currentProblem 객체)와 그 문답 목록.
-let _askProblem = null;
-let _askTurns = [];
+// 대화가 속한 문제(problem-modal.js 의 currentProblem 객체)와 그 문답 목록.
+let askProblem = null;
+let askTurns = [];
 
 // openProblemModal 이 문제를 열 때 부른다. 본문이 뜨기 전에는 질문 칸을 숨긴다.
 function resetProblemAsk(problem) {
-  _askProblem = problem;
-  _askTurns = [];
+  askProblem = problem;
+  askTurns = [];
   document.getElementById('pm-ask').classList.add('hidden');
   document.getElementById('pm-ask-thread').innerHTML = '';
   document.getElementById('pm-ask-input').value = '';
@@ -68,7 +68,7 @@ function buildAskRequestBody(problem, question) {
     code: document.getElementById('pm-ask-with-code').checked
       ? window.getEditorValue('pm-code')
       : '',
-    history: _askTurns.slice(-ASK_HISTORY_TURNS).map(turn => ({
+    history: askTurns.slice(-ASK_HISTORY_TURNS).map(turn => ({
       question: turn.question,
       answer: turn.answer.slice(0, ASK_ANSWER_MAX_LENGTH),
     })),
@@ -91,7 +91,7 @@ function renderAskAnswer(answerElement, data) {
 }
 
 async function askAboutProblem() {
-  const problem = _askProblem;
+  const problem = askProblem;
   const questionInput = document.getElementById('pm-ask-input');
   const question = questionInput.value.trim();
   if (!problem || !question) return;
@@ -112,15 +112,15 @@ async function askAboutProblem() {
       '질문 답변 실패'
     );
     // 기다리는 사이 다른 문제를 열었으면 그 대화에 끼우지 않는다.
-    if (_askProblem !== problem) return;
-    _askTurns.push({question, answer: data.answer});
+    if (askProblem !== problem) return;
+    askTurns.push({question, answer: data.answer});
     questionInput.value = '';
     renderAskAnswer(answerElement, data);
   } catch (e) {
-    if (_askProblem !== problem) return;
+    if (askProblem !== problem) return;
     answerElement.innerHTML = `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
   } finally {
-    if (_askProblem === problem) setLoading(askButton, false);
+    if (askProblem === problem) setLoading(askButton, false);
   }
 }
 

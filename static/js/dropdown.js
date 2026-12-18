@@ -2,13 +2,13 @@
 // 원래 select 는 숨긴 채 값의 원본으로 남는다. 다른 스크립트는 지금처럼 select.value·change 이벤트·fillSelect(옵션 교체)·
 // disabled 를 쓰고, 드롭다운은 그 변화를 따라 다시 그린다. 나중에 그려지는 select(기록 탭 필터 등)도 문서 감시로 잡는다.
 
-const _DROPDOWN_TYPEAHEAD_MILLISECONDS = 500;
-const _DROPDOWN_PAGE_STEP = 10;
-const _enhancedSelects = new WeakSet();
-let _dropdownSequence = 0;
-let _openedDropdown = null; // 열린 드롭다운은 하나다 — 새로 열면 앞의 것을 닫는다
+const DROPDOWN_TYPEAHEAD_MILLISECONDS = 500;
+const DROPDOWN_PAGE_STEP = 10;
+const enhancedSelects = new WeakSet();
+let dropdownSequence = 0;
+let openedDropdown = null; // 열린 드롭다운은 하나다 — 새로 열면 앞의 것을 닫는다
 
-function _createDropdownIcon(symbolId) {
+function createDropdownIcon(symbolId) {
   const iconElement = document.createElementNS(
     'http://www.w3.org/2000/svg',
     'svg'
@@ -24,7 +24,7 @@ function _createDropdownIcon(symbolId) {
 }
 
 // value·selectedIndex 대입은 이벤트가 없다 — 이 select 에만 접근자를 씌워 대입 뒤에 다시 그린다.
-function _watchSelectValue(select, handleChange) {
+function watchSelectValue(select, handleChange) {
   for (const property of ['value', 'selectedIndex']) {
     const nativeDescriptor = Object.getOwnPropertyDescriptor(
       HTMLSelectElement.prototype,
@@ -43,13 +43,13 @@ function _watchSelectValue(select, handleChange) {
   }
 }
 
-const _isTypeaheadKey = event =>
+const isTypeaheadKey = event =>
   event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
 
 class Dropdown {
   constructor(select) {
     this.select = select;
-    this.idPrefix = `dd-${select.id || ++_dropdownSequence}`;
+    this.idPrefix = `dd-${select.id || ++dropdownSequence}`;
     this.items = []; // 보이는 option 과 그 li
     this.activeIndex = -1;
     this.typedText = '';
@@ -85,7 +85,7 @@ class Dropdown {
     const label = document.createElement('span');
     label.className = 'dropdown-label';
     label.append(this.valueText, this.sizer);
-    this.trigger.append(label, _createDropdownIcon('i-caret'));
+    this.trigger.append(label, createDropdownIcon('i-caret'));
 
     this.list = document.createElement('ul');
     this.list.className = 'dropdown-menu';
@@ -145,7 +145,7 @@ class Dropdown {
       const index = this.findItemIndex(event.target);
       if (index !== -1 && index !== this.activeIndex) this.setActive(index);
     });
-    _watchSelectValue(this.select, this.sync);
+    watchSelectValue(this.select, this.sync);
     this.select.addEventListener('change', this.sync);
     // 옵션 교체(fillSelect)·숨김(SQL 전용 언어)·disabled 를 따라 그린다.
     new MutationObserver(this.sync).observe(this.select, {
@@ -184,7 +184,7 @@ class Dropdown {
         if (option.disabled) listItem.setAttribute('aria-disabled', 'true');
         const text = document.createElement('span');
         text.textContent = option.textContent;
-        listItem.append(text, _createDropdownIcon('i-check'));
+        listItem.append(text, createDropdownIcon('i-check'));
         return {option, listItem};
       });
     this.list.replaceChildren(...this.items.map(item => item.listItem));
@@ -236,13 +236,13 @@ class Dropdown {
 
   open() {
     if (this.select.disabled || this.isOpen()) return;
-    _openedDropdown?.close();
+    openedDropdown?.close();
     this.renderItems();
     this.list.hidden = false;
     this.wrapper.classList.add('is-open');
     this.trigger.setAttribute('aria-expanded', 'true');
     this.setActive(this.findSelectedIndex());
-    _openedDropdown = this;
+    openedDropdown = this;
     document.addEventListener('pointerdown', this.handleOutsidePointer, true);
   }
 
@@ -252,7 +252,7 @@ class Dropdown {
     this.wrapper.classList.remove('is-open');
     this.trigger.setAttribute('aria-expanded', 'false');
     this.trigger.removeAttribute('aria-activedescendant');
-    if (_openedDropdown === this) _openedDropdown = null;
+    if (openedDropdown === this) openedDropdown = null;
     document.removeEventListener(
       'pointerdown',
       this.handleOutsidePointer,
@@ -281,7 +281,7 @@ class Dropdown {
     const nowMilliseconds = Date.now();
     this.typedText =
       nowMilliseconds - this.typedAtMilliseconds >
-      _DROPDOWN_TYPEAHEAD_MILLISECONDS
+      DROPDOWN_TYPEAHEAD_MILLISECONDS
         ? key
         : this.typedText + key;
     this.typedAtMilliseconds = nowMilliseconds;
@@ -302,7 +302,7 @@ class Dropdown {
       this.open();
       if (key === 'Home') this.setActive(0);
       if (key === 'End') this.setActive(this.items.length - 1);
-    } else if (_isTypeaheadKey(event)) {
+    } else if (isTypeaheadKey(event)) {
       this.open();
       this.jumpToTypedItem(key);
     }
@@ -313,8 +313,8 @@ class Dropdown {
     const step = {
       ArrowDown: 1,
       ArrowUp: -1,
-      PageDown: _DROPDOWN_PAGE_STEP,
-      PageUp: -_DROPDOWN_PAGE_STEP,
+      PageDown: DROPDOWN_PAGE_STEP,
+      PageUp: -DROPDOWN_PAGE_STEP,
     }[key];
     if (key === 'Escape') {
       // 열린 목록만 닫는다 — 바깥 모달의 Esc 처리까지 가지 않게 막는다.
@@ -335,7 +335,7 @@ class Dropdown {
       if (key === 'Home') this.setActive(0);
       else if (key === 'End') this.setActive(this.items.length - 1);
       else this.setActive(this.activeIndex + step);
-    } else if (_isTypeaheadKey(event)) {
+    } else if (isTypeaheadKey(event)) {
       this.jumpToTypedItem(key);
     }
   }
@@ -347,8 +347,8 @@ function enhanceSelects(root) {
       ? [root]
       : [...(root.querySelectorAll?.('select') ?? [])];
   for (const select of selects) {
-    if (_enhancedSelects.has(select)) continue;
-    _enhancedSelects.add(select);
+    if (enhancedSelects.has(select)) continue;
+    enhancedSelects.add(select);
     new Dropdown(select);
   }
 }

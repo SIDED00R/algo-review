@@ -121,11 +121,11 @@ pip install -r requirements-dev.txt
 pytest                       # 전체 테스트 (기본 SQLite)
 ruff check .                 # 린트
 ruff format --check .        # 포맷 검사
-bash scripts/check_js.sh     # JS 구문, 전역 충돌, index.html 로드 누락 검사
+python scripts/check_js.py   # JS 구문, 전역 충돌, index.html 로드 누락 검사
 npm ci && npm run lint       # JS 포맷과 린트 (prettier, eslint)
 ```
 
-CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR 과 push 마다 lint(`ruff check`, `ruff format --check`), lint-js(`check_js.sh`, `npm run lint`), test(SQLite 와 PostgreSQL 두 방언)를 돌리고, 셋이 통과해야 배포한다. deploy(두 서비스) 뒤에 smoke(서비스별 `/health`, `/run` 확인)와 verify-execute(운영 앱의 예제 실행 확인)가 이어지며, 이 셋은 PR 이 아닌 main 실행에서만 돈다.
+CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR 과 push 마다 lint(`ruff check`, `ruff format --check`), lint-js(`check_js.py`, `npm run lint`), test(SQLite 와 PostgreSQL 두 방언)를 돌리고, 셋이 통과해야 배포한다. deploy(두 서비스) 뒤에 smoke(서비스별 `/health`, `/run` 확인)와 verify-execute(운영 앱의 예제 실행 확인)가 이어지며, 이 셋은 PR 이 아닌 main 실행에서만 돈다.
 
 ## Codeforces 관련 주의사항
 
@@ -245,6 +245,8 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 ├── markdown_escape.py      # README 리뷰 텍스트의 물결표 한 개 이스케이프 (취소선 방지)
 ├── backfill_statements.py  # 문제 설명 백필 CLI
 ├── ARCHITECTURE.md         # 레이어 다이어그램 & 호출관계 문서
+├── AGENTS.md               # 코딩 에이전트와 사람이 따르는 규칙 (CLAUDE.md 가 불러온다)
+├── CLAUDE.md               # Claude Code 진입점
 ├── requirements.txt        # Python 의존성
 ├── requirements-dev.txt    # 개발용 의존성 (pytest, ruff 등)
 ├── pyproject.toml          # ruff, pytest 설정
@@ -267,7 +269,7 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 ├── executor/               # 실행 전용 서비스 (별도 Cloud Run). 앱 코드와 시크릿 없음
 ├── scripts/                # JS 정적 검사
 │
-├── tests/                  # pytest. 상세는 「5. 테스트 / 린트」
+├── tests/                  # pytest. 상세는 「4. 테스트 / 린트」
 │
 └── static/
     ├── index.html          # SPA 셸 (탭 7개 + 모달과 창 4개 + 아이콘 SVG 스프라이트)

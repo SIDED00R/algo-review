@@ -35,15 +35,15 @@ let tierChartInstance = null;
 
 // 기본 안내 문구는 index.html 이 정본이다 — 여기에 복제하면 둘이 갈린다. 되돌리지 않으면
 // 라이브러리 안내문이 "기록 없음" 자리에 그대로 남는다.
-let _defaultEmptyText = null;
+let defaultEmptyText = null;
 
 /** 차트를 숨기고 안내 문구를 띄운다. text 를 생략하면 기본 문구로 되돌린다. */
 function showChartMessage(text) {
   const emptyElement = document.getElementById('tier-chart-empty');
-  if (_defaultEmptyText === null)
-    _defaultEmptyText = emptyElement.textContent.trim();
+  if (defaultEmptyText === null)
+    defaultEmptyText = emptyElement.textContent.trim();
   document.getElementById('tier-chart').classList.add('hidden');
-  emptyElement.textContent = text || _defaultEmptyText;
+  emptyElement.textContent = text || defaultEmptyText;
   emptyElement.classList.remove('hidden');
 }
 
@@ -223,10 +223,10 @@ function renderTierChart(history) {
 
 // 세대 토큰 — 없으면 연속 호출 둘이 destroy 를 건너뛴 뒤 같은 canvas 에서
 // "Canvas is already in use" 가 난다.
-let _chartToken = 0;
+let chartToken = 0;
 
 async function loadTierChart() {
-  const token = ++_chartToken;
+  const token = ++chartToken;
   if (tierChartInstance) {
     tierChartInstance.destroy();
     tierChartInstance = null;
@@ -239,7 +239,7 @@ async function loadTierChart() {
       undefined,
       '성장 곡선 로딩 실패'
     );
-    if (token !== _chartToken) return;
+    if (token !== chartToken) return;
     const history = data.history || [];
 
     if (!history.length) {
@@ -248,7 +248,7 @@ async function loadTierChart() {
     }
     renderTierChart(history);
   } catch (e) {
-    if (token !== _chartToken) return;
+    if (token !== chartToken) return;
     showChartMessage(e.message || '성장 곡선을 불러오지 못했습니다.');
   }
 }
