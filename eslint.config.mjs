@@ -55,9 +55,9 @@ const SHARED_NAMES_BY_FILE = {
   ],
   'problem-modal.js': [
     'SAMPLE_VERDICT_LABELS',
-    '_currentProblem',
-    '_runToken',
     'bindProblemClicks',
+    'currentProblem',
+    'currentRunToken',
     'getSampleVerdict',
     'openProblemModal',
     'resetRunButton',
@@ -79,7 +79,7 @@ const SHARED_NAMES_BY_FILE = {
 };
 
 // 선언한 파일 밖에서 값을 바꾸는 이름. 나머지는 읽기 전용이라 다른 파일이 덮어쓰면 no-global-assign 이 잡는다.
-const WRITABLE_NAMES = new Set(['_runToken']);
+const WRITABLE_NAMES = new Set(['currentRunToken']);
 
 function buildGlobals(names) {
   return Object.fromEntries(

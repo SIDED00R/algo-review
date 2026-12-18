@@ -269,7 +269,7 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 ├── executor/               # 실행 전용 서비스 (별도 Cloud Run). 앱 코드와 시크릿 없음
 ├── scripts/                # JS 정적 검사
 │
-├── tests/                  # pytest. 상세는 「5. 테스트 / 린트」
+├── tests/                  # pytest. 상세는 「4. 테스트 / 린트」
 │
 └── static/
     ├── index.html          # SPA 셸 (탭 7개 + 모달과 창 4개 + 아이콘 SVG 스프라이트)

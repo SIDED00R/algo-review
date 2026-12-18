@@ -13,7 +13,7 @@ const ASK_SECTION_LABELS = {
   hint: '힌트',
 };
 
-// 대화가 속한 문제(problem-modal.js 의 _currentProblem 객체)와 그 문답 목록.
+// 대화가 속한 문제(problem-modal.js 의 currentProblem 객체)와 그 문답 목록.
 let _askProblem = null;
 let _askTurns = [];
 

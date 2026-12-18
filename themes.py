@@ -151,7 +151,7 @@ def merge_theme_problems(platform: str, pools: list[tuple[str, list[dict]]], sol
     theme_count = len(pools)
     picked: dict = {}
     merged = []
-    levels = sorted({level for by_level in by_level_per_theme for level in by_level})
+    levels = sorted(set().union(*by_level_per_theme))
     for level_index, level in enumerate(levels):
         order = [(offset + level_index) % theme_count for offset in range(theme_count)]
         cursors = [0] * theme_count
