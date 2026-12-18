@@ -1,4 +1,5 @@
-"""GitHub OAuth 콜백. 다시 연결하면 이전 저장소를 비우고, 실패해도 500 이 아니라 리다이렉트이며 토큰을 로그에 남기지 않는다.
+"""GitHub OAuth 콜백. 다른 계정으로 다시 연결하면 이전 저장소를 비우고(같은 계정이면 유지), 실패해도 500 이 아니라
+리다이렉트이며 토큰을 로그에 남기지 않는다.
 
 compare_digest 는 non-ASCII str 에 TypeError 를 던진다 — state 쿼리와 oauth_nonce 쿠키는
 요청자가 정하는 임의 문자열이라 그대로 넣으면 500 이 샌다. 이 경로의 정상 실패는 리다이렉트다.
@@ -61,6 +62,28 @@ def test_github_callback_reconnect_as_another_account_clears_target_repository(m
         "connected": True,
         "username": "bob",
         "target_repository": "",
+    }
+
+
+def test_github_callback_reconnect_as_same_account_keeps_target_repository(minimal_client, monkeypatch):
+    """같은 계정의 새 토큰은 그 계정이 고른 저장소와 짝이 맞다. 비우면 다시 고르기 전까지 가져오기가 push 없이
+    DB 에만 저장하고, 다음 가져오기는 그 문제를 건너뛰어 끝내 push 되지 않는다."""
+    db.save_github_settings("token-alice-old", "alice", "alice/solutions")
+    monkeypatch.setattr(github_connection.settings, "github_client_id", "client-id")
+    monkeypatch.setattr(github_connection.settings, "application_url", "http://localhost:8080")
+    monkeypatch.setattr(
+        github_connection.api_client, "exchange_github_code", lambda code, client_id, client_secret: "token-alice-new"
+    )
+    monkeypatch.setattr(github_connection.api_client, "get_github_user", lambda token: {"login": "alice"})
+    start = minimal_client.get("/auth/github", follow_redirects=False)
+    state = parse_qs(urlparse(start.headers["location"]).query)["state"][0]
+
+    minimal_client.get("/auth/github/callback", params={"code": "x", "state": state}, follow_redirects=False)
+
+    assert db.get_github_settings() == {
+        "access_token": "token-alice-new",
+        "github_username": "alice",
+        "target_repository": "alice/solutions",
     }
 
 
