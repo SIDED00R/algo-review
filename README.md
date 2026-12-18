@@ -245,6 +245,8 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 ├── markdown_escape.py      # README 리뷰 텍스트의 물결표 한 개 이스케이프 (취소선 방지)
 ├── backfill_statements.py  # 문제 설명 백필 CLI
 ├── ARCHITECTURE.md         # 레이어 다이어그램 & 호출관계 문서
+├── AGENTS.md               # 코딩 에이전트와 사람이 따르는 규칙 (CLAUDE.md 가 불러온다)
+├── CLAUDE.md               # Claude Code 진입점
 ├── requirements.txt        # Python 의존성
 ├── requirements-dev.txt    # 개발용 의존성 (pytest, ruff 등)
 ├── pyproject.toml          # ruff, pytest 설정
