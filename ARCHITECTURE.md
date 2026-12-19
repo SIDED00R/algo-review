@@ -155,7 +155,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/problem_lookup.py` | `GET /api/problem/lookup?platform=&reference=` | 문제 번호·slug·URL → 뷰어가 여는 정규 ref + 제목·난이도 라벨(CF·LeetCode 는 `resolve_problem_information` 재사용, 백준은 DB 를 읽지 않고 solved.ac 를 직접 조회, LLM 미사용). 미지원 플랫폼·빈 입력·형식 오류·없는 문제 400, 상류 502 |
 | `routes/leetcode_judge.py` | `POST /api/leetcode/run` · `POST /api/leetcode/submit` | 뷰어의 예제 실행·제출을 LeetCode 채점기로 위임. 언어는 `python3`·`cpp`·`golang`·`rust`·`mysql`(뷰어 select 값 = langSlug). 세션 없음·만료 401, 429(프로세스 전역 분당 20회 상한 또는 LeetCode 자체 제한 — 연속 실행 서너 번이면 걸린다), 상류 502 |
 | `routes/problem_cache.py` | — | 문제 뷰어 응답의 프로세스 캐시 + 같은 문제 동시 요청 병합. 라우터가 `cf:{ref}`·`lc:{slug}`·`boj:{번호}` 키로 쓴다 |
-| `routes/execute.py` | `POST /api/execute` | Python/C++ 코드 실행을 실행 전용 서비스로 **위임**(`EXECUTOR_URL`) + IP 레이트리밋. `EXECUTOR_URL` 이 없으면 403 — 앱은 어떤 경로로도 직접 실행하지 않는다 |
+| `routes/execute.py` | `POST /api/execute` | Python/C++/Go/Rust 코드 실행을 실행 전용 서비스로 **위임**(`EXECUTOR_URL`) + IP 레이트리밋. `EXECUTOR_URL` 이 없으면 403 — 앱은 어떤 경로로도 직접 실행하지 않는다 |
 | `routes/recommend.py` | `GET /api/recommend?platform=&exclude=&min=&max=` | 문제 추천 API. min·max 를 생략하면 평균 난이도로 자동 범위, 범위 밖·최소>최대는 400. 빈 결과는 `empty_reason`(`no_history` 태그 달린 기록 없음 / `no_match` 범위 안에 안 푼 문제 없음)과 `error`(검색 실패)로 구분한다 |
 | `routes/themes.py` | `GET /api/themes?platform=`, `GET /api/themes/problems?platform=&themes=a,b&min=&max=` | 플랫폼별 테마 목록 + 고른 테마들의 범위 내 문제 합집합 (푼 문제 제외). 테마 없음·범위 밖·최소>최대는 400, 그 플랫폼에 없는 테마는 404 |
 | `routes/drafts.py` | `GET /api/drafts/{key}`, `POST /api/drafts/{key}` | 에디터 임시 저장본 조회/저장. 없는 저장본은 404 가 아니라 빈 값이다 — 프론트가 '아직 없음' 과 '조회 실패' 를 구분해야 한다 |

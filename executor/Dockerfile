@@ -26,7 +26,7 @@ RUN for component in "rustc:${RUSTC_SHA256}" "rust-std:${RUST_STD_SHA256}"; do \
 # 실행기는 `go` 명령을 쓰지 않고 컴파일러·링커를 직접 부른다(runner.py `_run_go`). 그래서 표준
 # 라이브러리를 여기서 미리 컴파일하고, 패키지 → 컴파일 결과 경로 표(importcfg)를 만들어 둔다.
 RUN mkdir /opt/go-std \
-    && CGO_ENABLED=0 GOCACHE=/opt/go-std/cache /opt/go/bin/go list -e -export -deps \
+    && CGO_ENABLED=0 GOCACHE=/opt/go-std/cache /opt/go/bin/go list -export -deps \
         -f '{{if .Export}}packagefile {{.ImportPath}}={{.Export}}{{end}}' std > /opt/go-std/importcfg
 
 

@@ -196,7 +196,7 @@ def _run_cpp(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_seco
 
 
 def _run_go(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_seconds: int) -> dict:
-    missing = "[Go 컴파일러를 찾을 수 없습니다]"
+    missing_message = "[Go 컴파일러를 찾을 수 없습니다]"
     with tempfile.TemporaryDirectory() as temporary_directory:
         with open(os.path.join(temporary_directory, "main.go"), "w", encoding="utf-8") as file:
             file.write(code)
@@ -218,7 +218,7 @@ def _run_go(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_secon
             ],
             temporary_directory,
             compile_timeout_seconds,
-            missing,
+            missing_message,
         )
         if failure:
             return failure
@@ -226,7 +226,7 @@ def _run_go(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_secon
             [GO_LINK_PATH, "-importcfg", GO_IMPORT_CONFIG_PATH, "-o", "sol", "main.a"],
             temporary_directory,
             max(1, int(deadline - time.monotonic())),
-            missing,
+            missing_message,
         )
         if failure:
             return failure
@@ -237,8 +237,10 @@ def _run_rust(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_sec
     with tempfile.TemporaryDirectory() as temporary_directory:
         with open(os.path.join(temporary_directory, "main.rs"), "w", encoding="utf-8") as file:
             file.write(code)
+        # --crate-type bin 은 소스의 #![crate_type = "lib"] 를 무시하게 한다 — 없으면 실행할 수 없는
+        # 라이브러리가 sol 로 나와 실행 단계에서 예외(500)가 난다.
         failure = _compile(
-            [RUSTC_PATH, "--edition", "2021", "-O", "-o", "sol", "main.rs"],
+            [RUSTC_PATH, "--crate-type", "bin", "--edition", "2021", "-O", "-o", "sol", "main.rs"],
             temporary_directory,
             compile_timeout_seconds,
             "[rustc 컴파일러를 찾을 수 없습니다]",

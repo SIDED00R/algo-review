@@ -2,7 +2,7 @@
 
 예제 실행·제출은 LeetCode 채점기가 한다(`routes/leetcode_judge.py`). 응답의 `samples` 는 공식 예제의
 입력만 담고(`{"input": ...}`), 기대 출력은 채점기가 계산해 준다. `judge: "leetcode"` 가 프런트에
-그 경로를 알린다. `code_snippets` 는 뷰어 언어별 공식 코드 스텁(python3·cpp 는 `class Solution`, mysql 은 SQL 주석 한 줄)이고,
+그 경로를 알린다. `code_snippets` 는 뷰어 언어별 공식 코드 스텁이고,
 `statement_text_ko` 는 번역 본문의 텍스트판(GitHub README 용)이다.
 """
 

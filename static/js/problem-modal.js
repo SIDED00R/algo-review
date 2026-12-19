@@ -421,7 +421,7 @@ function getCustomCases() {
 
 // 실행기 응답 → 판정. exit_code -1 은 실행기의 시간 초과·실행 환경 없음 응답(stderr 가 `[…]` 마커로 시작한다,
 // executor/runner.py)이기도 하고 SIGHUP 으로 죽은 프로그램의 returncode(-시그널 번호)이기도 하다 — 마커가 있을 때만
-// 앞의 둘로 가르고, 그 외 0 이 아니면 프로그램이 비정상 종료한 것이다(stage 가 'compile' 이면 g++ 가 실패한 것).
+// 앞의 둘로 가르고, 그 외 0 이 아니면 프로그램이 비정상 종료한 것이다(stage 가 'compile' 이면 컴파일이나 링크가 실패한 것).
 const SAMPLE_VERDICT_LABELS = {
   pass: '통과',
   mismatch: '출력 불일치',
