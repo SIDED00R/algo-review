@@ -1,9 +1,9 @@
 import logging
 
 import requests
-from bs4 import ParserRejectedMarkup
+from bs4 import BeautifulSoup, ParserRejectedMarkup
 
-from clients.boj_problem import fetch_boj_soup
+from clients.boj_problem import extract_samples, fetch_boj_soup, is_special_judge
 from clients.errors import ProblemNotFoundError, ProblemSearchError
 from clients.http_headers import BROWSER_USER_AGENT
 from config import settings
@@ -109,9 +109,8 @@ def get_problem_information(problem_id: int) -> dict:
     return _build_problem_metadata(data, problem_id)
 
 
-def _fetch_boj_sections(problem_id: int) -> dict:
-    """BOJ 문제 페이지의 세 섹션을 담은 dict. 페이지에 없는 섹션은 값이 None 이다. 요청 실패는 예외 전파."""
-    soup = fetch_boj_soup(problem_id)
+def _read_boj_sections(soup: BeautifulSoup) -> dict:
+    """BOJ 문제 페이지의 세 섹션을 담은 dict. 페이지에 없는 섹션은 값이 None 이다."""
 
     def _get_text(selector):
         element = soup.select_one(selector)
@@ -125,8 +124,10 @@ def _fetch_boj_sections(problem_id: int) -> dict:
 
 
 def get_problem_statement(problem_id: int) -> str:
+    """LLM 리뷰용 본문. 예제를 붙이고, 스페셜 저지면 맨 앞에 알린다 — 본문은 길면 뒤가 잘린다."""
     try:
-        sections = _fetch_boj_sections(problem_id)
+        soup = fetch_boj_soup(problem_id)
+        sections = _read_boj_sections(soup)
 
         parts = []
         if sections["description"] is not None:
@@ -135,8 +136,16 @@ def get_problem_statement(problem_id: int) -> str:
             parts.append("【입력】\n" + sections["input"])
         if sections["output"] is not None:
             parts.append("【출력】\n" + sections["output"])
+        if not parts:
+            return "문제 설명을 가져올 수 없습니다."
 
-        return "\n\n".join(parts) if parts else "문제 설명을 가져올 수 없습니다."
+        if is_special_judge(soup):
+            parts.insert(0, "【채점】\n스페셜 저지 문제다. 답이 여러 개일 수 있어 예제 출력은 가능한 답 중 하나다.")
+        for number, sample in enumerate(extract_samples(soup), start=1):
+            parts.append(f"【예제 입력 {number}】\n{sample['input']}")
+            if sample["output"]:
+                parts.append(f"【예제 출력 {number}】\n{sample['output']}")
+        return "\n\n".join(parts)
     except (requests.RequestException, ProblemNotFoundError, ParserRejectedMarkup) as e:
         return f"크롤링 실패: {e}"
 
@@ -148,7 +157,7 @@ def get_boj_problem_sections(problem_id: int) -> dict | None:
     구분하지 못하면 본문 없는 README 로 덮어써 이미 올라간 문제 설명을 지운다.
     200 응답인데 세 섹션이 모두 없는 경우(페이지 구조 변경)도 실패로 본다."""
     try:
-        sections = _fetch_boj_sections(problem_id)
+        sections = _read_boj_sections(fetch_boj_soup(problem_id))
     except (requests.RequestException, ProblemNotFoundError, ParserRejectedMarkup) as e:
         logger.warning("BOJ 문제 섹션 수집 실패 (problem_id=%s): %s", problem_id, e)
         return None
