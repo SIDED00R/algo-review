@@ -239,26 +239,31 @@
   const usesBuiltinElectric = mode => mode !== 'python';
 
   function dedentElectricLine(instance) {
-    const cursor = instance.getCursor();
-    const text = instance.getLine(cursor.line);
     const mode = instance.getMode();
-    if (
-      cursor.line === 0 ||
-      !mode.electricInput?.test(text.slice(0, cursor.ch))
-    )
-      return;
-    const target = mode.indent(
-      instance.getStateAfter(cursor.line - 1, true),
-      text.trimStart(),
-      text
-    );
-    const current = CodeMirror.countColumn(
-      text.match(/^\s*/)[0],
-      null,
-      instance.getOption('tabSize')
-    );
-    if (typeof target === 'number' && target < current)
-      instance.indentLine(cursor.line, target - current);
+    const ranges = instance.listSelections();
+    // 내장 재정렬(triggerElectric)처럼 아래 커서부터, 같은 줄의 커서는 한 번만 맞춘다.
+    for (let index = ranges.length - 1; index >= 0; index--) {
+      const cursor = ranges[index].head;
+      if (index > 0 && ranges[index - 1].head.line === cursor.line) continue;
+      const text = instance.getLine(cursor.line);
+      if (
+        cursor.line === 0 ||
+        !mode.electricInput?.test(text.slice(0, cursor.ch))
+      )
+        continue;
+      const target = mode.indent(
+        instance.getStateAfter(cursor.line - 1, true),
+        text.trimStart(),
+        text
+      );
+      const current = CodeMirror.countColumn(
+        text.match(/^\s*/)[0],
+        null,
+        instance.getOption('tabSize')
+      );
+      if (typeof target === 'number' && target < current)
+        instance.indentLine(cursor.line, target - current);
+    }
   }
 
   function isDark() {
@@ -321,7 +326,13 @@
     });
 
     editor.on('inputRead', (instance, change) => {
-      if (!instance.getOption('electricChars')) dedentElectricLine(instance);
+      // 내장 재정렬(applyTextInput 의 inserted && !paste)처럼 붙여넣기와 글자 없는 입력(잘라내기·삭제)은 맞추지 않는다.
+      if (
+        !instance.getOption('electricChars') &&
+        change.origin !== 'paste' &&
+        change.text.join('\n')
+      )
+        dedentElectricLine(instance);
       if (!instance.state.completionActive && /\w/.test(change.text[0])) {
         CodeMirror.showHint(instance, instance.getHints, {
           completeSingle: false,
