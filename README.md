@@ -139,7 +139,7 @@ CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR 과 push 
 - 내 제출 코드 import 는 로그인 세션 쿠키 `LEETCODE_SESSION` 이 필요합니다. 브라우저에서 leetcode.com 로그인 후 개발자 도구의 Application, Cookies 에서 복사해 `.env` 에 두거나 가져오기 폼에 넣습니다. 쿠키는 주기적으로 만료됩니다. 쿠키가 없으면 최근 AC 20개 목록만(코드 없이) 가져옵니다.
 - 유료 문제는 본문을 받을 수 없어 리뷰는 제목, 난이도, 태그로만 진행되고, 추천과 테마 목록에서는 제외됩니다.
 - 뷰어의 예제 실행과 제출은 이 앱의 실행기가 아니라 **LeetCode 채점기**(웹사이트가 쓰는 비공개 엔드포인트 `interpret_solution`, `submit`)가 합니다. 서버에 설정된 계정 하나로 호출하므로 `LEETCODE_SESSION` 과 `LEETCODE_CSRF_TOKEN`(둘 다 브라우저 쿠키) 이 필요하고, 없으면 401 입니다. 예제 실행은 제출 기록을 남기지 않고, 제출은 계정의 제출 목록에 남습니다.
-- 세션 쿠키는 호출마다 LeetCode 가 만료를 **요청 시점 기준 2주 뒤**로 미룬 새 값을 내려 주며, 앱은 그 값을 `api_cache`(`lc:judge-session:v1`)에 저장해 다음 호출에 씁니다. 2주 안에 한 번이라도 쓰면 수동 갱신이 필요 없습니다(채점기 경로에만 해당하고, 제출 기록 가져오기는 저장된 갱신값을 쓰지 않고 폼 입력이나 환경변수 값을 씁니다). 만료돼 401 이 나면 브라우저에서 쿠키를 다시 복사해 환경변수를 갱신하면 됩니다(저장값이 실패하면 환경변수 값으로 한 번 더 시도하고, DB 를 읽을 수 없으면 환경변수 값만 씁니다). 짧은 시간에 여러 번 부르면 LeetCode 가 429 나 Cloudflare 봇 확인(502)을 돌려줍니다. 잠시 뒤 다시 누르면 됩니다.
+- 세션 쿠키는 호출마다 LeetCode 가 만료를 **요청 시점 기준 2주 뒤**로 미룬 새 값을 내려 주며, 앱은 그 값을 `api_cache`(`lc:judge-session:v1`)에 저장해 다음 호출에 씁니다. 2주 안에 한 번이라도 쓰면 수동 갱신이 필요 없습니다(채점기 경로에만 해당하고, 제출 기록 가져오기는 저장된 갱신값을 쓰지 않고 폼 입력이나 환경변수 값을 씁니다). 만료돼 401 이 나면 브라우저에서 쿠키를 다시 복사해 환경변수를 갱신하면 됩니다(운영은 시크릿에 새 버전을 넣습니다. 아래 「운영 비밀값」). 저장값이 실패하면 환경변수 값으로 한 번 더 시도하고, DB 를 읽을 수 없으면 환경변수 값만 씁니다. 짧은 시간에 여러 번 부르면 LeetCode 가 429 나 Cloudflare 봇 확인(502)을 돌려줍니다. 잠시 뒤 다시 누르면 됩니다.
 - 요청자를 구분하지 않는 프로세스 전역 분당 20회 상한을 둡니다. 비공개 엔드포인트라 LeetCode 쪽 변경으로 언제든 깨질 수 있습니다.
 
 ## 배포
@@ -159,7 +159,7 @@ gcloud run deploy algo-review \
 
 컨테이너는 non-root 로 돌고 `/app` 은 root 소유라 `DB_PATH` 를 쓰기 가능한 경로로 지정하지 않으면 모든 DB 호출이 503 이 된다. 인스턴스가 재생성되면 `/tmp` 의 데이터는 사라진다.
 
-`--set-env-vars` 는 **치환**이다. 이미 떠 있는 `algo-review` 에 쓰면 `EXECUTOR_URL`, `DB_TYPE`, `OPENAI_API_KEY` 가 함께 지워진다. 값 하나만 더할 때는 `--update-env-vars` 를 쓴다.
+`--set-env-vars` 는 **치환**이다. 이미 떠 있는 `algo-review` 에 쓰면 `EXECUTOR_URL`, `DB_TYPE`, `APPLICATION_URL` 이 함께 지워진다. 값 하나만 더할 때는 `--update-env-vars` 를 쓴다.
 
 ### Cloud Run + Cloud SQL (PostgreSQL)
 
@@ -196,6 +196,25 @@ GITHUB_CLIENT_SECRET=...
 CODEFORCES_API_KEY=...
 CODEFORCES_API_SECRET=...
 ```
+
+#### 운영 비밀값
+
+운영 서비스는 아래 11개를 평문 환경변수가 아니라 Secret Manager 시크릿으로 읽는다. 평문으로 두면 서비스 설정을 볼 수 있는 누구에게나 값이 보이고, 지난 리비전에도 그대로 남는다.
+
+`DB_PASSWORD`, `OPENAI_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_SECRET`, `SOLVED_AC_CLIENT_SECRET`, `CODEFORCES_API_KEY`, `CODEFORCES_API_SECRET`, `CODEFORCES_PASSWORD`, `LEETCODE_SESSION`, `LEETCODE_CSRF_TOKEN`
+
+- 시크릿 이름은 `algo-review-` 뒤에 변수 이름을 소문자로 쓰고 `_` 를 `-` 로 바꾼 것이다(예: `algo-review-leetcode-session`).
+- 서비스는 `latest` 버전을 참조하고, 런타임 SA 는 시크릿마다 `roles/secretmanager.secretAccessor` 를 받는다.
+- 자동 배포(`gcloud run deploy --source`)는 이 참조를 그대로 둔다.
+
+값을 바꿀 때는 새 버전을 넣고 새 리비전을 띄운다. 떠 있는 인스턴스는 시작할 때 읽은 값을 계속 쓰기 때문이다. 값은 명령 인자로 넘기지 않는다. 인자로 넘기면 gcloud 로컬 로그에 평문으로 남는다. `read -rs` 는 화면과 셸 기록에 값을 남기지 않고, `printf %s` 는 끝 줄바꿈을 붙이지 않는다.
+
+```bash
+read -rs VALUE && printf %s "$VALUE" | gcloud secrets versions add algo-review-leetcode-session --data-file=- && unset VALUE
+gcloud run services update algo-review --region asia-northeast3 --update-labels secrets-reloaded=$(date +%Y%m%d%H%M)
+```
+
+새 비밀값을 더할 때는 시크릿을 만들고 런타임 SA 에 읽기 권한을 준 뒤 `--update-secrets 변수=시크릿:latest` 로 서비스에 연결한다.
 
 ### 실행 전용 서비스 배포
 
