@@ -101,9 +101,22 @@ class ApiCache(Base):
 class CodeDraft(Base):
     __tablename__ = "code_drafts"
 
-    # 키 하나가 에디터 자리 하나다 — 문제 뷰어는 '{platform}:{ref}'.
+    # 키 하나가 에디터 자리 하나다 — 문제 뷰어는 '{platform}:{ref}', 언어별 풀이 모드는 '{platform}:{ref}:{language}'.
     draft_key: Mapped[str] = mapped_column(Text, primary_key=True)
     code: Mapped[str] = mapped_column(Text, nullable=False)
     # 복원할 때 되돌릴 언어 선택 값이다.
     language: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class LanguageSolution(Base):
+    __tablename__ = "language_solutions"
+
+    # 리뷰한 문제를 다른 언어로 다시 푼 풀이다. 문제·언어마다 최신 하나만 둔다.
+    platform: Mapped[str] = mapped_column(Text, primary_key=True)
+    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
+    # 인앱 실행 언어 값(programming_languages.RUN_LANGUAGES 의 첫 항목)이다.
+    language: Mapped[str] = mapped_column(Text, primary_key=True)
+    code: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[str] = mapped_column(Text, nullable=False)

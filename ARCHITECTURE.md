@@ -4,7 +4,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│  Browser (static/js/*.js — 34개)                                │
+│  Browser (static/js/*.js — 35개)                                │
 │  editor · safe-html · time-format · local-storage · ui-controls │
 │  api-requests · application-metadata · problem-display · theme  │
 │  language-detection · dropdown · github · tier-chart · tabs     │
@@ -13,7 +13,7 @@
 │  modal-accessibility · draft · problem-ask · problem-open       │
 │  import-history · import-github · import-codeforces             │
 │  import-leetcode · leetcode-judge · pane-splitter               │
-│  scratchpad                                                     │
+│  scratchpad · language-solutions                                │
 └────────────────────────┬────────────────────────────────────────┘
                          │ HTTP (fetch)
 ┌────────────────────────▼────────────────────────────────────────┐
@@ -23,7 +23,7 @@
 │  recommend · themes · history · solved · statistics · report    │
 │  drafts · problem_lookup · import_github · import_codeforces    │
 │  import_leetcode · leetcode_judge · problem_ask · google_login  │
-│  problem_boj                                                    │
+│  problem_boj · language_solutions                               │
 └────────┬───────────────────────────────┬───────────────────────┘
          │                               │
 ┌────────▼────────┐             ┌────────▼─────────────────────────┐
@@ -113,7 +113,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 
 | 파일 | 단일 책임 |
 |------|----------|
-| `db/tables.py` | ORM 모델 6개(Review·TagStatistic·SolvedHistory·GithubSetting·ApiCache·CodeDraft) + 인덱스. `reviews.problem_statement` 는 불러오기로 폼을 복원할 때 쓰는, 사용자가 붙여 넣은 원문이다 |
+| `db/tables.py` | ORM 모델 7개(Review·TagStatistic·SolvedHistory·GithubSetting·ApiCache·CodeDraft·LanguageSolution) + 인덱스. `reviews.problem_statement` 는 불러오기로 폼을 복원할 때 쓰는, 사용자가 붙여 넣은 원문이다 |
 | `db/connection.py` | 지연 엔진 싱글턴(`get_engine`)·세션 컨텍스트(`open_session`)·`dispose_engine` |
 | `db/migrate.py` | 프로그래매틱 Alembic `upgrade head` 실행(`run_migrations`) |
 | `db/normalize.py` | reviews/solved 행 정규화 공용 헬퍼 (platform·problem_reference·tags·tier_name 폴백) |
@@ -121,7 +121,8 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `db/solved.py` | solved_history 테이블 CRUD |
 | `db/github_settings.py` | github_settings 테이블 CRUD |
 | `db/cache.py` | api_cache 테이블 CRUD — 외부 API 파생 페이로드 TTL 캐시 (`get_cache`/`get_stale_cache`/`set_cache`) |
-| `db/drafts.py` | code_drafts 테이블 CRUD — 에디터 임시 저장본. 키 하나가 에디터 자리 하나다(문제 뷰어 `{platform}:{ref}`). 빈 코드는 저장하지 않고 행을 지운다 |
+| `db/drafts.py` | code_drafts 테이블 CRUD — 에디터 임시 저장본. 키 하나가 에디터 자리 하나다(문제 뷰어 `{platform}:{ref}`, 언어별 풀이 모드 `{platform}:{ref}:{language}`). 빈 코드는 저장하지 않고 행을 지운다 |
+| `db/language_solutions.py` | language_solutions 테이블 CRUD — 리뷰한 문제를 다른 언어로 다시 푼 풀이. 문제·언어(실행 언어 값)마다 한 행이고 다시 저장하면 코드와 `updated_at` 만 바뀐다(`created_at` 은 첫 저장 시각) |
 | `db/__init__.py` | 패키지 외부(라우터·서비스)에서 사용하는 함수 re-export |
 | `db/paging.py` | 목록 API 페이지네이션 경계(`clamp_paging_bounds`, 상한 100)와 검색 술어(`build_search_filter`) — 리뷰 기록·가져온 기록 공용 |
 | `migrations/` | Alembic 환경(`env.py`) + 리비전(`versions/`) |
@@ -159,6 +160,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/recommend.py` | `GET /api/recommend?platform=&exclude=&min=&max=` | 문제 추천 API. min·max 를 생략하면 평균 난이도로 자동 범위, 범위 밖·최소>최대는 400. 빈 결과는 `empty_reason`(`no_history` 태그 달린 기록 없음 / `no_match` 범위 안에 안 푼 문제 없음)과 `error`(검색 실패)로 구분한다 |
 | `routes/themes.py` | `GET /api/themes?platform=`, `GET /api/themes/problems?platform=&themes=a,b&min=&max=` | 플랫폼별 테마 목록 + 고른 테마들의 범위 내 문제 합집합 (푼 문제 제외). 테마 없음·범위 밖·최소>최대는 400, 그 플랫폼에 없는 테마는 404 |
 | `routes/drafts.py` | `GET /api/drafts/{key}`, `POST /api/drafts/{key}` | 에디터 임시 저장본 조회/저장. 없는 저장본은 404 가 아니라 빈 값이다 — 프론트가 '아직 없음' 과 '조회 실패' 를 구분해야 한다 |
+| `routes/language_solutions.py` | `GET`·`POST /api/language-solutions/{platform}/{ref}`, `POST /api/language-solutions/{platform}/{ref}/{language}/push` | 언어별 풀이 조회(원래 풀이 언어 포함)·저장(언어당 하나, 덮어쓰기)·저장소에 올리기. 언어는 SQL 전용이 아닌 실행 언어 값만 받고(아니면 400), 빈 코드 저장은 400 이다. 올리기는 리뷰를 올린 문제 폴더에 그 언어 확장자의 코드 파일 하나만 커밋하고 README 는 건드리지 않는다. 최신 리뷰와 확장자가 같으면 리뷰한 코드 파일을 덮으므로 409, 저장한 풀이나 리뷰 기록이 없으면 404 |
 | `routes/history.py` | `GET /api/reviews/grouped`, `GET /api/reviews/problem/{platform}/{ref}` | 리뷰 기록 조회 |
 | `routes/solved.py` | `/api/solved-history/*`, `POST /api/review-imported/*` | 가져온 기록 관리 + AI 리뷰 요청 |
 | `routes/statistics.py` | `GET /api/stats`, `GET /api/tier-history` | 통계 및 티어 이력 조회 |
@@ -200,7 +202,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `github.js` | GitHub OAuth 연결 UI |
 | `tabs.js` | 탭 전환 네비게이션. `activateTab(name)` 이 유일한 전환 경로다 — 탭별 lazy loader 와 모바일 메뉴 닫기를 반드시 통과한다 |
 | `modal-accessibility.js` | 모달 접근성 공통 — Esc 닫기·포커스 트랩·초기 포커스·복원을 `registerModal()` 한 곳에서 등록한다. 모달마다 복제하면 새 모달에서 또 빠진다. `escapeCloses: false` 는 Esc 닫기만 끈다(에디터가 든 모달용) |
-| `draft.js` | 에디터 임시 저장 — 디바운스 자동 저장·복원·'임시 저장' 버튼. 문제 뷰어만 열 때 `{platform}:{ref}` 에 붙는다. 코드 리뷰 탭 에디터는 저장하지 않는다. `setDraftBlank` 로 등록한 내용(문제 스텁)은 빈 코드로 취급한다 |
+| `draft.js` | 에디터 임시 저장 — 디바운스 자동 저장·복원·'임시 저장' 버튼. 문제 뷰어만 열 때 `{platform}:{ref}`(언어별 풀이 모드는 `{platform}:{ref}:{language}`) 에 붙는다. 코드 리뷰 탭 에디터는 저장하지 않는다. `setDraftBlank` 로 등록한 내용(문제 스텁)은 빈 코드로 취급한다 |
 | `review.js` | 코드 리뷰 제출 및 결과 표시 |
 | `recommend.js` | 문제 추천 표시 |
 | `themes.js` | 테마별 문제 탭 — 플랫폼 토글, 테마 칩 다중 선택, 난이도 최소~최대 드롭다운(선택지·기본 범위는 `APPLICATION_METADATA`), 플랫폼별 선택 기억, 티어 계열별 그룹 제목, 3계층 캐시(메모리/localStorage 는 플랫폼마다 마지막 쿼리 하나/서버), 유휴 프리페치 |
@@ -213,6 +215,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `statistics.js` | 태그 통계 시각화 |
 | `tier-chart.js` | 티어 변화 Chart.js 그래프. 색은 CSS 변수에서 읽고 `data-theme` 변경을 감시해 재렌더한다 |
 | `history.js` | 리뷰 기록 목록 및 상세 모달 |
+| `language-solutions.js` | 언어별 풀이 — 리뷰 기록 모달의 '언어별 풀이' 칸(언어마다 최신 하나: 코드 보기·이어서 풀기·저장소에 올리기, 원래 풀이 언어를 뺀 언어로 새로 풀기)과 문제 뷰어의 언어별 풀이 모드(`openProblemModal(..., {solutionLanguage})`). 모드는 언어 선택을 고정하고 임시 저장 자리를 언어마다 나누며, 임시 저장본이 없으면 저장된 풀이를 채운다. '풀이 저장' 은 예제 결과와 상관없이 저장하고, 칩으로 다른 저장 언어로 다시 연다. 닫으면 언어 고정을 풀고 모드 전 언어로 되돌린다 |
 | `report.js` | 종합 분석 리포트 표시 |
 | `import-history.js` | 가져온 기록 목록 표시, 필터/페이징, 코드 보기, AI 리뷰 요청 |
 | `import-github.js` | BaekjoonHub GitHub import 버튼 핸들러 |
@@ -237,6 +240,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/rereview.py` | `analyzer.analyze_code` | 대기 행 재리뷰 — LLM 을 호출하는 두 번째 경로 |
 | `routes/rereview.py` | `db.update_pending_review` | 대기 행을 리뷰 결과로 갱신 + 태그 통계 첫 집계 |
 | `routes/repository_upload.py` | `clients.push_files_to_github` | 코드+README 단일 커밋 GitHub push |
+| `routes/language_solutions.py` | `clients.push_files_to_github` | 언어별 풀이 코드 파일 하나 커밋(README 없음) |
 | `routes/problem_codeforces.py` | `clients.scrape_codeforces_problem` | CF 문제 본문 스크래핑 |
 | `routes/problem_codeforces.py` | `statement_translator.translate_statement` | CF 본문 OpenAI 한국어 번역 |
 | `routes/problem_codeforces.py` | `routes.problem_cache.run_deduplicated` · `set_cached` | 응답 캐시 조회·동시 요청 병합·저장 |
@@ -282,6 +286,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `load-submission.js` | `GET /api/reviews/problem/{platform}/{ref}` | 지난 제출 코드·언어·문제 설명 조회 |
 | `command-palette.js` | `GET /api/reviews/grouped` | 팔레트 문제 검색 목록 |
 | `draft.js` | `GET /api/drafts/{key}` · `POST /api/drafts/{key}` | 임시 저장본 복원 / 자동·수동 저장 |
+| `language-solutions.js` | `GET`·`POST /api/language-solutions/{platform}/{ref}` · `POST .../{language}/push` | 언어별 풀이 조회·저장·저장소에 올리기 |
 | `problem-ask.js` | `POST /api/problem/ask` | 문제 뷰어 질문 |
 
 ---
@@ -323,6 +328,7 @@ Cloud Run 은 공개(`--allow-unauthenticated`, 위 7번)라 URL 만 알면 요�
 - `/api/report` · `/api/problem/cf/...` — 무제한 유료 LLM 호출
 - `DELETE /api/solved-history` — 가져온 기록 전량 삭제
 - `GET`·`POST /api/drafts/{key}` — 작성 중인 코드 열람·덮어쓰기(빈 코드로 삭제)
+- `GET`·`POST /api/language-solutions/...` — 언어별 풀이 코드 열람·덮어쓰기, 저장된 토큰으로 연결된 저장소에 커밋
 - `POST /api/leetcode/run` · `/api/leetcode/submit` — 소유자의 LeetCode 세션으로 코드 실행·제출(제출 기록 오염, 인스턴스당 분당 20회)
 - `POST /api/problem/ask` · 리뷰 · 리포트 · 번역 — `CLAUDE_CODE_OAUTH_TOKEN` 이 설정돼 있으면 소유자의 Claude 구독 사용량을 쓴다(동시 2개). 질문과 번역은 DB 없이도 돈다 — 온디맨드 Cloud SQL 이 정지해 있어도 막히지 않는다
 

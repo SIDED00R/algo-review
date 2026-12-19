@@ -177,7 +177,10 @@ function applyViewerLanguage(specification, category) {
     if (sqlValues.includes(option.value))
       option.hidden = !specification.supportsSql;
   }
-  if (category === 'Database') languageSelect.value = sqlValues[0];
+  // 언어별 풀이 모드는 고른 언어 그대로다(language-solutions.js).
+  const solutionLanguage = getViewerSolutionLanguage();
+  if (solutionLanguage) languageSelect.value = solutionLanguage;
+  else if (category === 'Database') languageSelect.value = sqlValues[0];
   else if (sqlValues.includes(languageSelect.value))
     languageSelect.value = APPLICATION_METADATA.run_languages.find(
       language => !language.sql_only
@@ -321,21 +324,45 @@ function createViewerProblem(platform, reference, title) {
   };
 }
 
-async function openProblemModal(platform, reference, title, tierName) {
+/**
+ * 문제 뷰어를 연다.
+ * @param {object} [options]
+ * @param {string} [options.solutionLanguage]  언어별 풀이 모드로 열 실행 언어 값(language-solutions.js). 없으면 일반 모드다.
+ */
+async function openProblemModal(
+  platform,
+  reference,
+  title,
+  tierName,
+  options = {}
+) {
   const specification = getPlatformSpecification(platform);
   const problem = createViewerProblem(platform, reference, title);
   currentProblem = problem;
   // 질문 대화는 문제마다 새로 시작한다(problem-ask.js).
   resetProblemAsk(problem);
   resetProblemModal(specification, reference, title, tierName);
+  const solutionLanguage = options.solutionLanguage;
+  const solutionsLoaded = startViewerSolutionMode(
+    problem,
+    tierName,
+    solutionLanguage
+  );
   window.setEditorValue('pm-code', '');
-  // 임시 저장 키는 문제마다 다르다. bindDraft 는 에디터를 비운 뒤에 부른다.
+  // 임시 저장 키는 문제마다(언어별 풀이 모드는 언어마다) 다르다. bindDraft 는 에디터를 비운 뒤에 부른다.
   // 조회가 끝난 뒤에야 기본 코드를 채울 수 있다 — 먼저 채우면 저장본 복원이 "이미 내용 있음"으로 막힌다.
-  window.bindDraft('pm-code', `${platform}:${reference}`).then(() => {
-    if (currentProblem !== problem) return;
-    problem.draftChecked = true;
-    fillCodeSnippet();
-  });
+  const draftKey = solutionLanguage
+    ? `${platform}:${reference}:${solutionLanguage}`
+    : `${platform}:${reference}`;
+  Promise.all([window.bindDraft('pm-code', draftKey), solutionsLoaded]).then(
+    () => {
+      if (currentProblem !== problem) return;
+      problem.draftChecked = true;
+      // 임시 저장본이 먼저고, 없으면 저장된 풀이, 그것도 없으면 기본 코드다.
+      fillSavedSolution(problem);
+      fillCodeSnippet();
+    }
+  );
 
   try {
     const data = await fetchJsonOk(
@@ -364,6 +391,8 @@ function closeProblemModal() {
   document.getElementById('problem-modal').classList.add('hidden');
   // unbindDraft 는 대기 중인 임시 저장을 먼저 보낸다.
   window.unbindDraft('pm-code');
+  // 언어 고정은 그 뒤에 푼다 — 먼저 풀면 보낸 임시 저장본에 바뀐 언어가 실린다.
+  stopViewerSolutionMode();
   // 진행 중인 예제 실행이 사라진 노드를 건드리지 않게 세대를 넘긴다.
   currentRunToken++;
   resetRunButton();
@@ -601,15 +630,18 @@ function proceedToReview() {
   // fillReviewForm 진입점 넷이 같은 규약을 따른다 — 여기만 확인을 건너뛰어
   // 메인 에디터에 작성 중이던 코드가 무경고로 날아간다.
   if (!confirmEditorOverwrite()) return;
+  // 닫기 전에 읽는다 — 닫으면 언어별 풀이 모드의 언어 고정이 풀리며 선택이 바뀌고,
+  // 손대지 않은 스텁은 바뀐 언어의 스텁으로 바뀐다.
+  const viewerLanguage = document.getElementById('pm-language').value;
+  const code = window.getEditorValue('pm-code');
   closeProblemModal();
   fillReviewForm({
     platform: currentProblem.platform,
     problem_reference: currentProblem.reference,
-    code: window.getEditorValue('pm-code'),
+    code,
     // 뷰어 언어 값(python3) → 리뷰 폼의 언어 값(Python 3).
     language: APPLICATION_METADATA.run_languages.find(
-      language =>
-        language.value === document.getElementById('pm-language').value
+      language => language.value === viewerLanguage
     )?.review_language,
   });
 }

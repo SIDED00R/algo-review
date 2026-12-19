@@ -32,9 +32,16 @@ const SHARED_NAMES_BY_FILE = {
     'getLevels',
     'getTierFilterGroups',
   ],
-  'history.js': ['loadHistory'],
+  'history.js': ['closeReviewModal', 'loadHistory'],
   'import-history.js': ['loadImportedHistory'],
   'language-detection.js': ['detectLanguage'],
+  'language-solutions.js': [
+    'fillSavedSolution',
+    'getViewerSolutionLanguage',
+    'renderLanguageSolutionsBox',
+    'startViewerSolutionMode',
+    'stopViewerSolutionMode',
+  ],
   'leetcode-judge.js': ['runLeetcodeSamples'],
   'load-submission.js': ['confirmEditorOverwrite', 'fillReviewForm'],
   'local-storage.js': ['readLocalStorage', 'writeLocalStorage'],
@@ -58,6 +65,7 @@ const SHARED_NAMES_BY_FILE = {
   'problem-modal.js': [
     'SAMPLE_VERDICT_LABELS',
     'bindProblemClicks',
+    'closeProblemModal',
     'currentProblem',
     'currentRunToken',
     'getSampleVerdict',
@@ -69,7 +77,11 @@ const SHARED_NAMES_BY_FILE = {
   'tabs.js': ['activateTab'],
   'themes.js': ['loadThemes'],
   'tier-chart.js': ['loadTierChart'],
-  'time-format.js': ['formatLocalDate', 'parseStoredTime'],
+  'time-format.js': [
+    'formatLocalDate',
+    'formatLocalMonthDayTime',
+    'parseStoredTime',
+  ],
   'ui-controls.js': [
     'debounce',
     'makeRowActivatable',

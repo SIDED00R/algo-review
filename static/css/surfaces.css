@@ -156,6 +156,8 @@
   letter-spacing: .02em; margin-bottom: var(--s-1); }
 .pm-pre { margin-bottom: var(--s-2); }
 .pm-run-row { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
+/* 언어별 풀이 칩 — 원래 풀이 라벨(.tag)이 칩보다 낮아 가운데로 맞춘다 */
+.pm-solution-chips { align-items: center; }
 
 .pm-custom-section { margin-top: var(--s-3); border-top: var(--bw) solid var(--line);
   padding-top: var(--s-3); }

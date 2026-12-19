@@ -305,6 +305,19 @@ class DraftSaveRequest(BaseModel):
         return validate_code_length(value)
 
 
+class LanguageSolutionSaveRequest(BaseModel):
+    """언어별 풀이 저장 요청. 언어 값과 빈 코드는 라우터가 400 으로 막는다."""
+
+    # 인앱 실행 언어 값(select 의 option value)이라 짧다.
+    language: str = Field(max_length=50)
+    code: str
+
+    @field_validator("code")
+    @classmethod
+    def check_code_length(cls, value):
+        return validate_code_length(value)
+
+
 MAX_QUESTION_LENGTH = 2_000
 MAX_ANSWER_LENGTH = 20_000
 MAX_ASK_TURNS = 5

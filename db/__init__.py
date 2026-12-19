@@ -13,6 +13,11 @@ from db.github_settings import (
     save_github_settings,
     update_github_target_repository,
 )
+from db.language_solutions import (
+    get_language_solution,
+    get_language_solutions,
+    save_language_solution,
+)
 from db.migrate import run_migrations
 from db.reviews import (
     PENDING_EFFICIENCY,
@@ -88,4 +93,7 @@ __all__ = [
     "set_cache",
     "get_draft",
     "save_draft",
+    "get_language_solutions",
+    "get_language_solution",
+    "save_language_solution",
 ]
