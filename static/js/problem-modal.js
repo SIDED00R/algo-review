@@ -441,7 +441,9 @@ function getSampleVerdict(result, matched) {
       return 'timeout';
     if (
       errorOutput.startsWith('[Python 실행 환경을 찾을 수 없습니다]') ||
-      errorOutput.startsWith('[g++ 컴파일러를 찾을 수 없습니다]')
+      errorOutput.startsWith('[g++ 컴파일러를 찾을 수 없습니다]') ||
+      errorOutput.startsWith('[Go 컴파일러를 찾을 수 없습니다]') ||
+      errorOutput.startsWith('[rustc 컴파일러를 찾을 수 없습니다]')
     )
       return 'unavailable';
   }

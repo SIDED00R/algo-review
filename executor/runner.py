@@ -22,6 +22,14 @@ MAX_OUTPUT_BYTES = 64 * 1024
 MAX_TIMEOUT_SECONDS = 10
 COMPILE_TIMEOUT_SECONDS = int(os.getenv("COMPILE_TIMEOUT_SECONDS", "30"))
 
+# 툴체인 경로는 실행기 이미지(executor/Dockerfile)가 정한다. Go 는 `go` 명령을 거치지 않는다 — `go` 는
+# 상위 디렉터리의 go.mod·go.work 와 $HOME 의 환경 파일을 읽는데, 둘 다 앞선 요청의 제출 코드가 남길 수 있다.
+GO_COMPILE_PATH = "/opt/go/pkg/tool/linux_amd64/compile"
+GO_LINK_PATH = "/opt/go/pkg/tool/linux_amd64/link"
+GO_IMPORT_CONFIG_PATH = "/opt/go-std/importcfg"
+# rustup 래퍼가 아닌 rustc 바이너리다 — 래퍼는 상위 디렉터리(/tmp)의 rust-toolchain.toml 을 따른다.
+RUSTC_PATH = "/opt/rust/bin/rustc"
+
 # 자식에게 넘길 환경변수 화이트리스트. 이 필터가 있어야 어떤 호스트에서 돌든 부모 프로세스의
 # 환경이 제출 코드로 새지 않는다.
 _SAFE_ENVIRONMENT_KEYS = {"PATH", "HOME", "TEMP", "TMP", "TMPDIR", "SYSTEMROOT", "SYSTEMDRIVE", "LANG", "LC_ALL"}
@@ -176,25 +184,83 @@ def _run_cpp(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_seco
         executable_path = os.path.join(temporary_directory, "sol.exe" if os.name == "nt" else "sol")
         with open(source_path, "w", encoding="utf-8") as file:
             file.write(code)
-        failure = _compile_cpp(source_path, executable_path, temporary_directory, compile_timeout_seconds)
+        failure = _compile(
+            ["g++", "-O2", "-std=c++17", "-o", executable_path, source_path],
+            temporary_directory,
+            compile_timeout_seconds,
+            "[g++ 컴파일러를 찾을 수 없습니다]",
+        )
         if failure:
             return failure
         return _execute([executable_path], stdin, timeout_seconds, temporary_directory)
 
 
-def _compile_cpp(source_path: str, executable_path: str, directory: str, compile_timeout_seconds: int) -> dict | None:
-    """g++ 로 컴파일한다. 성공하면 None, 실패하면 그대로 응답할 결과 dict."""
+def _run_go(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_seconds: int) -> dict:
+    missing = "[Go 컴파일러를 찾을 수 없습니다]"
+    with tempfile.TemporaryDirectory() as temporary_directory:
+        with open(os.path.join(temporary_directory, "main.go"), "w", encoding="utf-8") as file:
+            file.write(code)
+        # 컴파일과 링크가 컴파일 시간 상한 하나를 나눠 쓴다 — 단계마다 상한을 다시 주면 앱이 기다리는
+        # 시간(routes/execute.py: 실행 상한 + 60초)을 넘을 수 있다.
+        deadline = time.monotonic() + compile_timeout_seconds
+        failure = _compile(
+            [
+                GO_COMPILE_PATH,
+                "-p",
+                "main",
+                "-complete",
+                "-importcfg",
+                GO_IMPORT_CONFIG_PATH,
+                "-pack",
+                "-o",
+                "main.a",
+                "main.go",
+            ],
+            temporary_directory,
+            compile_timeout_seconds,
+            missing,
+        )
+        if failure:
+            return failure
+        failure = _compile(
+            [GO_LINK_PATH, "-importcfg", GO_IMPORT_CONFIG_PATH, "-o", "sol", "main.a"],
+            temporary_directory,
+            max(1, int(deadline - time.monotonic())),
+            missing,
+        )
+        if failure:
+            return failure
+        return _execute([os.path.join(temporary_directory, "sol")], stdin, timeout_seconds, temporary_directory)
+
+
+def _run_rust(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_seconds: int) -> dict:
+    with tempfile.TemporaryDirectory() as temporary_directory:
+        with open(os.path.join(temporary_directory, "main.rs"), "w", encoding="utf-8") as file:
+            file.write(code)
+        failure = _compile(
+            [RUSTC_PATH, "--edition", "2021", "-O", "-o", "sol", "main.rs"],
+            temporary_directory,
+            compile_timeout_seconds,
+            "[rustc 컴파일러를 찾을 수 없습니다]",
+        )
+        if failure:
+            return failure
+        return _execute([os.path.join(temporary_directory, "sol")], stdin, timeout_seconds, temporary_directory)
+
+
+def _compile(command: list[str], directory: str, compile_timeout_seconds: int, missing_message: str) -> dict | None:
+    """컴파일 단계 하나. 성공하면 None, 실패하면 그대로 응답할 결과 dict."""
     try:
-        process = _spawn(["g++", "-O2", "-std=c++17", "-o", executable_path, source_path], directory)
+        process = _spawn(command, directory)
     except FileNotFoundError:
-        return {"stdout": "", "stderr": "[g++ 컴파일러를 찾을 수 없습니다]", "exit_code": -1}
-    # g++ 가 cc1plus/as/ld 를 자식으로 띄우므로 타임아웃 시 그룹째 죽여야 한다.
+        return {"stdout": "", "stderr": missing_message, "exit_code": -1}
+    # 컴파일러가 하위 도구(g++ 의 cc1plus/as/ld, rustc 의 cc/ld)를 자식으로 띄우므로 타임아웃 시 그룹째 죽여야 한다.
     process_group_id = process.pid if os.name == "posix" else None
     _close(process.stdin)  # 컴파일은 입력을 읽지 않는다
     stdout_buffer, stderr_buffer = bytearray(), bytearray()
-    stderr_truncated = [False]
+    stdout_truncated, stderr_truncated = [False], [False]
     workers = [
-        threading.Thread(target=_pump, args=(process.stdout, stdout_buffer, [False]), daemon=True),
+        threading.Thread(target=_pump, args=(process.stdout, stdout_buffer, stdout_truncated), daemon=True),
         threading.Thread(target=_pump, args=(process.stderr, stderr_buffer, stderr_truncated), daemon=True),
     ]
     for worker in workers:
@@ -213,11 +279,11 @@ def _compile_cpp(source_path: str, executable_path: str, directory: str, compile
     for worker in workers:
         worker.join(timeout=1)
     if return_code != 0:
-        # stage 는 프런트가 컴파일 실패를 런타임 오류와 구분해 표시하는 데 쓴다 — g++ 의 종료 코드는
-        # 제출 프로그램의 종료 코드와 같은 자리에 실린다.
+        # stage 는 프런트가 컴파일 실패를 런타임 오류와 구분해 표시하는 데 쓴다 — 컴파일러의 종료 코드는
+        # 제출 프로그램의 종료 코드와 같은 자리에 실린다. Go 컴파일러는 오류를 stdout 에 쓰므로 둘을 합친다.
         return {
             "stdout": "",
-            "stderr": _decode(stderr_buffer, stderr_truncated[0]),
+            "stderr": _decode(stdout_buffer, stdout_truncated[0]) + _decode(stderr_buffer, stderr_truncated[0]),
             "exit_code": return_code,
             "stage": "compile",
         }
@@ -234,6 +300,11 @@ def run_code(language: str, code: str, stdin: str = "", timeout_seconds: int = 5
         result = _run_python(code, payload, bounded_timeout_seconds)
     elif "c++" in normalized_language or "cpp" in normalized_language or "gnu" in normalized_language:
         result = _run_cpp(code, payload, bounded_timeout_seconds, COMPILE_TIMEOUT_SECONDS)
+    # 둘은 정확히 맞는 이름만 받는다 — 부분 문자열로 보면 "go" 가 django·mongo 같은 이름에도 걸린다.
+    elif normalized_language in ("golang", "go"):
+        result = _run_go(code, payload, bounded_timeout_seconds, COMPILE_TIMEOUT_SECONDS)
+    elif normalized_language == "rust":
+        result = _run_rust(code, payload, bounded_timeout_seconds, COMPILE_TIMEOUT_SECONDS)
     else:
         raise UnsupportedLanguageError(f"지원하지 않는 언어: {language}")
     result["elapsed_milliseconds"] = int((time.time() - start) * 1000)
