@@ -160,7 +160,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/recommend.py` | `GET /api/recommend?platform=&exclude=&min=&max=` | 문제 추천 API. min·max 를 생략하면 평균 난이도로 자동 범위, 범위 밖·최소>최대는 400. 빈 결과는 `empty_reason`(`no_history` 태그 달린 기록 없음 / `no_match` 범위 안에 안 푼 문제 없음)과 `error`(검색 실패)로 구분한다 |
 | `routes/themes.py` | `GET /api/themes?platform=`, `GET /api/themes/problems?platform=&themes=a,b&min=&max=` | 플랫폼별 테마 목록 + 고른 테마들의 범위 내 문제 합집합 (푼 문제 제외). 테마 없음·범위 밖·최소>최대는 400, 그 플랫폼에 없는 테마는 404 |
 | `routes/drafts.py` | `GET /api/drafts/{key}`, `POST /api/drafts/{key}` | 에디터 임시 저장본 조회/저장. 없는 저장본은 404 가 아니라 빈 값이다 — 프론트가 '아직 없음' 과 '조회 실패' 를 구분해야 한다 |
-| `routes/language_solutions.py` | `GET`·`POST /api/language-solutions/{platform}/{ref}`, `POST /api/language-solutions/{platform}/{ref}/{language}/push` | 언어별 풀이 조회(원래 풀이 언어 포함)·저장(언어당 하나, 덮어쓰기)·저장소에 올리기. 언어는 SQL 전용이 아닌 실행 언어 값만 받고(아니면 400), 빈 코드 저장은 400 이다. 올리기는 리뷰를 올린 문제 폴더에 그 언어 확장자의 코드 파일 하나만 커밋하고 README 는 건드리지 않는다. 최신 리뷰와 확장자가 같으면 리뷰한 코드 파일을 덮으므로 409, 저장한 풀이나 리뷰 기록이 없으면 404 |
+| `routes/language_solutions.py` | `GET`·`POST /api/language-solutions/{platform}/{ref}`, `POST /api/language-solutions/{platform}/{ref}/{language}/push` | 언어별 풀이 조회(원래 풀이 언어 포함)·저장(언어당 하나, 덮어쓰기)·저장소에 올리기. 언어는 SQL 전용이 아닌 실행 언어 값만 받고(아니면 400), 빈 코드 저장은 400 이다. 올리기는 리뷰 업로드와 같은 규칙으로 정한 문제 폴더(리뷰를 올린 적 없으면 새로 생긴다)에 그 언어 확장자의 코드 파일 하나만 커밋하고 README 는 건드리지 않는다. 어느 회차든 리뷰와 확장자가 같으면 리뷰한 코드 파일을 덮으므로 409, 저장한 풀이나 리뷰 기록이 없으면 404 |
 | `routes/history.py` | `GET /api/reviews/grouped`, `GET /api/reviews/problem/{platform}/{ref}` | 리뷰 기록 조회 |
 | `routes/solved.py` | `/api/solved-history/*`, `POST /api/review-imported/*` | 가져온 기록 관리 + AI 리뷰 요청 |
 | `routes/statistics.py` | `GET /api/stats`, `GET /api/tier-history` | 통계 및 티어 이력 조회 |

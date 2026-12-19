@@ -115,7 +115,7 @@ class LanguageSolution(Base):
     # 리뷰한 문제를 다른 언어로 다시 푼 풀이다. 문제·언어마다 최신 하나만 둔다.
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
     problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
-    # 인앱 실행 언어 값(programming_languages.RUN_LANGUAGES 의 첫 항목)이다.
+    # 인앱 실행 언어 값(programming_languages.RUN_LANGUAGES 각 항목의 첫 값)이다.
     language: Mapped[str] = mapped_column(Text, primary_key=True)
     code: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[str] = mapped_column(Text, nullable=False)

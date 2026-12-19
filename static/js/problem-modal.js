@@ -373,7 +373,7 @@ async function openProblemModal(
 
     // 응답이 아직 유효한지 확인한다 — /api/problem/cf 는 수 초~십수 초라, 늦은 응답이
     // 나중에 연 문제의 본문·samples·sections 를 덮는다.
-    if (currentProblem?.reference !== reference) return;
+    if (currentProblem !== problem) return;
 
     applyProblemData(data);
     applyViewerLanguage(specification, data.category);
@@ -381,7 +381,7 @@ async function openProblemModal(
     renderProblemStatement(data);
   } catch (e) {
     // 성공 경로와 같은 세대 가드 — 없으면 늦게 도착한 실패가 다른 모달에 그려진다.
-    if (currentProblem?.reference !== reference) return;
+    if (currentProblem !== problem) return;
     document.getElementById('pm-loading').innerHTML =
       `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
   }

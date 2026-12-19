@@ -1,6 +1,6 @@
 """code_drafts 테이블 CRUD — 에디터 임시 저장본.
 
-키 하나가 에디터 자리 하나다(문제 뷰어 `codeforces:{ref}`).
+키 하나가 에디터 자리 하나다(문제 뷰어 `{platform}:{ref}`, 언어별 풀이 모드 `{platform}:{ref}:{language}`).
 빈 코드는 저장하지 않고 행을 지운다.
 """
 

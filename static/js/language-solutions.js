@@ -112,7 +112,12 @@ function openSolutionViewer(review, language) {
 
 async function pushSolutionFromReviewModal(container, review, button) {
   const messageElement = container.querySelector('.action-msg');
+  // 같은 저장소에 커밋이 겹치면 늦은 쪽이 거절된다 — 올리는 동안 다른 언어의 올리기도 막는다.
+  const pushButtons = container.querySelectorAll(
+    '[data-solution-action="push"]'
+  );
   setLoading(button, true);
+  for (const pushButton of pushButtons) pushButton.disabled = true;
   messageElement.textContent = '';
   messageElement.className = 'action-msg';
   try {
@@ -128,6 +133,7 @@ async function pushSolutionFromReviewModal(container, review, button) {
     messageElement.classList.add('bad');
   } finally {
     setLoading(button, false);
+    for (const pushButton of pushButtons) pushButton.disabled = false;
   }
 }
 
@@ -326,7 +332,10 @@ function recordSavedSolution(mode, code, updatedAt) {
   renderViewerSolutionChips(mode);
 }
 
-/** 에디터의 코드를 이 언어의 풀이로 저장한다. 저장했으면 응답을, 아니면 null 을 돌려준다. */
+/**
+ * 에디터의 코드를 이 언어의 풀이로 저장하고 응답을 돌려준다. 저장하지 못했거나 저장 중에 모드가
+ * 바뀌었으면(서버에는 저장됐어도) null 이다.
+ */
 async function saveViewerSolution() {
   const mode = viewerSolutionMode;
   if (!mode) return null;
@@ -336,7 +345,11 @@ async function saveViewerSolution() {
     return null;
   }
   const button = document.getElementById('pm-solution-save-btn');
+  const pushButton = document.getElementById('pm-solution-push-btn');
+  // 저장과 올리기는 서로를 막는다 — 겹치면 올라간 코드와 화면 문구가 어긋난다. 올리기 안에서 불렸으면 그쪽이 푼다.
+  const pushWasLocked = pushButton.disabled;
   setLoading(button, true);
+  pushButton.disabled = true;
   try {
     const data = await fetchJsonOk(
       buildLanguageSolutionsUrl(mode.problem.platform, mode.problem.reference),
@@ -358,7 +371,10 @@ async function saveViewerSolution() {
       setSolutionStatus(`풀이 저장 실패 — ${e.message}`, true);
     return null;
   } finally {
-    if (viewerSolutionMode === mode) setLoading(button, false);
+    if (viewerSolutionMode === mode) {
+      setLoading(button, false);
+      if (!pushWasLocked) pushButton.disabled = false;
+    }
   }
 }
 
@@ -367,9 +383,11 @@ async function pushViewerSolution() {
   const mode = viewerSolutionMode;
   if (!mode) return;
   const button = document.getElementById('pm-solution-push-btn');
+  const saveButton = document.getElementById('pm-solution-save-btn');
   setLoading(button, true);
   try {
     if (!(await saveViewerSolution())) return;
+    saveButton.disabled = true;
     const data = await pushLanguageSolution(
       mode.problem.platform,
       mode.problem.reference,
@@ -381,7 +399,10 @@ async function pushViewerSolution() {
     if (viewerSolutionMode === mode)
       setSolutionStatus(`저장소에 올리기 실패 — ${e.message}`, true);
   } finally {
-    if (viewerSolutionMode === mode) setLoading(button, false);
+    if (viewerSolutionMode === mode) {
+      setLoading(button, false);
+      saveButton.disabled = false;
+    }
   }
 }
 

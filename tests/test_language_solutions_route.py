@@ -98,3 +98,29 @@ def test_push_language_solution_same_extension_as_review_returns_409_without_pus
 
     assert response.status_code == 409
     assert pushed == []
+
+
+def test_push_language_solution_older_round_extension_returns_409_without_push(minimal_client, monkeypatch, at_time):
+    """옛 회차에 올린 리뷰 코드 파일도 저장소에 남아 있다 — 최신 회차와 언어가 달라도 덮지 않는다."""
+    at_time("2026-12-01T00:00:00")
+    _save_python_review()
+    at_time("2026-12-10T00:00:00")
+    db.save_review(
+        problem_id=1260,
+        title="DFS와 BFS",
+        tier=9,
+        tags=["그래프 이론"],
+        code="int main() {}",
+        feedback="",
+        efficiency="good",
+        problem_reference="1260",
+        tier_name="Silver II",
+        language="GNU C++17",
+    )
+    db.save_language_solution("boj", "1260", "python3", "print(2)")
+    pushed = _capture_pushed_files(monkeypatch)
+
+    response = minimal_client.post(f"{_URL}/python3/push")
+
+    assert response.status_code == 409
+    assert pushed == []

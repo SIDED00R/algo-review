@@ -65,7 +65,10 @@ def save_language_solution(platform: str, problem_reference: str, request: Langu
 
 @router.post("/api/language-solutions/{platform}/{problem_reference}/{language}/push")
 def push_language_solution(platform: str, problem_reference: str, language: str):
-    """저장한 풀이의 코드 파일 하나를 리뷰를 올린 문제 폴더에 커밋한다. README 는 만들지도 덮지도 않는다."""
+    """저장한 풀이의 코드 파일 하나를 리뷰 업로드와 같은 규칙의 문제 폴더에 커밋한다(없으면 새로 생긴다).
+
+    README 는 만들지도 덮지도 않는다.
+    """
     platform = require_platform(platform)
     problem_reference = require_problem_reference(platform, problem_reference)
     language = _require_solution_language(language)
@@ -80,10 +83,14 @@ def push_language_solution(platform: str, problem_reference: str, language: str)
     latest = reviews[0]
     review_language = _REVIEW_LANGUAGE_BY_SOLUTION_LANGUAGE[language]
     extension = api_client.get_file_extension(review_language)
-    if extension == api_client.get_file_extension(latest["language"]):
+    # 회차마다 올린 리뷰 코드 파일이 저장소에 남는다(커밋은 파일을 지우지 않는다) — 옛 회차와 겹쳐도 덮는다.
+    same_file_review = next(
+        (review for review in reviews if api_client.get_file_extension(review["language"]) == extension), None
+    )
+    if same_file_review is not None:
         raise HTTPException(
             status_code=409,
-            detail=f"원래 풀이({latest['language']})와 같은 {extension} 파일이라 올리면 리뷰한 코드를 덮습니다.",
+            detail=f"리뷰한 풀이({same_file_review['language']})와 같은 {extension} 파일이라 올리면 리뷰한 코드를 덮습니다.",
         )
 
     # 폴더는 리뷰 업로드와 같다 — 최신 회차의 제목·난이도로 짓는다(재리뷰의 재업로드와 같은 기준).
