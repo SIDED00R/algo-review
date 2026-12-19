@@ -233,6 +233,34 @@
     });
   }
 
+  // 파이썬 모드는 else:·elif·except·finally: 를 치면 줄을 '가장 안쪽 블록 − 1단'으로 다시 맞춘다.
+  // 블록 끝이 들여쓰기로만 정해져 어느 블록의 짝인지 모르므로, 바깥에 내어 쓴 줄까지 안쪽으로
+  // 끌려간다. 파이썬에서는 내장 재정렬을 끄고 줄을 왼쪽으로 당길 때만 따른다.
+  const usesBuiltinElectric = mode => mode !== 'python';
+
+  function dedentElectricLine(instance) {
+    const cursor = instance.getCursor();
+    const text = instance.getLine(cursor.line);
+    const mode = instance.getMode();
+    if (
+      cursor.line === 0 ||
+      !mode.electricInput?.test(text.slice(0, cursor.ch))
+    )
+      return;
+    const target = mode.indent(
+      instance.getStateAfter(cursor.line - 1, true),
+      text.trimStart(),
+      text
+    );
+    const current = CodeMirror.countColumn(
+      text.match(/^\s*/)[0],
+      null,
+      instance.getOption('tabSize')
+    );
+    if (typeof target === 'number' && target < current)
+      instance.indentLine(cursor.line, target - current);
+  }
+
   function isDark() {
     return document.documentElement.getAttribute('data-theme') !== 'light';
   }
@@ -248,6 +276,7 @@
       indentUnit: INDENT_WIDTH,
       tabSize: INDENT_WIDTH,
       indentWithTabs: true,
+      electricChars: usesBuiltinElectric(mode || DEFAULT_MODE),
       lineWrapping: false,
       styleActiveLine: true,
       extraKeys: {
@@ -292,6 +321,7 @@
     });
 
     editor.on('inputRead', (instance, change) => {
+      if (!instance.getOption('electricChars')) dedentElectricLine(instance);
       if (!instance.state.completionActive && /\w/.test(change.text[0])) {
         CodeMirror.showHint(instance, instance.getHints, {
           completeSingle: false,
@@ -314,6 +344,7 @@
     const editor = window.codeMirrorEditors[id];
     if (!editor) return;
     editor.setOption('mode', mode);
+    editor.setOption('electricChars', usesBuiltinElectric(mode));
     editor.getHints = createHintFunction(MODE_WORDS[mode] || []);
   };
 
