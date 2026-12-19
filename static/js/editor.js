@@ -233,6 +233,39 @@
     });
   }
 
+  // 파이썬 모드는 else:·elif·except·finally: 를 치면 줄을 '가장 안쪽 블록 − 1단'으로 다시 맞춘다.
+  // 블록 끝이 들여쓰기로만 정해져 어느 블록의 짝인지 모르므로, 바깥에 내어 쓴 줄까지 안쪽으로
+  // 끌려간다. 파이썬에서는 내장 재정렬을 끄고 줄을 왼쪽으로 당길 때만 따른다.
+  const usesBuiltinElectric = mode => mode !== 'python';
+
+  function dedentElectricLine(instance) {
+    const mode = instance.getMode();
+    const ranges = instance.listSelections();
+    // 내장 재정렬(triggerElectric)처럼 아래 커서부터, 같은 줄의 커서는 한 번만 맞춘다.
+    for (let index = ranges.length - 1; index >= 0; index--) {
+      const cursor = ranges[index].head;
+      if (index > 0 && ranges[index - 1].head.line === cursor.line) continue;
+      const text = instance.getLine(cursor.line);
+      if (
+        cursor.line === 0 ||
+        !mode.electricInput?.test(text.slice(0, cursor.ch))
+      )
+        continue;
+      const target = mode.indent(
+        instance.getStateAfter(cursor.line - 1, true),
+        text.trimStart(),
+        text
+      );
+      const current = CodeMirror.countColumn(
+        text.match(/^\s*/)[0],
+        null,
+        instance.getOption('tabSize')
+      );
+      if (typeof target === 'number' && target < current)
+        instance.indentLine(cursor.line, target - current);
+    }
+  }
+
   function isDark() {
     return document.documentElement.getAttribute('data-theme') !== 'light';
   }
@@ -248,6 +281,7 @@
       indentUnit: INDENT_WIDTH,
       tabSize: INDENT_WIDTH,
       indentWithTabs: true,
+      electricChars: usesBuiltinElectric(mode || DEFAULT_MODE),
       lineWrapping: false,
       styleActiveLine: true,
       extraKeys: {
@@ -292,6 +326,13 @@
     });
 
     editor.on('inputRead', (instance, change) => {
+      // 내장 재정렬(applyTextInput 의 inserted && !paste)처럼 붙여넣기와 글자 없는 입력(잘라내기·삭제)은 맞추지 않는다.
+      if (
+        !instance.getOption('electricChars') &&
+        change.origin !== 'paste' &&
+        change.text.join('\n')
+      )
+        dedentElectricLine(instance);
       if (!instance.state.completionActive && /\w/.test(change.text[0])) {
         CodeMirror.showHint(instance, instance.getHints, {
           completeSingle: false,
@@ -314,6 +355,7 @@
     const editor = window.codeMirrorEditors[id];
     if (!editor) return;
     editor.setOption('mode', mode);
+    editor.setOption('electricChars', usesBuiltinElectric(mode));
     editor.getHints = createHintFunction(MODE_WORDS[mode] || []);
   };
 
