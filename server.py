@@ -29,6 +29,7 @@ from routes import (
     import_codeforces,
     import_github,
     import_leetcode,
+    language_solutions,
     leetcode_judge,
     pending_review,
     problem_ask,
@@ -137,6 +138,7 @@ application.include_router(statistics.router)
 application.include_router(report.router)
 application.include_router(themes.router)
 application.include_router(drafts.router)
+application.include_router(language_solutions.router)
 application.include_router(problem_ask.router)
 application.include_router(google_login.router)
 

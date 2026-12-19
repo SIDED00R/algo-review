@@ -500,6 +500,11 @@
             <div>
               <label class="label" for="pm-language">언어</label>
               <select id="pm-language" data-options="run-languages"></select>
+              <!-- 언어별 풀이 모드 — 고정한 언어와 저장된 풀이 언어 칩(language-solutions.js) -->
+              <div id="pm-solution-mode" class="draft-row hidden">
+                <span id="pm-solution-hint" class="hint"></span>
+                <span id="pm-solution-chips" class="theme-chips pm-solution-chips"></span>
+              </div>
             </div>
             <div id="pm-code" class="pm-code"></div>
             <p id="pm-code-escape-help" class="hint">Esc 를 누르면 에디터 밖으로 나갑니다. 이 창은 Esc 로 닫히지 않습니다.</p>
@@ -509,8 +514,13 @@
             </div>
             <div class="pm-run-row">
               <button id="pm-run-btn" class="btn-secondary btn-sm">예제 실행</button>
+              <button type="button" id="pm-solution-save-btn" class="btn-primary btn-sm hidden"
+                data-label="풀이 저장" data-loading-label="저장 중...">풀이 저장</button>
+              <button type="button" id="pm-solution-push-btn" class="btn-secondary btn-sm hidden"
+                data-label="저장소에 올리기" data-loading-label="올리는 중...">저장소에 올리기</button>
               <button id="pm-submit-btn" class="btn-primary btn-sm hidden">LeetCode 에 제출</button>
               <button id="pm-review-btn" class="btn-primary btn-sm">코드 리뷰 진행</button>
+              <span id="pm-solution-status" class="hint hidden" aria-live="polite"></span>
             </div>
           </div>
           <!-- 상하 분할 손잡이 — .pm-right 의 --pm-editor-h -->
@@ -630,6 +640,8 @@
   <script src="/static/js/problem-open.js?v=__V__"></script>
   <script src="/static/js/problem-ask.js?v=__V__"></script>
   <script src="/static/js/leetcode-judge.js?v=__V__"></script>
+  <!-- 언어별 풀이 (problem-modal 의 openProblemModal·closeProblemModal 을 쓴다. 기록 모달 history 가 부른다) -->
+  <script src="/static/js/language-solutions.js?v=__V__"></script>
   <!-- 코드 연습장 (modal-accessibility 의 registerModal 을 로드 시점에 쓴다) -->
   <script src="/static/js/scratchpad.js?v=__V__"></script>
   <script src="/static/js/statistics.js?v=__V__"></script>

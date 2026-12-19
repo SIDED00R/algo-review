@@ -117,6 +117,7 @@
   --w-ledger-seq: 3.5rem;     /* 제출 원장 열: 차수 · 날짜 */
   --w-ledger-date: 6.5rem;
   --w-ledger-seq-sm: 3rem;
+  --w-ledger-language: 10rem; /* 언어별 풀이 원장의 언어 열 */
   --palette-top: 10vh;        /* ⌘K 팔레트 위 여백 · 최대 높이 */
   --h-palette-max: 70vh;
   --chart-point: 3px;         /* 성장 곡선 점 · 호버 점 반지름(tier-chart.js 가 읽는다) */

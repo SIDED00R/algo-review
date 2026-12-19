@@ -15,3 +15,12 @@ function formatLocalDate(value) {
   const padTwoDigits = number => String(number).padStart(2, '0');
   return `${date.getFullYear()}-${padTwoDigits(date.getMonth() + 1)}-${padTwoDigits(date.getDate())}`;
 }
+
+/** 보는 사람의 시간대 기준 `MM-DD HH:MM`. */
+function formatLocalMonthDayTime(value) {
+  const date = parseStoredTime(value);
+  if (!date) return '';
+  const padTwoDigits = number => String(number).padStart(2, '0');
+  const monthDay = `${padTwoDigits(date.getMonth() + 1)}-${padTwoDigits(date.getDate())}`;
+  return `${monthDay} ${padTwoDigits(date.getHours())}:${padTwoDigits(date.getMinutes())}`;
+}

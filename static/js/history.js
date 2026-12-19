@@ -191,6 +191,7 @@ function buildReviewModalHtml(reviews) {
       </div>
       <div class="tag-list">${tagsHtml || '<span class="tag">태그 없음</span>'}</div>
       <div class="ledger">${buildLedgerHtml(reviews)}</div>
+      <div id="language-solutions-area"></div>
       <div id="submission-detail-area" tabindex="-1"></div>`;
 }
 
@@ -231,6 +232,12 @@ async function openReviewModal(platform, problemReference) {
     content.innerHTML = buildReviewModalHtml(reviews);
     bindLedgerRows(content, reviews);
     renderReviewDetail(reviews, 0);
+    // 언어별 풀이는 따로 조회한다 — 늦거나 실패해도 리뷰 기록은 먼저 보인다.
+    renderLanguageSolutionsBox(
+      document.getElementById('language-solutions-area'),
+      reviews[0],
+      () => token === reviewModalToken
+    );
   } catch (e) {
     if (token !== reviewModalToken) return;
     content.innerHTML = `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
