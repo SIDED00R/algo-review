@@ -25,5 +25,7 @@ DEFAULT_REVIEW_LANGUAGE = "Python 3"
 RUN_LANGUAGES = (
     ("python3", "Python 3", "python", "Python 3", False),
     ("cpp", "C++ (GNU C++17)", "text/x-c++src", "GNU C++17", False),
+    ("golang", "Go", "go", "Go", False),
+    ("rust", "Rust", "rust", "Rust", False),
     ("mysql", "MySQL", "text/x-mysql", "MySQL", True),
 )

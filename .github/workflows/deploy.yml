@@ -233,6 +233,20 @@ jobs:
               echo "::error::$URL/run 이 코드를 실행하지 못했습니다"
               exit 1
             }
+            # Go·Rust 툴체인이 깨져도 Python 은 돈다 — 언어마다 한 번씩 돌려 본다.
+            for SAMPLE in \
+              '{"code":"package main\nimport \"fmt\"\nfunc main() { fmt.Println(6 * 7) }",'\
+          '"language":"golang","stdin":"","timeout_seconds":5}' \
+              '{"code":"fn main() { println!(\"{}\", 6 * 7); }","language":"rust","stdin":"","timeout_seconds":5}'; do
+              OUTPUT=$(curl -sS -m 90 -X POST \
+                         -H "Authorization: Bearer $ID_TOKEN" -H "Content-Type: application/json" \
+                         -d "$SAMPLE" "$URL/run" || true)
+              echo "$OUTPUT"
+              echo "$OUTPUT" | grep -q '"stdout":"42' || {
+                echo "::error::$URL/run 이 Go·Rust 코드를 실행하지 못했습니다"
+                exit 1
+              }
+            done
           elif ! echo "$BODY" | grep -q '"db":"ok"'; then
             echo "::warning::$URL/health 가 db:ok 를 주지 않습니다 — 온디맨드 Cloud SQL 정지 중이면 정상입니다"
           fi
