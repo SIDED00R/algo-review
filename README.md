@@ -199,9 +199,9 @@ CODEFORCES_API_SECRET=...
 
 #### 운영 비밀값
 
-운영 서비스는 아래 11개를 평문 환경변수가 아니라 Secret Manager 시크릿으로 읽는다. 평문으로 두면 서비스 설정을 볼 수 있는 누구에게나 값이 보이고, 지난 리비전에도 그대로 남는다.
+운영 서비스는 아래 10개를 평문 환경변수가 아니라 Secret Manager 시크릿으로 읽는다. 평문으로 두면 서비스 설정을 볼 수 있는 누구에게나 값이 보이고, 지난 리비전에도 그대로 남는다.
 
-`DB_PASSWORD`, `OPENAI_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_SECRET`, `SOLVED_AC_CLIENT_SECRET`, `CODEFORCES_API_KEY`, `CODEFORCES_API_SECRET`, `CODEFORCES_PASSWORD`, `LEETCODE_SESSION`, `LEETCODE_CSRF_TOKEN`
+`DB_PASSWORD`, `OPENAI_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_SECRET`, `SOLVED_AC_CLIENT_SECRET`, `CODEFORCES_API_KEY`, `CODEFORCES_API_SECRET`, `LEETCODE_SESSION`, `LEETCODE_CSRF_TOKEN`
 
 - 시크릿 이름은 `algo-review-` 뒤에 변수 이름을 소문자로 쓰고 `_` 를 `-` 로 바꾼 것이다(예: `algo-review-leetcode-session`).
 - 서비스는 `latest` 버전을 참조하고, 런타임 SA 는 시크릿마다 `roles/secretmanager.secretAccessor` 를 받는다.
@@ -210,8 +210,13 @@ CODEFORCES_API_SECRET=...
 값을 바꿀 때는 새 버전을 넣고 새 리비전을 띄운다. 떠 있는 인스턴스는 시작할 때 읽은 값을 계속 쓰기 때문이다. 값은 명령 인자로 넘기지 않는다. 인자로 넘기면 gcloud 로컬 로그에 평문으로 남는다. `read -rs` 는 화면과 셸 기록에 값을 남기지 않고, `printf %s` 는 끝 줄바꿈을 붙이지 않는다.
 
 ```bash
-read -rs VALUE && printf %s "$VALUE" | gcloud secrets versions add algo-review-leetcode-session --data-file=- && unset VALUE
-gcloud run services update algo-review --region asia-northeast3 --update-labels secrets-reloaded=$(date +%Y%m%d%H%M)
+read -rsp '값: ' VALUE && echo && printf %s "$VALUE" | gcloud secrets versions add algo-review-leetcode-session --data-file=- --project boj-code-review-2024; unset VALUE
+```
+
+새 버전이 들어간 것을 본 뒤 리비전을 새로 띄운다. 두 명령을 한꺼번에 붙여 넣으면 `read` 가 둘째 줄을 값으로 읽을 수 있어 블록을 나눴다.
+
+```bash
+gcloud run services update algo-review --region asia-northeast3 --project boj-code-review-2024 --update-labels secrets-reloaded=$(date +%Y%m%d%H%M)
 ```
 
 새 비밀값을 더할 때는 시크릿을 만들고 런타임 SA 에 읽기 권한을 준 뒤 `--update-secrets 변수=시크릿:latest` 로 서비스에 연결한다.
