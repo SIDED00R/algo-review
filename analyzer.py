@@ -12,7 +12,9 @@ logger = logging.getLogger("uvicorn.error")
 GPT_MODEL = settings.openai_model or "gpt-4o"
 _MAX_TOKENS_REVIEW = settings.openai_max_tokens or 2048
 _MAX_TOKENS_REPORT = settings.openai_report_max_tokens
-_STATEMENT_LIMIT = 2000
+_MAX_STATEMENT_CHARACTERS = 2000
+# clients.solved_ac.get_problem_statement 가 붙이는 예제 머리. 라벨이 바뀌면 글자 단위로 자른다.
+_SAMPLE_HEAD = "\n\n【예제 입력 "
 
 # 언어 select 값과 LeetCode 언어명(mysql·mssql·postgresql·oraclesql) 모두 "sql" 을 포함한다.
 _SQL_LANGUAGE_RE = re.compile(r"sql", re.I)
@@ -155,10 +157,15 @@ def normalize_review_result(result: dict) -> dict:
 
 
 def _shorten_statement(statement: str) -> str:
-    """본문을 상한까지 자른다. 자르면 그렇다고 적는다 — 끝에 붙은 예제가 잘리면 모델이 잘린 출력을 정답으로 읽는다."""
-    if len(statement) <= _STATEMENT_LIMIT:
+    """본문을 상한까지 자르고 잘렸다고 적는다. 상한이 예제에 걸리면 그 예제 앞에서 자른다 —
+    값이 잘린 예제를 모델이 온전한 입출력으로 읽지 않게."""
+    if len(statement) <= _MAX_STATEMENT_CHARACTERS:
         return statement
-    return statement[:_STATEMENT_LIMIT] + "\n…(본문이 길어 이하 생략)"
+    # 머리가 상한을 걸쳐도 시작이 상한 안이면 잡는다.
+    cut = statement.rfind(_SAMPLE_HEAD, 0, _MAX_STATEMENT_CHARACTERS + len(_SAMPLE_HEAD))
+    if cut == -1:
+        cut = _MAX_STATEMENT_CHARACTERS
+    return statement[:cut] + "\n…(본문이 길어 이하 생략)"
 
 
 def build_review_prompts(

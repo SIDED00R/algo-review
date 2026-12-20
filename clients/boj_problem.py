@@ -100,7 +100,7 @@ def _extract_limits(soup: BeautifulSoup) -> tuple[str, str]:
 
 
 def is_special_judge(soup: BeautifulSoup) -> bool:
-    """문제 정보 줄의 `스페셜 저지` 표시. 이런 문제는 답이 여러 개라 예제 출력과 달라도 맞을 수 있다."""
+    """`스페셜 저지` 표시. 정답으로 인정하는 출력이 여럿이라(답이 여러 개, 실수 오차 허용 등) 예제 출력과 달라도 맞을 수 있다."""
     return soup.select_one(".problem-label-spj") is not None
 
 

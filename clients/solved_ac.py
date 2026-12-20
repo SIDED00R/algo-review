@@ -127,27 +127,31 @@ def get_problem_statement(problem_id: int) -> str:
     """LLM 리뷰용 본문. 예제를 붙이고, 스페셜 저지면 맨 앞에 알린다 — 본문은 길면 뒤가 잘린다."""
     try:
         soup = fetch_boj_soup(problem_id)
-        sections = _read_boj_sections(soup)
-
-        parts = []
-        if sections["description"] is not None:
-            parts.append("【문제】\n" + sections["description"])
-        if sections["input"] is not None:
-            parts.append("【입력】\n" + sections["input"])
-        if sections["output"] is not None:
-            parts.append("【출력】\n" + sections["output"])
-        if not parts:
-            return "문제 설명을 가져올 수 없습니다."
-
-        if is_special_judge(soup):
-            parts.insert(0, "【채점】\n스페셜 저지 문제다. 답이 여러 개일 수 있어 예제 출력은 가능한 답 중 하나다.")
-        for number, sample in enumerate(extract_samples(soup), start=1):
-            parts.append(f"【예제 입력 {number}】\n{sample['input']}")
-            if sample["output"]:
-                parts.append(f"【예제 출력 {number}】\n{sample['output']}")
-        return "\n\n".join(parts)
     except (requests.RequestException, ProblemNotFoundError, ParserRejectedMarkup) as e:
         return f"크롤링 실패: {e}"
+
+    sections = _read_boj_sections(soup)
+    parts = []
+    if sections["description"] is not None:
+        parts.append("【문제】\n" + sections["description"])
+    if sections["input"] is not None:
+        parts.append("【입력】\n" + sections["input"])
+    if sections["output"] is not None:
+        parts.append("【출력】\n" + sections["output"])
+    if not parts:
+        return "문제 설명을 가져올 수 없습니다."
+
+    if is_special_judge(soup):
+        parts.insert(
+            0,
+            "【채점】\n스페셜 저지 문제다. 정답으로 인정하는 출력이 여럿일 수 있어"
+            "(답이 여러 개, 실수 오차 허용 등) 예제 출력과 달라도 맞을 수 있다.",
+        )
+    for number, sample in enumerate(extract_samples(soup), start=1):
+        parts.append(f"【예제 입력 {number}】\n{sample['input']}")
+        if sample["output"]:
+            parts.append(f"【예제 출력 {number}】\n{sample['output']}")
+    return "\n\n".join(parts)
 
 
 def get_boj_problem_sections(problem_id: int) -> dict | None:

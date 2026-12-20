@@ -44,13 +44,13 @@ def _convert_to_plain_text(markup: str) -> str:
 
 
 def parse_readme_sections(markdown: str) -> str:
-    """README 에서 문제 본문 섹션만 뽑아 BOJ 스크래핑과 같은 형태로 조립한다.
+    """README 에서 문제 본문 섹션만 뽑아 `【문제】…【입력】…【출력】` 한 덩어리로 조립한다.
 
     두 형식을 받는다.
     - 이 앱의 `build_readme`: `## 문제 설명` / `## 입력` / `## 출력`, 태그 없음
     - BaekjoonHub: `### 문제 설명` / `### 입력 ` / `### 출력 `, 본문이 HTML, 헤더 뒤 공백 있음
 
-    `【문제】…【입력】…【출력】` 형태로 되돌린다 — get_problem_statement 가 만드는 형태와 같다.
+    get_problem_statement 의 세 섹션 부분과 같은 형태다(채점 안내와 예제는 없다).
     리뷰 섹션·머리말은 라벨 화이트리스트로 걸러진다.
     """
     parts = []
