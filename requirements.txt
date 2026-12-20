@@ -8,7 +8,8 @@ lxml==6.1.1
 certifi==2026.2.25
 cffi==2.1.1
 charset-normalizer==3.4.6
-claude-agent-sdk==0.2.160
+# 운영 Claude CLI 가 이 휠에 들어 있다. 배포마다 최신 CLI 를 받으려고 고정하지 않는다.
+claude-agent-sdk
 click==8.3.1
 colorama==0.4.6
 cryptography==50.0.1
