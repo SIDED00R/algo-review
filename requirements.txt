@@ -8,7 +8,8 @@ lxml==6.1.1
 certifi==2026.2.25
 cffi==2.1.1
 charset-normalizer==3.4.6
-claude-agent-sdk==0.2.160
+--only-binary=claude-agent-sdk
+claude-agent-sdk
 click==8.3.1
 colorama==0.4.6
 cryptography==50.0.1

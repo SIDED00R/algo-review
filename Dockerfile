@@ -4,6 +4,11 @@ WORKDIR /app
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# claude-agent-sdk 는 버전을 고정하지 않는다(ARCHITECTURE.md 보안 경계 15번). 고정된 다른 의존성과 부딪히면
+# pip 는 실패하지 않고 옛 SDK 로 내려가므로, 최신이 아니면 빌드를 멈춘다. 인덱스 조회가 실패하면 통과한다.
+RUN if pip list --no-cache-dir --outdated --disable-pip-version-check | grep -i '^claude-agent-sdk '; then \
+        echo "claude-agent-sdk 가 PyPI 최신이 아니다 — 고정된 의존성과 부딪히는지 확인한다" >&2; exit 1; \
+    fi
 
 COPY . .
 
