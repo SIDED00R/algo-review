@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from clients import boj_problem
+from clients import boj_problem, solved_ac
 
 _PAGE = """<html><body>
 <span id="problem_title">오아시스 재결합</span>
@@ -93,3 +93,26 @@ def test_scrape_boj_problem_page_without_sections_raises():
     """본문 요소가 없는 200 페이지(구조 변경)를 빈 뷰어로 캐시하지 않는다."""
     with pytest.raises(RuntimeError):
         _scrape("<html><body><span id='problem_title'>점검 중</span></body></html>")
+
+
+def _get_review_statement(page: str) -> str:
+    with patch.object(boj_problem.requests, "get", lambda *args, **kwargs: _build_response(page)):
+        return solved_ac.get_problem_statement(3015)
+
+
+def test_get_problem_statement_samples_follow_sections_without_empty_output():
+    """리뷰 본문 끝에 예제가 붙는다. 출력 없는 예제는 출력 칸을 빼고, 스페셜 저지가 아니면 채점 안내가 없다."""
+    statement = _get_review_statement(_PAGE)
+
+    assert statement.startswith("【문제】")
+    assert statement.endswith(
+        "【출력】\n쌍의 수를 출력한다.\n\n【예제 입력 1】\n  7\n#.#\n\n【예제 출력 1】\n10\n\n【예제 입력 2】\n1"
+    )
+
+
+def test_get_problem_statement_special_judge_label_leads_statement():
+    """스페셜 저지 표시가 있으면 맨 앞에 알린다 — 본문은 길면 뒤가 잘린다."""
+    label = '<span class="problem-label problem-label-spj">스페셜 저지</span>'
+    statement = _get_review_statement(_PAGE.replace('<div id="problem-body">', label + '<div id="problem-body">'))
+
+    assert statement.startswith("【채점】\n스페셜 저지 문제다.")

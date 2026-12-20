@@ -99,7 +99,12 @@ def _extract_limits(soup: BeautifulSoup) -> tuple[str, str]:
     return by_header.get("시간 제한", ""), by_header.get("메모리 제한", "")
 
 
-def _extract_samples(soup: BeautifulSoup) -> list[dict]:
+def is_special_judge(soup: BeautifulSoup) -> bool:
+    """`스페셜 저지` 표시. 정답으로 인정하는 출력이 여럿이라(답이 여러 개, 실수 오차 허용 등) 예제 출력과 달라도 맞을 수 있다."""
+    return soup.select_one(".problem-label-spj") is not None
+
+
+def extract_samples(soup: BeautifulSoup) -> list[dict]:
     """예제 입출력 쌍. 번호로 짝짓는다 — 출력 없는 예제(인터랙티브 등)는 빈 출력으로 둔다.
 
     앞 공백은 남긴다(격자·그림 입력에서 의미가 있다). 끝 공백·개행만 지운다."""
@@ -138,6 +143,6 @@ def scrape_boj_problem(problem_id: int) -> dict:
         "memory_limit": memory_limit,
         "sections_html": sections_html,
         "sections_text": sections_text,
-        "samples": _extract_samples(soup),
+        "samples": extract_samples(soup),
         "url": build_boj_problem_url(problem_id),
     }

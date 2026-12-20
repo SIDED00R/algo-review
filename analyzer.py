@@ -12,6 +12,9 @@ logger = logging.getLogger("uvicorn.error")
 GPT_MODEL = settings.openai_model or "gpt-4o"
 _MAX_TOKENS_REVIEW = settings.openai_max_tokens or 2048
 _MAX_TOKENS_REPORT = settings.openai_report_max_tokens
+_MAX_STATEMENT_CHARACTERS = 2000
+# clients.solved_ac.get_problem_statement 가 붙이는 예제 머리. 라벨이 바뀌면 글자 단위로 자른다.
+_SAMPLE_HEAD = "\n\n【예제 입력 "
 
 # 언어 select 값과 LeetCode 언어명(mysql·mssql·postgresql·oraclesql) 모두 "sql" 을 포함한다.
 _SQL_LANGUAGE_RE = re.compile(r"sql", re.I)
@@ -51,6 +54,11 @@ _INSTRUCTIONS_ALGORITHM = """## 분석 지시사항
 2. 이 문제 난이도와 태그에 비해 풀이가 효율적인지 판단
 3. 더 적합한 알고리즘이 있다면 구체적으로 제안 (예: "O(N²) DP인데 O(N log N) 정렬+이분탐색으로 풀 수 있음")
 4. 코드 품질 전반 평가 (가독성, 변수명, 엣지케이스 처리 등)
+5. 코드가 틀린 답을 낸다고 쓰기 전에 직접 확인하세요. 반례 입력을 하나 골라 문제 정의대로 올바른 답을 구하고,
+   코드를 그 입력으로 따라가 다른 답이 나오는지 봅니다. 확인한 반례(입력, 올바른 답, 코드의 답)를 weaknesses 에
+   함께 적고, 확인하지 못했으면 정확성 문제를 쓰지 마세요. 수식을 변형했다면 작은 값을 넣어 변형 전후가 같은지 검산하세요.
+6. 예제 출력은 가능한 답 중 하나일 수 있습니다. 답이 여러 개 허용되는 문제(스페셜 저지 등)에서는
+   출력이 예제와 달라도 문제 조건을 만족하면 맞는 답입니다.
 
 다음 JSON 형식으로 응답하세요. 모든 텍스트는 반드시 한국어로 작성하세요:
 {
@@ -63,7 +71,7 @@ _INSTRUCTIONS_ALGORITHM = """## 분석 지시사항
   "weaknesses": ["부족한 점1 (한국어)", "부족한 점2 (한국어)"]
 }
 
-efficiency 기준:
+efficiency 기준 (효율만 판정합니다. 정확성 지적은 efficiency 에 반영하지 마세요):
 - good: 최적이거나 거의 최적에 가까운 풀이
 - ok: 통과는 하지만 더 나은 방법이 있는 풀이
 - poor: 비효율적이거나 알고리즘 선택이 부적합한 풀이"""
@@ -148,6 +156,18 @@ def normalize_review_result(result: dict) -> dict:
     return result
 
 
+def _shorten_statement(statement: str) -> str:
+    """본문을 상한까지 자르고 잘렸다고 적는다. 상한이 예제에 걸리면 그 예제 앞에서 자른다 —
+    값이 잘린 예제를 모델이 온전한 입출력으로 읽지 않게."""
+    if len(statement) <= _MAX_STATEMENT_CHARACTERS:
+        return statement
+    # 머리가 상한을 걸쳐도 시작이 상한 안이면 잡는다.
+    cut = statement.rfind(_SAMPLE_HEAD, 0, _MAX_STATEMENT_CHARACTERS + len(_SAMPLE_HEAD))
+    if cut == -1:
+        cut = _MAX_STATEMENT_CHARACTERS
+    return statement[:cut] + "\n…(본문이 길어 이하 생략)"
+
+
 def build_review_prompts(
     problem_information: dict, problem_statement: str, code: str, language: str = ""
 ) -> tuple[str, str]:
@@ -172,7 +192,7 @@ def build_review_prompts(
 - 제출 언어: {language or "미상"}
 
 ## 문제 설명
-{problem_statement[:2000]}
+{_shorten_statement(problem_statement)}
 
 ## 제출 코드
 ```{_get_fence_hint(language)}

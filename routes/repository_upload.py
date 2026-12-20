@@ -253,8 +253,8 @@ def _format_kst(moment: datetime) -> str:
     return f"{moment.year}년 {moment.month}월 {moment.day}일 {moment.strftime('%H:%M:%S')}"
 
 
-# 백필·스크래핑이 만든 본문은 세 섹션을 이 마커로 묶은 한 덩어리다
-# (backfill_statements.parse_readme_sections·clients.get_problem_statement 참조).
+# 백필이 만든 본문은 세 섹션을 이 마커로 묶은 한 덩어리다
+# (backfill_statements.parse_readme_sections 참조).
 _STATEMENT_MARKERS = re.compile(r"【(문제|입력|출력)】\s*")
 
 
