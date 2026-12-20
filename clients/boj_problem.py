@@ -69,7 +69,7 @@ def _format_script(operator: str, text: str) -> str:
     return f"{operator}{text}" if len(text) <= 1 else f"{operator}{{{text}}}"
 
 
-def _get_section_text(soup: BeautifulSoup, element_id: str) -> str:
+def get_section_text(soup: BeautifulSoup, element_id: str) -> str:
     """섹션의 텍스트판. 첨자는 `2^{31}`·`F_{n-1}` 로, 줄은 블록 요소 경계에서만 나눈다.
 
     `get_text("\\n")` 로 평탄화하면 `2<sup>31</sup>` 이 `2` 와 `31` 두 줄이 된다."""
@@ -131,7 +131,7 @@ def scrape_boj_problem(problem_id: int) -> dict:
     soup = fetch_boj_soup(problem_id)
     title_element = soup.find(id="problem_title")
     time_limit, memory_limit = _extract_limits(soup)
-    sections_text = {key: _get_section_text(soup, element_id) for key, element_id in _SECTION_IDS.items()}
+    sections_text = {key: get_section_text(soup, element_id) for key, element_id in _SECTION_IDS.items()}
     sections_html = {key: _get_section_html(soup, element_id) for key, element_id in _SECTION_IDS.items()}
     if not any(sections_text.values()) and not any(sections_html.values()):
         # 200 인데 본문 요소가 하나도 없다 — 페이지 구조가 바뀌었다. 빈 뷰어를 캐시하지 않게 실패로 올린다.

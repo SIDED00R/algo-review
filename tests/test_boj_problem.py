@@ -110,6 +110,22 @@ def test_get_problem_statement_samples_follow_sections_without_empty_output():
     )
 
 
+def test_get_problem_statement_scripts_fold_into_one_line():
+    """리뷰 본문도 뷰어처럼 첨자를 접는다 — `2\\n31` 로 갈라지면 모델이 범위를 잘못 읽는다."""
+    statement = _get_review_statement(_PAGE)
+
+    assert "【입력】\n첫째 줄에 N이 주어진다. 모든 키는 2^{31} 보다 작다. 문자 '#' 는 벽이다.\n\n" in statement
+    assert "F_n = F_{n-1} + F_{n-2}" in statement
+
+
+def test_get_boj_problem_sections_scripts_fold_into_one_line():
+    """README 본문도 같은 텍스트판이다."""
+    with patch.object(boj_problem.requests, "get", lambda *args, **kwargs: _build_response(_PAGE)):
+        sections = solved_ac.get_boj_problem_sections(3015)
+
+    assert sections["input"] == "첫째 줄에 N이 주어진다. 모든 키는 2^{31} 보다 작다. 문자 '#' 는 벽이다."
+
+
 def test_get_problem_statement_special_judge_label_leads_statement():
     """스페셜 저지 표시가 있으면 맨 앞에 알린다 — 본문은 길면 뒤가 잘린다."""
     label = '<span class="problem-label problem-label-spj">스페셜 저지</span>'
