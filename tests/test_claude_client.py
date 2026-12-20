@@ -59,13 +59,23 @@ def test_complete_sdk_options_disable_tools_settings_and_mcp(sent_options):
     assert sent_options.max_turns == 1
 
 
+def _get_flag_value(command: list[str], flag: str) -> str:
+    """CLI 인자에서 flag 의 값. SDK 버전에 따라 `--flag=값` 한 인자이거나 `--flag 값` 두 인자다."""
+    for index, argument in enumerate(command):
+        if argument.startswith(flag + "="):
+            return argument[len(flag) + 1 :]
+        if argument == flag:
+            return command[index + 1]
+    raise AssertionError(f"{flag} 가 CLI 인자에 없다")
+
+
 def test_complete_sdk_options_become_cli_flags_without_tools(sent_options):
     """SDK 가 `tools=[]` 를 CLI 인자로 옮기는 방식이 바뀌면(예: 빈 목록을 생략) 도구가 기본값으로 돌아온다."""
     transport = SubprocessCLITransport(prompt="x", options=sent_options)
     transport._cli_path = "claude"
     command = transport._build_command()
-    assert command[command.index("--tools") + 1] == ""
-    assert "--setting-sources=" in command
+    assert _get_flag_value(command, "--tools") == ""
+    assert _get_flag_value(command, "--setting-sources") == ""
     assert "--strict-mcp-config" in command
 
 

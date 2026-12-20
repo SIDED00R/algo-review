@@ -53,7 +53,7 @@ def complete(system_prompt: str, user_prompt: str) -> str:
 def _build_options(system_prompt: str) -> ClaudeAgentOptions:
     return ClaudeAgentOptions(
         system_prompt=system_prompt,
-        tools=[],  # CLI 에 --tools "" 로 전달된다 — 내장 도구를 전부 뺀다
+        tools=[],  # CLI 에 빈 --tools 로 전달된다 — 내장 도구를 전부 뺀다
         verbatim_prompts=True,  # `@<경로>` 파일 펼치기·슬래시 명령을 끈다(CLI 2.1.248 이상)
         setting_sources=[],  # 사용자·프로젝트 설정 파일(훅·권한·CLAUDE.md)을 읽지 않는다
         strict_mcp_config=True,  # MCP 서버를 하나도 붙이지 않는다
