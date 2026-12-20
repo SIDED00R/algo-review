@@ -3,7 +3,7 @@
 백준, Codeforces, LeetCode 풀이 코드를 AI로 리뷰하고, 쌓인 기록에서 약한 태그를 찾아 문제를 추천하는 웹앱입니다.
 
 ```bash
-pip install -r requirements.txt
+pip install -U -r requirements.txt
 python -m uvicorn server:application --reload --port 8080
 ```
 
@@ -122,7 +122,7 @@ source venv/bin/activate
 ### 4. 테스트 / 린트 (개발)
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -U -r requirements-dev.txt
 pytest                       # 전체 테스트 (기본 SQLite)
 ruff check .                 # 린트
 ruff format --check .        # 포맷 검사
