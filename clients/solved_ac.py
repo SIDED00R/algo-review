@@ -3,7 +3,7 @@ import logging
 import requests
 from bs4 import BeautifulSoup, ParserRejectedMarkup
 
-from clients.boj_problem import extract_samples, fetch_boj_soup, is_special_judge
+from clients.boj_problem import extract_samples, fetch_boj_soup, get_section_text, is_special_judge
 from clients.errors import ProblemNotFoundError, ProblemSearchError
 from clients.http_headers import BROWSER_USER_AGENT
 from config import settings
@@ -110,16 +110,15 @@ def get_problem_information(problem_id: int) -> dict:
 
 
 def _read_boj_sections(soup: BeautifulSoup) -> dict:
-    """BOJ 문제 페이지의 세 섹션을 담은 dict. 페이지에 없는 섹션은 값이 None 이다."""
+    """BOJ 문제 페이지의 세 섹션 텍스트판(뷰어와 같다 — 첨자는 `2^{31}` 로 접힌다). 페이지에 없는 섹션은 값이 None 이다."""
 
-    def _get_text(selector):
-        element = soup.select_one(selector)
-        return element.get_text(separator="\n", strip=True) if element else None
+    def _get_text(element_id):
+        return get_section_text(soup, element_id) if soup.find(id=element_id) else None
 
     return {
-        "description": _get_text("#problem_description"),
-        "input": _get_text("#problem_input"),
-        "output": _get_text("#problem_output"),
+        "description": _get_text("problem_description"),
+        "input": _get_text("problem_input"),
+        "output": _get_text("problem_output"),
     }
 
 

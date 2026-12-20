@@ -84,6 +84,27 @@ def test_scrape_boj_problem_nested_scripts_fold_from_inside():
     )
 
 
+def test_scrape_boj_problem_blank_script_adds_no_operator():
+    """공백뿐인 첨자(21610 `s<sub>i</sub><sub> </sub>`)가 없는 `^`·`_` 를 만들지 않는다."""
+    page = _PAGE.replace("2<sup>31</sup>", "2<sup>31</sup><sup> </sup>")
+
+    assert (
+        _scrape(page)["sections_text"]["input"]
+        == "첫째 줄에 N이 주어진다. 모든 키는 2^{31} 보다 작다. 문자 '#' 는 벽이다."
+    )
+
+
+def test_scrape_boj_problem_preformatted_block_keeps_indentation():
+    """의사 코드는 들여쓰기가 반복 범위를 정한다(24416). 실제 `<pre>` 처럼 CRLF 로 넣는다 —
+    여는 태그 뒤 개행이 빈 줄로, `\\r` 이 줄 끝에 남지 않아야 한다."""
+    page = _PAGE.replace(
+        "<p>쌍의 수를 출력한다.</p>",
+        "<p>쌍의 수를 출력한다.</p>\n<pre>\r\nf(n) {\r\n    return 1;\r\n}\r\n</pre>",
+    )
+
+    assert _scrape(page)["sections_text"]["output"] == "쌍의 수를 출력한다.\nf(n) {\n    return 1;\n}"
+
+
 def test_scrape_boj_problem_samples_pair_by_number_and_keep_leading_spaces():
     """앞 공백은 입력의 일부다. 끝 개행만 지운다. 출력 없는 예제는 빈 출력이다."""
     assert _scrape()["samples"] == [{"input": "  7\n#.#", "output": "10"}, {"input": "1", "output": ""}]
@@ -108,6 +129,22 @@ def test_get_problem_statement_samples_follow_sections_without_empty_output():
     assert statement.endswith(
         "【출력】\n쌍의 수를 출력한다.\n\n【예제 입력 1】\n  7\n#.#\n\n【예제 출력 1】\n10\n\n【예제 입력 2】\n1"
     )
+
+
+def test_get_problem_statement_scripts_fold_into_one_line():
+    """리뷰 본문도 뷰어처럼 첨자를 접는다 — `2\\n31` 로 갈라지면 모델이 범위를 잘못 읽는다."""
+    statement = _get_review_statement(_PAGE)
+
+    assert "【입력】\n첫째 줄에 N이 주어진다. 모든 키는 2^{31} 보다 작다. 문자 '#' 는 벽이다.\n\n" in statement
+    assert "F_n = F_{n-1} + F_{n-2}" in statement
+
+
+def test_get_boj_problem_sections_scripts_fold_into_one_line():
+    """README 본문도 같은 텍스트판이다."""
+    with patch.object(boj_problem.requests, "get", lambda *args, **kwargs: _build_response(_PAGE)):
+        sections = solved_ac.get_boj_problem_sections(3015)
+
+    assert sections["input"] == "첫째 줄에 N이 주어진다. 모든 키는 2^{31} 보다 작다. 문자 '#' 는 벽이다."
 
 
 def test_get_problem_statement_special_judge_label_leads_statement():
