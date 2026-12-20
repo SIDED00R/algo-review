@@ -1,5 +1,5 @@
-"""백준 문제 페이지 수집 — 인앱 뷰어(`/api/problem/boj/{번호}`)가 쓰고, 페이지 요청은 리뷰 본문 수집
-(`clients.solved_ac`)과 공유한다.
+"""백준 문제 페이지 수집 — 인앱 뷰어(`/api/problem/boj/{번호}`)가 쓰고, 리뷰·README 본문 수집
+(`clients.solved_ac`)도 페이지 요청·섹션 텍스트판·예제·스페셜 저지 표시를 같이 쓴다.
 
 본문은 한국어 원문이라 번역하지 않는다. 섹션 HTML 은 프런트가 DOMPurify 로 정화해 그리고,
 수식(`$…$`·`\\(…\\)`)은 KaTeX 가 렌더한다.
@@ -65,13 +65,21 @@ def _get_section_html(soup: BeautifulSoup, element_id: str) -> str:
 _BLOCK_TAGS = ["p", "div", "li", "tr", "pre", "table", "ul", "ol", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"]
 
 
+# 줄 정리 동안 `<pre>` 자리를 지키는 표식. 본문에 나올 수 없는 글자다.
+_PREFORMATTED_PLACEHOLDER = "\x00"
+
+
 def _format_script(operator: str, text: str) -> str:
+    if not text:
+        return ""  # 빈 첨자(`<sub> </sub>`)가 없는 `^`·`_` 를 만들지 않게
     return f"{operator}{text}" if len(text) <= 1 else f"{operator}{{{text}}}"
 
 
 def get_section_text(soup: BeautifulSoup, element_id: str) -> str:
-    """섹션의 텍스트판. 첨자는 `2^{31}`·`F_{n-1}` 로, 줄은 블록 요소 경계에서만 나눈다.
+    """섹션의 텍스트판. 첨자는 `2^{31}`·`F_{n-1}` 로 접는다. 요소가 없으면 빈 문자열.
 
+    줄은 블록 요소·`<br>`·원문 개행에서 나누고, 줄마다 앞뒤 공백을 지우고 빈 줄은 버린다.
+    `<pre>` 안은 원문 그대로 둔다 — 의사 코드·격자는 들여쓰기가 뜻을 가진다.
     `get_text("\\n")` 로 평탄화하면 `2<sup>31</sup>` 이 `2` 와 `31` 두 줄이 된다."""
     element = soup.find(id=element_id)
     if element is None:
@@ -82,10 +90,16 @@ def get_section_text(soup: BeautifulSoup, element_id: str) -> str:
         node.replace_with(_format_script("^" if node.name == "sup" else "_", node.get_text(strip=True)))
     for node in element.find_all("br"):
         node.replace_with("\n")
+    preformatted = []
+    for node in element.find_all("pre"):
+        # 백준 `<pre>` 는 여는 태그 뒤 개행으로 시작한다 — 그대로 두면 블록마다 빈 줄이 생긴다.
+        preformatted.append(node.get_text().replace("\r\n", "\n").lstrip("\n").rstrip())
+        node.replace_with(f"\n{_PREFORMATTED_PLACEHOLDER}\n")
     for node in element.find_all(_BLOCK_TAGS):
         node.append("\n")
     lines = (line.strip() for line in element.get_text().splitlines())
-    return "\n".join(line for line in lines if line)
+    blocks = iter(preformatted)
+    return "\n".join(next(blocks) if line == _PREFORMATTED_PLACEHOLDER else line for line in lines if line)
 
 
 def _extract_limits(soup: BeautifulSoup) -> tuple[str, str]:

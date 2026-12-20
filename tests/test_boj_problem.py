@@ -84,6 +84,27 @@ def test_scrape_boj_problem_nested_scripts_fold_from_inside():
     )
 
 
+def test_scrape_boj_problem_blank_script_adds_no_operator():
+    """공백뿐인 첨자(21610 `s<sub>i</sub><sub> </sub>`)가 없는 `^`·`_` 를 만들지 않는다."""
+    page = _PAGE.replace("2<sup>31</sup>", "2<sup>31</sup><sup> </sup>")
+
+    assert (
+        _scrape(page)["sections_text"]["input"]
+        == "첫째 줄에 N이 주어진다. 모든 키는 2^{31} 보다 작다. 문자 '#' 는 벽이다."
+    )
+
+
+def test_scrape_boj_problem_preformatted_block_keeps_indentation():
+    """의사 코드는 들여쓰기가 반복 범위를 정한다(24416). 실제 `<pre>` 처럼 CRLF 로 넣는다 —
+    여는 태그 뒤 개행이 빈 줄로, `\\r` 이 줄 끝에 남지 않아야 한다."""
+    page = _PAGE.replace(
+        "<p>쌍의 수를 출력한다.</p>",
+        "<p>쌍의 수를 출력한다.</p>\n<pre>\r\nf(n) {\r\n    return 1;\r\n}\r\n</pre>",
+    )
+
+    assert _scrape(page)["sections_text"]["output"] == "쌍의 수를 출력한다.\nf(n) {\n    return 1;\n}"
+
+
 def test_scrape_boj_problem_samples_pair_by_number_and_keep_leading_spaces():
     """앞 공백은 입력의 일부다. 끝 개행만 지운다. 출력 없는 예제는 빈 출력이다."""
     assert _scrape()["samples"] == [{"input": "  7\n#.#", "output": "10"}, {"input": "1", "output": ""}]
