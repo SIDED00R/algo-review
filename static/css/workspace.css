@@ -1,0 +1,153 @@
+/* ── 코드를 쓰는 화면 — 문제 풀이 창과 코드 리뷰 ──
+   머리줄 아래를 좌우로 나누고, 왼쪽 폭은 손잡이(pane-splitter.js)가 --split-left(%)로 정한다. 최소 폭은 끌기 범위와
+   같아야 해서 problem-modal.js 와 review.js 가 같은 토큰을 읽는다. */
+
+/* ═══ 좌우 분할 ═══ */
+.split {
+  display: grid; flex: 1; min-height: 0; overflow: hidden;
+  grid-template-columns:
+    clamp(var(--pm-left-min), var(--split-left, 50%), calc(100% - var(--pm-right-min) - var(--pm-split-w)))
+    var(--pm-split-w) minmax(0, 1fr);
+}
+.split-pane { min-width: 0; min-height: 0; overflow-y: auto; }
+
+/* 손잡이 — 잡는 자리 가운데 선 하나. touch-action:none 이 없으면 터치로 끌 때 스크롤로 취소된다. */
+.splitter { position: relative; flex: none; touch-action: none; transition: background var(--dur) var(--ease); }
+.splitter::before { content: ''; position: absolute; background: var(--line); }
+.splitter-v { cursor: col-resize; }
+.splitter-v::before { top: 0; bottom: 0; left: 50%; width: var(--bw); }
+.splitter-h { cursor: row-resize; height: var(--pm-split-w); }
+.splitter-h::before { left: 0; right: 0; top: 50%; height: var(--bw); }
+.splitter:is(:hover, :focus-visible, .is-dragging)::before { background: var(--accent); }
+.splitter-v:is(:hover, :focus-visible, .is-dragging)::before { width: var(--bw-3); margin-left: calc(-1 * var(--bw)); }
+.splitter-h:is(:hover, :focus-visible, .is-dragging)::before { height: var(--bw-3); margin-top: calc(-1 * var(--bw)); }
+.splitter:focus-visible { outline: none; }
+.is-resizing { user-select: none; }
+.split.is-resizing { cursor: col-resize; }
+.pm-right.is-resizing { cursor: row-resize; }
+
+/* ═══ 에디터 칸 ═══ */
+.editor-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); flex: none;
+  min-height: calc(var(--h-tab) + var(--bw)); padding: var(--s-1) 18px var(--s-1) 10px; border-bottom: var(--bw) solid var(--line);
+}
+.editor-notice { flex: none; padding: var(--s-2) 18px; background: var(--surface-2); border-bottom: var(--bw) solid var(--line);
+  font-size: var(--fs-sm); }
+.editor-notice:empty { display: none; }
+.editor-output { flex: none; max-height: 45%; overflow-y: auto; padding: var(--s-3) 18px; border-top: var(--bw) solid var(--line); }
+.editor-output:empty { display: none; }
+.editor-details { flex: none; padding: var(--s-3) 18px; border-top: var(--bw) solid var(--line); }
+.editor-details > summary { color: var(--fg-muted); font-size: var(--fs-sm); }
+.editor-details > textarea { margin-top: var(--s-2); }
+
+/* 에디터는 칸의 남는 높이를 채우고 안에서 스크롤한다. 깜박이는 커서가 포커스 표시다. */
+.cm-wrap, .pm-code, .scratch-code { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden; }
+.cm-wrap { min-height: var(--pm-top-min); }
+:is(.cm-wrap, .pm-code, .scratch-code) .CodeMirror {
+  flex: 1; height: 100%; min-height: 0; padding-top: var(--s-2);
+  background: var(--surface-1); color: var(--fg);
+  font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.7;
+}
+.CodeMirror-gutters { background: var(--surface-1); border-right: none; padding-right: var(--s-2); }
+.CodeMirror-linenumber { color: var(--fg-dim); }
+.CodeMirror-cursor { border-left-color: var(--fg); }
+.CodeMirror-selected { background: var(--accent-weak); }
+.CodeMirror-focused .CodeMirror-selected { background: color-mix(in srgb, var(--accent) 22%, var(--surface-1)); }
+.CodeMirror-activeline-background { background: var(--surface-2); }
+div.CodeMirror span.CodeMirror-matchingbracket { color: inherit; background: var(--accent-weak); outline: var(--bw) solid var(--accent); }
+
+/* 글자 강조 — CodeMirror 기본 테마(cm-s-default)의 색을 토큰으로 바꾼다 */
+.cm-s-default :is(.cm-keyword, .cm-meta, .cm-qualifier) { color: var(--code-keyword); }
+.cm-s-default :is(.cm-string, .cm-string-2) { color: var(--code-string); }
+.cm-s-default :is(.cm-number, .cm-atom) { color: var(--code-number); }
+.cm-s-default :is(.cm-def, .cm-builtin, .cm-type, .cm-variable-2, .cm-variable-3, .cm-tag, .cm-attribute, .cm-property) { color: var(--code-name); }
+.cm-s-default .cm-comment { color: var(--code-comment); }
+.cm-s-default .cm-error { color: var(--status-danger); }
+
+/* ═══ 코드 리뷰 ═══ */
+.review-platform { width: auto; flex: none; }
+input.review-reference[type="text"] { width: var(--w-review-reference); flex: none; }
+.review-problem-name { min-width: 0; font-size: var(--fs-lg); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-problem-name.hint-bad { font-size: var(--fs-sm); font-weight: 500; white-space: normal; }
+.review-code { display: flex; flex-direction: column; }
+.review-side { padding: 0 22px var(--pad-page-y); }
+#review-result { padding-top: var(--s-5); }
+.review-body { display: flex; flex-direction: column; gap: var(--s-5); min-width: 0; }
+.review-body h3 { font-size: var(--fs-base); }
+.review-body + .review-body, .alert + .review-body { margin-top: var(--s-5); }
+.review-problem { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); }
+.review-problem > a { font-size: var(--fs-base); font-weight: 700; text-decoration: none; }
+.review-problem > a:hover { text-decoration: underline; }
+
+/* ═══ 문제 풀이 창 ═══ 왼쪽 메뉴를 남기고 본문 자리를 덮는다. */
+.viewer { position: fixed; inset: 0; z-index: var(--z-viewer); display: flex; flex-direction: column; background: var(--surface-1); }
+@media (min-width: 861px) { .viewer { left: var(--w-sidebar-folded); } }
+/* 창을 열 때 포커스를 받는 자리일 뿐 누를 수 있는 것이 아니다 */
+#pm-title:focus { outline: none; }
+.viewer-meta { color: var(--fg-muted); white-space: nowrap; }
+.viewer-timer { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--fg-muted); margin-right: var(--s-2); }
+.pm-left { padding: 0 22px var(--pad-page-y); }
+.pm-left > .tabs, .review-side > .tabs { position: sticky; top: 0; z-index: 1; background: var(--surface-1); }
+.viewer-panel { padding-top: var(--s-5); }
+.viewer-panel:not(.hidden) { display: flex; flex-direction: column; gap: var(--s-4); }
+
+/* 오른쪽: 에디터(위, 높이는 손잡이) · 손잡이 · 버튼 줄 · 결과(아래, 따로 스크롤). 네 높이의 최소 합이 칸보다 크면
+   칸이 스크롤한다. */
+.pm-right { display: flex; flex-direction: column; }
+.pm-pane-top {
+  display: flex; flex-direction: column; flex: none; min-height: 0;
+  height: clamp(var(--pm-top-min), var(--pm-editor-h, 70%),
+    calc(100% - var(--pm-bottom-min) - var(--pm-split-w) - var(--h-viewer-actions)));
+}
+.pm-right.pm-editor-only .pm-pane-top { flex: 1 1 0; height: auto; }
+.pm-right.pm-editor-only .viewer-actions { border-top: var(--bw) solid var(--line); }
+.viewer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2);
+  flex: none; min-height: var(--h-viewer-actions); padding: var(--s-2) 18px; }
+.viewer-actions > :is(#pm-run-summary, #pm-solution-status) { margin-right: auto; }
+#pm-run-summary { display: inline-flex; align-items: center; gap: var(--s-1); font-weight: 700; }
+#pm-run-summary.ok { color: var(--status-ok); }
+#pm-run-summary.bad { color: var(--status-danger); }
+.pm-pane-bottom { flex: 1 1 0; min-height: var(--pm-bottom-min); overflow-y: auto; padding: 0 18px var(--s-3); }
+
+/* 직접 입력 */
+.pm-custom-case { padding: var(--s-3) 0; border-top: var(--bw) solid var(--line); }
+.pm-custom-case-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-2) var(--s-3); }
+.pm-custom-case textarea { min-height: var(--h-textarea-sm); }
+
+/* 문제 본문. 원문 HTML(백준·LeetCode)은 태그가 그대로 오므로 간격과 표를 여기서 정한다. */
+#pm-statement:not(.hidden) { display: flex; flex-direction: column; gap: var(--s-5); }
+#pm-statement h3 { margin-bottom: var(--s-2); font-size: var(--fs-base); }
+.pm-text, .pm-html { font-size: var(--fs-md); line-height: 1.8; overflow-wrap: anywhere; }
+.pm-html :is(p, ul, ol, pre, table) { margin-bottom: var(--s-2); }
+.pm-html :is(ul, ol) { padding-left: var(--indent-list); }
+.pm-html img { max-width: 100%; }
+.pm-html pre { padding: var(--s-3) var(--s-4); overflow-x: auto; background: var(--surface-2); border: var(--bw) solid var(--line);
+  border-radius: var(--r); font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.6; }
+.pm-html :is(th, td) { padding: var(--s-1) var(--s-2); border: var(--bw) solid var(--line); }
+.pm-html table { border-collapse: collapse; }
+.pm-formula-img { max-width: 100%; max-height: 2.8em; vertical-align: middle; filter: var(--formula-image-filter); }
+.pm-sample { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s-3); }
+
+/* 힌트·질문·메모 */
+.pm-hint { padding: var(--s-3) var(--s-4); background: var(--surface-2); border: var(--bw) solid var(--line); border-radius: var(--r); }
+.pm-hint > summary { font-weight: 600; }
+.pm-hint > .markdown-body { margin-top: var(--s-2); }
+.pm-ask-turn { display: flex; flex-direction: column; gap: var(--s-2); }
+.pm-ask-q { align-self: flex-end; max-width: 90%; padding: var(--s-2) var(--s-3); background: var(--accent-weak); border-radius: var(--r);
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+.pm-ask-a { padding: var(--s-3) var(--s-4); border: var(--bw) solid var(--line); border-radius: var(--r); overflow-wrap: anywhere; }
+.pm-ask-model { margin-bottom: var(--s-1); color: var(--fg-dim); font-size: var(--fs-label); }
+
+/* ═══ 좁은 화면 ═══ 한 열로 쌓고 손잡이를 숨긴다. 에디터는 고정 높이다. */
+@media (max-width: 860px) {
+  .split { display: block; overflow-y: auto; }
+  .splitter { display: none; }
+  .split-pane { overflow: visible; }
+  .pm-right { border-top: var(--bw) solid var(--line); }
+  .pm-pane-top, .pm-right.pm-editor-only .pm-pane-top { height: auto; flex: none; }
+  .pm-code, .cm-wrap { flex: none; height: var(--h-editor-mobile); }
+  .pm-pane-bottom { overflow: visible; min-height: 0; }
+  .editor-output { max-height: none; }
+  .viewer .work-head h2 { flex-basis: calc(100% - var(--hexagon-sm) - var(--s-3)); white-space: normal; }
+  .review-side { border-top: var(--bw) solid var(--line); }
+}

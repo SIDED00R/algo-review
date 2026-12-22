@@ -266,15 +266,10 @@
     }
   }
 
-  function isDark() {
-    return document.documentElement.getAttribute('data-theme') !== 'light';
-  }
-
   function buildEditorOptions(mode) {
     return {
       value: '',
       mode: mode || DEFAULT_MODE,
-      theme: isDark() ? 'dracula' : 'default',
       lineNumbers: true,
       autoCloseBrackets: true,
       matchBrackets: true,
@@ -396,16 +391,6 @@
         getRunMode(event.target.value)
       );
     });
-
-  new MutationObserver(() => {
-    const theme = isDark() ? 'dracula' : 'default';
-    Object.values(window.codeMirrorEditors).forEach(editor =>
-      editor.setOption('theme', theme)
-    );
-  }).observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['data-theme'],
-  });
 
   const modal = document.getElementById('problem-modal');
   if (modal) {

@@ -36,6 +36,15 @@ function buildProblemUrl(prefix, platform, reference) {
   return `${prefix}/${encodeURIComponent(platform)}/${encodeURIComponent(reference)}`;
 }
 
+/** 번호나 주소로 문제 하나의 식별자·제목·난이도를 찾는다. */
+function lookupProblem(platform, reference) {
+  return fetchJsonOk(
+    `/api/problem/lookup?${new URLSearchParams({platform, reference})}`,
+    undefined,
+    '문제를 찾지 못했습니다.'
+  );
+}
+
 function getErrorDetail(data) {
   const detail = data && data.detail;
   if (Array.isArray(detail))

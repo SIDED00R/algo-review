@@ -17,19 +17,13 @@ const ASK_SECTION_LABELS = {
 let askProblem = null;
 let askTurns = [];
 
-// openProblemModal 이 문제를 열 때 부른다. 본문이 뜨기 전에는 질문 칸을 숨긴다.
+// openProblemModal 이 문제를 열 때 부른다. 본문이 뜨기 전에는 질문 탭을 누를 수 없다(problem-panels.js).
 function resetProblemAsk(problem) {
   askProblem = problem;
   askTurns = [];
-  document.getElementById('pm-ask').classList.add('hidden');
   document.getElementById('pm-ask-thread').innerHTML = '';
   document.getElementById('pm-ask-input').value = '';
   setLoading(document.getElementById('pm-ask-btn'), false);
-}
-
-// openProblemModal 이 본문을 그린 뒤 부른다.
-function showProblemAsk() {
-  document.getElementById('pm-ask').classList.remove('hidden');
 }
 
 // 뷰어가 받은 본문을 텍스트 한 덩어리로. CF·백준은 섹션 + 예제(입력·출력), LeetCode 는 텍스트판

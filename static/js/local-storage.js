@@ -1,14 +1,9 @@
-// 유효 기간이 있는 localStorage 저장. 테마 탭 캐시와 분할 손잡이 비율이 쓴다.
+// 이 브라우저에만 남기는 값. 분할 손잡이 비율과 풀이 시간이 쓴다.
+// 값을 {data} 로 감싼다 — 예전 버전이 남긴 {savedAt, data} 도 그대로 읽힌다.
 
-function readLocalStorage(key, ttlMilliseconds) {
+function readLocalStorage(key) {
   try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const {savedAt, data} = JSON.parse(raw);
-    // savedAt 이 없으면 `Date.now() - undefined` 가 NaN 이고 `NaN > ttl` 은 false 라
-    // 손상된 항목이 영원히 신선으로 판정된다.
-    if (typeof savedAt !== 'number') return null;
-    return Date.now() - savedAt > ttlMilliseconds ? null : data;
+    return JSON.parse(localStorage.getItem(key))?.data ?? null;
   } catch {
     return null;
   }
@@ -16,8 +11,8 @@ function readLocalStorage(key, ttlMilliseconds) {
 
 function writeLocalStorage(key, data) {
   try {
-    localStorage.setItem(key, JSON.stringify({savedAt: Date.now(), data}));
+    localStorage.setItem(key, JSON.stringify({data}));
   } catch {
-    /* 프라이빗 모드/용량 초과 시 무시 — 메모리 캐시만으로 동작 */
+    /* 저장이 막혔거나 용량이 찼으면 이번 화면에서만 쓴다 */
   }
 }

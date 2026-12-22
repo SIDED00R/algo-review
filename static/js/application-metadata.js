@@ -77,7 +77,7 @@ function buildCountItems({options, default: fallback}, formatLabel) {
 const SELECT_SOURCES = {
   platforms: () => [getPlatformItems(), APPLICATION_METADATA.default_platform],
   'platform-filter': () => [
-    [{value: '', label: '전체 플랫폼'}].concat(getPlatformItems()),
+    [{value: '', label: '모든 사이트'}].concat(getPlatformItems()),
     null,
   ],
   // 빈 값은 '자동 감지'다 — 코드에서 언어를 추론한다(language-detection.js detectLanguage).
@@ -113,7 +113,7 @@ const SELECT_SOURCES = {
     buildCountItems(APPLICATION_METADATA.page_sizes, count => `${count}개`),
   // 라벨의 '(백준)' — 난이도 그룹은 BOJ 티어 체계라 CF 행은 어느 그룹에도 속하지 않는다.
   'tier-filter': () => [
-    [{value: '', label: '전체 난이도'}].concat(
+    [{value: '', label: '모든 난이도'}].concat(
       getTierFilterGroups().map(group => ({
         value: group.key,
         label: `${group.name} (백준)`,
@@ -121,15 +121,7 @@ const SELECT_SOURCES = {
     ),
     null,
   ],
-  'eff-filter': () => [
-    [{value: '', label: '전체 효율'}].concat(
-      APPLICATION_METADATA.efficiencies.map(efficiency => ({
-        value: efficiency.key,
-        label: efficiency.label,
-      }))
-    ),
-    null,
-  ],
+  'problem-statuses': () => [APPLICATION_METADATA.problem_statuses, null],
   'review-sorts': () => [APPLICATION_METADATA.review_sorts, null],
   'import-sorts': () => [APPLICATION_METADATA.import_sorts, null],
 };
@@ -142,14 +134,14 @@ function fillDataOptions(root) {
   });
 }
 
-/** 플랫폼 세그먼트 버튼. attributeName 은 버튼의 data-* 이름(예: 'themes-platform' → data-themes-platform). */
+/** 플랫폼 탭 버튼. attributeName 은 버튼의 data-* 이름(예: 'report-platform' → data-report-platform). */
 function renderPlatformToggle(container, attributeName, activePlatform) {
   container.replaceChildren(
     ...APPLICATION_METADATA.platforms.map(platform => {
       const isActive = platform.id === activePlatform;
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = `btn-toggle${isActive ? ' active' : ''}`;
+      button.className = `tab${isActive ? ' active' : ''}`;
       button.setAttribute(`data-${attributeName}`, platform.id);
       button.setAttribute('aria-pressed', String(isActive));
       button.textContent = platform.label;

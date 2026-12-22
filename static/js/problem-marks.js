@@ -1,4 +1,4 @@
-// 리뷰 기록 창의 즐겨찾기와 메모 — 회차가 아니라 문제에 남긴다(`/api/problem-marks`).
+// 즐겨찾기와 메모 — 회차가 아니라 문제에 남긴다(`/api/problem-marks`). 기록 창과 문제 풀이 창의 메모 탭이 함께 쓴다.
 
 // 마지막 메모 저장. 끝나기 전에 창을 다시 그리면 옛 메모를 읽어 그 위에 덮어쓰게 된다.
 let pendingNoteSave = null;
@@ -11,26 +11,30 @@ function saveProblemMark(platform, reference, mark) {
   );
 }
 
-function buildFavoriteButtonHtml(isFavorite) {
-  return `<button type="button" id="favorite-btn" class="btn-secondary btn-sm" aria-pressed="${isFavorite}">${isFavorite ? '★ 즐겨찾기' : '☆ 즐겨찾기'}</button>`;
+function buildFavoriteButtonHtml() {
+  return '<button type="button" class="btn-secondary btn-sm" data-favorite></button>';
 }
 
 function buildNoteHtml(note) {
   return `
       <div class="problem-note">
-        <label class="label" for="problem-note">메모</label>
-        <textarea id="problem-note" rows="2" maxlength="${APPLICATION_METADATA.max_note_length}"
+        <textarea rows="4" maxlength="${APPLICATION_METADATA.max_note_length}" aria-label="메모" data-note
           placeholder="다음에 볼 때 기억할 것을 적어 두세요.">${escapeHtml(note)}</textarea>
-        <div class="draft-row">
-          <button type="button" id="problem-note-save" class="btn-secondary btn-sm"
+        <div class="action-row">
+          <button type="button" class="btn-secondary btn-sm" data-note-save
             data-label="메모 저장" data-loading-label="저장 중..." disabled>메모 저장</button>
-          <span id="problem-note-status" class="hint" aria-live="polite"></span>
+          <span class="action-msg" aria-live="polite" data-note-status></span>
         </div>
       </div>`;
 }
 
-function bindFavoriteButton(platform, reference, isFavorite) {
-  const button = document.getElementById('favorite-btn');
+function showFavorite(button, isFavorite) {
+  button.innerHTML = `${buildIconHtml(isFavorite ? 'star-on' : 'star')} 즐겨찾기`;
+  button.setAttribute('aria-pressed', String(isFavorite));
+}
+
+function bindFavoriteButton(button, platform, reference, isFavorite) {
+  showFavorite(button, isFavorite);
   button.addEventListener('click', async () => {
     button.disabled = true;
     try {
@@ -38,8 +42,7 @@ function bindFavoriteButton(platform, reference, isFavorite) {
         is_favorite: !isFavorite,
       });
       isFavorite = mark.is_favorite;
-      button.setAttribute('aria-pressed', String(isFavorite));
-      button.textContent = isFavorite ? '★ 즐겨찾기' : '☆ 즐겨찾기';
+      showFavorite(button, isFavorite);
       loadHistory({keepPage: true});
     } catch (e) {
       alert(e.message);
@@ -50,13 +53,13 @@ function bindFavoriteButton(platform, reference, isFavorite) {
   });
 }
 
-function bindNote(platform, reference, savedNote) {
-  const input = document.getElementById('problem-note');
-  const button = document.getElementById('problem-note-save');
-  const status = document.getElementById('problem-note-status');
+function bindNote(container, platform, reference, savedNote) {
+  const input = container.querySelector('[data-note]');
+  const button = container.querySelector('[data-note-save]');
+  const status = container.querySelector('[data-note-status]');
   const showStatus = (text, isError) => {
     status.textContent = text;
-    status.classList.toggle('hint-bad', isError);
+    status.classList.toggle('bad', isError);
   };
   input.addEventListener('input', () => {
     button.disabled = input.value === savedNote;
@@ -87,12 +90,19 @@ function bindNote(platform, reference, savedNote) {
 
 /** 저장하지 않은 메모가 있으면 저장한다. 창을 닫거나 다시 그리기 전에 부른다. 저장이 끝나면 풀리는 promise 를 준다. */
 function flushProblemNote() {
-  const button = document.getElementById('problem-note-save');
-  if (button && !button.disabled) button.click();
+  document
+    .querySelectorAll('[data-note-save]:not(:disabled)')
+    .forEach(button => button.click());
   return pendingNoteSave;
 }
 
-function bindProblemMark(platform, reference, mark) {
-  bindFavoriteButton(platform, reference, mark.is_favorite);
-  bindNote(platform, reference, mark.note);
+/** container 안의 즐겨찾기 버튼과 메모를 배선한다. */
+function bindProblemMark(container, platform, reference, mark) {
+  bindFavoriteButton(
+    container.querySelector('[data-favorite]'),
+    platform,
+    reference,
+    mark.is_favorite
+  );
+  bindNote(container, platform, reference, mark.note);
 }

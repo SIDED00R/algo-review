@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Algo Review</title>
   <!-- 인라인 SVG — /static/ 자산이 아니라 버전 쿼리 규칙과 무관하다. -->
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13' font-family='monospace'%3E%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='24' height='24' rx='6' fill='%23066fd1' stroke='none'/%3E%3Cpath d='M9 8.5L5.5 12L9 15.5M15 8.5l3.5 3.5l-3.5 3.5M13.2 6.5l-2.4 11'/%3E%3C/svg%3E" />
 
-  <!-- 테마를 페인트 전에 확정한다 — theme.js 는 </body> 직전이라 FOUC 가 생긴다. -->
+  <!-- 테마를 페인트 전에 확정한다 — theme.js 는 </body> 직전이라 화면이 번쩍인다. -->
   <script>
     (function () {
       var saved = null;
       try { saved = localStorage.getItem('theme'); } catch (e) { /* 저장소 차단 */ }
-      var theme = saved || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', theme);
     })();
   </script>
@@ -20,22 +20,22 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
 
-  <!-- 서체: Pretendard(한국어 UI) + JetBrains Mono(숫자·코드). -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <!-- 코드 글꼴. 화면 글꼴(SUIT)은 tokens.css 가 부른다. -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.6/400.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.6/500.css" />
 
   <!-- 서드파티 CSS 를 먼저 — 앱 스타일이 뒤에 와야 동일 특이도에서 이긴다 -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.css" />
 
-  <!-- 앱 스타일 — 책임별 분할. 순서 의존: tokens → base → components → layout → home → surfaces → scratchpad -->
+  <!-- 앱 스타일 — 책임별 분할. tokens 가 값을 정하고 나머지는 이름으로만 부른다 -->
   <link rel="stylesheet" href="/static/css/tokens.css?v=__V__" />
   <link rel="stylesheet" href="/static/css/base.css?v=__V__" />
   <link rel="stylesheet" href="/static/css/components.css?v=__V__" />
   <link rel="stylesheet" href="/static/css/layout.css?v=__V__" />
   <link rel="stylesheet" href="/static/css/home.css?v=__V__" />
+  <link rel="stylesheet" href="/static/css/pages.css?v=__V__" />
+  <link rel="stylesheet" href="/static/css/workspace.css?v=__V__" />
   <link rel="stylesheet" href="/static/css/surfaces.css?v=__V__" />
   <link rel="stylesheet" href="/static/css/scratchpad.css?v=__V__" />
 
@@ -50,669 +50,529 @@
   <script defer src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
 </head>
 <body>
-  <!-- 아이콘 스프라이트 — currentColor 를 따른다. -->
-  <svg class="icon-sprite" aria-hidden="true" focusable="false">
-    <symbol id="i-github" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
-    </symbol>
-    <symbol id="i-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
-      <circle cx="8" cy="8" r="3.1"/>
-      <path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3.05 3.05l1.13 1.13M11.82 11.82l1.13 1.13M12.95 3.05l-1.13 1.13M4.18 11.82l-1.13 1.13"/>
-    </symbol>
-    <symbol id="i-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M13.5 9.9A5.9 5.9 0 0 1 6.1 2.5 5.9 5.9 0 1 0 13.5 9.9z"/>
-    </symbol>
-    <symbol id="i-close" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
-      <path d="M4 4l8 8M12 4l-8 8"/>
-    </symbol>
-    <symbol id="i-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6 3l5 5-5 5"/>
-    </symbol>
-    <!-- 드롭다운(dropdown.js) — 펼침 표시와 고른 항목 체크 -->
-    <symbol id="i-caret" viewBox="0 0 16 16" fill="currentColor">
-      <path d="M4.43 6.18a.6.6 0 0 1 .82-.06L8 8.5l2.75-2.38a.6.6 0 1 1 .78.9l-3.14 2.73a.6.6 0 0 1-.78 0L4.47 7.02a.6.6 0 0 1-.04-.84z"/>
-    </symbol>
-    <symbol id="i-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M3.5 8.5l3 3 6-7"/>
-    </symbol>
-  </svg>
+  <!-- 아이콘 모음(static/icons.svg)을 서버가 기동 시 여기에 끼워 넣는다 -->
+  __ICONS__
 
-  <header>
-    <div class="header-inner">
-      <button type="button" id="logo" class="logo" aria-label="Algo Review 홈으로">Algo Review</button>
-      <nav id="main-nav" role="tablist" aria-label="주요 화면">
-        <button class="tab-btn active" data-tab="home" role="tab" id="tabbtn-home" aria-selected="true" aria-controls="tab-home" tabindex="0">홈</button>
-        <button class="tab-btn" data-tab="review" role="tab" id="tabbtn-review" aria-selected="false" aria-controls="tab-review" tabindex="-1">코드 리뷰</button>
-        <button class="tab-btn" data-tab="recommend" role="tab" id="tabbtn-recommend" aria-selected="false" aria-controls="tab-recommend" tabindex="-1">문제 추천</button>
-        <button class="tab-btn" data-tab="themes" role="tab" id="tabbtn-themes" aria-selected="false" aria-controls="tab-themes" tabindex="-1">테마별 문제</button>
-        <button class="tab-btn" data-tab="stats" role="tab" id="tabbtn-stats" aria-selected="false" aria-controls="tab-stats" tabindex="-1">통계</button>
-        <button class="tab-btn" data-tab="report" role="tab" id="tabbtn-report" aria-selected="false" aria-controls="tab-report" tabindex="-1">종합 리포트</button>
-        <button class="tab-btn" data-tab="history" role="tab" id="tabbtn-history" aria-selected="false" aria-controls="tab-history" tabindex="-1">리뷰 기록</button>
-        <button class="tab-btn" data-tab="import" role="tab" id="tabbtn-import" aria-selected="false" aria-controls="tab-import" tabindex="-1">기록 가져오기</button>
+  <div class="shell">
+    <!-- 좁은 화면의 위 줄 -->
+    <div class="mobile-bar">
+      <button type="button" id="menu-toggle" class="icon-button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="sidebar">
+        <svg class="icon" aria-hidden="true"><use href="#i-menu" /></svg>
+      </button>
+      <button type="button" class="brand" aria-label="Algo Review 홈으로">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-review" /></svg></span>
+        Algo Review
+      </button>
+      <button type="button" class="icon-button" data-open-finder aria-label="찾기">
+        <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+      </button>
+    </div>
+
+    <aside id="sidebar" class="sidebar">
+      <button type="button" class="brand" aria-label="Algo Review 홈으로">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-review" /></svg></span>
+        <span class="brand-name">Algo Review</span>
+      </button>
+      <button type="button" class="sidebar-search" data-open-finder title="찾기" aria-label="찾기" aria-keyshortcuts="/">
+        <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+        <span>찾기</span><kbd>/</kbd>
+      </button>
+      <nav id="main-nav" role="tablist" aria-label="주요 화면" aria-orientation="vertical">
+        <button type="button" class="menu-item active" data-tab="home" role="tab" id="tabbtn-home" title="홈" aria-selected="true" aria-controls="tab-home" tabindex="0">
+          <svg class="icon" aria-hidden="true"><use href="#i-home" /></svg><span class="menu-label">홈</span>
+        </button>
+        <button type="button" class="menu-item" data-tab="problems" role="tab" id="tabbtn-problems" title="문제" aria-selected="false" aria-controls="tab-problems" tabindex="-1">
+          <svg class="icon" aria-hidden="true"><use href="#i-problem" /></svg><span class="menu-label">문제</span>
+        </button>
+        <button type="button" class="menu-item" data-tab="recommend" role="tab" id="tabbtn-recommend" title="추천" aria-selected="false" aria-controls="tab-recommend" tabindex="-1">
+          <svg class="icon" aria-hidden="true"><use href="#i-recommend" /></svg><span class="menu-label">추천</span>
+        </button>
+        <button type="button" class="menu-item" data-tab="review" role="tab" id="tabbtn-review" title="코드 리뷰" aria-selected="false" aria-controls="tab-review" tabindex="-1">
+          <svg class="icon" aria-hidden="true"><use href="#i-review" /></svg><span class="menu-label">코드 리뷰</span>
+        </button>
+        <button type="button" class="menu-item" data-tab="history" role="tab" id="tabbtn-history" title="기록" aria-selected="false" aria-controls="tab-history" tabindex="-1">
+          <svg class="icon" aria-hidden="true"><use href="#i-history" /></svg><span class="menu-label">기록</span>
+        </button>
+        <button type="button" class="menu-item" data-tab="stats" role="tab" id="tabbtn-stats" title="통계" aria-selected="false" aria-controls="tab-stats" tabindex="-1">
+          <svg class="icon" aria-hidden="true"><use href="#i-stats" /></svg><span class="menu-label">통계</span>
+        </button>
+        <button type="button" class="menu-item" data-tab="report" role="tab" id="tabbtn-report" title="리포트" aria-selected="false" aria-controls="tab-report" tabindex="-1">
+          <svg class="icon" aria-hidden="true"><use href="#i-report" /></svg><span class="menu-label">리포트</span>
+        </button>
+        <button type="button" class="menu-item" data-tab="import" role="tab" id="tabbtn-import" title="가져오기" aria-selected="false" aria-controls="tab-import" tabindex="-1">
+          <svg class="icon" aria-hidden="true"><use href="#i-import" /></svg><span class="menu-label">가져오기</span>
+        </button>
       </nav>
-      <div class="header-actions">
-        <button type="button" id="scratch-open-btn" class="scratch-open-btn">코드 연습장</button>
+
+      <div class="sidebar-foot">
+        <button type="button" id="scratch-open-btn" class="menu-item scratch-open-btn" title="연습장">
+          <svg class="icon" aria-hidden="true"><use href="#i-pad" /></svg><span class="menu-label">연습장</span>
+        </button>
         <div class="github-wrap">
-          <button id="github-icon-btn" class="github-icon-btn" aria-label="GitHub 연결 설정" aria-expanded="false">
-            <svg aria-hidden="true"><use href="#i-github" /></svg>
+          <button type="button" id="github-icon-btn" class="menu-item" title="GitHub" aria-label="GitHub 연결 설정" aria-expanded="false">
+            <svg class="icon" aria-hidden="true"><use href="#i-github" /></svg><span class="menu-label" id="github-menu-label">GitHub</span>
           </button>
           <div id="github-dropdown" class="github-dropdown hidden">
             <div id="github-status-badge" class="hidden">
-              <div class="github-user-row">
-                <span id="github-username-badge"></span>
-              </div>
+              <span id="github-username-badge"></span>
               <select id="github-repo-select" aria-label="GitHub 저장소 선택"></select>
               <span id="github-repo-msg" class="action-msg"></span>
-              <button id="github-disconnect-btn" class="github-disconnect-btn">연결 해제</button>
+              <button type="button" id="github-disconnect-btn" class="btn-secondary btn-sm btn-danger">연결 해제</button>
             </div>
             <div id="github-connect-inner" class="hidden">
-              <p class="github-dropdown-desc">GitHub에 연결하면 풀이를 자동으로 저장할 수 있습니다.</p>
-              <button id="github-connect-btn" class="btn-primary">GitHub 연결</button>
+              <p class="desc">GitHub에 연결하면 풀이를 저장소에 올릴 수 있습니다.</p>
+              <button type="button" id="github-connect-btn" class="btn-primary">GitHub 연결</button>
               <p id="github-status-error" class="hint hint-bad"></p>
             </div>
           </div>
         </div>
-        <button id="cmdk-open" class="kbd-hint" aria-label="명령 팔레트 열기">
-          <span>검색</span><kbd id="cmdk-kbd">Ctrl K</kbd>
+        <button type="button" id="theme-toggle" class="menu-item">
+          <svg class="icon" aria-hidden="true"><use href="#i-moon" /></svg><span class="menu-label" id="theme-label">어둡게</span>
         </button>
-        <button id="theme-toggle" class="theme-btn" aria-label="테마 변경" aria-pressed="false">
-          <svg aria-hidden="true"><use href="#i-moon" /></svg>
+      </div>
+    </aside>
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+    <main>
+      <!-- ── 홈 ── 칸마다 home.js 가 따로 채운다 -->
+      <section id="tab-home" class="tab-content active" role="tabpanel" aria-labelledby="tabbtn-home">
+        <div class="page-head">
+          <h1>홈</h1>
+          <button type="button" id="home-pending" class="btn-ghost hidden"></button>
+        </div>
+        <div id="home-today"></div>
+        <div id="home-overview" class="card-grid"></div>
+        <div class="columns is-stretch">
+          <div class="card">
+            <div class="card-head"><h2>이어서 풀기</h2></div>
+            <div id="home-drafts"><p class="hint">불러오는 중...</p></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h2>최근 리뷰</h2>
+              <button type="button" id="home-recent-all" class="btn-ghost is-quiet">전체 기록</button>
+            </div>
+            <div id="home-recent"><p class="hint">불러오는 중...</p></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h2>복습할 문제</h2>
+              <p class="hint">리뷰받고 1일, 7일, 30일 뒤</p>
+            </div>
+            <div id="home-repeats"><p class="hint">불러오는 중...</p></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h2>다시 풀어볼 문제</h2>
+              <button type="button" id="home-retry-all" class="btn-ghost is-quiet">전체 보기</button>
+            </div>
+            <div id="home-retry"><p class="hint">불러오는 중...</p></div>
+          </div>
+        </div>
+        <div id="home-activity"></div>
+      </section>
+
+      <!-- ── 문제 ── 우리 DB 에 모아 둔 문제 목록 -->
+      <section id="tab-problems" class="tab-content hidden" role="tabpanel" aria-labelledby="tabbtn-problems">
+        <div class="page-head">
+          <h1>문제<span id="problems-count" class="page-count number"></span></h1>
+          <button type="button" id="problems-random-btn" class="btn-secondary"
+            title="지금 조건에 맞는 문제 가운데 하나를 엽니다">하나 뽑기</button>
+          <button type="button" id="problems-saved-btn" class="btn-secondary">
+            <svg class="icon" aria-hidden="true"><use href="#i-bookmark" /></svg>저장한 문제
+          </button>
+          <button type="button" id="problems-recommend-btn" class="btn-primary">추천받기</button>
+        </div>
+        <div class="card is-flush">
+          <div class="toolbar">
+            <div class="search-field">
+              <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+              <input id="problems-search" type="text" autocomplete="off" placeholder="번호나 제목으로 찾기" aria-label="문제 찾기" />
+            </div>
+            <select id="problems-platform" data-options="platform-filter" aria-label="사이트"></select>
+            <select id="problems-min" aria-label="최소 난이도"></select>
+            <select id="problems-max" aria-label="최대 난이도"></select>
+            <select id="problems-tag" aria-label="태그"></select>
+            <select id="problems-status" data-options="problem-statuses" aria-label="내 기록"></select>
+          </div>
+          <div id="problems-result" aria-live="polite"></div>
+        </div>
+        <div id="problems-pager" class="pager"></div>
+      </section>
+
+      <!-- ── 추천 ── -->
+      <section id="tab-recommend" class="tab-content hidden" role="tabpanel" aria-labelledby="tabbtn-recommend">
+        <div class="page-head">
+          <h1>추천</h1>
+          <button type="button" id="recommend-btn" class="btn-primary">다시 추천받기</button>
+        </div>
+        <div id="recommend-views" class="tabs" role="group" aria-label="볼 목록"></div>
+        <div id="recommend-conditions" class="toolbar">
+          <select id="recommend-tag" aria-label="분야"></select>
+          <select id="recommend-min" aria-label="추천 최소 난이도"></select>
+          <span class="range-separator">부터</span>
+          <select id="recommend-max" aria-label="추천 최대 난이도"></select>
+          <span class="range-separator">까지</span>
+        </div>
+        <div id="recommend-result" class="stack-small" aria-live="polite"></div>
+      </section>
+
+      <!-- ── 코드 리뷰 ── 왼쪽에 코드, 오른쪽에 리뷰 -->
+      <section id="tab-review" class="tab-content work-page hidden" role="tabpanel" aria-labelledby="tabbtn-review">
+        <div class="work-head">
+          <h1 class="visually-hidden">코드 리뷰</h1>
+          <span id="review-level"></span>
+          <select id="problem-platform" class="review-platform" data-options="platforms" aria-label="사이트"></select>
+          <input id="problem-id" class="review-reference" type="text" autocomplete="off" aria-label="문제 번호" aria-describedby="problem-id-help" />
+          <span id="problem-id-help" class="visually-hidden"></span>
+          <span id="problem-id-name" class="review-problem-name" aria-live="polite"></span>
+          <div class="work-head-side">
+            <button type="button" id="load-submission-btn" class="btn-secondary">지난 코드 불러오기</button>
+            <button type="button" id="review-btn" class="btn-primary">리뷰 받기</button>
+          </div>
+        </div>
+        <div id="review-split" class="split">
+          <div id="review-pane-code" class="split-pane review-code">
+            <div class="editor-bar">
+              <select id="code-language" class="is-plain" data-options="review-languages" aria-label="언어"></select>
+              <span id="review-draft-status" class="hint push-right" aria-live="polite"></span>
+              <button type="button" id="review-run-btn" class="btn-secondary btn-sm">예제 실행</button>
+            </div>
+            <!-- 쓰다 만 코드(review-draft.js) — 자동으로 채우지 않고 물어본다 -->
+            <div id="review-draft-offer" class="editor-notice notice-row hidden">
+              <span id="review-draft-text"></span>
+              <button type="button" id="review-draft-restore" class="btn-ghost">불러오기</button>
+              <button type="button" id="review-draft-discard" class="btn-ghost is-quiet">지우기</button>
+            </div>
+            <p id="load-submission-msg" class="editor-notice hint" aria-live="polite"></p>
+            <p id="review-solve-time" class="editor-notice notice-row hidden">
+              <span id="review-solve-time-text"></span>
+              <button type="button" id="review-solve-time-remove" class="btn-ghost is-quiet">빼기</button>
+            </p>
+            <div id="code-input" class="cm-wrap"></div>
+            <div id="review-run-result" class="editor-output" aria-live="polite"></div>
+            <!-- 본문을 못 가져오는 문제에서만 쓴다 -->
+            <details class="editor-details" id="statement-toggle">
+              <summary>문제 설명 직접 넣기</summary>
+              <textarea id="problem-statement" rows="6" spellcheck="false" aria-label="문제 설명"
+                placeholder="문제 본문을 자동으로 가져오지 못할 때만 붙여 넣으세요."></textarea>
+            </details>
+            <p id="code-input-escape-help" class="visually-hidden">Esc 를 누르면 에디터 밖으로 나갑니다.</p>
+          </div>
+          <div id="review-split-handle" class="splitter splitter-v" role="separator" aria-orientation="vertical"
+            aria-label="코드와 리뷰 영역 너비 조절" aria-controls="review-pane-code" tabindex="0"></div>
+          <div class="split-pane review-side">
+            <div id="review-rounds" class="tabs hidden" role="group" aria-label="리뷰 회차"></div>
+            <div id="review-result" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── 기록 ── -->
+      <section id="tab-history" class="tab-content hidden" role="tabpanel" aria-labelledby="tabbtn-history">
+        <div class="page-head"><h1>기록</h1></div>
+        <div id="history-views" class="tabs" role="group" aria-label="볼 기록"></div>
+        <div class="card is-flush">
+          <div class="toolbar">
+            <div class="search-field">
+              <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+              <input id="h-search" type="text" autocomplete="off" placeholder="제목이나 번호로 찾기" aria-label="기록 찾기" />
+            </div>
+            <button type="button" id="h-tag" class="chip active hidden"></button>
+            <select id="h-platform" data-options="platform-filter" aria-label="사이트"></select>
+            <select id="h-tier" data-options="tier-filter" aria-label="난이도"></select>
+            <select id="h-sort" data-options="review-sorts" aria-label="정렬"></select>
+          </div>
+          <div id="h-rows" aria-live="polite"></div>
+        </div>
+        <div id="h-pager" class="pager"></div>
+      </section>
+
+      <!-- ── 통계 ── -->
+      <section id="tab-stats" class="tab-content hidden" role="tabpanel" aria-labelledby="tabbtn-stats">
+        <div class="page-head"><h1>통계</h1></div>
+        <div class="tabs" role="group" aria-label="사이트" data-platform-toggle="platform" data-platform-default="stats"></div>
+        <div id="stats-status" aria-live="polite">
+          <p class="empty-note"><span class="spinner"></span> 불러오는 중...</p>
+        </div>
+        <div id="stats-body" class="columns is-stretch hidden">
+          <div class="card is-flush">
+            <div class="card-head"><h2>자주 막히는 태그</h2><span class="hint">비효율 비율이 높은 순</span></div>
+            <div id="stats-tags"></div>
+          </div>
+          <div class="stack">
+            <div class="card">
+              <div class="card-head"><h2>난이도별 푼 문제</h2></div>
+              <div id="stats-levels"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2>제출 달력</h2><span class="hint">세 사이트 모두</span></div>
+              <div id="stats-activity"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>달마다 푼 문제</h2><span id="stats-months-note" class="hint"></span></div>
+            <div class="chart-frame"><canvas id="stats-months" role="img" aria-label="달마다 푼 문제 수"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>주마다 푼 문제</h2><span id="stats-weeks-note" class="hint"></span></div>
+            <div class="chart-frame"><canvas id="stats-weeks" role="img" aria-label="주마다 푼 문제 수"></canvas></div>
+          </div>
+          <!-- 제목과 설명은 고른 사이트에 맞춰 tier-chart.js 가 채운다 -->
+          <div class="card">
+            <div class="card-head"><h2 id="tier-chart-title"></h2><span id="tier-chart-description" class="hint"></span></div>
+            <div class="chart-frame"><canvas id="tier-chart" role="img" aria-labelledby="tier-chart-title"></canvas></div>
+            <div id="tier-chart-empty" class="empty-note hidden"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>반복되는 약점</h2></div>
+            <div id="stats-weaknesses"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── 리포트 ── -->
+      <section id="tab-report" class="tab-content hidden" role="tabpanel" aria-labelledby="tabbtn-report">
+        <div class="page-head">
+          <h1>리포트</h1>
+          <div id="report-compare-box" class="report-compare hidden"><select id="report-compare" aria-label="나란히 볼 리포트"></select></div>
+          <button type="button" id="report-btn" class="btn-primary">새로 만들기</button>
+        </div>
+        <div class="tabs" role="group" aria-label="사이트" data-platform-toggle="report-platform" data-platform-default="stats"></div>
+        <div id="report-status" class="hidden" aria-live="polite"></div>
+        <div class="report-layout">
+          <div id="report-list" class="card report-list hidden" role="group" aria-label="저장된 리포트"></div>
+          <div id="report-result"></div>
+        </div>
+      </section>
+
+      <!-- ── 가져오기 ── -->
+      <section id="tab-import" class="tab-content hidden" role="tabpanel" aria-labelledby="tabbtn-import">
+        <div class="page-head"><h1>가져오기</h1></div>
+        <div class="card-grid">
+          <div class="card import-card">
+            <div class="import-head">
+              <span class="hexagon hexagon-lg site-boj" aria-hidden="true">백</span>
+              <div><h2>백준</h2><p class="hint" data-import-summary="boj"></p></div>
+            </div>
+            <input id="gh-repo" type="text" placeholder="백준허브 저장소. 예) username/BaekjoonHub" aria-label="백준허브 GitHub 저장소" />
+            <details>
+              <summary>비공개 저장소</summary>
+              <div class="stack-small">
+                <input id="gh-token" type="password" placeholder="GitHub 토큰" aria-label="GitHub 토큰" autocomplete="off" />
+                <p class="hint">GitHub에 연결되어 있으면 비워 두세요. 토큰은 저장하지 않습니다.</p>
+              </div>
+            </details>
+            <div class="import-foot">
+              <label class="check-label"><input type="checkbox" class="switch" id="gh-automatic"> 하루 한 번 자동으로</label>
+              <button type="button" id="gh-import-btn" class="btn-primary">가져오기</button>
+            </div>
+            <div id="gh-import-result" aria-live="polite"></div>
+          </div>
+
+          <div class="card import-card">
+            <div class="import-head">
+              <span class="hexagon hexagon-lg site-codeforces" aria-hidden="true">CF</span>
+              <div><h2>Codeforces</h2><p class="hint" data-import-summary="codeforces"></p></div>
+            </div>
+            <input id="cf-handle" type="text" placeholder="핸들" aria-label="Codeforces 핸들" autocomplete="off" />
+            <details>
+              <summary>개수, API 키, GitHub</summary>
+              <div class="stack-small">
+                <select id="cf-count" data-options="cf-import-counts" aria-label="가져올 제출 수"></select>
+                <input id="cf-api-key" type="password" placeholder="API Key" aria-label="Codeforces API Key" autocomplete="off" />
+                <input id="cf-api-secret" type="password" placeholder="API Secret" aria-label="Codeforces API Secret" autocomplete="off" />
+                <p class="hint">코드까지 가져오려면 키가 필요합니다. 비워 두면 서버에 설정된 키를 쓰고, 넣은 키는 저장하지 않습니다.</p>
+                <input id="cf-gh-repo" type="text" placeholder="풀이를 올릴 GitHub 저장소" aria-label="풀이를 올릴 GitHub 저장소" />
+                <input id="cf-gh-token" type="password" placeholder="GitHub 토큰 (Contents: Write)" aria-label="GitHub 토큰" autocomplete="off" />
+              </div>
+            </details>
+            <div class="import-foot">
+              <label class="check-label"><input type="checkbox" class="switch" id="cf-automatic"> 하루 한 번 자동으로</label>
+              <button type="button" id="cf-import-btn" class="btn-primary">가져오기</button>
+            </div>
+            <div id="cf-import-result" aria-live="polite"></div>
+          </div>
+
+          <div class="card import-card">
+            <div class="import-head">
+              <span class="hexagon hexagon-lg site-leetcode" aria-hidden="true">LC</span>
+              <div><h2>LeetCode</h2><p class="hint" data-import-summary="leetcode"></p></div>
+            </div>
+            <input id="lc-username" type="text" placeholder="사용자 이름" aria-label="LeetCode 사용자 이름" autocomplete="off" />
+            <details>
+              <summary>개수, 세션 쿠키, GitHub</summary>
+              <div class="stack-small">
+                <select id="lc-count" data-options="lc-import-counts" aria-label="가져올 문제 수"></select>
+                <input id="lc-session" type="password" placeholder="LEETCODE_SESSION 쿠키" aria-label="LEETCODE_SESSION 쿠키" autocomplete="off" />
+                <p class="hint">쿠키가 없으면 최근 20문제를 코드 없이 가져옵니다. 비워 두면 서버에 설정된 쿠키를 쓰고, 넣은 쿠키는 저장하지 않습니다.</p>
+                <input id="lc-gh-repo" type="text" placeholder="풀이를 올릴 GitHub 저장소" aria-label="풀이를 올릴 GitHub 저장소" />
+                <input id="lc-gh-token" type="password" placeholder="GitHub 토큰 (Contents: Write)" aria-label="GitHub 토큰" autocomplete="off" />
+              </div>
+            </details>
+            <div class="import-foot">
+              <label class="check-label"><input type="checkbox" class="switch" id="lc-automatic"> 하루 한 번 자동으로</label>
+              <button type="button" id="lc-import-btn" class="btn-primary">가져오기</button>
+            </div>
+            <div id="lc-import-result" aria-live="polite"></div>
+          </div>
+        </div>
+        <div id="import-sources" class="hidden" aria-live="polite"></div>
+        <div id="import-history-list" class="stack"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 창은 전부 body 직하위에 둔다 — 화면 섹션 안에 있으면 다른 화면이 켜졌을 때 조상이
+       display:none 이 되어 열 수도, 포커스할 수도 없다. -->
+  <!-- ── 문제 풀이 ── 왼쪽 메뉴는 남기고 본문 자리를 덮는다 -->
+  <div id="problem-modal" class="viewer hidden" role="dialog" aria-modal="true" aria-labelledby="pm-title">
+    <div class="work-head">
+      <span id="pm-difficulty"></span>
+      <h2 id="pm-title" tabindex="-1">문제</h2>
+      <span id="pm-meta" class="viewer-meta"></span>
+      <div class="work-head-side">
+        <!-- 풀이 시간(solve-timer.js) — 언어별 풀이 모드에서는 숨긴다 -->
+        <span id="pm-timer" class="viewer-timer hidden" role="group" aria-label="풀이 시간">
+          <svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>
+          <span id="pm-timer-value" class="number">00:00</span>
+          <button type="button" id="pm-timer-toggle" class="btn-ghost is-quiet">일시정지</button>
+          <button type="button" id="pm-timer-reset" class="btn-ghost is-quiet">초기화</button>
+        </span>
+        <span id="pm-save"></span>
+        <span id="pm-link"></span>
+        <!-- 좁은 화면에서는 이 창이 메뉴를 가리므로 연습장 버튼을 여기에도 둔다 -->
+        <button type="button" id="pm-scratch-btn" class="icon-button scratch-open-btn" title="연습장" aria-label="연습장 열기">
+          <svg class="icon" aria-hidden="true"><use href="#i-pad" /></svg>
         </button>
-        <button id="menu-toggle" class="menu-btn" aria-label="메뉴 열기" aria-expanded="false">
-          <span></span><span></span><span></span>
+        <button type="button" id="pm-close-btn" class="icon-button" title="닫기" aria-label="닫기">
+          <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
         </button>
       </div>
     </div>
-  </header>
-
-  <main>
-    <!-- ── 홈 탭 — 첫 화면. 칸마다 home.js 가 따로 채운다 ── -->
-    <section id="tab-home" class="tab-content active measure-list" role="tabpanel" aria-labelledby="tabbtn-home">
-      <div class="card">
-        <h2>내 현황</h2>
-        <div id="home-overview">
-          <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
+    <div class="pm-body split">
+      <div class="pm-left split-pane" id="pm-pane-statement">
+        <div id="pm-tabs" class="tabs" role="group" aria-label="문제에 딸린 것">
+          <button type="button" class="tab active" data-pm-panel="pm-statement-panel" aria-pressed="true">문제</button>
+          <button type="button" class="tab" data-pm-panel="pm-hints" aria-pressed="false">힌트</button>
+          <button type="button" class="tab" data-pm-panel="pm-ask" aria-pressed="false">질문</button>
+          <button type="button" class="tab" data-pm-panel="pm-note" aria-pressed="false">메모</button>
+          <button type="button" class="tab" data-pm-panel="pm-past" aria-pressed="false">지난 제출<span id="pm-past-count"></span></button>
+        </div>
+        <div id="pm-statement-panel" class="viewer-panel">
+          <div id="pm-loading"><span class="spinner"></span> 문제 불러오는 중...</div>
+          <div id="pm-statement" class="hidden"></div>
+        </div>
+        <div id="pm-hints" class="viewer-panel hidden">
+          <div id="pm-hint-list" class="stack-small" aria-live="polite"></div>
+          <div class="action-row">
+            <button type="button" id="pm-hint-btn" class="btn-secondary"></button>
+            <span id="pm-hint-msg" class="hint-bad" aria-live="polite"></span>
+          </div>
+        </div>
+        <div id="pm-ask" class="viewer-panel hidden">
+          <div id="pm-ask-thread" class="stack-small" aria-live="polite"></div>
+          <textarea id="pm-ask-input" rows="3" aria-label="질문" placeholder="이 문제에서 막힌 것을 물어보세요."></textarea>
+          <div class="action-row">
+            <label class="check-label"><input type="checkbox" id="pm-ask-with-code"> 내 코드도 함께 보내기</label>
+            <button type="button" id="pm-ask-btn" class="btn-primary btn-sm push-right"
+              data-label="질문하기" data-loading-label="답을 기다리는 중...">질문하기</button>
+          </div>
+        </div>
+        <div id="pm-note" class="viewer-panel hidden"></div>
+        <div id="pm-past" class="viewer-panel hidden"></div>
+      </div>
+      <!-- 좌우 분할 손잡이 — pane-splitter.js 가 .pm-body 의 --split-left 를 쓴다 -->
+      <div id="pm-split-v" class="splitter splitter-v" role="separator" aria-orientation="vertical"
+        aria-label="문제와 에디터 영역 너비 조절" aria-controls="pm-pane-statement" tabindex="0"></div>
+      <!-- 오른쪽: 코드(위) + 실행 결과(아래, 따로 스크롤) -->
+      <div class="pm-right split-pane">
+        <div class="pm-pane-top" id="pm-pane-editor">
+          <div class="editor-bar">
+            <select id="pm-language" class="is-plain" data-options="run-languages" aria-label="언어"></select>
+            <!-- 언어별 풀이 모드 — 고정한 언어와 저장된 풀이 언어(language-solutions.js) -->
+            <div id="pm-solution-mode" class="notice-row hidden">
+              <span id="pm-solution-hint" class="hint"></span>
+              <span id="pm-solution-chips" class="tag-list"></span>
+            </div>
+            <span id="pm-code-draft-status" class="hint push-right" aria-live="polite"></span>
+            <button type="button" id="pm-code-draft-btn" class="btn-ghost is-quiet">저장</button>
+          </div>
+          <div id="pm-code" class="pm-code"></div>
+          <p id="pm-code-escape-help" class="visually-hidden">Esc 를 누르면 에디터 밖으로 나갑니다. 이 창은 Esc 로 닫히지 않습니다.</p>
+        </div>
+        <!-- 상하 분할 손잡이 — .pm-right 의 --pm-editor-h -->
+        <div id="pm-split-h" class="splitter splitter-h" role="separator" aria-orientation="horizontal"
+          aria-label="에디터와 결과 영역 높이 조절" aria-controls="pm-pane-editor" tabindex="0"></div>
+        <div class="viewer-actions">
+          <span id="pm-run-summary" aria-live="polite"></span>
+          <span id="pm-solution-status" class="hint hidden" aria-live="polite"></span>
+          <button type="button" id="pm-custom-add-btn" class="btn-secondary">직접 입력</button>
+          <button type="button" id="pm-run-btn" class="btn-secondary">예제 실행</button>
+          <button type="button" id="pm-submit-btn" class="btn-secondary hidden">LeetCode에 제출</button>
+          <button type="button" id="pm-solution-push-btn" class="btn-secondary hidden"
+            data-label="GitHub에 올리기" data-loading-label="올리는 중...">GitHub에 올리기</button>
+          <button type="button" id="pm-solution-save-btn" class="btn-primary hidden"
+            data-label="풀이 저장" data-loading-label="저장 중...">풀이 저장</button>
+          <button type="button" id="pm-review-btn" class="btn-primary">AI 리뷰</button>
+        </div>
+        <div class="pm-pane-bottom" id="pm-pane-results">
+          <div id="pm-test-results" aria-live="polite"></div>
+          <div id="pm-custom-cases"></div>
         </div>
       </div>
-      <div class="home-columns">
-        <div>
-          <div class="card">
-            <h2>문제 바로 열기</h2>
-            <p class="desc">백준·Codeforces·LeetCode 문제 번호를 입력하면 인앱 뷰어로 바로 엽니다.</p>
-            <div class="field-row cols-2">
-              <div>
-                <label class="label" for="open-problem-platform">플랫폼</label>
-                <select id="open-problem-platform" data-options="platforms"></select>
-              </div>
-              <div>
-                <label class="label" for="open-problem-ref">문제 번호</label>
-                <input id="open-problem-ref" type="text" placeholder="예) 4A 또는 4/A"
-                  aria-describedby="open-problem-help" />
-                <p id="open-problem-help" class="hint">Codeforces: contestId + index 형식. 예) 4A, 4/A</p>
-              </div>
-            </div>
-            <div class="action-row">
-              <button id="open-problem-btn" class="btn-primary">뷰어로 열기</button>
-              <span id="open-problem-msg" class="hint" aria-live="polite"></span>
-            </div>
-          </div>
-          <div class="card box">
-            <div class="box-header">
-              <h2 class="box-title">이어서 풀기</h2>
-              <p class="hint">임시 저장만 하고 아직 끝내지 않은 코드</p>
-            </div>
-            <div id="home-drafts" class="home-list">
-              <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
-            </div>
-          </div>
-          <div class="card box">
-            <div class="box-header">
-              <h2 class="box-title">나중에 풀기</h2>
-              <p class="hint">담아 둔 문제 — 리뷰를 받으면 빠집니다</p>
-            </div>
-            <div id="home-saved" class="home-list">
-              <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
-            </div>
-          </div>
-        </div>
-        <div>
-          <div class="card box">
-            <div class="box-header">
-              <h2 class="box-title">복습할 문제</h2>
-              <p class="hint">리뷰받은 뒤 1일, 7일, 30일 간격</p>
-            </div>
-            <div id="home-repeats" class="home-list">
-              <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
-            </div>
-          </div>
-          <div class="card box">
-            <div class="box-header">
-              <h2 class="box-title">다시 풀어볼 문제</h2>
-              <p class="hint">비효율적 판정을 받은 지 오래된 순</p>
-              <button type="button" id="home-retry-all" class="btn-ghost push-right">전체 보기</button>
-            </div>
-            <div id="home-retry" class="home-list">
-              <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
-            </div>
-          </div>
-          <div class="card box">
-            <div class="box-header">
-              <h2 class="box-title">최근 리뷰</h2>
-              <button type="button" id="home-recent-all" class="btn-ghost push-right">전체 보기</button>
-            </div>
-            <div id="home-recent" class="home-list">
-              <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+    </div>
+  </div>
 
-    <!-- ── 코드 리뷰 탭 — 작업 화면. 입력부 전체가 카드 하나다 ── -->
-    <section id="tab-review" class="tab-content hidden measure-work" role="tabpanel" aria-labelledby="tabbtn-review">
-      <div class="card">
-        <div class="work-head">
-          <h2>코드 리뷰</h2>
-          <p class="desc">백준·Codeforces·LeetCode 문제 번호와 풀이 코드를 입력하면 AI가 분석해드립니다. SQL 풀이도 리뷰합니다.</p>
-        </div>
-
-        <div class="field-row cols-3">
-          <div>
-            <label class="label" for="problem-platform">플랫폼</label>
-            <select id="problem-platform" data-options="platforms"></select>
-          </div>
-          <div>
-            <label class="label" for="problem-id">문제 번호</label>
-            <input id="problem-id" type="text" placeholder="예) 1000"
-              aria-describedby="problem-id-help" />
-            <p id="problem-id-help" class="hint">백준: 숫자만 입력하세요. 예) 1000</p>
-            <p id="problem-id-name" class="hint" aria-live="polite"></p>
-          </div>
-          <div>
-            <label class="label" for="code-language">언어</label>
-            <select id="code-language" data-options="review-languages"
-              aria-describedby="code-language-help"></select>
-            <p id="code-language-help" class="hint">GitHub push 시 파일 확장자에 사용됩니다.</p>
-          </div>
-        </div>
-
-        <!-- 선택 입력이고 대부분 비어 있으므로 접어 둔다 -->
-        <details class="statement-toggle" id="statement-toggle">
-          <summary>
-            <span class="toggle-arrow"><svg aria-hidden="true"><use href="#i-chevron" /></svg></span>
-            문제 설명 직접 붙여넣기 (선택)
-          </summary>
-          <textarea id="problem-statement" rows="6" spellcheck="false" aria-label="문제 설명"
-            placeholder="문제 본문 자동 수집이 실패하면 여기에 직접 붙여 넣을 수 있습니다."></textarea>
-        </details>
-
-        <div class="field-head">
-          <span class="label">풀이 코드</span>
-          <button type="button" id="load-submission-btn" class="btn-ghost">지난 제출 불러오기</button>
-          <span id="load-submission-msg" class="hint" aria-live="polite"></span>
-        </div>
-        <!-- 쓰다 만 코드(review-draft.js) — 자동으로 채우지 않고 물어본다 -->
-        <div id="review-draft-offer" class="alert alert-info notice-row hidden">
-          <span id="review-draft-text"></span>
-          <button type="button" id="review-draft-restore" class="btn-ghost">불러오기</button>
-          <button type="button" id="review-draft-discard" class="btn-ghost">지우기</button>
-        </div>
-        <div id="code-input" class="cm-wrap"></div>
-        <div class="draft-row">
-          <p id="code-input-escape-help" class="hint">Esc 를 누르면 에디터 밖으로 나갑니다.</p>
-          <span id="review-draft-status" class="hint push-right" aria-live="polite"></span>
-        </div>
-
-        <div class="action-row">
-          <button id="review-btn" class="btn-primary">분석 시작</button>
-          <button type="button" id="review-run-btn" class="btn-secondary">예제 실행</button>
-          <span id="review-solve-time" class="hint hidden">
-            <span id="review-solve-time-text"></span>
-            <button type="button" id="review-solve-time-remove" class="btn-ghost">빼기</button>
-          </span>
-        </div>
-        <div id="review-run-result" class="run-result" aria-live="polite"></div>
-      </div>
-
-      <div id="review-result" class="hidden" aria-live="polite"></div>
-    </section>
-
-    <!-- ── 문제 추천 탭 ── -->
-    <section id="tab-recommend" class="tab-content hidden measure-prose" role="tabpanel" aria-labelledby="tabbtn-recommend">
-      <div class="card">
-        <h2>문제 추천</h2>
-        <p class="desc">누적 분석 데이터를 바탕으로 취약점을 보완할 문제를 추천합니다.</p>
-        <div class="field-row cols-2">
-          <div>
-            <label class="label" for="recommend-platform">플랫폼</label>
-            <select id="recommend-platform" data-options="platforms"></select>
-          </div>
-          <div>
-            <label class="label" for="recommend-tag">분야</label>
-            <select id="recommend-tag"></select>
-          </div>
-        </div>
-        <div class="range-filter">
-          <span class="range-label">난이도</span>
-          <select id="recommend-min" class="select" aria-label="추천 최소 난이도"></select>
-          <span>부터</span>
-          <select id="recommend-max" class="select" aria-label="추천 최대 난이도"></select>
-          <span>까지</span>
-        </div>
-        <button id="recommend-btn" class="btn-primary">추천받기</button>
-      </div>
-      <div id="recommend-result" aria-live="polite"></div>
-    </section>
-
-    <!-- ── 테마별 문제 탭 ── -->
-    <section id="tab-themes" class="tab-content hidden measure-list" role="tabpanel" aria-labelledby="tabbtn-themes">
-      <div class="card box">
-        <div class="box-header box-filters">
-          <div class="work-head">
-            <h2>테마별 문제</h2>
-            <p class="desc">알고리즘 분야별 대표 문제를 사이트별 난이도로 보여줍니다. 테마를 여러 개 켜면 합쳐서 보여주고,
-              난이도 범위를 고를 수 있습니다. 이미 푼 문제는 제외됩니다.
-              문제를 클릭하면 인앱 뷰어로 열립니다. SQL 테마는 LeetCode 에 있습니다.</p>
-          </div>
-          <div class="platform-toggle" role="group" aria-label="플랫폼" data-platform-toggle="themes-platform"></div>
-          <div id="themes-chips" class="theme-chips" role="group" aria-label="테마 (여러 개 선택)"></div>
-          <div class="box-toolbar">
-            <div class="range-filter">
-              <span class="range-label">난이도</span>
-              <select id="themes-min" class="select" aria-label="최소 난이도"></select>
-              <span>부터</span>
-              <select id="themes-max" class="select" aria-label="최대 난이도"></select>
-              <span>까지</span>
-            </div>
-            <span id="themes-count" class="counter push-right hidden"></span>
-            <button type="button" id="themes-random-btn" class="btn-secondary btn-sm" disabled
-              title="보이는 목록에서 한 문제를 무작위로 엽니다">하나 뽑기</button>
-            <button type="button" id="themes-refresh-btn" class="btn-secondary btn-sm">새로고침</button>
-          </div>
-        </div>
-        <div id="themes-result" aria-live="polite"></div>
-      </div>
-    </section>
-
-    <!-- ── 통계 탭 ── -->
-    <section id="tab-stats" class="tab-content hidden measure-list" role="tabpanel" aria-labelledby="tabbtn-stats">
-      <div class="card">
-        <div class="list-head">
-          <h2>풀이 통계</h2>
-          <p class="desc">난이도 변화와 태그별 강점 / 취약점 누적 현황입니다.</p>
-        </div>
-        <div class="toolbar">
-          <div class="platform-toggle" role="group" aria-label="플랫폼" data-platform-toggle="platform"
-            data-platform-default="stats"></div>
-          <button id="stats-btn" class="btn-primary btn-sm">통계 불러오기</button>
-        </div>
-      </div>
-
-      <!-- 제목·설명·빈 안내는 고른 플랫폼에 맞춰 tier-chart.js 가 채운다 -->
-      <div class="card">
-        <div class="list-head">
-          <h2 id="tier-chart-title"></h2>
-          <p id="tier-chart-description" class="desc"></p>
-        </div>
-        <div class="chart-frame">
-          <canvas id="tier-chart"></canvas>
-        </div>
-        <div id="tier-chart-empty" class="empty-note hidden"></div>
-      </div>
-      <div id="stats-result" aria-live="polite"></div>
-    </section>
-
-    <!-- ── 종합 리포트 탭 ── -->
-    <section id="tab-report" class="tab-content hidden measure-prose" role="tabpanel" aria-labelledby="tabbtn-report">
-      <div class="card">
-        <h2>종합 분석 리포트</h2>
-        <p class="desc">누적 데이터를 분석해 학습 방향을 제안합니다.</p>
-        <div class="toolbar">
-          <div class="platform-toggle" role="group" aria-label="플랫폼" data-platform-toggle="report-platform"
-            data-platform-default="stats"></div>
-          <button id="report-btn" class="btn-primary btn-sm">리포트 생성</button>
-        </div>
-        <div id="report-picker" class="field-row cols-2 hidden">
-          <div>
-            <label class="label" for="report-select">저장된 리포트</label>
-            <select id="report-select"></select>
-          </div>
-          <div>
-            <label class="label" for="report-compare">나란히 비교</label>
-            <select id="report-compare"></select>
-          </div>
-        </div>
-      </div>
-      <div id="report-status" aria-live="polite"></div>
-      <div id="report-result"></div>
-    </section>
-
-    <!-- ── 리뷰 기록 탭 ── -->
-    <section id="tab-history" class="tab-content hidden measure-list" role="tabpanel" aria-labelledby="tabbtn-history">
-      <div class="card">
-        <div class="list-head">
-          <h2>리뷰 기록</h2>
-          <p class="desc">지난 제출의 코드와 피드백을 다시 볼 수 있습니다.</p>
-          <button id="history-btn" class="btn-primary btn-sm push-right">기록 불러오기</button>
-        </div>
-        <div id="history-list" aria-live="polite"></div>
-      </div>
-    </section>
-
-    <!-- ── 기록 가져오기 탭 ── -->
-    <section id="tab-import" class="tab-content hidden measure-list" role="tabpanel" aria-labelledby="tabbtn-import">
-      <div id="import-sources" class="hidden" aria-live="polite"></div>
-      <div class="card">
-        <details>
-          <summary>
-            <span class="toggle-arrow"><svg aria-hidden="true"><use href="#i-chevron" /></svg></span>
-            <h2>BaekjoonHub 연동</h2>
-            <span class="hint">추천 · 코드 포함 · 빠름</span>
-          </summary>
-          <p class="desc">BaekjoonHub로 GitHub에 올린 풀이를 한 번에 가져옵니다.</p>
-
-          <div class="form-row">
-            <label class="label" for="gh-repo">GitHub 저장소</label>
-            <input id="gh-repo" type="text" placeholder="예) leedominico/BaekjoonHub" />
-          </div>
-
-          <div class="form-row">
-            <label class="label" for="gh-token">GitHub 토큰 (선택 · 비공개 저장소일 때 필요)</label>
-            <input id="gh-token" type="password" placeholder="ghp_..." />
-            <p class="hint">github.com → Settings → Developer settings → Personal access tokens → repo 권한</p>
-          </div>
-
-          <div class="automatic-import">
-            <label class="label check-label"><input type="checkbox" id="gh-automatic"> 하루에 한 번 자동으로 가져오기</label>
-            <p class="hint">앱을 열 때 확인합니다. 위에 넣은 토큰은 저장하지 않고, 비공개 저장소는 GitHub에 연결된 계정으로 읽습니다.</p>
-          </div>
-
-          <button id="gh-import-btn" class="btn-primary">GitHub에서 가져오기</button>
-        </details>
-      </div>
-      <div id="gh-import-result" aria-live="polite"></div>
-
-      <div class="card">
-        <details open>
-          <summary>
-            <span class="toggle-arrow"><svg aria-hidden="true"><use href="#i-chevron" /></svg></span>
-            <h2>Codeforces 가져오기</h2>
-          </summary>
-          <p class="desc">
-            Codeforces handle로 AC 기록을 가져옵니다. 소스 코드까지 같이 가져오려면 본인 계정 API Key/Secret이 필요합니다.
-          </p>
-
-          <div class="field-row cols-2">
-            <div>
-              <label class="label" for="cf-handle">Codeforces handle</label>
-              <input id="cf-handle" type="text" placeholder="예) sidedoor" />
-            </div>
-            <div>
-              <label class="label" for="cf-count">가져올 제출 수</label>
-              <select id="cf-count" data-options="cf-import-counts"></select>
-            </div>
-          </div>
-
-          <div class="field-row cols-2">
-            <div>
-              <label class="label" for="cf-api-key">API Key (선택)</label>
-              <input id="cf-api-key" type="password" placeholder="Codeforces API Key" />
-            </div>
-            <div>
-              <label class="label" for="cf-api-secret">API Secret (선택)</label>
-              <input id="cf-api-secret" type="password" placeholder="Codeforces API Secret" />
-            </div>
-          </div>
-          <p class="hint">
-            입력칸을 비워두면 서버의 <code>.env</code>에 있는 <code>CODEFORCES_API_KEY</code>,
-            <code>CODEFORCES_API_SECRET</code>을 우선 사용합니다.
-          </p>
-
-          <div class="automatic-import">
-            <label class="label check-label"><input type="checkbox" id="cf-automatic"> 하루에 한 번 자동으로 가져오기</label>
-            <p class="hint">앱을 열 때 확인합니다. 위에 넣은 키는 저장하지 않고 서버에 설정된 값만 씁니다.
-              GitHub에 연결되어 있으면 새 풀이를 고른 저장소에도 올립니다.</p>
-          </div>
-
-          <details class="nested-toggle">
-            <summary>
-              <span class="toggle-arrow"><svg aria-hidden="true"><use href="#i-chevron" /></svg></span>
-              <span class="hint">GitHub 자동 push — BaekjoonHub처럼 풀이를 GitHub에 올리려면 펼치세요</span>
-            </summary>
-            <div class="form-row">
-              <label class="label" for="cf-gh-repo">GitHub 저장소</label>
-              <input id="cf-gh-repo" type="text" placeholder="예) username/my-solutions" />
-            </div>
-            <div class="form-row">
-              <label class="label" for="cf-gh-token">GitHub Personal Access Token</label>
-              <input id="cf-gh-token" type="password" placeholder="ghp_..." />
-              <p class="hint">
-                Settings → Developer settings → Personal access tokens → <b>Contents: Write</b> 권한 필요.
-                소스 코드가 있는 문제만 push됩니다 (API Key/Secret 필요).
-              </p>
-            </div>
-          </details>
-
-          <div class="action-row"><button id="cf-import-btn" class="btn-primary">Codeforces에서 가져오기</button></div>
-        </details>
-      </div>
-
-      <div id="cf-import-result" aria-live="polite"></div>
-
-      <div class="card">
-        <details>
-          <summary>
-            <span class="toggle-arrow"><svg aria-hidden="true"><use href="#i-chevron" /></svg></span>
-            <h2>LeetCode 가져오기</h2>
-          </summary>
-          <p class="desc">
-            LeetCode 사용자 이름으로 AC 기록을 가져옵니다. 세션 쿠키가 없으면 최근 AC 20개만(코드 없음),
-            있으면 본인 AC 코드까지 가져옵니다.
-          </p>
-
-          <div class="field-row cols-2">
-            <div>
-              <label class="label" for="lc-username">LeetCode 사용자 이름</label>
-              <input id="lc-username" type="text" placeholder="예) sidedoor" />
-            </div>
-            <div>
-              <label class="label" for="lc-count">가져올 문제 수</label>
-              <select id="lc-count" data-options="lc-import-counts"></select>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <label class="label" for="lc-session">LEETCODE_SESSION 쿠키 (선택)</label>
-            <input id="lc-session" type="password" placeholder="브라우저 쿠키 LEETCODE_SESSION 값" />
-            <p class="hint">
-              비워두면 서버의 <code>.env</code>에 있는 <code>LEETCODE_SESSION</code>을 우선 사용합니다.
-              leetcode.com 로그인 후 개발자 도구 → Application → Cookies 에서 복사합니다.
-            </p>
-          </div>
-
-          <div class="automatic-import">
-            <label class="label check-label"><input type="checkbox" id="lc-automatic"> 하루에 한 번 자동으로 가져오기</label>
-            <p class="hint">앱을 열 때 확인합니다. 위에 넣은 쿠키는 저장하지 않고 서버에 설정된 값만 씁니다.
-              GitHub에 연결되어 있으면 새 풀이를 고른 저장소에도 올립니다.</p>
-          </div>
-
-          <details class="nested-toggle">
-            <summary>
-              <span class="toggle-arrow"><svg aria-hidden="true"><use href="#i-chevron" /></svg></span>
-              <span class="hint">GitHub 자동 push — 풀이를 GitHub에 올리려면 펼치세요</span>
-            </summary>
-            <div class="form-row">
-              <label class="label" for="lc-gh-repo">GitHub 저장소</label>
-              <input id="lc-gh-repo" type="text" placeholder="예) username/my-solutions" />
-            </div>
-            <div class="form-row">
-              <label class="label" for="lc-gh-token">GitHub Personal Access Token</label>
-              <input id="lc-gh-token" type="password" placeholder="ghp_..." />
-              <p class="hint">
-                Settings → Developer settings → Personal access tokens → <b>Contents: Write</b> 권한 필요.
-                소스 코드가 있는 문제만 push됩니다 (세션 쿠키 필요).
-              </p>
-            </div>
-          </details>
-
-          <div class="action-row"><button id="lc-import-btn" class="btn-primary">LeetCode에서 가져오기</button></div>
-        </details>
-      </div>
-
-      <div id="lc-import-result" aria-live="polite"></div>
-      <div id="import-history-list"></div>
-    </section>
-  </main>
-
-  <!-- ── 문제 풀기 모달 ── -->
-  <!-- 모달은 전부 body 직하위에 둔다 — 탭 섹션 안에 있으면 다른 탭 활성 시 조상이
-       display:none 이 되어 열 수도, 포커스할 수도 없다. -->
+  <!-- ── 기록 자세히 보기 ── -->
   <div id="review-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="리뷰 기록 상세">
     <div class="modal-box">
-      <button class="modal-close" id="modal-close" aria-label="닫기">
-        <svg aria-hidden="true"><use href="#i-close" /></svg>
+      <button type="button" class="icon-button modal-close" id="modal-close" aria-label="닫기">
+        <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
       </button>
       <div id="modal-content"></div>
     </div>
   </div>
 
-  <div id="problem-modal" class="pm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pm-title">
-    <div class="pm-box">
-      <div class="pm-header">
-        <h2 id="pm-title">문제 로딩 중...</h2>
-        <span id="pm-difficulty" class="tier-badge"></span>
-        <span id="pm-meta" class="pm-meta"></span>
-        <span id="pm-link" class="pm-link"></span>
-        <!-- 풀이 시간(solve-timer.js) — 언어별 풀이 모드에서는 숨긴다 -->
-        <span id="pm-timer" class="pm-timer hidden" role="group" aria-label="풀이 시간">
-          <span id="pm-timer-value" class="pm-timer-value">00:00</span>
-          <button type="button" id="pm-timer-toggle" class="btn-ghost">일시정지</button>
-          <button type="button" id="pm-timer-reset" class="btn-ghost">초기화</button>
-        </span>
-        <!-- 뷰어가 상단 헤더를 가리므로 연습장 여는 버튼을 여기에도 둔다 -->
-        <button type="button" id="pm-scratch-btn" class="scratch-open-btn">코드 연습장</button>
-        <button id="pm-close-btn" class="pm-close" aria-label="닫기">
-          <svg aria-hidden="true"><use href="#i-close" /></svg>
-        </button>
-      </div>
-      <div class="pm-body">
-        <!-- 왼쪽: 문제문 -->
-        <div class="pm-left" id="pm-pane-statement">
-          <div id="pm-loading" class="alert alert-info">
-            <span class="spinner"></span> 문제 불러오는 중...
-          </div>
-          <div id="pm-statement" class="hidden"></div>
-          <section id="pm-hints" class="pm-ask hidden" aria-labelledby="pm-hints-title">
-            <h3 id="pm-hints-title" class="pm-ask-title">단계별 힌트</h3>
-            <div id="pm-hint-list" class="pm-ask-thread" aria-live="polite"></div>
-            <div class="pm-ask-row">
-              <button type="button" id="pm-hint-btn" class="btn-secondary btn-sm"></button>
-              <span id="pm-hint-msg" class="hint hint-bad" aria-live="polite"></span>
-            </div>
-          </section>
-          <section id="pm-ask" class="pm-ask hidden" aria-labelledby="pm-ask-title">
-            <h3 id="pm-ask-title" class="pm-ask-title">이 문제에 대해 질문하기</h3>
-            <div id="pm-ask-thread" class="pm-ask-thread" aria-live="polite"></div>
-            <textarea id="pm-ask-input" rows="3" aria-labelledby="pm-ask-title"></textarea>
-            <div class="pm-ask-row">
-              <label class="pm-ask-code"><input type="checkbox" id="pm-ask-with-code"> 에디터 코드 함께 보내기</label>
-              <button type="button" id="pm-ask-btn" class="btn-primary btn-sm"
-                      data-label="질문하기" data-loading-label="답을 기다리는 중...">질문하기</button>
-            </div>
-          </section>
-        </div>
-        <!-- 좌우 분할 손잡이 — pane-splitter.js 가 .pm-body 의 --pm-left-w 를 쓴다 -->
-        <div id="pm-split-v" class="pm-splitter pm-splitter-v" role="separator" aria-orientation="vertical"
-             aria-label="문제와 에디터 영역 너비 조절" aria-controls="pm-pane-statement" tabindex="0"></div>
-        <!-- 오른쪽: 코드 에디터(위, 고정 높이) + 실행 결과(아래, 독립 스크롤) -->
-        <div class="pm-right">
-          <div class="pm-pane pm-pane-top" id="pm-pane-editor">
-            <div>
-              <label class="label" for="pm-language">언어</label>
-              <select id="pm-language" data-options="run-languages"></select>
-              <!-- 언어별 풀이 모드 — 고정한 언어와 저장된 풀이 언어 칩(language-solutions.js) -->
-              <div id="pm-solution-mode" class="draft-row hidden">
-                <span id="pm-solution-hint" class="hint"></span>
-                <span id="pm-solution-chips" class="theme-chips pm-solution-chips"></span>
-              </div>
-            </div>
-            <div id="pm-code" class="pm-code"></div>
-            <p id="pm-code-escape-help" class="hint">Esc 를 누르면 에디터 밖으로 나갑니다. 이 창은 Esc 로 닫히지 않습니다.</p>
-            <div class="draft-row">
-              <button type="button" id="pm-code-draft-btn" class="btn-ghost">임시 저장</button>
-              <span id="pm-code-draft-status" class="hint" aria-live="polite"></span>
-            </div>
-            <div class="pm-run-row">
-              <button id="pm-run-btn" class="btn-secondary btn-sm">예제 실행</button>
-              <button type="button" id="pm-solution-save-btn" class="btn-primary btn-sm hidden"
-                data-label="풀이 저장" data-loading-label="저장 중...">풀이 저장</button>
-              <button type="button" id="pm-solution-push-btn" class="btn-secondary btn-sm hidden"
-                data-label="저장소에 올리기" data-loading-label="올리는 중...">저장소에 올리기</button>
-              <button id="pm-submit-btn" class="btn-primary btn-sm hidden">LeetCode 에 제출</button>
-              <button id="pm-review-btn" class="btn-primary btn-sm">코드 리뷰 진행</button>
-              <span id="pm-solution-status" class="hint hidden" aria-live="polite"></span>
-            </div>
-          </div>
-          <!-- 상하 분할 손잡이 — .pm-right 의 --pm-editor-h -->
-          <div id="pm-split-h" class="pm-splitter pm-splitter-h" role="separator" aria-orientation="horizontal"
-               aria-label="에디터와 결과 영역 높이 조절" aria-controls="pm-pane-editor" tabindex="0"></div>
-          <div class="pm-pane pm-pane-bottom" id="pm-pane-results">
-            <div id="pm-test-results" aria-live="polite"></div>
-            <div class="pm-custom-section">
-              <div class="pm-custom-header">
-                <span class="pm-custom-label">커스텀 예제</span>
-                <button id="pm-custom-add-btn" class="pm-custom-add-btn">예제 추가</button>
-              </div>
-              <div id="pm-custom-cases"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ── 코드 연습장 ── 뒤 화면을 막지 않는 창이라 aria-modal 이 없다. 문제 뷰어와 z-index 가 같아
-       DOM 순서로 위에 그려진다 — 뷰어보다 뒤, 명령 팔레트보다 앞에 둔다. -->
+  <!-- ── 코드 연습장 ── 뒤 화면을 막지 않는 창이라 aria-modal 이 없다. 찾기 창보다 앞에 두어 그 아래에 그려지게 한다 -->
   <div id="scratch-window" class="scratch-window hidden" role="dialog" aria-labelledby="scratch-title">
     <div id="scratch-head" class="scratch-head">
-      <h2 id="scratch-title">코드 연습장</h2>
-      <select id="scratch-language" data-options="exec-languages" aria-label="연습장 언어"></select>
-      <button type="button" id="scratch-run-btn" class="btn-primary btn-sm">실행</button>
-      <button type="button" id="scratch-close-btn" class="pm-close" aria-label="코드 연습장 닫기">
-        <svg aria-hidden="true"><use href="#i-close" /></svg>
+      <h2 id="scratch-title">연습장</h2>
+      <select id="scratch-language" class="is-plain" data-options="exec-languages" aria-label="연습장 언어"></select>
+      <button type="button" id="scratch-run-btn" class="btn-primary btn-sm push-right">실행</button>
+      <button type="button" id="scratch-close-btn" class="icon-button" aria-label="연습장 닫기">
+        <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
       </button>
     </div>
     <div class="scratch-body">
       <div id="scratch-code" class="scratch-code"></div>
-      <p id="scratch-code-escape-help" class="hint">Esc 를 누르면 에디터 밖으로 나갑니다.</p>
-      <label class="label" for="scratch-stdin">입력 (stdin)</label>
-      <textarea id="scratch-stdin" rows="3" spellcheck="false"></textarea>
+      <p id="scratch-code-escape-help" class="visually-hidden">Esc 를 누르면 에디터 밖으로 나갑니다.</p>
+      <label class="label" for="scratch-stdin">입력</label>
+      <textarea id="scratch-stdin" class="code-text" rows="3" spellcheck="false"></textarea>
       <div id="scratch-result" class="scratch-result" aria-live="polite">
         <p class="hint">실행하면 출력이 여기에 표시됩니다.</p>
       </div>
     </div>
   </div>
 
-  <!-- ── 명령 팔레트 (⌘K) ── -->
-  <div id="cmdk" class="cmdk-overlay hidden" role="dialog" aria-modal="true" aria-label="명령 팔레트">
-    <div class="cmdk-box">
-      <div class="cmdk-head">
-        <span id="cmdk-crumb" class="cmdk-crumb hidden"></span>
-        <input id="cmdk-input" class="cmdk-input" type="text" autocomplete="off"
-               spellcheck="false" placeholder="할 일이나 문제 번호를 입력하세요" aria-label="명령 검색"
-               role="combobox" aria-expanded="true" aria-controls="cmdk-list"
-               aria-autocomplete="list" />
-        <button type="button" id="cmdk-close" class="cmdk-close" aria-label="닫기">
-          <svg aria-hidden="true"><use href="#i-close" /></svg>
+  <!-- ── 찾기 ── 문제, 태그, 내 기록, 화면을 한 번에 찾는다 (/ 또는 Ctrl+K) -->
+  <div id="finder" class="finder-overlay hidden" role="dialog" aria-modal="true" aria-label="찾기">
+    <div class="finder-box">
+      <div class="finder-head">
+        <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+        <input id="finder-input" type="text" autocomplete="off" spellcheck="false" placeholder="문제 번호, 제목, 태그, 화면"
+          aria-label="찾을 말" role="combobox" aria-expanded="true" aria-controls="finder-list" aria-autocomplete="list" />
+        <button type="button" id="finder-close" class="icon-button" aria-label="닫기">
+          <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
         </button>
       </div>
-      <ul id="cmdk-list" class="cmdk-list" role="listbox" aria-label="명령 결과"></ul>
+      <div id="finder-scopes" class="tabs" role="group" aria-label="찾을 곳"></div>
+      <ul id="finder-list" class="finder-list" role="listbox" aria-label="찾은 것"></ul>
       <!-- listbox 자식은 option 만 둔다 — 안내 한 줄은 목록 밖 라이브 영역에 넣는다. -->
-      <p id="cmdk-notice" class="cmdk-empty hidden" aria-live="polite"></p>
-      <div class="cmdk-foot">
-        <span><kbd>↑</kbd><kbd>↓</kbd> 이동</span>
-        <span><kbd>Enter</kbd> 실행</span>
-        <span><kbd>Esc</kbd> 뒤로 · 닫기</span>
+      <p id="finder-notice" class="finder-notice hidden" aria-live="polite"></p>
+      <div class="finder-foot">
+        <span>골드 dp, codeforces 1400처럼 섞어 찾을 수 있습니다</span>
+        <span>Enter로 열기</span>
       </div>
     </div>
   </div>
@@ -751,40 +611,50 @@
   <script src="/static/js/language-detection.js?v=__V__"></script>
   <script src="/static/js/local-storage.js?v=__V__"></script>
   <script src="/static/js/problem-display.js?v=__V__"></script>
-  <!-- 나중에 풀기 담기 버튼 (api-requests 의존) — 추천·테마·홈이 쓴다 -->
+  <!-- 저장한 문제 (api-requests 의존) — 문제·추천·풀이 창이 쓴다 -->
   <script src="/static/js/saved-problems.js?v=__V__"></script>
-  <!-- registerModal 을 제공한다 — 소비자(problem-modal·history·command-palette)보다 먼저 -->
+  <!-- registerModal 을 제공한다 — 소비자(problem-modal·history·finder)보다 먼저 -->
   <script src="/static/js/modal-accessibility.js?v=__V__"></script>
   <!-- 에디터 임시 저장 (editor 의 codeMirrorEditors·api-requests 의 fetchJsonOk 의존) -->
   <script src="/static/js/draft.js?v=__V__"></script>
+  <!-- 분할 손잡이 (local-storage 의 readLocalStorage/writeLocalStorage 를 쓴다) — 소비자 review·problem-modal 보다 먼저 -->
+  <script src="/static/js/pane-splitter.js?v=__V__"></script>
   <!-- 기능별 모듈 -->
   <script src="/static/js/theme.js?v=__V__"></script>
   <script src="/static/js/github.js?v=__V__"></script>
-  <script src="/static/js/tier-chart.js?v=__V__"></script>
   <script src="/static/js/tabs.js?v=__V__"></script>
+  <!-- 리뷰 한 회차의 내용(코드 리뷰 화면과 기록 창이 함께 쓴다) -->
+  <script src="/static/js/review-detail.js?v=__V__"></script>
   <script src="/static/js/review.js?v=__V__"></script>
+  <!-- 문제의 지난 회차 탭 (review 의 renderReview 를 쓴다) -->
+  <script src="/static/js/review-rounds.js?v=__V__"></script>
   <script src="/static/js/review-samples.js?v=__V__"></script>
+  <script src="/static/js/problems.js?v=__V__"></script>
   <script src="/static/js/recommend.js?v=__V__"></script>
-  <script src="/static/js/themes.js?v=__V__"></script>
-  <!-- 분할 손잡이 (local-storage 의 readLocalStorage/writeLocalStorage 를 쓴다) — 소비자 problem-modal 보다 먼저 -->
-  <script src="/static/js/pane-splitter.js?v=__V__"></script>
   <script src="/static/js/problem-modal.js?v=__V__"></script>
-  <!-- 문제 바로 열기 카드 (problem-modal 의 openProblemModal·problem-display 의 getPlatformSpecification 의존) -->
-  <script src="/static/js/problem-open.js?v=__V__"></script>
   <script src="/static/js/solve-timer.js?v=__V__"></script>
   <script src="/static/js/problem-ask.js?v=__V__"></script>
   <!-- 단계별 힌트 (problem-ask 의 buildProblemContextText·renderTextMath 를 누를 때 쓴다) -->
   <script src="/static/js/problem-hint.js?v=__V__"></script>
   <script src="/static/js/leetcode-judge.js?v=__V__"></script>
-  <!-- 언어별 풀이 (problem-modal 의 openProblemModal·closeProblemModal 을 쓴다. 기록 모달 history 가 부른다) -->
+  <!-- 언어별 풀이 (problem-modal 의 openProblemModal·closeProblemModal 을 쓴다. 기록 창 history 가 부른다) -->
   <script src="/static/js/language-solutions.js?v=__V__"></script>
   <!-- 코드 연습장 (modal-accessibility 의 registerModal 을 로드 시점에 쓴다) -->
   <script src="/static/js/scratchpad.js?v=__V__"></script>
-  <script src="/static/js/statistics.js?v=__V__"></script>
-  <!-- 기록 창이 쓰는 회차 비교와 메모·즐겨찾기 -->
+  <!-- 기록 창과 풀이 창이 쓰는 회차 비교와 메모·즐겨찾기 -->
   <script src="/static/js/code-diff.js?v=__V__"></script>
   <script src="/static/js/problem-marks.js?v=__V__"></script>
+  <script src="/static/js/review-modal.js?v=__V__"></script>
   <script src="/static/js/history.js?v=__V__"></script>
+  <!-- 풀이 창의 왼쪽 탭 (problem-marks 의 메모, history 의 openReviewModal 을 쓴다) -->
+  <script src="/static/js/problem-panels.js?v=__V__"></script>
+  <!-- 제출 달력 — 홈과 통계가 쓴다 -->
+  <script src="/static/js/activity-calendar.js?v=__V__"></script>
+  <!-- 통계 — chart-canvas 가 그래프 공통, tier-chart·solved-charts 가 그림 하나씩 -->
+  <script src="/static/js/chart-canvas.js?v=__V__"></script>
+  <script src="/static/js/tier-chart.js?v=__V__"></script>
+  <script src="/static/js/solved-charts.js?v=__V__"></script>
+  <script src="/static/js/statistics.js?v=__V__"></script>
   <!-- 홈 (history 의 openHistoryTab·openReviewModal, problem-modal 의 openProblemModal 을 누를 때 쓴다) -->
   <script src="/static/js/home.js?v=__V__"></script>
   <script src="/static/js/import-history.js?v=__V__"></script>
@@ -797,6 +667,6 @@
   <script src="/static/js/load-submission.js?v=__V__"></script>
   <!-- 쓰다 만 코드 (review 의 입력칸·load-submission 의 confirmEditorOverwrite 의존) — 읽자마자 저장본을 찾는다 -->
   <script src="/static/js/review-draft.js?v=__V__"></script>
-  <script src="/static/js/command-palette.js?v=__V__"></script>
+  <script src="/static/js/finder.js?v=__V__"></script>
 </body>
 </html>

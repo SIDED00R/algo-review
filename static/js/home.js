@@ -1,27 +1,24 @@
-// 홈 탭 — 현황 요약과 제출 달력, 이어서 풀 임시 저장본, 나중에 풀 문제, 복습할 문제, 다시 풀어볼 문제, 최근 리뷰.
+// 홈 탭 — 오늘 풀 문제, 사이트별 현황, 이어서 풀 임시 저장본, 최근 리뷰, 복습할 문제, 다시 풀어볼 문제, 제출 달력.
 // 칸마다 따로 조회한다. 한 칸이 늦거나 실패해도 나머지는 보인다.
 const HOME_LIST_SIZE = 5;
 // '모두 보기'로 펼친 목록의 id. 행 하나를 지워 목록을 다시 그려도 펼친 채로 둔다.
 const expandedHomeLists = new Set();
 // 다시 풀어볼 문제로 고르는 최신 판정과 정렬(APPLICATION_METADATA 의 efficiencies·review_sorts 키).
 const RETRY_FILTERS = {efficiency: 'poor', sort: 'oldest'};
-// 달력 칸 색 단계가 시작하는 하루 제출 수. 단계 색은 tokens.css 의 --activity-1~4 다.
-const ACTIVITY_LEVEL_STARTS = [1, 2, 3, 5];
-const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
 // 세대 토큰 — 탭 전환과 뷰어 닫기가 겹치면 먼저 보낸 조회의 늦은 응답이 새 목록을 덮는다.
 let homeToken = 0;
 
 function loadHome() {
   const token = ++homeToken;
-  loadHomeSection('home-overview', '/api/overview', renderOverview, token);
-  loadHomeSection('home-drafts', '/api/drafts', renderHomeDrafts, token);
   loadHomeSection(
-    'home-saved',
-    '/api/saved-problems',
-    renderSavedProblems,
+    'home-today',
+    `/api/recommend?platform=${APPLICATION_METADATA.default_statistics_platform}`,
+    renderToday,
     token
   );
+  loadHomeSection('home-overview', '/api/overview', renderOverview, token);
+  loadHomeSection('home-drafts', '/api/drafts', renderHomeDrafts, token);
   loadHomeSection(
     'home-repeats',
     `/api/repeats?utc_offset_minutes=${-new Date().getTimezoneOffset()}`,
@@ -68,219 +65,178 @@ async function loadHomeSection(containerId, url, render, token) {
   }
 }
 
-// ── 현황 ──
+// ── 오늘 풀 문제 ── 추천 결과를 한 문제씩 보인다.
 
-/** 날짜(YYYY-MM-DD, 보는 사람의 시간대) → 제출 수. */
-function countSubmissionsByDate(submissionTimes) {
-  const countByDate = new Map();
-  submissionTimes.forEach(time => {
-    const date = formatLocalDate(time);
-    countByDate.set(date, (countByDate.get(date) || 0) + 1);
-  });
-  return countByDate;
-}
+// 배너에 보이는 문제의 번호. 홈을 다시 불러와도 보던 문제를 그대로 둔다.
+let todayReference = '';
 
-/** 오늘에서 dayOffset 일 떨어진 날. 하루를 24시간으로 더하면 일광 절약 시간제에서 날짜가 밀린다. */
-function getDayFromToday(dayOffset) {
-  const today = new Date();
-  return new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate() + dayOffset
+const TODAY_ART_HTML = `
+  <svg class="today-art" viewBox="0 0 240 140" aria-hidden="true">
+    <g class="today-edges">
+      <path d="M24 70 90 22M90 22 96 116M90 22 164 54M96 116 214 104" />
+      <path class="is-route" d="M24 70 96 116 164 54 214 104" />
+    </g>
+    <g class="today-nodes">
+      <circle cx="24" cy="70" r="15" /><circle class="is-open" cx="90" cy="22" r="15" />
+      <circle cx="96" cy="116" r="15" /><circle cx="164" cy="54" r="15" /><circle cx="214" cy="104" r="15" />
+    </g>
+    <g class="today-names">
+      <text x="24" y="70">A</text><text class="is-open" x="90" y="22">B</text>
+      <text x="96" y="116">C</text><text x="164" y="54">D</text><text x="214" y="104">E</text>
+    </g>
+  </svg>`;
+
+function renderToday(container, data) {
+  const choices = (data.recommendations || []).flatMap(recommendation =>
+    recommendation.problems.map(problem => ({
+      ...problem,
+      tag: recommendation.tag,
+      reason: recommendation.reason,
+    }))
   );
-}
-
-function getDateKey(day) {
-  return formatLocalDate(day.toISOString());
-}
-
-/** 제출이 이어진 날 수. 오늘 아직 제출하지 않았으면 어제까지 센다. */
-function countStreakDays(countByDate) {
-  let dayOffset = countByDate.has(getDateKey(getDayFromToday(0))) ? 0 : -1;
-  let streakDays = 0;
-  while (countByDate.has(getDateKey(getDayFromToday(dayOffset)))) {
-    streakDays++;
-    dayOffset--;
+  if (!choices.length) {
+    container.innerHTML = buildTodayHtml({
+      heading: '오늘 풀 문제를 골라 보세요',
+      note: data.error
+        ? data.error
+        : '풀이 기록이 쌓이면 약한 분야에서 한 문제를 골라 드립니다.',
+      actionsHtml:
+        '<button type="button" class="btn-primary btn-large" data-today-browse>문제 보기</button>',
+    });
+    container
+      .querySelector('[data-today-browse]')
+      .addEventListener('click', () => activateTab('problems'));
+    return;
   }
-  return streakDays;
+  const shown = Math.max(
+    0,
+    choices.findIndex(problem => problem.problem_reference === todayReference)
+  );
+  showTodayProblem(container, choices, shown);
 }
 
-/** 그 주 일요일이 오늘에서 떨어진 날 수. weekOffset 은 이번 주가 0, 지난주가 -1 이다. */
-function getWeekStartOffset(weekOffset) {
-  return weekOffset * 7 - new Date().getDay();
-}
-
-function countWeekSubmissions(countByDate, weekOffset) {
-  const firstDayOffset = getWeekStartOffset(weekOffset);
-  return WEEKDAY_NAMES.reduce((total, _, i) => {
-    const date = getDateKey(getDayFromToday(firstDayOffset + i));
-    return total + (countByDate.get(date) || 0);
-  }, 0);
-}
-
-function buildSummaryItemHtml(label, value, note) {
+function buildTodayHtml({heading, note, actionsHtml}) {
   return `
-    <div class="summary-item">
-      <div class="summary-label">${escapeHtml(label)}</div>
-      <div class="summary-value">${escapeHtml(value)}</div>
-      <div class="summary-note">${escapeHtml(note)}</div>
+    <div class="today">
+      ${TODAY_ART_HTML}
+      <div class="today-text">
+        <h2>${escapeHtml(heading)}</h2>
+        <p class="desc">${escapeHtml(note)}</p>
+      </div>
+      <div class="today-actions">${actionsHtml}</div>
     </div>`;
 }
 
-function buildPendingItemHtml(pendingCount) {
-  const label = findEfficiency(PENDING_EFFICIENCY).label;
-  if (!pendingCount)
-    return buildSummaryItemHtml(label, '0문제', '밀린 리뷰 없음');
-  return `
-    <button type="button" id="home-pending" class="summary-item summary-button">
-      <span class="summary-label">${escapeHtml(label)}</span>
-      <span class="summary-value">${escapeHtml(String(pendingCount))}문제</span>
-      <span class="summary-note">기록에서 보기</span>
-    </button>`;
+function showTodayProblem(container, choices, index) {
+  const problem = choices[index];
+  todayReference = problem.problem_reference;
+  const level = findProblemLevel(problem.platform, problem);
+  const name = [level?.label, getProblemName(problem)]
+    .filter(Boolean)
+    .join(', ');
+  container.innerHTML = buildTodayHtml({
+    heading: `오늘은 ${problem.title}${pickObjectParticle(problem.title)} 풀어 보세요`,
+    note: `${name}. ${problem.tag}: ${problem.reason}`,
+    actionsHtml: `
+      ${choices.length > 1 ? '<button type="button" class="btn-secondary" data-today-next>다른 문제</button>' : ''}
+      <button type="button" class="btn-primary btn-large" data-today-open>풀기</button>`,
+  });
+  container
+    .querySelector('[data-today-open]')
+    .addEventListener('click', () => openHomeProblem(problem));
+  container
+    .querySelector('[data-today-next]')
+    ?.addEventListener('click', () => {
+      showTodayProblem(container, choices, (index + 1) % choices.length);
+      container.querySelector('[data-today-next]').focus();
+    });
 }
 
-function buildPlatformItemHtml(overview) {
+/** 제목 뒤에 붙는 목적격 조사. 한글이 아닌 글자로 끝나면 읽는 소리를 알 수 없어 둘 다 쓴다. */
+function pickObjectParticle(title) {
+  const HANGUL_FIRST = 0xac00;
+  const HANGUL_LAST = 0xd7a3;
+  const FINAL_CONSONANTS = 28;
+  const code = title.trim().slice(-1).charCodeAt(0);
+  if (!(code >= HANGUL_FIRST && code <= HANGUL_LAST)) return '을(를)';
+  return (code - HANGUL_FIRST) % FINAL_CONSONANTS ? '을' : '를';
+}
+
+// ── 현황 ──
+
+function buildSiteCardHtml(overview) {
   const specification = getPlatformSpecification(overview.platform);
-  return buildSummaryItemHtml(
-    specification.label,
-    `${overview.total_reviews}문제`,
-    overview.average_tier
-      ? `${specification.averageLabel} ${overview.average_tier_name}`
-      : '난이도 기록 없음'
-  );
+  const {good = 0, ok = 0, poor = 0} = overview.efficiency_counts;
+  const judgedCount = good + ok + poor;
+  const goodPercent = judgedCount ? Math.round((good / judgedCount) * 100) : 0;
+  const average = overview.average_name
+    ? `${specification.averageLabel} ${overview.average_name}`
+    : '';
+  const efficiency = judgedCount
+    ? `효율적 ${goodPercent}%`
+    : '리뷰 기록이 없습니다';
+  return `
+    <div class="card site-card site-${escapeHtml(overview.platform)}">
+      <span class="hexagon hexagon-xl" aria-hidden="true">${escapeHtml(specification.shortLabel)}</span>
+      <div class="site-card-main">
+        <div class="site-card-head">
+          <h2>${escapeHtml(specification.label)}</h2>
+          <span class="number">${overview.solved_count.toLocaleString()}문제</span>
+        </div>
+        <span class="bar"><span style="width: ${goodPercent}%"></span></span>
+        <div class="site-card-foot"><span>${escapeHtml(efficiency)}</span><span>${escapeHtml(average)}</span></div>
+      </div>
+    </div>`;
 }
 
 function renderOverview(container, data) {
+  container.innerHTML = data.platforms.map(buildSiteCardHtml).join('');
+  const pendingButton = document.getElementById('home-pending');
+  pendingButton.classList.toggle('hidden', !data.pending_count);
+  pendingButton.textContent = `리뷰를 기다리는 문제 ${data.pending_count}개`;
+  renderHomeActivity(data);
+}
+
+function renderHomeActivity(data) {
+  const container = document.getElementById('home-activity');
   const countByDate = countSubmissionsByDate(data.submission_times);
+  const streakDays = countStreakDays(countByDate);
   const hasSubmittedToday = countByDate.has(getDateKey(getDayFromToday(0)));
+  const heading = streakDays
+    ? `${streakDays}일 연속으로 풀고 있습니다`
+    : '오늘부터 다시 이어 가 보세요';
   container.innerHTML = `
-    <div class="home-summary">
-      ${buildSummaryItemHtml(
-        '이번 주 제출',
-        `${countWeekSubmissions(countByDate, 0)}회`,
-        `지난주 ${countWeekSubmissions(countByDate, -1)}회`
-      )}
-      ${buildSummaryItemHtml(
-        '연속 제출',
-        `${countStreakDays(countByDate)}일`,
-        hasSubmittedToday ? '오늘 제출함' : '오늘은 아직 없음'
-      )}
-      ${buildPendingItemHtml(data.pending_count)}
-      ${data.platforms.map(buildPlatformItemHtml).join('')}
-    </div>
-    ${buildActivityHtml(countByDate, data.activity_weeks)}`;
-  document
-    .getElementById('home-pending')
-    ?.addEventListener('click', () =>
-      openHistoryTab({efficiency: PENDING_EFFICIENCY})
-    );
-  bindActivityCaption(container);
-}
-
-// ── 제출 달력 ── 한 열이 일요일에 시작하는 한 주고, 마지막 열이 이번 주다.
-
-function getActivityLevel(count) {
-  return ACTIVITY_LEVEL_STARTS.filter(start => count >= start).length;
-}
-
-function buildActivityWeekHtml(countByDate, weekOffset) {
-  const firstDayOffset = getWeekStartOffset(weekOffset);
-  const days = WEEKDAY_NAMES.map((_, i) => getDayFromToday(firstDayOffset + i));
-  // 1일이 든 주 위에 달 이름을 쓴다. 이번 주는 글자가 달력 오른쪽으로 넘쳐 뺀다.
-  const monthStart = days.find(day => day.getDate() === 1);
-  const monthLabel =
-    monthStart && weekOffset < 0 ? `${monthStart.getMonth() + 1}월` : '';
-  const cells = days.map((day, i) => {
-    if (firstDayOffset + i > 0) return '<span></span>';
-    const date = getDateKey(day);
-    const count = countByDate.get(date) || 0;
-    return `<span class="activity-cell activity-${getActivityLevel(count)}"
-      data-caption="${date} (${WEEKDAY_NAMES[i]}) 제출 ${count}회"></span>`;
-  });
-  return `<span class="activity-month">${monthLabel}</span>${cells.join('')}`;
-}
-
-/** 달력에 그린 날만 센 한 줄 요약. 서버는 달력보다 며칠 앞의 제출까지 준다. */
-function buildActivitySummary(countByDate, weekCount) {
-  const firstDate = getDateKey(
-    getDayFromToday(getWeekStartOffset(1 - weekCount))
-  );
-  const counts = [...countByDate]
-    .filter(([date]) => date >= firstDate)
-    .map(([, count]) => count);
-  const totalCount = counts.reduce((total, count) => total + count, 0);
-  return `최근 1년 동안 ${counts.length}일, ${totalCount}회 제출`;
-}
-
-function buildActivityHtml(countByDate, weekCount) {
-  const summary = buildActivitySummary(countByDate, weekCount);
-  // 글자가 붙지 않게 하루씩 걸러 월·수·금만 쓴다.
-  const weekdayLabels = WEEKDAY_NAMES.map(
-    (name, i) => `<span class="activity-weekday">${i % 2 ? name : ''}</span>`
-  );
-  const weeks = Array.from({length: weekCount}, (_, i) =>
-    buildActivityWeekHtml(countByDate, i - weekCount + 1)
-  );
-  const legendCells = [0, ...ACTIVITY_LEVEL_STARTS].map(
-    count =>
-      `<span class="activity-cell activity-${getActivityLevel(count)}"></span>`
-  );
-  return `
-    <div class="activity-scroll">
-      <div class="activity-grid" role="img" aria-label="제출 달력. ${summary}">
-        <span></span>${weekdayLabels.join('')}${weeks.join('')}
+    <div class="card home-activity">
+      <div>
+        <h2>${heading}</h2>
+        <p class="desc">이번 주 ${countWeekSubmissions(countByDate, 0)}회, 지난주 ${countWeekSubmissions(countByDate, -1)}회</p>
+        <p class="desc">${hasSubmittedToday ? '오늘 제출했습니다' : '오늘은 아직 제출하지 않았습니다'}</p>
       </div>
-    </div>
-    <div class="activity-foot">
-      <span class="activity-caption" data-default="${summary}">${summary}</span>
-      <span class="activity-legend" aria-hidden="true">적음 ${legendCells.join('')} 많음</span>
+      <div class="home-calendar">${buildActivityHtml(countByDate, data.activity_weeks)}</div>
     </div>`;
-}
-
-/** 달력 칸에 올리면 아래 설명 줄이 그날의 제출 수로 바뀐다. */
-function bindActivityCaption(container) {
-  const grid = container.querySelector('.activity-grid');
-  const caption = container.querySelector('.activity-caption');
-  grid.addEventListener('pointerover', event => {
-    caption.textContent =
-      event.target.dataset.caption || caption.dataset.default;
-  });
-  grid.addEventListener('pointerleave', () => {
-    caption.textContent = caption.dataset.default;
-  });
-  // 좁은 화면에서는 달력이 가로로 넘친다 — 최근 주가 보이게 오른쪽 끝에서 시작한다.
-  const scroller = container.querySelector('.activity-scroll');
-  scroller.scrollLeft = scroller.scrollWidth;
+  bindActivityCaption(container);
 }
 
 // ── 문제 목록 ──
 
-/** 홈 목록의 행 하나. sideHtml 은 이스케이프한 HTML 이다. 제목과 난이도를 모르는 임시 저장본은
- *  플랫폼 이름 배지와 문제 번호로 보인다. */
-function buildHomeRowHtml({key, platform, tierName, title, label, sideHtml}) {
-  const specification = getPlatformSpecification(platform);
-  const badgeHtml = buildTierBadgeHtml(
-    tierName ? specification.getViewerBadgeClass(tierName) : '',
-    escapeHtml(tierName || specification.label)
-  );
-  const nameHtml = title
-    ? `${escapeHtml(title)} <span class="problem-row-id">#${escapeHtml(label)}</span>`
-    : escapeHtml(label);
+/** 홈 목록의 행 하나. sideHtml 은 이스케이프한 HTML 이다. 제목을 모르는 임시 저장본은 문제 이름만 보인다. */
+function buildHomeRowHtml({key, problem, note, sideHtml = ''}) {
   return `
-    <div class="problem-row" data-key="${escapeHtml(key)}">
-      ${badgeHtml}
-      <span class="problem-row-title">${nameHtml}</span>
-      <span class="problem-row-side">${sideHtml}</span>
+    <div class="item" data-key="${escapeHtml(key)}">
+      ${buildHexagonHtml(problem.platform, problem)}
+      <span class="item-main">
+        <span class="item-title">${escapeHtml(problem.title || getProblemName(problem))}</span>
+        <span class="item-note">${escapeHtml(note)}</span>
+      </span>
+      <span class="item-side">${sideHtml}${buildIconHtml('chevron')}</span>
     </div>`;
 }
 
-function buildReviewRowHtml(problem, sideHtml) {
+function buildReviewRowHtml(problem, note, sideHtml) {
   return buildHomeRowHtml({
     key: `${problem.platform}:${problem.problem_reference}`,
-    platform: problem.platform,
-    tierName: problem.tier_name,
-    title: problem.title,
-    label: getProblemLabel(problem),
+    problem,
+    note,
     sideHtml,
   });
 }
@@ -289,15 +245,15 @@ function buildReviewRowHtml(problem, sideHtml) {
  *  HOME_LIST_SIZE 개까지 보이고 나머지는 '모두 보기'를 누르면 펼친다. */
 function renderHomeRows(container, items, buildRowHtml, activate, emptyText) {
   if (!items.length) {
-    container.innerHTML = `<div class="alert alert-info">${escapeHtml(emptyText)}</div>`;
+    container.innerHTML = `<p class="empty-note">${escapeHtml(emptyText)}</p>`;
     return;
   }
   const isCollapsed =
     items.length > HOME_LIST_SIZE && !expandedHomeLists.has(container.id);
   container.innerHTML = `
-    <div class="problem-list">${items.map(buildRowHtml).join('')}</div>
+    <div class="item-list">${items.map(buildRowHtml).join('')}</div>
     ${isCollapsed ? `<div class="home-more"><button type="button" class="btn-ghost">${items.length}개 모두 보기</button></div>` : ''}`;
-  const rows = container.querySelectorAll('.problem-row');
+  const rows = container.querySelectorAll('.item');
   rows.forEach((row, i) => {
     makeRowActivatable(row, () => activate(items[i]));
     row.classList.toggle('hidden', isCollapsed && i >= HOME_LIST_SIZE);
@@ -310,7 +266,7 @@ function renderHomeRows(container, items, buildRowHtml, activate, emptyText) {
   });
 }
 
-/** 문제 하나를 뷰어로 연다. */
+/** 문제 하나를 문제 풀이 창으로 연다. */
 function openHomeProblem(problem) {
   openProblemModal(
     problem.platform,
@@ -325,13 +281,9 @@ function buildDraftRowHtml(draft) {
   const language = `${getRunLanguageLabel(draft.language)}${mode}`;
   return buildHomeRowHtml({
     key: draft.draft_key,
-    platform: draft.platform,
-    tierName: draft.tier_name,
-    title: draft.title,
-    label: draft.problem_reference,
-    sideHtml: `
-      <span>${escapeHtml(language)} · ${escapeHtml(formatLocalMonthDayTime(draft.updated_at))}</span>
-      <button type="button" class="btn-ghost" data-delete-draft="${escapeHtml(draft.draft_key)}">지우기</button>`,
+    problem: draft,
+    note: `${language}, ${formatLocalMonthDayTime(draft.updated_at)}까지 씀`,
+    sideHtml: `<button type="button" class="btn-ghost is-quiet" data-delete-draft="${escapeHtml(draft.draft_key)}">지우기</button>`,
   });
 }
 
@@ -363,13 +315,9 @@ async function deleteDraft(button) {
   button.disabled = true;
   try {
     // 빈 코드를 저장하면 서버가 저장본을 지운다.
-    await fetchJsonOk(
+    await postJson(
       `/api/drafts/${encodeURIComponent(button.dataset.deleteDraft)}`,
-      {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({code: ''}),
-      },
+      {code: ''},
       '임시 저장본을 지우지 못했습니다.'
     );
     refreshHome();
@@ -377,40 +325,6 @@ async function deleteDraft(button) {
     button.disabled = false;
     alert(e.message);
   }
-}
-
-/** 행 버튼 하나를 배선한다 — 서버에 반영하고 홈을 다시 그린다. problems 는 행 순서 그대로다. */
-function bindHomeRowButtons(container, problems, request) {
-  container.querySelectorAll('[data-row-action]').forEach((button, i) => {
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      try {
-        await request(problems[i]);
-        refreshHome();
-      } catch (e) {
-        button.disabled = false;
-        alert(e.message);
-      }
-    });
-  });
-}
-
-function renderSavedProblems(container, data) {
-  rememberSavedProblems(data.problems);
-  renderHomeRows(
-    container,
-    data.problems,
-    problem =>
-      buildReviewRowHtml(
-        problem,
-        '<button type="button" class="btn-ghost" data-row-action>빼기</button>'
-      ),
-    openHomeProblem,
-    "담아 둔 문제가 없습니다. 추천·테마 목록에서 '나중에 풀기'를 누르면 여기에 모입니다."
-  );
-  bindHomeRowButtons(container, data.problems, problem =>
-    removeSavedProblem(problem.platform, problem.problem_reference)
-  );
 }
 
 function renderRepeats(container, data) {
@@ -423,15 +337,24 @@ function renderRepeats(container, data) {
         : '오늘';
       return buildReviewRowHtml(
         problem,
-        `<span>${escapeHtml(`${problem.interval_days}일 뒤 복습 · ${overdue}`)}</span>
-         <button type="button" class="btn-ghost" data-row-action>복습함</button>`
+        `${problem.interval_days}일 뒤 복습, ${overdue}`,
+        '<button type="button" class="btn-secondary btn-sm" data-row-action>복습함</button>'
       );
     },
     openHomeProblem,
     '오늘 복습할 문제가 없습니다.'
   );
-  bindHomeRowButtons(container, data.repeats, problem =>
-    fetchJsonOk(
+  container.querySelectorAll('[data-row-action]').forEach((button, i) => {
+    button.addEventListener('click', () =>
+      finishRepeat(button, data.repeats[i])
+    );
+  });
+}
+
+async function finishRepeat(button, problem) {
+  button.disabled = true;
+  try {
+    await fetchJsonOk(
       buildProblemUrl(
         '/api/repeats',
         problem.platform,
@@ -439,8 +362,12 @@ function renderRepeats(container, data) {
       ),
       {method: 'POST'},
       '복습을 기록하지 못했습니다.'
-    )
-  );
+    );
+    refreshHome();
+  } catch (e) {
+    button.disabled = false;
+    alert(e.message);
+  }
 }
 
 function renderRetryProblems(container, data) {
@@ -450,7 +377,7 @@ function renderRetryProblems(container, data) {
     problem =>
       buildReviewRowHtml(
         problem,
-        `<span>${escapeHtml(formatLocalDate(problem.last_submitted))}</span>`
+        `${getProblemName(problem)}, ${formatLocalDate(problem.last_submitted)}`
       ),
     openHomeProblem,
     `${findEfficiency(RETRY_FILTERS.efficiency).label} 판정을 받은 문제가 없습니다.`
@@ -461,14 +388,14 @@ function renderRecentReviews(container, data) {
   renderHomeRows(
     container,
     data.problems,
-    problem => {
-      const efficiency = problem.last_efficiency;
-      return buildReviewRowHtml(
+    problem =>
+      buildReviewRowHtml(
         problem,
-        `<span class="${getEfficiencyClass(efficiency)}">${escapeHtml(getEfficiencyLabel(efficiency))}</span>
-         <span>${escapeHtml(formatLocalDate(problem.last_submitted))}</span>`
-      );
-    },
+        [problem.complexity, formatLocalDate(problem.last_submitted)]
+          .filter(Boolean)
+          .join(', '),
+        buildEfficiencyHtml(problem.last_efficiency, 'eff-label')
+      ),
     problem => openReviewModal(problem.platform, problem.problem_reference),
     '아직 리뷰 기록이 없습니다.'
   );
@@ -480,3 +407,8 @@ document
 document
   .getElementById('home-recent-all')
   .addEventListener('click', () => openHistoryTab());
+document
+  .getElementById('home-pending')
+  .addEventListener('click', () =>
+    openHistoryTab({efficiency: PENDING_EFFICIENCY})
+  );

@@ -62,7 +62,7 @@ async function saveReviewDraft(keepalive = false) {
         : ''
     );
   } catch (e) {
-    showReviewDraftStatus(`임시 저장 실패 — ${e.message}`, true);
+    showReviewDraftStatus(`임시 저장 실패: ${e.message}`, true);
   }
 }
 
@@ -118,7 +118,7 @@ async function loadReviewDraft() {
     if (canSaveReviewDraft) saveReviewDraft();
   } catch (e) {
     showReviewDraftStatus(
-      `임시 저장본을 불러오지 못했습니다 (자동 저장 꺼짐) — ${e.message}`,
+      `임시 저장본을 불러오지 못해 자동 저장을 껐습니다: ${e.message}`,
       true
     );
   }
