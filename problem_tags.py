@@ -4,6 +4,7 @@
 """
 
 import recommender
+from platforms import PLATFORM_LABELS
 
 # (키, 이름, 사이트별 태그 키). 키가 없는 사이트에는 그 분야가 없다(SQL 은 LeetCode 뿐).
 COMMON_TAGS = (
@@ -43,6 +44,8 @@ def resolve_tag_keys(platform: str, tag: str) -> dict[str, str]:
     if platform and any(tag == key for key, _name in recommender.CORE_TAGS[platform]):
         return {platform: tag}
     keys = next((keys for key, _name, keys in COMMON_TAGS if key == tag), None)
-    if keys is None or (platform and platform not in keys):
+    if keys is None:
         raise ValueError("고를 수 없는 태그입니다.")
+    if platform and platform not in keys:
+        raise ValueError(f"{PLATFORM_LABELS[platform]}에는 없는 태그입니다.")
     return {platform: keys[platform]} if platform else keys

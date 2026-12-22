@@ -28,9 +28,8 @@ function getTierLabel(score) {
 /** 그래프 대신 안내 문구를 보인다. 빈 문구면 그래프 자리를 되돌린다. */
 function showChartMessage(text) {
   const emptyElement = document.getElementById('tier-chart-empty');
-  document
-    .getElementById('tier-chart')
-    .parentElement.classList.toggle('hidden', Boolean(text));
+  // 그래프 도구를 불러오지 못하면 canvas 가 없다 — canvas 를 거치지 않고 앞의 그래프 자리를 숨긴다.
+  emptyElement.previousElementSibling.classList.toggle('hidden', Boolean(text));
   emptyElement.textContent = text;
   emptyElement.classList.toggle('hidden', !text);
 }

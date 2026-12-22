@@ -20,7 +20,7 @@
 }
 
 /* ═══ 기록 ═══ */
-.favorite-mark { margin-right: var(--s-1); color: var(--eff-ok); }
+.favorite-mark { display: inline-block; margin-right: var(--s-1); vertical-align: -2px; color: var(--eff-ok); }
 .favorite-mark .icon { width: var(--icon-sm); height: var(--icon-sm); }
 .cell-complexity { white-space: nowrap; }
 

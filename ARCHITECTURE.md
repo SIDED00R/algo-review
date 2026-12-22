@@ -87,7 +87,7 @@
 | `llm_client.py` | OpenAI 호환 클라이언트 싱글턴 + 응답 가드 — LLM 을 부르는 모듈(`analyzer`·`statement_translator`·`problem_tutor`)이 공유한다. 호출마다 클라이언트를 만들면 httpx 커넥션 풀과 TLS 핸드셰이크를 매번 버리고, `max_retries` 를 안 박으면 실효 상한이 3×timeout + 백오프가 된다 |
 | `claude_client.py` | Claude 구독 원샷 호출 — Claude Agent SDK 가 CLI 를 띄워 답 한 덩어리를 받는다. 도구 0개(빈 `--tools`)·프롬프트 글자 그대로(`verbatim_prompts` — `@<경로>` 파일 펼치기 끔)·설정 파일/MCP 미사용·1턴·세션 미저장. 호출마다 CLI 프로세스(약 230MB)가 떠서 동시 호출을 2개로 묶고, 30초 안에 자리가 안 나거나 120초 안에 답이 없으면 `ClaudeUnavailableError` |
 | `login_gate.py` | 로그인 게이트 — `LoginGateMiddleware` 가 운영 요청의 세션 쿠키(서명·만료·허용 이메일)를 확인해 미로그인이면 `/` 는 `APPLICATION_URL` 의 로그인 주소로 보내고(Cloud Run 주소가 둘이라 state 쿠키 호스트를 콜백 호스트에 맞춘다) 나머지는 401. 세션 쿠키 발급(`make_session`)·검증(`get_session_email`)·빠진 로그인 설정 목록(`list_missing_login_settings` — 로그인 흐름 라우트도 같은 기준으로 503). 예외 경로·설정 누락은 보안 경계 16번 |
-| `problem_catalog.py` | 세 사이트의 문제 목록을 DB(`problems`)에 모은다. 처음 한 번은 CLI(`python problem_catalog.py`)로 전부 읽고, 그 뒤에는 앱을 열 때 `update_due_catalogs` 가 확인한 지 일주일이 지난 사이트만 읽는다. 백준은 저장된 가장 큰 번호 다음부터 50문제씩 이어서 읽고(앱에서는 한 번에 40쪽) 끝까지 읽으면 최근 5쪽을 다시 읽어 뒤늦게 붙은 난이도·태그를 채운다. Codeforces·LeetCode 는 목록 전체를 읽는다. 읽는 중이거나 실패한 사이트는 10분 뒤에 다시 확인한다 |
+| `problem_catalog.py` | 세 사이트의 문제 목록을 DB(`problems`)에 모은다. 처음 한 번은 CLI(`python problem_catalog.py`)로 전부 읽고, 그 뒤에는 앱을 열 때 `update_due_catalogs` 가 확인한 지 일주일이 지난 사이트만 읽는다. 백준은 저장된 가장 큰 번호에서 250번 앞부터 50문제씩 번호순으로 읽어(앱에서는 한 번에 40쪽) 뒤늦게 붙은 난이도·태그를 채우고 새 문제를 더한다. Codeforces·LeetCode 는 목록 전체를 읽는다. 읽는 중이거나 실패한 사이트는 10분 뒤에 다시 확인한다 |
 | `timestamps.py` | 저장 시각의 단일 규약 — 항상 오프셋 있는 UTC 로 저장(`get_utc_now_iso`), 읽을 때 오프셋 없는 값은 UTC 로 해석(`parse_stored`) |
 | `markdown_escape.py` | GitHub README 의 리뷰 텍스트에서 물결표 한 개(`~`)를 `\~` 로 이스케이프(`escape_single_tildes`) — GFM 은 `1~2, 3~4` 의 `2, 3` 을 취소선으로 그린다. 펜스 코드 블록(목록·인용 안 포함)·한 줄 안의 인라인 코드·URL·`~~` 는 그대로(줄 단위 판정이라 4칸 들여쓴 코드 블록과 줄을 넘는 인라인 코드는 예외). 앱 화면은 `safe-html.js` 의 `renderMarkdown` 이 marked 의 취소선 토크나이저를 `~~` 에만 쓰게 해 한 개짜리를 물결표 그대로 그린다 |
 | `backfill_statements.py` | 기존 기록의 `problem_statement` 백필(일회성 CLI). BOJ 는 GitHub README, CF 는 codeforces.com 재수집. dry-run 기본, `--apply` 로만 기록 |
@@ -146,7 +146,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 ### 외부 클라이언트 레이어 (`clients/`)
 | 파일 | 단일 책임 |
 |------|----------|
-| `clients/solved_ac.py` | solved.ac API v4(모든 요청에 `x-client-id`·`x-client-secret` — `SOLVED_AC_CLIENT_ID`/`SECRET`), BOJ 스크래핑. 문제의 태그는 key 만 오므로 이름은 `/tags` 목록에서 붙이고, 묶음 조회는 검색 `id:A\|id:B…` 8개씩(사용자 토큰 없는 검색의 항 수 상한), 문제 목록 읽기(`list_boj_problems_after`·`list_recent_boj_problems`)는 `oj:boj` 로 다른 OJ 문제를 거른다. `TIER_NAMES` 의 정본은 `difficulty_levels.py` 다. `get_boj_problem_sections()` 는 실패 시 `None` — CF 쌍둥이 함수와 같은 계약이다 |
+| `clients/solved_ac.py` | solved.ac API v4(모든 요청에 `x-client-id`·`x-client-secret` — `SOLVED_AC_CLIENT_ID`/`SECRET`), BOJ 스크래핑. 문제의 태그는 key 만 오므로 이름은 `/tags` 목록에서 붙이고, 묶음 조회는 검색 `id:A\|id:B…` 8개씩(사용자 토큰 없는 검색의 항 수 상한), 문제 목록 읽기(`list_boj_problems_after`)는 `oj:boj` 로 다른 OJ 문제를 거른다. `TIER_NAMES` 의 정본은 `difficulty_levels.py` 다. `get_boj_problem_sections()` 는 실패 시 `None` — CF 쌍둥이 함수와 같은 계약이다 |
 | `clients/boj_problem.py` | 백준 문제 페이지 요청(`fetch_boj_soup`, 404 는 `ProblemNotFoundError`)과 뷰어용 추출(`scrape_boj_problem` — 제목·시간/메모리 제한·섹션 HTML(그림·링크 절대 URL)·텍스트판(첨자는 `2^{31}`)·예제). `clients/solved_ac.py` 의 본문 수집도 페이지 요청·텍스트판(`get_section_text`)·예제·스페셜 저지 표시를 같이 쓴다 |
 | `clients/codeforces.py` | Codeforces API, 문제 목록, 문제 메타/본문 스크래핑 |
 | `clients/leetcode.py` | LeetCode 공개 GraphQL(문제 목록·본문) + 세션 쿠키로 내 제출 코드. 문제 식별자는 titleSlug, 번호는 스냅샷으로 대응. 스냅샷은 42 요청이라 `api_cache` 에 하루 저장한다 |
@@ -223,7 +223,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `problem-display.js` | 플랫폼 표(`PLATFORMS`·`getPlatformSpecification`: 입력 규약·URL·난이도 클래스·뷰어 주소를 한 곳에, 이름·난이도 구간은 `APPLICATION_METADATA`)와 문제 표시 함수(난이도 육각형 `buildHexagonHtml`·표 칸 `buildLevelBadgeHtml`, 문제 이름·URL, 효율 판정 이름). 다른 JS 는 플랫폼 문자열을 직접 비교하지 않는다 |
 | `safe-html.js` · `api-requests.js` · `ui-controls.js` · `time-format.js` · `local-storage.js` · `language-detection.js` | 공통 유틸 — HTML 이스케이프·정화·마크다운(escapeHtml, sanitizeHtml, renderMarkdown) / fetch 골격·목록 쿼리(fetchJsonOk, buildListQuery) / 아이콘·로딩·오류·페이저·CSS 픽셀(buildIconHtml, setLoading, showError, renderPager, readCssPixels) / 시각 표시 / localStorage 읽기·쓰기 / 언어 추정(detectLanguage) |
 | `editor.js` | CodeMirror 에디터 초기화 및 관리 — 언어별 모드는 `APPLICATION_METADATA` 언어 목록에서 읽는다 |
-| `load-submission.js` | 지난 제출을 리뷰 폼에 채워 편집 가능한 상태로 만든다. 진입점 다섯(코드 리뷰 화면의 버튼과 지난 회차·기록 창·찾기 창·문제 풀이 창)이 이 파일의 `fillReviewForm` 을 쓴다 |
+| `load-submission.js` | 지난 제출을 리뷰 폼에 채워 편집 가능한 상태로 만든다. 진입점 넷(코드 리뷰 화면의 버튼과 지난 회차·기록 창·문제 풀이 창)이 이 파일의 `fillReviewForm` 을 쓴다 |
 | `finder.js` | 찾기 창(`/`, Ctrl(⌘)+K) — 문제·태그·내 기록·화면을 한 입력칸에서 찾는다. 문제 목록에 없는 번호·slug·URL 은 `/api/problem/lookup` 으로 원래 사이트에서 찾아 연다 |
 | `theme.js` | 다크/라이트 테마 토글 (`html[data-theme]`). 첫 페인트 전 확정은 `index.html` `<head>` 인라인 스크립트가 담당 |
 | `github.js` | GitHub OAuth 연결 UI |
@@ -273,7 +273,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `server.py` | `db.run_migrations` | lifespan 기동 시 Alembic `upgrade head` |
 | `routes/problems.py` | `problem_query.parse_problem_query` · `problem_tags.resolve_tag_keys` · `db.search_problems` · `db.pick_random_problem` | 검색어·태그를 조건으로 바꿔 문제 목록에서 찾기 |
 | `routes/problems.py` | `problem_catalog.update_due_catalogs` | 확인한 지 일주일이 지난 사이트의 새 문제 더하기 |
-| `problem_catalog.py` | `clients.list_boj_problems_after` · `list_recent_boj_problems` · `list_codeforces_problems` · `list_leetcode_problems` | 사이트별 문제 목록 읽기 |
+| `problem_catalog.py` | `clients.list_boj_problems_after` · `list_codeforces_problems` · `list_leetcode_problems` | 사이트별 문제 목록 읽기 |
 | `problem_catalog.py` | `db.claim_problem_catalog` · `db.save_problems` · `db.schedule_problem_catalog` | 이번 확인을 선점하고, 문제를 저장하고, 다음 확인 시각을 남기기 |
 | `routes/problem_resolve.py` | `clients.get_codeforces_problem_information` | CF 문제 메타데이터 조회 |
 | `routes/problem_resolve.py` | `clients.get_leetcode_problem_information` | LeetCode 문제 메타데이터 조회 (번호·slug·URL → slug) |
@@ -419,13 +419,13 @@ Cloud Run 은 공개(`--allow-unauthenticated`, 위 7번)라 URL 만 알면 요�
 | outline 클리핑 | 래퍼에 `overflow:hidden` 이 있으면 **자식**의 `outline-offset` 링은 전량 잘린다 — 포커스 표시가 사라진 채 규칙은 남아 있다 | 링은 래퍼 자신의 `:focus-within` 에 그린다. 자기 overflow 는 자기 outline 을 자르지 않는다 |
 | 비텍스트 대비 | 텍스트 대비(1.4.3)만 검산하면 **1.4.11(비텍스트 3:1)** 이 빠진다. 빈 입력칸은 테두리가 유일한 식별 수단인데 `--line`/`--line-strong` 은 3:1 에 못 미친다 | 입력칸 경계 전용 `--line-control` 을 분리한다(카드 구분선은 장식이라 대상 아님 — 일괄 상향하면 화면이 시끄러워진다). 글자가 있는 버튼·칩은 글자가 식별 수단이라 테두리 없는 회색 채움으로 둔다 |
 | ARIA 선언 vs 동작 | `role="tablist"` 를 선언하면 보조기술 사용자는 화살표 키 이동을 기대한다. 선언만 있고 동작이 없으면 없는 것보다 나쁘다 | 화살표·Home·End + roving tabindex 를 `tabs.js` 에 둔다. 마크업의 초기 `tabindex` 도 맞춘다(JS 실행 전 상태) |
-| 모달 위치 | 탭 섹션 안에 있는 모달은 다른 탭 활성 시 조상이 `display:none` 이 되어 **열 수도, 포커스할 수도 없다** | 모달·창 넷(리뷰 기록·문제 뷰어·코드 연습장·명령 팔레트) 전부 body 직하위. Esc·포커스 트랩·초기 포커스·복원은 `modal-accessibility.js` 한 곳에서 등록한다(모달마다 복제하면 새 모달에서 또 빠진다) |
+| 모달 위치 | 탭 섹션 안에 있는 모달은 다른 탭 활성 시 조상이 `display:none` 이 되어 **열 수도, 포커스할 수도 없다** | 모달·창 넷(리뷰 기록·문제 뷰어·코드 연습장·찾기 창) 전부 body 직하위. Esc·포커스 트랩·초기 포커스·복원은 `modal-accessibility.js` 한 곳에서 등록한다(모달마다 복제하면 새 모달에서 또 빠진다) |
 | 에디터 안의 Esc | CodeMirror 의 Esc(포커스 탈출)는 기본 동작만 막고 keydown 을 위로 흘려보낸다 — 모달 루트가 그것으로 닫히면 **작성 중이던 코드가 그대로 사라진다**(문제 뷰어의 에디터 값은 닫는 순간 어디에도 남지 않는다) | 에디터가 든 창(문제 뷰어·코드 연습장)만 `escapeCloses: false` 로 등록한다(닫기는 ✕ 버튼). 연습장은 닫아도 값이 남지만 같은 옵션이다 — Esc 는 에디터 탈출로만 쓴다. 에디터가 없는 모달은 그대로 Esc 로 닫힌다 |
 | 임시 저장 바인딩 순서 | 문제 뷰어는 열 때 에디터를 비운다. 임시 저장에 **먼저** 붙이면 그 비우기가 변경으로 잡혀 복원본이 빈 값으로 덮인다 | `setEditorValue('pm-code', '')` **뒤에** `bindDraft` 한다. 닫을 때와 다른 문제를 열 때는 `unbindDraft` 가 디바운스 대기분을 먼저 넘기고, `bindDraft` 는 그 저장이 끝난 뒤에 읽는다(먼저 읽으면 옛 코드가 복원된다). 기본 코드 스텁은 저장본 조회가 끝난 **뒤에** 채운다 — 먼저 채우면 복원이 "이미 내용 있음"으로 막힌다 |
 | 못 읽은 임시 저장본 | 조회가 실패했는데(온디맨드 DB 정지 등) 자동 저장을 켜면 **첫 타이핑이 읽지 못한 저장본을 덮어쓴다** — 실패한 순간이 곧 유실이다. 조회가 끝나기 전에 친 글자도 복원을 막아 같은 결과가 된다 | 조회하는 동안 에디터를 읽기 전용으로 잠근다. 조회 성공 시에만 `loaded` 를 세우고, 그때만 자동 저장한다. 실패한 자리는 '임시 저장' 버튼(수동)으로만 쓴다 |
 | 문자열 수준 테스트 | 빌드 스텝이 없어 JS/CSS 배선은 문자열 검사가 유일한 방어선이다. 정확 문자열은 공백·인용부호에 깨지고, 느슨한 부분문자열은 `ArrowRightX` 같은 오타를 통과시킨다. **결함을 설명하는 주석에 그 결함의 코드 형태가 적혀 있어** 거짓 빨강도 난다 | 정규식으로 쓴다(`tests/test_frontend_invariants.py`) |
 | CSS 형제 결합자 | 인접(`+`)은 DOM 구조 기준이라 `display:none` 형제도 인접을 끊는다 — 가져오기 목록은 행마다 코드 패널 div 를 형제로 끼워 넣으므로 그 탭에서만 구분선이 겹친다 | 목록 행에는 일반 형제(`~`)를 쓴다 |
-| 오버레이 높이 | 모달 박스에 `max-height` 가 없으면 콘텐츠만큼 자라서 내부 `overflow-y:auto` 와 `overflow:hidden` 이 전부 무효가 되고(`scrollHeight == clientHeight`) 헤더가 화면 밖으로 나간다 | `.pm-box` 에 상한을 두고(전체 화면이라 `height:100%; max-height:100%` — 오버레이가 `fixed; inset:0`) 자식은 `min-height:0` 만 갖는다. 자식에 상한을 나눠 주면 헤더 높이를 매직넘버로 빼야 한다 |
+| 오버레이 높이 | 모달 박스에 `max-height` 가 없으면 콘텐츠만큼 자라서 내부 `overflow-y:auto` 와 `overflow:hidden` 이 전부 무효가 되고(`scrollHeight == clientHeight`) 헤더가 화면 밖으로 나간다 | 문제 풀이 창은 `.viewer` 가 `fixed; inset:0` 이라 높이가 정해지고, 찾기 창은 `.finder-box` 에 `max-height` 를 둔다. 자식은 `min-height:0` 만 갖는다. 자식에 상한을 나눠 주면 헤더 높이를 매직넘버로 빼야 한다 |
 | role="button" 안의 링크 | 행 전체를 버튼으로 만들면 `keydown` 의 `preventDefault` 가 자식 앵커의 기본 활성화까지 취소한다 — 마우스는 `stopPropagation` 으로 막혀 정상인데 **키보드만 링크가 죽는다**(WCAG 2.1.1) | `makeRowActivatable` 이 click·keydown 양쪽에서 `e.target.closest('a, button')` 을 걸러낸다 |
 | 늦은 응답 경쟁 | `/api/problem/cf/{ref}` 는 스크래핑 + 섹션 4개 번역이라 수 초~십수 초다. A 를 열고 닫은 뒤 B 를 열면 A 의 응답이 B 의 제목·본문·samples·sections 를 덮어, 예제 실행이 B 에 A 의 예제를 돌리고 push 가 B 의 ref 와 A 의 sections 를 함께 보낸다 | `await` 직후 `if (currentProblem?.reference !== reference) return;`. 예제 실행은 같은 목적으로 세대 토큰(`currentRunToken`)을 쓴다 |
 | JS 구문 게이트 | `node --check static/js/*.js` 는 **첫 파일만** 검사한다 — Node 는 스크립트를 하나만 받고 나머지 위치 인자는 `argv` 가 된다 | `scripts/check_js.py` 가 파일별로 돌린다 |

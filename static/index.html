@@ -613,7 +613,7 @@
   <script src="/static/js/problem-display.js?v=__V__"></script>
   <!-- 저장한 문제 (api-requests 의존) — 문제·추천·풀이 창이 쓴다 -->
   <script src="/static/js/saved-problems.js?v=__V__"></script>
-  <!-- registerModal 을 제공한다 — 소비자(problem-modal·history·finder)보다 먼저 -->
+  <!-- registerModal 을 제공한다 — 소비자(problem-modal·review-modal·scratchpad·finder)보다 먼저 -->
   <script src="/static/js/modal-accessibility.js?v=__V__"></script>
   <!-- 에디터 임시 저장 (editor 의 codeMirrorEditors·api-requests 의 fetchJsonOk 의존) -->
   <script src="/static/js/draft.js?v=__V__"></script>
@@ -626,7 +626,7 @@
   <!-- 리뷰 한 회차의 내용(코드 리뷰 화면과 기록 창이 함께 쓴다) -->
   <script src="/static/js/review-detail.js?v=__V__"></script>
   <script src="/static/js/review.js?v=__V__"></script>
-  <!-- 문제의 지난 회차 탭 (review 의 renderReview 를 쓴다) -->
+  <!-- 문제의 지난 회차 탭 (review-detail 의 회차 내용을 쓴다. review 와 기록 창 review-modal 이 부른다) -->
   <script src="/static/js/review-rounds.js?v=__V__"></script>
   <script src="/static/js/review-samples.js?v=__V__"></script>
   <script src="/static/js/problems.js?v=__V__"></script>
@@ -637,7 +637,7 @@
   <!-- 단계별 힌트 (problem-ask 의 buildProblemContextText·renderTextMath 를 누를 때 쓴다) -->
   <script src="/static/js/problem-hint.js?v=__V__"></script>
   <script src="/static/js/leetcode-judge.js?v=__V__"></script>
-  <!-- 언어별 풀이 (problem-modal 의 openProblemModal·closeProblemModal 을 쓴다. 기록 창 history 가 부른다) -->
+  <!-- 언어별 풀이 (problem-modal 의 openProblemModal·closeProblemModal 을 쓴다. 기록 창 review-modal 이 부른다) -->
   <script src="/static/js/language-solutions.js?v=__V__"></script>
   <!-- 코드 연습장 (modal-accessibility 의 registerModal 을 로드 시점에 쓴다) -->
   <script src="/static/js/scratchpad.js?v=__V__"></script>
@@ -646,7 +646,7 @@
   <script src="/static/js/problem-marks.js?v=__V__"></script>
   <script src="/static/js/review-modal.js?v=__V__"></script>
   <script src="/static/js/history.js?v=__V__"></script>
-  <!-- 풀이 창의 왼쪽 탭 (problem-marks 의 메모, history 의 openReviewModal 을 쓴다) -->
+  <!-- 풀이 창의 왼쪽 탭 (problem-marks 의 메모, review-modal 의 openReviewModal 을 쓴다) -->
   <script src="/static/js/problem-panels.js?v=__V__"></script>
   <!-- 제출 달력 — 홈과 통계가 쓴다 -->
   <script src="/static/js/activity-calendar.js?v=__V__"></script>
@@ -655,7 +655,7 @@
   <script src="/static/js/tier-chart.js?v=__V__"></script>
   <script src="/static/js/solved-charts.js?v=__V__"></script>
   <script src="/static/js/statistics.js?v=__V__"></script>
-  <!-- 홈 (history 의 openHistoryTab·openReviewModal, problem-modal 의 openProblemModal 을 누를 때 쓴다) -->
+  <!-- 홈 (history 의 openHistoryTab, review-modal 의 openReviewModal, problem-modal 의 openProblemModal 을 누를 때 쓴다) -->
   <script src="/static/js/home.js?v=__V__"></script>
   <script src="/static/js/import-history.js?v=__V__"></script>
   <script src="/static/js/import-github.js?v=__V__"></script>
@@ -663,7 +663,7 @@
   <script src="/static/js/import-leetcode.js?v=__V__"></script>
   <script src="/static/js/import-sources.js?v=__V__"></script>
   <script src="/static/js/report.js?v=__V__"></script>
-  <!-- 지난 제출 불러오기 (공통 도구·editor·tabs 의존) -->
+  <!-- 지난 코드 불러오기 (공통 도구·editor·tabs 의존) -->
   <script src="/static/js/load-submission.js?v=__V__"></script>
   <!-- 쓰다 만 코드 (review 의 입력칸·load-submission 의 confirmEditorOverwrite 의존) — 읽자마자 저장본을 찾는다 -->
   <script src="/static/js/review-draft.js?v=__V__"></script>

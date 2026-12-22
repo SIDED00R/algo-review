@@ -1,6 +1,10 @@
 """문제 목록 — 새 문제만 더하는 수집, 찾기 조건, 검색어 해석."""
 
+from datetime import datetime
+from types import SimpleNamespace
+
 import pytest
+import requests
 
 import db
 import problem_catalog
@@ -30,42 +34,68 @@ def boj_site(monkeypatch):
     client = problem_catalog.api_client
     monkeypatch.setattr(problem_catalog.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(
-        client, "list_boj_problems_after", lambda number: [row for row in site if row["problem_id"] > number][:2]
+        client, "list_boj_problems_after", lambda number: [row for row in site if row["problem_id"] > number][:50]
     )
-    monkeypatch.setattr(client, "list_recent_boj_problems", lambda page: site[-2:] if page == 1 else [])
     monkeypatch.setattr(client, "list_codeforces_problems", list)
     monkeypatch.setattr(client, "list_leetcode_problems", list)
     return site
 
 
-def test_update_catalog_boj_second_run_adds_only_new_problem_and_refreshes_recent_level(boj_site):
-    """새 백준 문제는 난이도가 며칠 뒤에 붙는다. 다음 확인이 최근 문제를 다시 읽어 채운다."""
+@pytest.fixture
+def set_now(monkeypatch):
+    """problem_catalog 이 읽는 현재 시각을 정한다."""
+
+    def _apply(iso):
+        monkeypatch.setattr(problem_catalog, "datetime", SimpleNamespace(now=lambda tz: datetime.fromisoformat(iso)))
+
+    return _apply
+
+
+def test_update_catalog_boj_many_new_problems_still_refreshes_earlier_level(boj_site):
+    """새 백준 문제는 난이도가 며칠 뒤에 붙는다. 그 사이 새 문제가 많이 올라와도 다음 확인이 채운다."""
     assert problem_catalog.update_catalog("boj") == (3, True)
     boj_site[2] = _build_problem(1002, level=12)
-    boj_site.append(_build_problem(1003, level=0))
+    boj_site.extend(_build_problem(number, level=0) for number in range(1003, 1303))
 
-    assert problem_catalog.update_catalog("boj") == (1, True)
+    assert problem_catalog.update_catalog("boj") == (300, True)
 
-    found = db.search_problems(words=[], platform="boj")
-    assert found["total"] == 4
-    assert {problem["problem_reference"]: problem["tier"] for problem in found["problems"]} == {
-        "1000": 5,
-        "1001": 5,
-        "1002": 12,
-        "1003": 0,
-    }
+    assert db.get_problem("boj", "1002")["tier"] == 12
+    assert db.get_problem("boj", "1302")["tier"] == 0
 
 
-def test_update_due_catalogs_within_a_week_does_not_read_sites_again(boj_site, monkeypatch):
+def test_update_due_catalogs_within_a_week_does_not_read_sites_again(boj_site, set_now):
+    set_now("2026-01-01T00:00:00+00:00")
     assert problem_catalog.update_due_catalogs() == {"boj": 3, "codeforces": 0, "leetcode": 0}
     boj_site.append(_build_problem(1003))
 
+    set_now("2026-01-07T23:59:00+00:00")
     assert problem_catalog.update_due_catalogs() == {}
 
-    monkeypatch.setattr(problem_catalog, "UPDATE_INTERVAL", -problem_catalog.UPDATE_INTERVAL)
-    for platform in ("boj", "codeforces", "leetcode"):
-        db.schedule_problem_catalog(platform, "2000-01-01T00:00:00+00:00")
-    assert problem_catalog.update_due_catalogs()["boj"] == 1
+    set_now("2026-01-08T00:00:00+00:00")
+    assert problem_catalog.update_due_catalogs() == {"boj": 1, "codeforces": 0, "leetcode": 0}
+
+
+def test_update_due_catalogs_boj_failed_reads_only_boj_again_after_ten_minutes(boj_site, set_now, monkeypatch):
+    def _refuse(number):
+        raise requests.HTTPError(response=SimpleNamespace(status_code=403))
+
+    set_now("2026-01-01T00:00:00+00:00")
+    with monkeypatch.context() as outage:
+        outage.setattr(problem_catalog.api_client, "list_boj_problems_after", _refuse)
+        assert problem_catalog.update_due_catalogs() == {"codeforces": 0, "leetcode": 0}
+
+    set_now("2026-01-01T00:10:00+00:00")
+    assert problem_catalog.update_due_catalogs() == {"boj": 3}
+
+
+def test_update_due_catalogs_boj_page_limit_reached_continues_after_ten_minutes(boj_site, set_now):
+    """한 번에 40쪽(2,000문제)까지 읽는다."""
+    boj_site.extend(_build_problem(number) for number in range(1003, 3100))
+    set_now("2026-01-01T00:00:00+00:00")
+    assert problem_catalog.update_due_catalogs() == {"boj": 2000, "codeforces": 0, "leetcode": 0}
+
+    set_now("2026-01-01T00:10:00+00:00")
+    assert problem_catalog.update_due_catalogs() == {"boj": 100}
 
 
 def test_search_problems_same_number_first_then_popular_and_filters_by_tag_and_solved():

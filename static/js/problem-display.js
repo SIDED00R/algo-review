@@ -177,7 +177,7 @@ function getProblemName(problem) {
   return `${getPlatformLabel(problem.platform)} ${getProblemLabel(problem)}`;
 }
 
-/** 문제를 여는 요소(bindProblemClicks)와 담기 버튼(bindSaveButtons)이 읽는 data 속성. */
+/** 문제 표의 줄과 문제 카드, 담기 버튼(bindSaveButtons)이 읽는 data 속성. */
 function buildProblemAttributes(platform, problem) {
   const tierName =
     problem.tier_name || findProblemLevel(platform, problem)?.label || '';

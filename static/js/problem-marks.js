@@ -17,7 +17,7 @@ function buildFavoriteButtonHtml() {
 
 function buildNoteHtml(note) {
   return `
-      <div class="problem-note">
+      <div>
         <textarea rows="4" maxlength="${APPLICATION_METADATA.max_note_length}" aria-label="메모" data-note
           placeholder="다음에 볼 때 기억할 것을 적어 두세요.">${escapeHtml(note)}</textarea>
         <div class="action-row">
@@ -62,6 +62,10 @@ function bindNote(container, platform, reference, savedNote) {
     status.classList.toggle('bad', isError);
   };
   input.addEventListener('input', () => {
+    // 저장에 실패한 채 닫힌 창의 옛 메모를 버린다. 남겨 두면 flushProblemNote 가 새 메모 위에 저장한다.
+    document.querySelectorAll('[data-note-save]').forEach(noteButton => {
+      noteButton.disabled = true;
+    });
     button.disabled = input.value === savedNote;
     showStatus('', false);
   });

@@ -95,8 +95,11 @@ function setNavigationOpen(isOpen) {
   menuToggle.setAttribute('aria-expanded', String(isOpen));
 }
 
+/** 서랍을 닫고 포커스를 메뉴 버튼으로 옮긴다. 열려 있지 않으면 아무것도 하지 않는다. */
 function closeNavigation() {
+  if (!sidebar.classList.contains('is-open')) return;
   setNavigationOpen(false);
+  menuToggle.focus();
 }
 
 menuToggle.addEventListener('click', () => {
@@ -107,9 +110,7 @@ document
   .getElementById('sidebar-backdrop')
   .addEventListener('click', closeNavigation);
 sidebar.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || !sidebar.classList.contains('is-open')) return;
-  closeNavigation();
-  menuToggle.focus();
+  if (event.key === 'Escape') closeNavigation();
 });
 
 document.querySelectorAll('.brand').forEach(button => {

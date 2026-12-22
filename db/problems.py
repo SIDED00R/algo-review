@@ -123,8 +123,8 @@ def _build_tag_condition(tag_keys: dict[str, str]) -> ColumnElement[bool]:
 
 
 def _is_problem_number(text: str) -> bool:
-    """problem_id(32비트 정수 열)와 비교할 수 있는 번호인지."""
-    return text.isascii() and text.isdigit() and len(text) < 10
+    """problem_id(32비트 정수 열)와 비교할 수 있는 번호인지. 0 은 번호가 없는 Codeforces 문제의 값이라 뺀다."""
+    return text.isascii() and text.isdigit() and len(text) < 10 and int(text) > 0
 
 
 def _build_word_condition(word: str) -> ColumnElement[bool]:

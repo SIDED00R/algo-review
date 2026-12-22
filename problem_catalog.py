@@ -9,7 +9,6 @@
 import logging
 import sys
 import time
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import requests
@@ -26,8 +25,8 @@ _RETRY_INTERVAL = timedelta(minutes=10)
 
 # 화면이 부른 확인 한 번에 읽는 백준 목록의 쪽 수. 남은 문제는 다음 확인이 이어서 읽는다.
 _BOJ_PAGES_PER_CHECK = 40
-# 새 백준 문제는 난이도와 태그가 며칠 뒤에 붙는다. 확인할 때마다 최근 문제를 이만큼 다시 읽는다.
-_BOJ_RECENT_PAGES = 5
+# 새 백준 문제는 난이도와 태그가 며칠 뒤에 붙는다. 확인할 때마다 저장된 가장 큰 번호에서 이만큼 앞부터 다시 읽는다.
+_BOJ_RECHECK_NUMBERS = 250
 # solved.ac 의 호출 한도는 1분에 600 단위고 검색 하나가 3 단위다.
 _BOJ_REQUEST_DELAY_SECONDS = 0.4
 _BOJ_MAX_ATTEMPTS = 5
@@ -63,33 +62,32 @@ def update_catalog(platform: str, boj_page_limit: int | None = None) -> tuple[in
     raise build_unsupported_platform_error(platform)
 
 
-def _read_boj_page(list_page: Callable[[int], list[dict]], argument: int) -> list[dict]:
-    """목록 한 쪽. 수백 번 이어 부르는 동안 가끔 끊겨서, 연결 오류와 429·5xx 는 쉬었다가 다시 읽는다."""
+def _read_boj_page(last_problem_id: int) -> list[dict]:
+    """그 번호 다음 문제 한 쪽. 수백 번 이어 부르는 동안 가끔 끊겨서, 연결 오류와 429·5xx 는 쉬었다가 다시 읽는다."""
     attempt = 1
     while True:
         try:
-            return list_page(argument)
+            return api_client.list_boj_problems_after(last_problem_id)
         except requests.RequestException as e:
             status = None if e.response is None else e.response.status_code
             is_temporary = status is None or status == 429 or status >= 500
             if not is_temporary or attempt == _BOJ_MAX_ATTEMPTS:
                 raise
             logger.warning("백준 문제 목록 읽기 실패 (시도 %d/%d): %s", attempt, _BOJ_MAX_ATTEMPTS, e)
-        time.sleep(_BOJ_RETRY_DELAY_SECONDS * attempt)
+        time.sleep(_BOJ_RETRY_DELAY_SECONDS * 2 ** (attempt - 1))
         attempt += 1
 
 
 def _update_boj_catalog(page_limit: int | None) -> tuple[int, bool]:
-    """저장된 가장 큰 번호 다음부터 번호순으로 읽는다. 중간에 끊겨도 다음 확인이 그 자리에서 이어진다."""
+    """저장된 최근 문제부터 번호순으로 끝까지 읽는다. 중간에 끊겨도 다음 확인이 거기서 이어진다."""
     added = page_count = 0
+    last_problem_id = max(db.get_highest_problem_id("boj") - _BOJ_RECHECK_NUMBERS, 0)
     while page_limit is None or page_count < page_limit:
-        problems = _read_boj_page(api_client.list_boj_problems_after, db.get_highest_problem_id("boj"))
+        problems = _read_boj_page(last_problem_id)
         if not problems:
-            for page in range(1, _BOJ_RECENT_PAGES + 1):
-                added += db.save_problems("boj", _read_boj_page(api_client.list_recent_boj_problems, page))
-                time.sleep(_BOJ_REQUEST_DELAY_SECONDS)
             return added, True
         added += db.save_problems("boj", problems)
+        last_problem_id = problems[-1]["problem_id"]
         page_count += 1
         time.sleep(_BOJ_REQUEST_DELAY_SECONDS)
     return added, False
@@ -98,12 +96,18 @@ def _update_boj_catalog(page_limit: int | None) -> tuple[int, bool]:
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
+    exit_code = 0
     for platform in PLATFORMS:
         started_at = time.monotonic()
-        added, _ = update_catalog(platform)
+        try:
+            added, _ = update_catalog(platform)
+        except Exception as e:  # noqa: BLE001 항목별 처리(다음 사이트는 이어서 모은다)
+            logger.warning("%s 문제 목록 수집 실패: %s", platform, e)
+            exit_code = 1
+            continue
         db.schedule_problem_catalog(platform, (datetime.now(UTC) + UPDATE_INTERVAL).isoformat())
         print(f"{PLATFORM_LABELS[platform]}: 새 문제 {added}개, {time.monotonic() - started_at:.0f}초", flush=True)
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":

@@ -39,8 +39,9 @@ function openHistoryTab({
   sort = APPLICATION_METADATA.review_sorts[0].value,
   platform = '',
   tag = '',
+  query = '',
 } = {}) {
-  document.getElementById('h-search').value = '';
+  document.getElementById('h-search').value = query;
   document.getElementById('h-platform').value = platform;
   document.getElementById('h-tier').value = '';
   document.getElementById('h-sort').value = sort;
@@ -155,13 +156,18 @@ function buildHistoryRowHtml(problem) {
   const noteHtml = problem.note
     ? `<span class="cell-sub">${escapeHtml(problem.note)}</span>`
     : '';
-  const isExpandable = problem.submission_count > 1;
+  const expandedAttribute =
+    problem.submission_count > 1 ? 'aria-expanded="false"' : '';
+  // 별은 버튼 안에 둔다. 밖에 두면 좁은 화면에서 긴 제목이 통째로 다음 줄로 밀려 별만 윗줄에 남는다.
+  const titleHtml = `${favoriteHtml}${escapeHtml(problem.title)}`;
   return `
-    <tr class="is-clickable" data-key="${escapeHtml(getHistoryKey(problem))}" ${isExpandable ? 'aria-expanded="false"' : ''}>
+    <tr class="is-clickable" data-key="${escapeHtml(getHistoryKey(problem))}">
       <td class="is-narrow">${buildLevelBadgeHtml(problem.platform, problem)}</td>
       <td class="is-narrow is-optional cell-muted">${escapeHtml(getProblemName(problem))}</td>
-      <td class="cell-title">${favoriteHtml}${escapeHtml(problem.title)}${noteHtml}</td>
-      <td class="is-optional cell-muted cell-tags">${escapeHtml((problem.tags || []).slice(0, 2).join(', '))}</td>
+      <td class="cell-title">
+        <button type="button" class="cell-link" ${expandedAttribute}>${titleHtml}</button>${noteHtml}
+      </td>
+      <td class="is-optional cell-muted">${escapeHtml((problem.tags || []).slice(0, 2).join(', '))}</td>
       <td class="is-narrow is-optional">${problem.submission_count}번</td>
       <td class="is-narrow">${buildEfficiencyHtml(problem.last_efficiency)}</td>
       <td class="is-optional cell-complexity">${escapeHtml(problem.complexity || '')}</td>
@@ -180,7 +186,7 @@ function renderHistoryTable(problems) {
   }
   // 줄을 갈아 끼우면 포커스가 <body> 로 떨어진다 — 같은 문제가 남아 있으면 되돌린다.
   const focusedKey = historyRows.contains(document.activeElement)
-    ? document.activeElement.dataset.key
+    ? document.activeElement.closest('tr')?.dataset.key
     : undefined;
   historyRows.innerHTML = `
     <div class="table-scroll">
@@ -194,11 +200,12 @@ function renderHistoryTable(problems) {
     </div>`;
   historyRows.querySelectorAll('tr.is-clickable').forEach((row, i) => {
     const problem = problems[i];
-    makeRowActivatable(row, () => {
+    // 제목 버튼을 눌러도 클릭이 줄까지 올라온다. 버튼에 따로 걸면 두 번 여닫힌다.
+    row.addEventListener('click', () => {
       if (problem.submission_count > 1) toggleHistoryRounds(row, problem);
       else openReviewModal(problem.platform, problem.problem_reference);
     });
-    if (row.dataset.key === focusedKey) row.focus();
+    if (row.dataset.key === focusedKey) row.querySelector('.cell-link').focus();
     if (problem.submission_count > 1 && expandedProblems.has(row.dataset.key))
       toggleHistoryRounds(row, problem);
   });
@@ -206,8 +213,9 @@ function renderHistoryTable(problems) {
 
 /** 줄 아래에 회차를 펼치거나 접는다. 회차를 누르면 기록 창이 그 회차로 열린다. */
 async function toggleHistoryRounds(row, problem) {
-  const isOpen = row.getAttribute('aria-expanded') === 'true';
-  row.setAttribute('aria-expanded', String(!isOpen));
+  const titleButton = row.querySelector('.cell-link');
+  const isOpen = titleButton.getAttribute('aria-expanded') === 'true';
+  titleButton.setAttribute('aria-expanded', String(!isOpen));
   if (isOpen) {
     expandedProblems.delete(row.dataset.key);
     row.nextElementSibling.remove();

@@ -110,7 +110,6 @@ const SHARED_NAMES_BY_FILE = {
   ],
   'problem-modal.js': [
     'SAMPLE_VERDICT_LABELS',
-    'bindProblemClicks',
     'closeProblemModal',
     'currentProblem',
     'currentRunToken',
@@ -130,6 +129,7 @@ const SHARED_NAMES_BY_FILE = {
   'recommend.js': [
     'loadRecommendations',
     'openRecommendTab',
+    'openRecommendations',
     'openSavedProblems',
   ],
   'report.js': ['loadReports'],
@@ -144,6 +144,7 @@ const SHARED_NAMES_BY_FILE = {
     'clearReviewRounds',
     'finishPendingReview',
     'loadReviewRounds',
+    'refreshWaitingRound',
     'startPendingReview',
   ],
   'review-samples.js': ['resetReviewRun'],
@@ -152,7 +153,6 @@ const SHARED_NAMES_BY_FILE = {
     'platformSelect',
     'problemIdInput',
     'readReviewPayload',
-    'renderReview',
     'setReviewSolveTime',
   ],
   'safe-html.js': ['escapeHtml', 'renderMarkdown', 'sanitizeHtml'],
@@ -169,7 +169,7 @@ const SHARED_NAMES_BY_FILE = {
   ],
   'solved-charts.js': ['renderSolvedLevels', 'renderSolvedPeriods'],
   'statistics.js': ['loadStatistics'],
-  'tabs.js': ['activateTab', 'syncWorkingLayout'],
+  'tabs.js': ['activateTab', 'closeNavigation', 'syncWorkingLayout'],
   'theme.js': ['toggleTheme'],
   'tier-chart.js': ['loadTierChart'],
   'time-format.js': [

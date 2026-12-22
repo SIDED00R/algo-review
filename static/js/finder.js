@@ -165,7 +165,7 @@
   }
 
   async function findRecords(query) {
-    const {problems} = await fetchJsonOk(
+    const {problems, total} = await fetchJsonOk(
       `/api/reviews/grouped?${buildListQuery({
         query,
         per_page: scope === RECORD_SCOPE ? SCOPED_LIMIT : MIXED_RECORD_LIMIT,
@@ -173,7 +173,17 @@
       undefined,
       '기록을 찾지 못했습니다.'
     );
-    return buildGroup('내 기록', problems.map(buildRecordItem));
+    const found = problems.map(buildRecordItem);
+    if (total > problems.length)
+      found.push(
+        buildActionItem(
+          'history',
+          `${total.toLocaleString()}문제 모두 보기`,
+          '기록 화면에서 조건을 더 고를 수 있습니다',
+          () => openHistoryTab({query})
+        )
+      );
+    return buildGroup('내 기록', found);
   }
 
   const matchesQuery = (label, query) =>
@@ -331,6 +341,7 @@
   }
 
   function openFinder() {
+    closeNavigation();
     overlay.classList.remove('hidden');
     input.value = '';
     isEnterPending = false;

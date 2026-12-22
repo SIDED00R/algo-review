@@ -58,11 +58,16 @@ async function loadAutomaticImports() {
 
 /** 등록된 계정을 카드의 스위치와 입력칸에 보인다. 사용자가 이미 적은 계정은 덮지 않는다. */
 function showAutomaticImports(sources) {
-  automaticImportPlatforms.clear();
   for (const [platform, inputs] of Object.entries(AUTOMATIC_IMPORT_INPUTS)) {
     const source = sources.find(item => item.platform === platform);
-    document.getElementById(inputs.switchId).checked = Boolean(source);
-    if (!source) continue;
+    const switchInput = document.getElementById(inputs.switchId);
+    if (!source) {
+      // 등록이 풀린 사이트만 끈다. 아직 등록하지 않은 스위치는 사용자가 켜 둔 대로 둔다.
+      if (automaticImportPlatforms.delete(platform))
+        switchInput.checked = false;
+      continue;
+    }
+    switchInput.checked = true;
     automaticImportPlatforms.add(platform);
     const accountInput = document.getElementById(inputs.accountId);
     if (!accountInput.value.trim()) accountInput.value = source.account;

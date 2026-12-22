@@ -206,6 +206,7 @@ async function runRereview(event) {
     }
     loadHistory();
     refreshHome();
+    refreshWaitingRound(platform, problemReference);
   } catch (e) {
     setLoading(button, false);
     messageElement.textContent = e.message;

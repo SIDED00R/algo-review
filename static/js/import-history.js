@@ -147,7 +147,9 @@ function buildImportActionsHtml(problem, key) {
 
 function buildImportRowHtml(problem) {
   const key = getImportKey(problem);
-  const dateText = formatLocalDate(problem.solved_at || problem.imported_at);
+  const dateText = problem.solved_at
+    ? formatLocalDate(problem.solved_at)
+    : `${formatLocalDate(problem.imported_at)} 가져옴`;
   return `
     <tr data-key="${escapeHtml(key)}">
       <td class="is-narrow">
@@ -158,7 +160,7 @@ function buildImportRowHtml(problem) {
       <td class="is-narrow is-optional cell-muted">${escapeHtml(getProblemName(problem))}</td>
       <td class="cell-title"><a href="${escapeHtml(getProblemUrl(problem))}" target="_blank" rel="noopener noreferrer">${escapeHtml(problem.title)}</a></td>
       <td class="is-optional cell-muted">${escapeHtml(problem.language || '')}</td>
-      <td class="is-narrow is-optional cell-muted" title="${problem.solved_at ? '푼 날' : '가져온 날'}">${escapeHtml(dateText)}</td>
+      <td class="is-narrow is-optional cell-muted">${escapeHtml(dateText)}</td>
       <td class="is-narrow is-end">${buildImportActionsHtml(problem, key)}</td>
     </tr>`;
 }
@@ -179,7 +181,7 @@ function renderImportTable(container, problems) {
       <table class="table">
         <thead><tr>
           <th><span class="visually-hidden">고르기</span></th><th>난이도</th><th class="is-optional">번호</th><th>제목</th>
-          <th class="is-optional">언어</th><th class="is-optional">푼 날</th><th><span class="visually-hidden">할 일</span></th>
+          <th class="is-optional">언어</th><th class="is-optional">날짜</th><th><span class="visually-hidden">할 일</span></th>
         </tr></thead>
         <tbody>${problems.map(buildImportRowHtml).join('')}</tbody>
       </table>

@@ -134,7 +134,11 @@ main { flex: 1; min-width: 0; }
     visibility: hidden; transform: translateX(-100%);
     transition: transform var(--dur-slow) var(--ease), visibility var(--dur-slow);
   }
-  .sidebar.is-open { visibility: visible; transform: none; box-shadow: var(--shadow-overlay); }
+  /* 열 때는 바로 보이게 한다. visibility 에 전환을 걸면 여는 순간 숨은 상태라 포커스를 받지 못한다. */
+  .sidebar.is-open {
+    visibility: visible; transform: none; box-shadow: var(--shadow-overlay);
+    transition: transform var(--dur-slow) var(--ease);
+  }
   .sidebar.is-open + .sidebar-backdrop {
     display: block; position: fixed; inset: 0; z-index: calc(var(--z-overlay) - 1); background: var(--scrim);
   }

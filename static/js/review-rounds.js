@@ -5,7 +5,7 @@ const reviewResult = document.getElementById('review-result');
 // 고른 문제의 회차들(최신이 앞)과 조회 세대 — 문제를 바꾼 뒤 늦게 온 응답을 버린다.
 let reviewRounds = [];
 let reviewRoundsToken = 0;
-// 이 화면에서 방금 받은 리뷰 {review, reviewed}. 최신 회차 탭은 이것을 다시 그린다 — GitHub 에 올릴 코드가 들어 있다.
+// 이 화면에서 방금 받은 리뷰의 요소. 최신 회차 탭은 이것을 그대로 다시 보인다 — 새로 그리면 GitHub 에 올린 버튼이 처음으로 돌아간다.
 let freshReview = null;
 // 리뷰를 기다리는 동안에는 늦게 온 지난 회차가 기다리는 표시를 덮지 않는다.
 let isReviewPending = false;
@@ -31,10 +31,23 @@ function startPendingReview() {
     '<div class="alert"><span class="spinner"></span> 코드를 읽는 중입니다. 10~20초 걸립니다.</div>';
 }
 
-/** 리뷰 요청이 끝났다. 받은 리뷰가 있으면 {review, reviewed} 를 준다. */
+/** 리뷰 요청이 끝났다. 고른 문제의 리뷰를 받았으면 화면에 그린 그 요소를 준다. */
 function finishPendingReview(received = null) {
   isReviewPending = false;
   freshReview = received;
+  // 오류나 다른 문제의 리뷰가 보이는 중이다. 켜진 탭이 있으면 그 회차의 내용으로 읽힌다.
+  if (!received) markActiveButton([...reviewRoundTabs.children], null);
+}
+
+/** 리뷰를 기다리던 최신 회차가 기록 창에서 리뷰를 받았으면 회차를 다시 읽는다. */
+function refreshWaitingRound(platform, reference) {
+  const latest = reviewRounds[0];
+  if (
+    latest?.efficiency === PENDING_EFFICIENCY &&
+    latest.platform === platform &&
+    latest.problem_reference === reference
+  )
+    loadReviewRounds(platform, reference);
 }
 
 async function loadReviewRounds(platform, reference) {
@@ -82,7 +95,7 @@ function renderReviewRoundTabs(activeIndex) {
 
 function showReviewRound(index) {
   if (index === 0 && freshReview) {
-    renderReview(reviewResult, freshReview.review, freshReview.reviewed);
+    reviewResult.replaceChildren(freshReview);
     return;
   }
   const review = reviewRounds[index];

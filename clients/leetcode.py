@@ -1,8 +1,8 @@
 """LeetCode 클라이언트 — 공개 GraphQL 로 문제 목록·본문·태그를, 로그인 세션 쿠키로 내 제출을 읽는다.
 
 문제 식별자는 titleSlug("two-sum")다. 번호(questionFrontendId)는 스냅샷으로 slug 에 대응한다.
-문제 목록 스냅샷은 questionList 를 100개씩 넘겨 받아(상한이 100 이다) 구 REST 의 풀이 수와 합친다 —
-42 요청이라 프로세스 캐시 외에 api_cache 에 하루 동안 저장한다.
+문제 목록 스냅샷은 questionList 를 100개씩 넘겨 받는다(상한이 100 이다). 42 요청이라 프로세스 캐시 외에
+api_cache 에 하루 동안 저장한다.
 """
 
 import json
@@ -148,7 +148,6 @@ def _build_snapshot_item(question: dict) -> dict | None:
         "id": problem_id,
         "title": question.get("title") or question["titleSlug"],
         "tier": tier,
-        "difficulty": question["difficulty"],
         "paid": bool(question.get("isPaidOnly")),
         "category": question.get("categoryTitle") or "",
         "tags": [tag.get("name", "") for tag in tags if tag.get("name")],
@@ -168,7 +167,9 @@ def _fetch_leetcode_problemset() -> list[dict]:
             _QUESTION_LIST_QUERY, {"categorySlug": "", "limit": _PAGE_SIZE, "skip": skip, "filters": {}}
         )
         page = data.get("questionList") or {}
-        rows = page.get("data") or []
+        rows = page.get("data")
+        if rows is None:
+            raise UpstreamUnavailableError("LeetCode 문제 목록 응답에 목록이 없습니다.")
         if total is None:
             total = int(page.get("totalNum") or 0)
         items.extend(item for item in map(_build_snapshot_item, rows) if item)

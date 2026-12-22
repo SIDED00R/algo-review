@@ -146,6 +146,20 @@ def test_open_problem_modal_clears_editor_before_binding_draft(js):
     assert clear.start() < bind.start()
 
 
+def test_bind_note_typing_discards_unsaved_note_of_closed_window(js):
+    """저장에 실패한 채 닫힌 창의 저장 버튼이 켜져 있으면, 다음 창을 닫을 때 옛 메모가 새 메모를 덮는다."""
+    body = _extract_js_function_body(js["problem-marks.js"], "function bindNote")
+    listener = _extract_js_function_body(body[body.index("input.addEventListener(") :], "=>")
+    discard = re.search(
+        r"querySelectorAll\(\s*['\"]\[data-note-save\]['\"]\s*\)\s*\.forEach\(\s*\(?(\w+)\)?\s*=>\s*"
+        r"\{\s*\1\.disabled\s*=\s*true",
+        listener,
+    )
+    own = re.search(r"\bbutton\.disabled\s*=\s*input\.value\s*===\s*savedNote", listener)
+    assert discard and own, listener
+    assert discard.start() < own.start()
+
+
 def test_push_github_change_check_compares_against_code_sent_for_review(js):
     """GitHub 에 올리기 전 '코드가 바뀌었다' 확인은 요청에 실은 코드·언어와 비교한다.
 

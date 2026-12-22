@@ -155,12 +155,14 @@ async function submitReview() {
   startPendingReview();
   try {
     const data = await postJson('/api/review', payload, '리뷰 실패');
-    finishPendingReview({review: data, reviewed: payload});
+    // 기다리는 사이 문제를 바꿨으면 회차 탭은 그 문제의 것이다. 받은 리뷰는 보이기만 하고 탭에는 넣지 않는다.
+    const isSameProblem =
+      platformSelect.value === payload.platform &&
+      problemIdInput.value.trim() === problemId;
     renderReview(result, data, payload);
+    finishPendingReview(isSameProblem ? result.firstElementChild : null);
     finishReviewedProblem(payload.code, solveTime);
-    // 기다리는 사이 문제를 바꿨으면 회차 탭은 그 문제의 것이다.
-    if (problemIdInput.value.trim() === problemId)
-      loadReviewRounds(data.platform, data.problem_reference);
+    if (isSameProblem) loadReviewRounds(data.platform, data.problem_reference);
   } catch (e) {
     finishPendingReview();
     // LLM 토큰이 없어 리뷰가 안 되는 경우가 있다 — 등록 자체가 막히지 않게 대기 push 경로를 준다.

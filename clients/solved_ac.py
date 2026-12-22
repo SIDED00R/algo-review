@@ -175,22 +175,13 @@ def get_boj_problem_sections(problem_id: int) -> dict | None:
 
 
 def list_boj_problems_after(problem_id: int) -> list[dict]:
-    """그 번호보다 큰 백준 문제를 번호순으로 한 쪽(최대 50개). 형식은 db.save_problems 의 것이다."""
-    return _list_problems(f"oj:boj id:{problem_id + 1}..", page=1, direction="asc")
+    """그 번호보다 큰 백준 문제를 번호순으로 한 쪽(최대 50개). 형식은 db.save_problems 의 것이다.
 
-
-def list_recent_boj_problems(page: int) -> list[dict]:
-    """번호가 큰 백준 문제부터 한 쪽(최대 50개)."""
-    return _list_problems("oj:boj", page=page, direction="desc")
-
-
-def _list_problems(query: str, page: int, direction: str) -> list[dict]:
-    """실패는 예외로 올린다. 빈 목록은 '더 없다'는 뜻이라 실패를 빈 목록으로 바꾸면 수집이 끝난 것으로 보인다.
-
+    실패는 예외로 올린다. 빈 목록은 '더 없다'는 뜻이라 실패를 빈 목록으로 바꾸면 수집이 끝난 것으로 보인다.
     `oj:boj` 를 빼면 정올처럼 다른 사이트에만 있는 문제가 섞인다."""
     response = requests.get(
         f"{SOLVED_AC_BASE}/problems",
-        params={"q": query, "page": page, "sort": "id", "direction": direction},
+        params={"q": f"oj:boj id:{problem_id + 1}..", "page": 1, "sort": "id", "direction": "asc"},
         headers=_build_headers(),
         timeout=15,
     )

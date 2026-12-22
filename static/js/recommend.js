@@ -121,9 +121,17 @@ function openRecommendTab(platform, searchTag) {
   activateTab('recommend');
 }
 
+/** 추천 탭의 추천을 연다. 저장한 문제를 보고 있었으면 추천으로 되돌린다. */
+function openRecommendations() {
+  recommendView = recommendPlatform;
+  markRecommendView();
+  activateTab('recommend');
+}
+
 /** 추천 탭의 저장한 문제를 연다. */
 function openSavedProblems() {
   recommendView = SAVED_VIEW;
+  shownRecommendPlatform = null;
   markRecommendView();
   activateTab('recommend');
 }
@@ -137,6 +145,9 @@ function rememberShownId(id) {
 
 async function fetchRecommendations(excludeIds = new Set()) {
   const token = ++recommendToken;
+  // 저장한 문제로 옮긴 뒤에 온 추천은 그 목록을 덮으므로 버린다.
+  const isStale = () =>
+    token !== recommendToken || recommendView === SAVED_VIEW;
   setLoading(recommendButton, true);
   recommendResult.innerHTML =
     '<div class="empty-note"><span class="spinner"></span> 문제를 고르는 중...</div>';
@@ -153,11 +164,11 @@ async function fetchRecommendations(excludeIds = new Set()) {
       undefined,
       '추천을 불러오지 못했습니다.'
     );
-    if (token !== recommendToken) return;
+    if (isStale()) return;
     shownRecommendPlatform = data.platform;
     renderRecommendations(data);
   } catch (e) {
-    if (token !== recommendToken) return;
+    if (isStale()) return;
     showError(recommendResult, e.message);
   } finally {
     if (token === recommendToken) setLoading(recommendButton, false);
@@ -317,7 +328,7 @@ async function clearFeedback(platform) {
       {method: 'DELETE'},
       '반응을 지우지 못했습니다.'
     );
-    fetchRecommendations();
+    if (recommendView === platform) fetchRecommendations();
   } catch (e) {
     alert(e.message);
   }

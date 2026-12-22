@@ -358,7 +358,6 @@ def _parse_api_response(response: requests.Response) -> dict:
 
 @dataclass(frozen=True)
 class _Problemset:
-    problems: list[dict]
     solved_count_by_problem: dict[tuple[int, str], int]
     problem_by_key: dict[tuple[int, str], dict]
 
@@ -376,7 +375,7 @@ def _fetch_codeforces_problemset() -> _Problemset:
         if not contest_id or not index:
             continue
         solved_count_by_problem[(contest_id, index)] = statistic.get("solvedCount", 0)
-    return _Problemset(problems, solved_count_by_problem, _build_lookup(problems))
+    return _Problemset(solved_count_by_problem, _build_lookup(problems))
 
 
 def _build_lookup(problems: list[dict]) -> dict[tuple[int, str], dict]:

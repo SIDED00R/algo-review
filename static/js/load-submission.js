@@ -1,5 +1,5 @@
 // 지난 제출을 편집 가능한 상태로 리뷰 폼에 채운다.
-// 진입점 다섯이 fillReviewForm 을 쓴다 — 코드 리뷰 화면의 버튼과 지난 회차, 기록 창, 찾기 창, 문제 풀이 창.
+// 진입점 넷이 fillReviewForm 을 쓴다 — 코드 리뷰 화면의 버튼과 지난 회차, 기록 창, 문제 풀이 창.
 
 const loadSubmissionButton = document.getElementById('load-submission-btn');
 const loadSubmissionMessage = document.getElementById('load-submission-msg');
@@ -93,7 +93,7 @@ function showLoadedSubmissionMessage(
   languageSelect
 ) {
   if (!loadSubmissionMessage) return;
-  loadSubmissionMessage.className = 'hint';
+  loadSubmissionMessage.classList.remove('hint-bad');
   loadSubmissionMessage.textContent = attempt
     ? buildSubmissionSummary(review, attempt, attemptCount)
     : '';
@@ -115,17 +115,17 @@ async function fetchLatestSubmission(platform, problemReference) {
 }
 
 if (loadSubmissionButton) {
-  loadSubmissionButton.dataset.label = '지난 제출 불러오기';
+  loadSubmissionButton.dataset.label = '지난 코드 불러오기';
   loadSubmissionButton.dataset.loadingLabel = '불러오는 중...';
 
   loadSubmissionButton.addEventListener('click', async () => {
     const platform = document.getElementById('problem-platform').value || 'boj';
     const problemReference = document.getElementById('problem-id').value.trim();
-    loadSubmissionMessage.className = 'hint';
+    loadSubmissionMessage.classList.remove('hint-bad');
     loadSubmissionMessage.textContent = '';
 
     if (!problemReference) {
-      loadSubmissionMessage.className = 'hint hint-bad';
+      loadSubmissionMessage.classList.add('hint-bad');
       loadSubmissionMessage.textContent = '먼저 문제 번호를 입력하세요.';
       return;
     }
@@ -139,7 +139,7 @@ if (loadSubmissionButton) {
       );
       fillReviewForm(review, attemptCount, attemptCount); // 최신 회차 = attemptCount 회차
     } catch (e) {
-      loadSubmissionMessage.className = 'hint hint-bad';
+      loadSubmissionMessage.classList.add('hint-bad');
       loadSubmissionMessage.textContent = e.message;
     } finally {
       setLoading(loadSubmissionButton, false);

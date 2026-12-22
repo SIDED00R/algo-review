@@ -26,21 +26,6 @@ function restoreFormulaImages(html) {
   );
 }
 
-// 인앱 뷰어를 여는 카드(.is-clickable)는 data-platform·data-ref·data-title·data-tier 를 갖는다.
-function bindProblemClicks(rootElement) {
-  rootElement.querySelectorAll('.is-clickable').forEach(card => {
-    // 마우스뿐 아니라 키보드로도 열 수 있어야 한다 — div 라 기본 동작이 없다.
-    makeRowActivatable(card, () => {
-      openProblemModal(
-        card.dataset.platform,
-        card.dataset.ref,
-        card.dataset.title,
-        card.dataset.tier
-      );
-    });
-  });
-}
-
 // 예제 실행 영역(실행 버튼·결과·커스텀 예제). samples 가 있는 응답에서만 보인다.
 function setSampleUiVisible(visible) {
   for (const selector of [
@@ -80,7 +65,7 @@ function renderHtmlStatement(data) {
   const notice = data.translated
     ? ''
     : '<p class="hint">번역에 실패해 원문을 표시합니다.</p>';
-  return `${notice}<div class="pm-section-card pm-html">${sanitizeHtml(data.content_html_ko)}</div>`;
+  return `${notice}<div class="pm-html">${sanitizeHtml(data.content_html_ko)}</div>`;
 }
 
 let currentProblem = null;
@@ -265,13 +250,13 @@ function buildSectionsHtml(data) {
     .map(({key, label}) => {
       if (htmlSections) {
         return `
-        <div class="pm-section-card">
+        <div>
           <h3>${label}</h3>
           <div class="pm-html">${sanitizeHtml(sections[key])}</div>
         </div>`;
       }
       return `
-        <div class="pm-section-card">
+        <div>
           <h3>${label}</h3>
           <div class="pm-text">${formatSectionText(sections[key])}</div>
         </div>`;
@@ -628,6 +613,7 @@ async function runSamples() {
   const code = window.getEditorValue('pm-code').trim();
   const resultsElement = document.getElementById('pm-test-results');
 
+  showRunSummary(0, 0);
   if (!code) {
     resultsElement.innerHTML =
       '<div class="alert">코드를 먼저 써 주세요.</div>';
@@ -648,7 +634,6 @@ async function runSamples() {
   runButton.disabled = true;
   runButton.textContent = '실행 중...';
   resultsElement.innerHTML = '';
-  showRunSummary(0, 0);
   setReviewOutcome(true);
 
   // 이 실행이 아직 유효한지 판단하는 세대 토큰. 실행 중(케이스당 최대 5초) 모달을 닫고

@@ -37,6 +37,7 @@
   }
 
   function openScratchWindow() {
+    closeNavigation();
     if (!scratchWindow.classList.contains('hidden')) {
       window.codeMirrorEditors['scratch-code']?.focus();
       return;

@@ -56,7 +56,12 @@
     if (!items.length) return;
     const first = items[0],
       last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    // 첫 요소보다 앞에 있는 제목이나 창 자신에 포커스가 있을 때도 끝으로 돌린다.
+    const isAtStart =
+      document.activeElement === first ||
+      first.compareDocumentPosition(document.activeElement) &
+        Node.DOCUMENT_POSITION_PRECEDING;
+    if (event.shiftKey && isAtStart) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {

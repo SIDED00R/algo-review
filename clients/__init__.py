@@ -46,7 +46,6 @@ from clients.solved_ac import (
     get_problem_statement,
     get_problems_bulk,
     list_boj_problems_after,
-    list_recent_boj_problems,
 )
 
 __all__ = [
@@ -55,7 +54,6 @@ __all__ = [
     "get_problem_statement",
     "get_boj_problem_sections",
     "list_boj_problems_after",
-    "list_recent_boj_problems",
     "scrape_boj_problem",
     "get_codeforces_problem_information",
     "get_codeforces_problem_statement",

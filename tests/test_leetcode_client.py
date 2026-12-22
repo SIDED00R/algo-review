@@ -223,6 +223,20 @@ def test_list_leetcode_problems_keeps_tag_keys_and_solved_count_without_paid_pro
     assert len(problems) == 105  # 106문제 가운데 유료 하나를 뺀다
 
 
+def test_list_leetcode_problems_null_page_raises_and_caches_nothing(fake_api, monkeypatch):
+    problemset_post = leetcode.requests.post
+
+    def _return_null_second_page(url, json=None, **kwargs):
+        if "questionList(" in json["query"] and json["variables"]["skip"] > 0:
+            return _Response({"data": {"questionList": None}})
+        return problemset_post(url, json=json, **kwargs)
+
+    monkeypatch.setattr(leetcode.requests, "post", _return_null_second_page)
+    with pytest.raises(UpstreamUnavailableError):
+        leetcode.list_leetcode_problems()
+    assert db.get_stale_cache(leetcode.SNAPSHOT_CACHE_KEY) is None
+
+
 def test_get_leetcode_user_submissions_public_list_keeps_latest_submission_per_problem(fake_api):
     assert leetcode.get_leetcode_user_submissions("someone", 20) == [
         {

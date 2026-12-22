@@ -137,6 +137,7 @@ async function submitToLeetcode() {
   const resultsElement = document.getElementById('pm-test-results');
   // 손대지 않은 기본 코드 스텁도 막는다. 예제 실행은 막지 않는다.
   if (!code || raw === currentProblem.appliedSnippet) {
+    showRunSummary(0, 0);
     resultsElement.innerHTML =
       '<div class="alert">코드를 먼저 써 주세요.</div>';
     return;

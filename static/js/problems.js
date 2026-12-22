@@ -74,18 +74,19 @@ async function loadProblems() {
       '문제를 불러오지 못했습니다.'
     );
     if (token !== problemsToken) return;
+    const lastPage = Math.max(1, Math.ceil(data.total / PROBLEMS_PER_PAGE));
+    // 마지막 쪽의 하나 남은 문제가 조건에서 빠지면 보던 쪽이 없어진다.
+    if (problemsPage > lastPage) {
+      problemsPage = lastPage;
+      return loadProblems();
+    }
     getProblemsField('count').textContent = buildProblemsCountText(data);
     renderProblemsTable(data.problems, Object.values(conditions).some(Boolean));
-    renderPager(
-      getProblemsField('pager'),
-      problemsPage,
-      Math.ceil(data.total / PROBLEMS_PER_PAGE),
-      page => {
-        problemsPage = page;
-        loadProblems();
-        window.scrollTo(0, 0);
-      }
-    );
+    renderPager(getProblemsField('pager'), problemsPage, lastPage, page => {
+      problemsPage = page;
+      loadProblems();
+      window.scrollTo(0, 0);
+    });
   } catch (e) {
     if (token !== problemsToken) return;
     showError(problemsResult, e.message);
@@ -165,6 +166,12 @@ async function openRandomProblem() {
       undefined,
       '문제를 뽑지 못했습니다.'
     );
+    // 기다리는 사이 다른 문제를 열었거나 다른 화면으로 옮겼으면 버린다.
+    if (
+      !document.getElementById('tab-problems').classList.contains('active') ||
+      !document.getElementById('problem-modal').classList.contains('hidden')
+    )
+      return;
     openProblemModal(
       problem.platform,
       problem.problem_reference,
@@ -228,5 +235,5 @@ document
   .addEventListener('click', () => openSavedProblems());
 document
   .getElementById('problems-recommend-btn')
-  .addEventListener('click', () => activateTab('recommend'));
+  .addEventListener('click', () => openRecommendations());
 updateProblemCatalog();
