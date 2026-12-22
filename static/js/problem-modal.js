@@ -339,6 +339,8 @@ async function openProblemModal(
   tierName,
   options = {}
 ) {
+  // 열려 있던 문제의 자리를 먼저 뗀다 — 아래에서 에디터를 비우고 언어를 바꾸면 그 값이 옛 문제의 저장본을 덮는다.
+  window.unbindDraft('pm-code');
   const specification = getPlatformSpecification(platform);
   const problem = createViewerProblem(platform, reference, title, tierName);
   currentProblem = problem;

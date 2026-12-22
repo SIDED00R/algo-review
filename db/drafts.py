@@ -29,7 +29,8 @@ def get_draft(draft_key: str) -> dict | None:
 def get_unfinished_drafts(limit: int) -> list[dict]:
     """아직 끝내지 않은 임시 저장본을 최근 저장 순으로 돌려준다. 코드는 싣지 않는다.
 
-    저장본은 리뷰하거나 풀이로 저장한 뒤에도 남는다. 그 뒤로 고치지 않은 저장본은 끝낸 것으로 보고 뺀다.
+    저장본은 문제를 끝낸 뒤에도 남는다. 일반 모드는 리뷰, 언어별 풀이 모드는 그 언어의 풀이 저장이 끝이고,
+    그 뒤로 고치지 않은 저장본은 뺀다.
     `solution_language` 는 언어별 풀이 모드의 언어이고 일반 모드면 빈 문자열이다.
     """
     problem_key = Review.platform + ":" + Review.problem_reference

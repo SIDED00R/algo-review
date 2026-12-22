@@ -43,6 +43,9 @@ async function openProblemByReference() {
   try {
     const problem = await lookupProblem(platform, reference);
     if (token !== openProblemToken) return;
+    // 기다리는 사이 다른 문제를 열었으면 그 뷰어를 새 문제로 바꾸지 않는다.
+    const viewer = document.getElementById('problem-modal');
+    if (!viewer.classList.contains('hidden')) return;
     openProblemModal(
       problem.platform,
       problem.problem_reference,

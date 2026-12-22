@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter
 
 import db
-from platforms import PLATFORMS
+from application_metadata import PLATFORM_ORDER
 from routes.average_difficulty import get_average_difficulty
 from routes.request_validation import build_unsupported_platform_response, require_platform
 
@@ -19,7 +19,7 @@ def get_overview():
     # 시간대 차이로 첫 날의 제출이 잘리지 않게 하루를 더 읽는다.
     since = datetime.now(UTC) - timedelta(weeks=_ACTIVITY_WEEKS, days=1)
     return {
-        "platforms": [_build_platform_overview(platform) for platform in PLATFORMS],
+        "platforms": [_build_platform_overview(platform) for platform in PLATFORM_ORDER],
         "pending_count": db.get_problems_grouped(efficiency=db.PENDING_EFFICIENCY, per_page=1)["total"],
         "activity_weeks": _ACTIVITY_WEEKS,
         # 날짜별로 묶지 않고 시각을 그대로 준다 — 날짜 경계는 보는 사람의 시간대라 화면이 정한다.

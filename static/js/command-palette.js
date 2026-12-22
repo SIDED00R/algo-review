@@ -93,7 +93,8 @@
         label,
         description: '이동',
         run: () => {
-          closePalette();
+          // 팔레트와 함께 문제 뷰어도 닫는다. 남기면 옮긴 탭을 뷰어가 덮고 있다.
+          closeOpenModals();
           activateTab(key);
         },
       })
@@ -210,7 +211,7 @@
       description: getEfficiencyLabel(review.efficiency),
       run: () => {
         if (!confirmEditorOverwrite()) return;
-        closePalette();
+        closeOpenModals();
         fillReviewForm(review, attemptCount - i, attemptCount);
       },
     }));

@@ -18,6 +18,7 @@
   //   token     : 자리 세대. 늦게 온 응답을 버리는 데 쓴다.
   //   blankCode : 빈 코드로 취급하는 내용(프로그램이 채운 문제 스텁). 저장 때 '' 로 바꾼다.
   //   problem   : 저장본과 함께 보낼 제목(title)과 난이도(tierName)를 든 객체. 제목은 문제를 읽은 뒤 바뀔 수 있어 저장할 때 읽는다.
+  //   pendingSave : 자리를 떠나며 보낸 저장. 같은 문제를 바로 다시 열면 이 저장이 끝난 뒤에 읽는다.
   const drafts = {};
 
   function getDraftState(editorId) {
@@ -31,9 +32,27 @@
         dirtySinceMilliseconds: 0,
         blankCode: '',
         problem: null,
+        pendingSave: null,
       };
     }
     return drafts[editorId];
+  }
+
+  /** 상태를 새 자리로 옮기고 그 자리의 세대를 돌려준다. */
+  function resetDraftState(state, key, problem) {
+    clearTimeout(state.timer);
+    state.key = key;
+    state.problem = problem;
+    state.savedCode = '';
+    state.blankCode = '';
+    state.loaded = false;
+    state.dirtySinceMilliseconds = 0;
+    return ++state.token;
+  }
+
+  /** 저장본을 읽는 동안 입력을 막는다. 그 사이 쓴 글자가 있으면 복원이 막히고, 다음 자동 저장이 저장본을 덮는다. */
+  function lockEditor(editorId, isLocked) {
+    window.codeMirrorEditors[editorId].setOption('readOnly', isLocked);
   }
 
   function setDraftStatus(editorId, text, isError) {
@@ -67,16 +86,33 @@
     select.dispatchEvent(new Event('change'));
   }
 
+  function buildSaveRequest(editorId, problem, code, keepalive) {
+    return {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      keepalive,
+      body: JSON.stringify({
+        code,
+        language: getDraftLanguage(editorId),
+        title: problem.title || '',
+        tier_name: problem.tierName || '',
+      }),
+    };
+  }
+
   /**
    * 지금 내용을 임시 저장한다.
    * @param {string} editorId
    * @param {boolean} manual  '임시 저장' 버튼 경로. 자동 저장이 꺼진 자리도 저장한다.
+   * @param {boolean} [keepalive]  페이지를 떠나며 보내는 저장. 본문이 64KB 를 넘으면 브라우저가 거절하므로 평소에는 켜지 않는다.
    */
-  async function saveDraft(editorId, manual) {
+  async function saveDraft(editorId, manual, keepalive = false) {
     const state = getDraftState(editorId);
     clearTimeout(state.timer);
     state.dirtySinceMilliseconds = 0;
     if (!state.key) return;
+    // 저장본을 읽는 중이면 에디터가 아직 비어 있다 — 버튼으로 저장해도 저장본이 지워진다.
+    if (window.codeMirrorEditors[editorId].isReadOnly()) return;
     // 저장본을 읽지 못한 자리는 자동으로 쓰지 않는다.
     if (!state.loaded && !manual) return;
     let code = window.getEditorValue(editorId);
@@ -89,16 +125,7 @@
     try {
       const data = await fetchJsonOk(
         `/api/drafts/${encodeURIComponent(key)}`,
-        {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            code,
-            language: getDraftLanguage(editorId),
-            title: state.problem.title || '',
-            tier_name: state.problem.tierName || '',
-          }),
-        },
+        buildSaveRequest(editorId, state.problem, code, keepalive),
         '임시 저장 실패'
       );
       if (token !== state.token) return; // 그 사이 다른 자리로 옮겼다
@@ -148,6 +175,8 @@
     if (data.code && !window.getEditorValue(editorId).trim()) {
       applyDraftLanguage(editorId, data.language);
       window.setEditorValue(editorId, data.code);
+      // 에디터가 들여쓰기를 탭으로 바꿔 넣는다 — 바뀐 값을 기준으로 삼아야 열기만 한 저장본이 다시 저장되지 않는다.
+      getDraftState(editorId).savedCode = window.getEditorValue(editorId);
       setDraftStatus(
         editorId,
         `임시 저장본을 불러왔습니다 (${formatDraftTime(data.updated_at)})`
@@ -166,18 +195,13 @@
     // 에디터가 없으면(CodeMirror 미로드) 붙지 않는다.
     if (!window.codeMirrorEditors?.[editorId]) return;
     const state = getDraftState(editorId);
-    clearTimeout(state.timer);
-    const token = ++state.token;
-    state.key = key;
-    state.problem = problem;
-    state.savedCode = '';
-    state.blankCode = '';
-    state.loaded = false;
-    state.dirtySinceMilliseconds = 0;
+    const token = resetDraftState(state, key, problem);
+    lockEditor(editorId, true);
     setDraftStatus(editorId, '임시 저장본 확인 중...');
 
     let data;
     try {
+      await state.pendingSave;
       data = await fetchJsonOk(
         `/api/drafts/${encodeURIComponent(key)}`,
         undefined,
@@ -185,6 +209,7 @@
       );
     } catch (e) {
       if (token !== state.token) return;
+      lockEditor(editorId, false);
       // loaded 를 세우지 않는다 — 이 자리는 '임시 저장' 버튼으로만 저장된다.
       setDraftStatus(
         editorId,
@@ -195,6 +220,7 @@
     }
     if (token !== state.token) return;
 
+    lockEditor(editorId, false);
     state.loaded = true;
     state.savedCode = data.code || '';
     restoreDraft(editorId, data);
@@ -205,8 +231,11 @@
     const state = getDraftState(editorId);
     if (!state.key) return;
     const saved = saveDraft(editorId, false);
+    // 앞의 저장도 이어서 기다린다 — 다른 문제를 거쳐 금방 돌아오면 그 저장이 아직 끝나지 않았을 수 있다.
+    state.pendingSave = Promise.all([state.pendingSave, saved]);
     state.key = null;
     state.token++;
+    lockEditor(editorId, false);
     setDraftStatus(editorId, '');
     await saved;
   }
@@ -226,6 +255,8 @@
     document
       .getElementById(`${editorId}-draft-btn`)
       ?.addEventListener('click', () => saveDraft(editorId, true));
+    // 앱을 떠나면 디바운스를 기다릴 수 없다 — 대기 중인 변경을 바로 보낸다.
+    window.addEventListener('pagehide', () => saveDraft(editorId, false, true));
   });
 
   // 문제 뷰어는 문제마다 키가 달라 problem-modal.js 가 열 때 붙인다.

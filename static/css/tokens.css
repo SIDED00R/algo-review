@@ -124,7 +124,7 @@
   --activity-gap: 3px;
   --w-activity-weekday: 20px;
   --h-activity-month: 14px;
-  --chart-point: 3px;       /* 성장 곡선 점 · 호버 점 반지름(tier-chart.js 가 읽는다) */
+  --chart-point: 3px;         /* 성장 곡선 점 · 호버 점 반지름(tier-chart.js 가 읽는다) */
   --chart-point-hover: 5px;
 
   /* 문제 뷰어 분할 — 손잡이 폭과 패널 최소 크기. problem-modal.js 가 이 값을 읽어 끌기 범위로 넘긴다 */
