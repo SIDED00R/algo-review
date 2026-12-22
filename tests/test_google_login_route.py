@@ -14,20 +14,30 @@ from routes import google_login
 
 # 13바이트 — base64 로 바꾸면 패딩(=)이 붙는 길이라 쿠키 값의 따옴표 여부를 가린다.
 _EMAIL = "you@gmail.com"
+_DISCOVERY_PATH = "/.well-known/openid-configuration"
 _GOOGLE_KEY = RSAKey.generate_key(2048, {"kid": "k1"})
 _FOREIGN_KEY = RSAKey.generate_key(2048, {"kid": "k1"})
 
 
 class _FakeGoogle:
-    """구글 대역. id_token_claims 를 signing_key 로 서명해 돌려주고, 토큰 요청 본문을 token_requests 에 남긴다."""
+    """구글 대역. id_token_claims 를 signing_key 로 서명해 돌려주고, 토큰 요청 본문을 token_requests 에 남긴다.
+
+    failures 에 경로별 응답이나 예외를 넣으면 그 경로는 그것으로 답한다.
+    """
 
     def __init__(self) -> None:
         self.id_token_claims: dict | None = None
         self.signing_key = _GOOGLE_KEY
         self.token_requests: list[dict] = []
+        self.failures: dict[str, httpx2.Response | Exception] = {}
 
     def handle(self, request: httpx2.Request) -> httpx2.Response:
-        if request.url.path == "/.well-known/openid-configuration":
+        failure = self.failures.get(request.url.path)
+        if isinstance(failure, Exception):
+            raise failure
+        if failure is not None:
+            return failure
+        if request.url.path == _DISCOVERY_PATH:
             return httpx2.Response(
                 200,
                 json={
@@ -58,11 +68,15 @@ def fake_google(monkeypatch):
 
 
 @pytest.fixture
-def login_client(minimal_application, monkeypatch, fake_google):
+def login_settings(monkeypatch):
     monkeypatch.setattr(login_gate.settings, "google_client_id", "cid")
     monkeypatch.setattr(login_gate.settings, "google_client_secret", "secret")
     monkeypatch.setattr(login_gate.settings, "login_allowed_emails", _EMAIL)
     monkeypatch.setattr(login_gate.settings, "application_url", "https://app.example")
+
+
+@pytest.fixture
+def login_client(minimal_application, login_settings, fake_google):
     client = minimal_application(google_login.router, follow_redirects=False, base_url="https://app.example")
     google_login.add_login_state_cookie(client.app)
     return client
@@ -109,6 +123,25 @@ def test_google_login_start_redirects_to_google_with_http_only_state_cookie(logi
     assert "secure" in cookie
 
 
+def test_server_application_google_login_start_redirects_with_state_cookie(client, login_settings, fake_google):
+    """state 쿠키 미들웨어는 server.py 가 붙인다 — 빠지면 로그인 시작이 500 이 된다."""
+    response = client.get("/auth/google", follow_redirects=False)
+
+    assert response.status_code == 302
+    assert response.headers["set-cookie"].startswith("google_oauth_state=")
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [httpx2.Response(503), httpx2.Response(200, text="<html></html>")],
+    ids=["unavailable", "not_json"],
+)
+def test_google_login_start_discovery_failure_returns_502(login_client, fake_google, failure):
+    fake_google.failures[_DISCOVERY_PATH] = failure
+
+    assert login_client.get("/auth/google").status_code == 502
+
+
 def test_google_callback_cloud_run_http_application_url_returns_503(login_client, monkeypatch):
     """APPLICATION_URL 은 콜백 주소와 쿠키 Secure 판정의 기준이다 — Cloud Run 에서 https 가 아니면 콜백을 막는다."""
     monkeypatch.setenv("K_SERVICE", "algo-review")
@@ -135,6 +168,26 @@ def test_google_callback_without_state_cookie_returns_400(login_client, fake_goo
 
     assert _finish_login(login_client, state).status_code == 400
     assert fake_google.token_requests == []
+
+
+@pytest.mark.parametrize("params", [{"error": "access_denied", "code": "c"}, {}], ids=["denied", "missing_code"])
+def test_google_callback_denied_or_missing_code_returns_400(login_client, fake_google, params):
+    state = _start_login(login_client)["state"]
+
+    response = login_client.get("/auth/google/callback", params={"state": state, **params})
+
+    assert response.status_code == 400
+    assert fake_google.token_requests == []
+
+
+def test_google_callback_token_request_timeout_returns_502(login_client, fake_google):
+    state = _start_login(login_client)["state"]
+    fake_google.failures["/token"] = httpx2.ReadTimeout("시간 초과")
+
+    response = _finish_login(login_client, state)
+
+    assert response.status_code == 502
+    assert SESSION_COOKIE not in response.cookies
 
 
 def test_google_callback_allowed_verified_email_sets_secure_session_cookie(login_client, fake_google):

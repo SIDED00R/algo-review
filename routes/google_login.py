@@ -33,7 +33,7 @@ google = OAuth().register(
     client_secret=settings.google_client_secret,
     server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
     authorize_params={"prompt": "select_account"},
-    client_kwargs={"scope": "openid email"},
+    client_kwargs={"scope": "openid email", "timeout": 10},
 )
 
 # ValueError 는 구글 응답이 JSON 이 아닐 때, KeyError 는 응답에 ID 토큰이 없어 userinfo 가 비었을 때 난다.
@@ -77,7 +77,7 @@ def _build_missing_settings_page() -> HTMLResponse | None:
 
 
 def _build_google_failure_page(error: Exception) -> HTMLResponse:
-    logger.warning("구글 로그인 통신 실패: %s", type(error).__name__)
+    logger.warning("구글 로그인 실패: %s (%s)", type(error).__name__, getattr(error, "error", None))
     return _build_login_failed_page("구글에서 로그인 정보를 받지 못했습니다. 다시 시도해주세요.", 502)
 
 
