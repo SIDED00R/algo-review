@@ -1,18 +1,19 @@
 """구글 로그인 흐름 — 구글로 보내고, 돌아온 인가 코드로 이메일을 확인해 세션 쿠키를 심는다.
 
+인가 URL, state 와 nonce 대조, 토큰 교환, ID 토큰 검증(서명·발급자·대상·만료)은 Authlib 이 한다.
 세션 검증과 미로그인 요청 차단은 login_gate 가 요청마다 한다.
 """
 
-import hmac
 import logging
-import secrets
 from html import escape
 
-import requests
-from fastapi import APIRouter, Request
+import httpx2
+from authlib.integrations.base_client import MismatchingStateError
+from authlib.integrations.starlette_client import OAuth, OAuthError
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from starlette.middleware.sessions import SessionMiddleware
 
-import clients as api_client
 from config import settings
 from login_gate import (
     SESSION_COOKIE,
@@ -26,17 +27,35 @@ logger = logging.getLogger("uvicorn.error")
 
 router = APIRouter()
 
-_STATE_COOKIE = "google_oauth_state"
-_STATE_TTL_SECONDS = 600
-_STATE_PATH = "/auth/google"
+google = OAuth().register(
+    "google",
+    client_id=settings.google_client_id,
+    client_secret=settings.google_client_secret,
+    server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+    authorize_params={"prompt": "select_account"},
+    client_kwargs={"scope": "openid email"},
+)
+
+# ValueError 는 구글 응답이 JSON 이 아닐 때, KeyError 는 응답에 ID 토큰이 없어 userinfo 가 비었을 때 난다.
+_GOOGLE_FAILURES = (OAuthError, httpx2.HTTPError, ValueError, KeyError)
 
 
 def _is_secure() -> bool:
     return settings.application_url.startswith("https://")
 
 
-def _build_redirect_uri() -> str:
-    return f"{settings.application_url}/auth/google/callback"
+def add_login_state_cookie(application: FastAPI) -> None:
+    """Authlib 이 로그인 시작부터 콜백까지 state 와 nonce 를 맡기는 서명 쿠키를 붙인다. 로그인 세션 쿠키와는 별개다."""
+    application.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.google_client_secret,
+        session_cookie="google_oauth_state",
+        max_age=600,
+        path="/auth/google",
+        # 콜백은 구글에서 넘어오는 최상위 이동이라 Lax 여야 이 쿠키가 실린다.
+        same_site="lax",
+        https_only=_is_secure(),
+    )
 
 
 def _build_login_failed_page(message: str, status_code: int) -> HTMLResponse:
@@ -57,52 +76,36 @@ def _build_missing_settings_page() -> HTMLResponse | None:
     return _build_login_failed_page(f"로그인 설정({'·'.join(missing)})이 없습니다. 서버 설정을 확인해주세요.", 503)
 
 
+def _build_google_failure_page(error: Exception) -> HTMLResponse:
+    logger.warning("구글 로그인 통신 실패: %s", type(error).__name__)
+    return _build_login_failed_page("구글에서 로그인 정보를 받지 못했습니다. 다시 시도해주세요.", 502)
+
+
 @router.get("/auth/google", response_model=None)
-def start_google_login() -> HTMLResponse | RedirectResponse:
+async def start_google_login(request: Request) -> HTMLResponse | RedirectResponse:
     if (page := _build_missing_settings_page()) is not None:
         return page
-    state = secrets.token_urlsafe(24)
-    response = RedirectResponse(
-        api_client.build_google_authorization_url(settings.google_client_id, _build_redirect_uri(), state)
-    )
-    # 콜백은 구글에서 넘어오는 최상위 이동이라 SameSite=Lax 여야 이 쿠키가 실린다.
-    response.set_cookie(
-        _STATE_COOKIE,
-        state,
-        max_age=_STATE_TTL_SECONDS,
-        path=_STATE_PATH,
-        httponly=True,
-        samesite="lax",
-        secure=_is_secure(),
-    )
-    return response
+    try:
+        return await google.authorize_redirect(request, f"{settings.application_url}/auth/google/callback")
+    except _GOOGLE_FAILURES as e:
+        return _build_google_failure_page(e)
 
 
 @router.get("/auth/google/callback", response_model=None)
-def handle_google_login_callback(
-    request: Request, code: str = "", state: str = "", error: str = ""
+async def handle_google_login_callback(
+    request: Request, code: str = "", error: str = ""
 ) -> HTMLResponse | RedirectResponse:
     if (page := _build_missing_settings_page()) is not None:
         return page
-    expected = request.cookies.get(_STATE_COOKIE, "")
-    # compare_digest 는 non-ASCII str 에 TypeError 를 던진다 — state 쿼리와 state 쿠키 모두 요청자가
-    # 정하는 임의 문자열이다(쿠키는 `"\351"` 같은 8진 이스케이프로도 비ASCII 가 된다).
-    if (
-        error
-        or not code
-        or not expected
-        or not state.isascii()
-        or not expected.isascii()
-        or not hmac.compare_digest(expected, state)
-    ):
-        return _build_login_failed_page("로그인이 완료되지 않았습니다. 다시 시도해주세요.", 400)
+    incomplete_page = _build_login_failed_page("로그인이 완료되지 않았습니다. 다시 시도해주세요.", 400)
+    if error or not code:
+        return incomplete_page
     try:
-        claims = api_client.exchange_google_code(
-            code, settings.google_client_id, settings.google_client_secret, _build_redirect_uri()
-        )
-    except (requests.RequestException, ValueError, IndexError, AttributeError, TypeError) as e:
-        logger.warning("구글 로그인 토큰 교환 실패: %s", type(e).__name__)
-        return _build_login_failed_page("구글에서 로그인 정보를 받지 못했습니다. 다시 시도해주세요.", 502)
+        claims = (await google.authorize_access_token(request))["userinfo"]
+    except MismatchingStateError:
+        return incomplete_page
+    except _GOOGLE_FAILURES as e:
+        return _build_google_failure_page(e)
     email = str(claims.get("email") or "").lower()
     if claims.get("email_verified") is not True or email not in get_allowed_emails():
         logger.warning("허용되지 않은 계정의 로그인 시도")
@@ -118,5 +121,4 @@ def handle_google_login_callback(
         samesite="lax",
         secure=_is_secure(),
     )
-    response.delete_cookie(_STATE_COOKIE, path=_STATE_PATH)
     return response

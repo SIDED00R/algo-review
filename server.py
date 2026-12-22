@@ -103,6 +103,7 @@ application.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # 운영은 허용한 구글 계정으로 로그인한 요청만 받는다 — 라우터에 닿기 전에 막는다.
 application.add_middleware(LoginGateMiddleware)
+google_login.add_login_state_cookie(application)
 
 
 allowed_origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]

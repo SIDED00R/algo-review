@@ -35,7 +35,7 @@
 │  Service Layer  │             │  External Clients (clients/)      │
 │  analyzer.py    │             │  solved_ac · codeforces           │
 │  recommender.py │             │  leetcode · leetcode_judge        │
-│ problem_        │             │  github · google_oauth · errors 등│
+│ problem_        │             │  github · errors 등               │
 │   catalog.py    │             └──────────────┬────────────────────┘
 │ problem_query.py│                            │
 │ problem_tags.py │                            │
@@ -153,7 +153,6 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `clients/problem_snapshot.py` | 프로세스에 한 번 받아 두는 문제 목록(`ProblemSnapshot` — 동시에 온 첫 조회를 합치고, 갱신은 10분에 한 번 받기에 성공했을 때만 교체). Codeforces·LeetCode 가 공유 |
 | `clients/github.py` | GitHub OAuth, 파일 push, BaekjoonHub import, 저장소 트리 조회(`fetch_repository_tree`·`get_boj_readme_paths`) |
 | `clients/leetcode_judge.py` | LeetCode 채점기 클라이언트 — 예제 실행(`interpret_solution`)·제출(`submit`)·결과 폴링(`/submissions/detail/{id}/check/`). 자격증명은 `api_cache`(`lc:judge-session:v1`, 갱신 저장값) → 설정(`LEETCODE_SESSION`·`LEETCODE_CSRF_TOKEN`) 순으로 시도하고(DB 를 못 읽으면 설정값만), 응답 쿠키(`resp.cookies`)로 갱신된 세션을 저장한다(슬라이딩 2주, 저장 실패는 경고만). `split_example_cases` 는 `exampleTestcases` 를 `metaData.params` 개수로(Database 문제는 한 줄에 하나) 케이스별로 나눈다. `run_examples` 는 채점기 판정 수(`compare_result`)가 보낸 케이스 수와 다르면 전체를 실패로 표시한다. 세션 만료 `LeetCodeSessionError`(→ 401) · Cloudflare 챌린지 `LeetCodeChallengedError`(→ 502, 자격증명 폴백 없음) · 접수 뒤 폴링 실패는 제출 기록 URL 을 담아 502. 쿠키 값은 예외·로그에 싣지 않는다 |
-| `clients/google_oauth.py` | 구글 로그인 인가 URL 조립(`openid email`, 계정 선택)과 인가 코드 → ID 토큰 클레임 교환. 토큰 엔드포인트에서 TLS 로 직접 받은 토큰이라 서명 대신 발급자·대상·만료를 검사한다 |
 | `clients/problem_urls.py` · `clients/file_extensions.py` · `clients/http_headers.py` · `clients/errors.py` | `get_problem_url()`(`problem_urls`), 파일 확장자 매핑(`get_file_extension` — SQL 계열은 `.sql`, `file_extensions`), 브라우저 UA 단일 출처(`BROWSER_USER_AGENT` — solved.ac·CF·LeetCode 헤더가 공유, `http_headers`), 예외 두 종(`errors`) — `UpstreamUnavailableError`(외부 서비스 **도달 실패**를 입력 오류와 구분; `ValueError` 를 상속해 기존 핸들러를 깨지 않는다) · `ProblemNotFoundError`(형식은 맞지만 없는 문제 → 404) |
 | `clients/__init__.py` | 패키지 외부(라우터·서비스)에서 사용하는 함수 re-export |
 
@@ -161,7 +160,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | 파일 | 엔드포인트 | 단일 책임 |
 |------|-----------|----------|
 | `routes/github_connection.py` | `/auth/github/*` | GitHub OAuth 인증 흐름 |
-| `routes/google_login.py` | `GET /auth/google`, `GET /auth/google/callback` | 구글 로그인 흐름 — state 쿠키를 심고 구글로 보낸 뒤, 콜백에서 state·ID 토큰·이메일 인증·허용 목록을 확인하고 세션 쿠키를 심어 `/` 로 보낸다. 실패는 짧은 HTML 안내(400·403·502), 설정 없음 503 |
+| `routes/google_login.py` | `GET /auth/google`, `GET /auth/google/callback` | 구글 로그인 흐름 — 구글로 보내고, 콜백에서 state·ID 토큰·이메일 인증·허용 목록을 확인한 뒤 세션 쿠키를 심어 `/` 로 보낸다. 인가 URL·state·토큰 교환·ID 토큰 검증은 Authlib 이 하고, `add_login_state_cookie` 가 그 state 를 담는 쿠키(`google_oauth_state`, 10분)를 앱에 붙인다. 실패는 짧은 HTML 안내(400·403·502), 설정 없음 503 |
 | `routes/review.py` | `POST /api/review` | AI 코드 리뷰 생성 |
 | `routes/pending_review.py` | `POST /api/review/pending` | LLM 없이 코드+문제 정보만 push 하고 '리뷰 대기'로 기록 |
 | `routes/rereview.py` | `POST /api/rereview/{platform}/{ref}` | 대기 행을 AI 리뷰로 채우고(회차 증가 없음) README 갱신 |
@@ -309,7 +308,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/problems.py` · `routes/recommend.py` | `difficulty_levels.check_level_range` | 난이도 범위 검증(끝값·최소 ≤ 최대) |
 | `recommender.py` | `db.get_tag_weakness_data` | 태그 취약점 점수 데이터 조회(`min_tier` 이상 문제 수 `near_count` 포함, `tag_key` 로 옛 이름·새 이름을 핵심 태그 하나로 묶어 센다) |
 | `routes/github_connection.py` | `clients.exchange_github_code` | GitHub OAuth 토큰 교환 |
-| `routes/google_login.py` | `clients.build_google_authorization_url` · `clients.exchange_google_code` · `login_gate.make_session` | 구글 로그인 → 세션 쿠키 |
+| `routes/google_login.py` | Authlib `google.authorize_redirect` · `google.authorize_access_token` · `login_gate.make_session` | 구글 로그인 → 세션 쿠키 |
 | `routes/github_connection.py` | `db.save_github_settings` | GitHub 토큰 저장 |
 | `problem-modal.js` | `GET /api/problem/boj/{번호}` · `GET /api/problem/cf/{ref}` · `GET /api/problem/lc/{slug}` | 문제 내용 조회 (플랫폼 표의 `getViewerUrl`) |
 | `problem-modal.js` | `POST /api/execute` | 샘플 테스트 코드 실행(백준·CF) |
@@ -363,7 +362,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | 13 | `routes/execute.py` · `routes/rate_limit.py` | `/api/execute` 는 인증이 없는 공개 엔드포인트다 — `X-Forwarded-For` 첫 항목 당 분당 30회로 제한한다(`request.client` 는 GFE 다). Cloud Run 은 클라이언트가 보낸 `X-Forwarded-For` 를 버리지 않으므로 이 키는 요청자가 정할 수 있다 — 그래서 헤더가 무엇이든 성립하는 전역 분당 120회 상한을 함께 건다. 실행 서비스의 `--max-instances 5` 가 비용 상한이고, 이 전역 상한이 그 비용 상한을 지킨다 |
 | 14 | `routes/leetcode_judge.py` | `/api/leetcode/run`·`/api/leetcode/submit` 은 서버에 설정된 **소유자의 LeetCode 세션**으로 코드를 실행·제출한다(제출은 계정 기록에 남는다). 요청자는 16번 로그인이 한정하고, 여기에는 요청자 구분 없는 프로세스 전역 분당 20회(run·submit 합산) 상한이 있다 — 몰린 호출로 계정이 제한되는 것을 막는 몫이고, 소진되면 소유자도 1분간 429 다 |
 | 15 | `claude_client.py` | Claude 구독 호출에는 **도구를 하나도 주지 않는다**(빈 `--tools`, 설정 파일·MCP 미사용, 1턴). 프롬프트에 외부 문제 본문과 사용자 코드가 실려서, 도구가 있으면 그 안의 지시문이 컨테이너에서 명령을 실행하거나 `/proc/1/environ` 같은 파일을 읽게 할 수 있다. 도구가 없어도 CLI 는 기본값으로 프롬프트 속 `@<경로>` 를 추론 전에 파일 내용으로 펼친다(로컬 재현) — `verbatim_prompts=True` 로 끈다(CLI 2.1.248 이상이어야 먹는다. CLI 는 SDK 휠에 들어 있어 SDK 와 함께 올라가고, 이 옵션이 없는 옛 SDK 에서는 `tests/test_claude_client.py` 가 실패한다). SDK 는 배포마다 최신 CLI 를 받으려고 버전을 고정하지 않는다 — 휠만 받고(`--only-binary`, sdist 에는 CLI 가 없다), 고정된 다른 의존성 때문에 최신이 깔리지 않으면 Dockerfile 이 빌드를 멈춘다. `tests/test_claude_client.py`(SDK 가 만드는 CLI 인자까지)가 고정. 요청자는 가리지 않는다 — 요청자 제한은 16번 로그인이 맡는다 |
-| 16 | `login_gate.py` · `routes/google_login.py` | 운영 앱은 허용한 구글 계정(`LOGIN_ALLOWED_EMAILS`)으로 로그인한 요청만 받는다. 세션은 서버에 저장하지 않는 서명 쿠키(HttpOnly·SameSite=Lax·30일, 서명 키는 `GOOGLE_CLIENT_SECRET` 에서 파생)이고, 검증할 때마다 허용 목록을 다시 본다. 로그인 없이 통과하는 경로는 `/health`·`/api/execute`(배포 워크플로의 무인증 점검)·로그인 흐름·`/static/` 뿐이다. Cloud Run(`K_SERVICE`) 위에서 로그인 설정이 빠지거나 `APPLICATION_URL` 이 https 주소가 아니면(설정하지 않으면 기본값 `http://localhost:8080` 이라 콜백이 localhost 로 간다) 열리는 대신 503 으로 막힌다. 콜백은 state 쿠키 대조 → 구글 토큰 엔드포인트에서 받은 ID 토큰의 발급자·대상·만료 → `email_verified` → 허용 목록 순으로 확인한다. `tests/test_login_gate.py`·`tests/test_google_login_route.py` 가 고정 |
+| 16 | `login_gate.py` · `routes/google_login.py` | 운영 앱은 허용한 구글 계정(`LOGIN_ALLOWED_EMAILS`)으로 로그인한 요청만 받는다. 세션은 서버에 저장하지 않는 서명 쿠키(HttpOnly·SameSite=Lax·30일, 서명 키는 `GOOGLE_CLIENT_SECRET` 에서 파생)이고, 검증할 때마다 허용 목록을 다시 본다. 로그인 없이 통과하는 경로는 `/health`·`/api/execute`(배포 워크플로의 무인증 점검)·로그인 흐름·`/static/` 뿐이다. Cloud Run(`K_SERVICE`) 위에서 로그인 설정이 빠지거나 `APPLICATION_URL` 이 https 주소가 아니면(설정하지 않으면 기본값 `http://localhost:8080` 이라 콜백이 localhost 로 간다) 열리는 대신 503 으로 막힌다. 콜백은 state 쿠키 대조 → ID 토큰의 서명·발급자·대상·만료·nonce(Authlib) → `email_verified` → 허용 목록 순으로 확인한다. `tests/test_login_gate.py`·`tests/test_google_login_route.py` 가 고정 |
 
 ### 접근 통제 — 운영은 구글 로그인
 
