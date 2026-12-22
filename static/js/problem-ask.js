@@ -75,19 +75,23 @@ function buildAskRequestBody(problem, question) {
   });
 }
 
+/** AI 가 쓴 글의 $…$ 수식을 그린다. 힌트(problem-hint.js)도 쓴다. */
+function renderTextMath(element) {
+  if (typeof renderMathInElement === 'undefined') return;
+  renderMathInElement(element, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false},
+    ],
+    throwOnError: false,
+  });
+}
+
 function renderAskAnswer(answerElement, data) {
   answerElement.innerHTML = `
       <div class="pm-ask-model">${escapeHtml(data.model)}</div>
       <div class="markdown-body">${renderMarkdown(data.answer)}</div>`;
-  if (typeof renderMathInElement !== 'undefined') {
-    renderMathInElement(answerElement, {
-      delimiters: [
-        {left: '$$', right: '$$', display: true},
-        {left: '$', right: '$', display: false},
-      ],
-      throwOnError: false,
-    });
-  }
+  renderTextMath(answerElement);
 }
 
 async function askAboutProblem() {

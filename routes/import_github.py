@@ -29,6 +29,8 @@ def import_from_github(request: GithubImportRequest) -> dict:
 
     if new_problems:
         imported, failed = _import_problems(repository, request.token, new_problems)
+    if request.is_automatic:
+        db.save_import_source("boj", repository)
 
     return {
         "total_found": len(problems),

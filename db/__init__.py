@@ -14,12 +14,40 @@ from db.github_settings import (
     save_github_settings,
     update_github_target_repository,
 )
+from db.import_sources import (
+    claim_import_source,
+    delete_import_source,
+    get_import_sources,
+    save_import_source,
+    set_import_source_error,
+)
 from db.language_solutions import (
     get_language_solution,
     get_language_solutions,
     save_language_solution,
 )
 from db.migrate import run_migrations
+from db.problem_hints import (
+    get_problem_hints,
+    save_problem_hint,
+)
+from db.problem_marks import (
+    add_problem_repeat,
+    get_problem_mark,
+    get_study_times,
+    save_problem_mark,
+)
+from db.recommendation_feedback import (
+    clear_recommendation_feedback,
+    delete_recommendation_feedback,
+    get_recommendation_feedback,
+    save_recommendation_feedback,
+)
+from db.reports import (
+    delete_report,
+    get_reports,
+    save_report,
+)
 from db.reviews import (
     PENDING_EFFICIENCY,
     get_average_codeforces_rating,
@@ -35,6 +63,7 @@ from db.reviews import (
     get_tag_weakness_data,
     get_tier_history,
     get_total_review_count,
+    get_weaknesses,
     has_codeforces_rating,
     has_graded_tier,
     refresh_unresolved_problem_metadata,
@@ -43,9 +72,15 @@ from db.reviews import (
     set_problem_statement,
     update_pending_review,
 )
+from db.saved_problems import (
+    delete_saved_problem,
+    get_saved_problems,
+    save_problem_for_later,
+)
 from db.solved import (
     claim_solved_problem,
     clear_solved_history,
+    fill_missing_solved_values,
     get_cached_problem_information,
     get_solved_history,
     get_solved_problem,
@@ -100,4 +135,27 @@ __all__ = [
     "get_language_solutions",
     "get_language_solution",
     "save_language_solution",
+    "claim_import_source",
+    "delete_import_source",
+    "get_import_sources",
+    "save_import_source",
+    "set_import_source_error",
+    "get_problem_hints",
+    "save_problem_hint",
+    "add_problem_repeat",
+    "get_problem_mark",
+    "get_study_times",
+    "save_problem_mark",
+    "clear_recommendation_feedback",
+    "delete_recommendation_feedback",
+    "get_recommendation_feedback",
+    "save_recommendation_feedback",
+    "delete_report",
+    "get_reports",
+    "save_report",
+    "get_weaknesses",
+    "delete_saved_problem",
+    "get_saved_problems",
+    "save_problem_for_later",
+    "fill_missing_solved_values",
 ]

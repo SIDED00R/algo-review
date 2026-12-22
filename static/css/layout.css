@@ -120,6 +120,8 @@ main { padding: var(--s-6) var(--s-5) var(--s-8); }
 .row-side { display: flex; align-items: center; gap: var(--s-3);
   white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--fs-xs); }
 .row-dim { color: var(--fg-dim); }
+/* 메모는 한 줄만 보인다 — 전체는 기록 창에 있다 */
+.row-note { color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) {
   .row { flex-wrap: wrap; gap: var(--s-2); }
   /* 줄바꿈을 허용한다 — nowrap 인 채로 폭을 100% 주면 긴 배지(`Codeforces 1000`)가
@@ -152,6 +154,7 @@ main { padding: var(--s-6) var(--s-5) var(--s-8); }
   main { padding: var(--s-4) var(--s-3) var(--s-7); }
   .card, .result-card { padding: var(--s-5) var(--s-4); }
   /* 머리줄·목록 카드(.box)는 안쪽 요소가 좌우 여백을 갖는다 — 카드 패딩과 같이 줄인다 */
-  .box-header, .box-body, .group-strip, .problem-row { padding-left: var(--s-4); padding-right: var(--s-4); }
+  .box-header, .box-body, .group-strip, .problem-row, .theme-progress { padding-left: var(--s-4);
+    padding-right: var(--s-4); }
   .box > [aria-live] > .alert { margin-left: var(--s-4); margin-right: var(--s-4); }
 }

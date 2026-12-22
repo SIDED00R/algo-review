@@ -56,18 +56,6 @@ function buildLeetcodeErrorHtml(message) {
   return `<div class="test-case fail"><span class="tc-badge">실패</span> 오류: ${escapeHtml(message)}</div>`;
 }
 
-function postToLeetcodeJudge(url, body, fallbackMessage) {
-  return fetchJsonOk(
-    url,
-    {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(body),
-    },
-    fallbackMessage
-  );
-}
-
 async function runLeetcodeSamples(allCases, code, language) {
   const resultsElement = document.getElementById('pm-test-results');
   const builtinCount = allCases.filter(testCase => !testCase.isCustom).length;
@@ -81,7 +69,7 @@ async function runLeetcodeSamples(allCases, code, language) {
   const runToken = ++currentRunToken;
   let allPassed = false;
   try {
-    const result = await postToLeetcodeJudge(
+    const result = await postJson(
       '/api/leetcode/run',
       {
         problem_reference: currentProblem.reference,
@@ -156,7 +144,7 @@ async function submitToLeetcode() {
 
   const runToken = ++currentRunToken;
   try {
-    const result = await postToLeetcodeJudge(
+    const result = await postJson(
       '/api/leetcode/submit',
       {problem_reference: currentProblem.reference, language, code},
       '제출 실패'

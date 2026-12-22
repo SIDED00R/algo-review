@@ -1,6 +1,8 @@
-// 홈 탭 — 현황 요약과 제출 달력, 이어서 풀 임시 저장본, 다시 풀어볼 문제, 최근 리뷰.
+// 홈 탭 — 현황 요약과 제출 달력, 이어서 풀 임시 저장본, 나중에 풀 문제, 복습할 문제, 다시 풀어볼 문제, 최근 리뷰.
 // 칸마다 따로 조회한다. 한 칸이 늦거나 실패해도 나머지는 보인다.
 const HOME_LIST_SIZE = 5;
+// '모두 보기'로 펼친 목록의 id. 행 하나를 지워 목록을 다시 그려도 펼친 채로 둔다.
+const expandedHomeLists = new Set();
 // 다시 풀어볼 문제로 고르는 최신 판정과 정렬(APPLICATION_METADATA 의 efficiencies·review_sorts 키).
 const RETRY_FILTERS = {efficiency: 'poor', sort: 'oldest'};
 // 달력 칸 색 단계가 시작하는 하루 제출 수. 단계 색은 tokens.css 의 --activity-1~4 다.
@@ -14,6 +16,18 @@ function loadHome() {
   const token = ++homeToken;
   loadHomeSection('home-overview', '/api/overview', renderOverview, token);
   loadHomeSection('home-drafts', '/api/drafts', renderHomeDrafts, token);
+  loadHomeSection(
+    'home-saved',
+    '/api/saved-problems',
+    renderSavedProblems,
+    token
+  );
+  loadHomeSection(
+    'home-repeats',
+    `/api/repeats?utc_offset_minutes=${-new Date().getTimezoneOffset()}`,
+    renderRepeats,
+    token
+  );
   loadHomeSection(
     'home-retry',
     `/api/reviews/grouped?${buildListQuery({...RETRY_FILTERS, per_page: HOME_LIST_SIZE})}`,
@@ -271,16 +285,39 @@ function buildReviewRowHtml(problem, sideHtml) {
   });
 }
 
-/** 행을 그리고 누르면 activate(항목) 을 부르게 한다. 항목이 없으면 안내 문구를 보인다. */
+/** 행을 그리고 누르면 activate(항목) 을 부르게 한다. 항목이 없으면 안내 문구를 보인다.
+ *  HOME_LIST_SIZE 개까지 보이고 나머지는 '모두 보기'를 누르면 펼친다. */
 function renderHomeRows(container, items, buildRowHtml, activate, emptyText) {
   if (!items.length) {
     container.innerHTML = `<div class="alert alert-info">${escapeHtml(emptyText)}</div>`;
     return;
   }
-  container.innerHTML = `<div class="problem-list">${items.map(buildRowHtml).join('')}</div>`;
-  container.querySelectorAll('.problem-row').forEach((row, i) => {
+  const isCollapsed =
+    items.length > HOME_LIST_SIZE && !expandedHomeLists.has(container.id);
+  container.innerHTML = `
+    <div class="problem-list">${items.map(buildRowHtml).join('')}</div>
+    ${isCollapsed ? `<div class="home-more"><button type="button" class="btn-ghost">${items.length}개 모두 보기</button></div>` : ''}`;
+  const rows = container.querySelectorAll('.problem-row');
+  rows.forEach((row, i) => {
     makeRowActivatable(row, () => activate(items[i]));
+    row.classList.toggle('hidden', isCollapsed && i >= HOME_LIST_SIZE);
   });
+  container.querySelector('.home-more')?.addEventListener('click', event => {
+    expandedHomeLists.add(container.id);
+    event.currentTarget.remove();
+    rows.forEach(row => row.classList.remove('hidden'));
+    rows[HOME_LIST_SIZE].focus();
+  });
+}
+
+/** 문제 하나를 뷰어로 연다. */
+function openHomeProblem(problem) {
+  openProblemModal(
+    problem.platform,
+    problem.problem_reference,
+    problem.title,
+    problem.tier_name
+  );
 }
 
 function buildDraftRowHtml(draft) {
@@ -342,6 +379,70 @@ async function deleteDraft(button) {
   }
 }
 
+/** 행 버튼 하나를 배선한다 — 서버에 반영하고 홈을 다시 그린다. problems 는 행 순서 그대로다. */
+function bindHomeRowButtons(container, problems, request) {
+  container.querySelectorAll('[data-row-action]').forEach((button, i) => {
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        await request(problems[i]);
+        refreshHome();
+      } catch (e) {
+        button.disabled = false;
+        alert(e.message);
+      }
+    });
+  });
+}
+
+function renderSavedProblems(container, data) {
+  rememberSavedProblems(data.problems);
+  renderHomeRows(
+    container,
+    data.problems,
+    problem =>
+      buildReviewRowHtml(
+        problem,
+        '<button type="button" class="btn-ghost" data-row-action>빼기</button>'
+      ),
+    openHomeProblem,
+    "담아 둔 문제가 없습니다. 추천·테마 목록에서 '나중에 풀기'를 누르면 여기에 모입니다."
+  );
+  bindHomeRowButtons(container, data.problems, problem =>
+    removeSavedProblem(problem.platform, problem.problem_reference)
+  );
+}
+
+function renderRepeats(container, data) {
+  renderHomeRows(
+    container,
+    data.repeats,
+    problem => {
+      const overdue = problem.overdue_days
+        ? `${problem.overdue_days}일 지남`
+        : '오늘';
+      return buildReviewRowHtml(
+        problem,
+        `<span>${escapeHtml(`${problem.interval_days}일 뒤 복습 · ${overdue}`)}</span>
+         <button type="button" class="btn-ghost" data-row-action>복습함</button>`
+      );
+    },
+    openHomeProblem,
+    '오늘 복습할 문제가 없습니다.'
+  );
+  bindHomeRowButtons(container, data.repeats, problem =>
+    fetchJsonOk(
+      buildProblemUrl(
+        '/api/repeats',
+        problem.platform,
+        problem.problem_reference
+      ),
+      {method: 'POST'},
+      '복습을 기록하지 못했습니다.'
+    )
+  );
+}
+
 function renderRetryProblems(container, data) {
   renderHomeRows(
     container,
@@ -351,13 +452,7 @@ function renderRetryProblems(container, data) {
         problem,
         `<span>${escapeHtml(formatLocalDate(problem.last_submitted))}</span>`
       ),
-    problem =>
-      openProblemModal(
-        problem.platform,
-        problem.problem_reference,
-        problem.title,
-        problem.tier_name
-      ),
+    openHomeProblem,
     `${findEfficiency(RETRY_FILTERS.efficiency).label} 판정을 받은 문제가 없습니다.`
   );
 }

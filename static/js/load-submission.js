@@ -52,7 +52,10 @@ function fillReviewForm(review, attempt, attemptCount) {
   problemPlatformSelect.dispatchEvent(new Event('change'));
 
   // getProblemLabel 이 CF 는 problem_reference, BOJ 는 problem_id 를 준다 — 분기를 새로 쓰지 않는다.
-  document.getElementById('problem-id').value = getProblemLabel(review);
+  const problemIdField = document.getElementById('problem-id');
+  problemIdField.value = getProblemLabel(review);
+  // review.js 가 앞 문제의 이름·예제 결과·풀이 시간을 지우고 새 문제 이름을 읽는다.
+  problemIdField.dispatchEvent(new Event('input'));
 
   // 조건 없이 대입한다. resolve_statement 는 요청에 본문이 있으면 무조건 그것을 쓴다.
   // 이전 문제의 붙여넣은 본문이 남으면 다른 문제가 그 본문으로 리뷰된다.
@@ -66,6 +69,8 @@ function fillReviewForm(review, attempt, attemptCount) {
   languageSelect.dispatchEvent(new Event('change'));
 
   window.setEditorValue('code-input', review.code || '');
+  // 이미 다른 곳에 저장된 코드다 — 고치기 전에는 쓰다 만 코드로 저장하지 않는다.
+  settleReviewDraft();
 
   activateTab('review');
   scrollToTop();

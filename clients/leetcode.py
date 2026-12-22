@@ -18,6 +18,7 @@ from clients.errors import ProblemNotFoundError, ProblemSearchError, UpstreamUna
 from clients.http_headers import BROWSER_USER_AGENT
 from clients.problem_snapshot import ProblemSnapshot
 from difficulty_levels import get_leetcode_difficulty_label
+from timestamps import convert_epoch_to_iso
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -489,6 +490,7 @@ def _build_submission_rows(latest: dict[str, dict], count: int) -> list[dict]:
                 "tags": metadata["tags"],
                 "language": _LEETCODE_LANGUAGE_NAMES.get(language_slug, language_slug),
                 "code": row.get("code") or "",
+                "solved_at": convert_epoch_to_iso(row.get("timestamp")),
                 "problem_url": build_leetcode_problem_url(slug),
             }
         )

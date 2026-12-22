@@ -1,4 +1,4 @@
-"""문제 질문 답변 — 뷰어가 보낸 문제 본문·질문(앞선 대화 포함)으로 답을 만든다.
+"""문제 질문 답변과 단계별 힌트 — 뷰어가 보낸 문제 본문·질문(앞선 대화 포함)으로 답을 만든다.
 
 claude_gate 의 Claude 답을 먼저 쓰고, 없으면 OpenAI 호환 엔드포인트(llm_client)로 묻는다.
 답과 함께 답한 모델의 표시 이름을 돌려준다(뷰어가 답 옆에 적는다).
@@ -15,6 +15,16 @@ _SYSTEM_PROMPT = """당신은 경쟁 프로그래밍 튜터입니다. 사용자�
 질문 범위에 맞춰 답하세요 — 힌트를 물으면 힌트만, 풀이나 코드를 물으면 풀이나 코드를 줍니다.
 사용자 코드가 함께 오면 질문과 관련해서만 코드를 봅니다.
 모든 답은 한국어 마크다운으로 쓰고, 수식은 $...$ 로 감쌉니다."""
+
+# 단계별 힌트 — (이름, 그 단계에서 알려 줄 범위). 뒤로 갈수록 풀이에 가깝다.
+HINT_STEPS = (
+    ("접근 방향", "문제를 어떤 눈으로 봐야 하는지만 짚어 주세요. 알고리즘과 자료구조의 이름은 말하지 않습니다."),
+    ("핵심 아이디어", "쓸 알고리즘이나 자료구조와 그것이 맞는 이유를 알려 주세요. 풀이 순서는 말하지 않습니다."),
+    ("풀이 순서", "입력부터 출력까지의 풀이 순서와 시간 복잡도를 단계로 알려 주세요. 코드는 쓰지 않습니다."),
+)
+_HINT_SYSTEM_PROMPT = """당신은 경쟁 프로그래밍 튜터입니다. 스스로 풀려는 사용자에게 한 단계씩 힌트를 줍니다.
+이번 단계에서 허락된 범위만 알려 주고, 그보다 더 나아간 내용은 절대 쓰지 마세요.
+한국어 마크다운으로 다섯 문장 안팎으로 쓰고, 수식은 $...$ 로 감쌉니다. 인사말과 머리말은 쓰지 않습니다."""
 
 
 def build_user_prompt(
@@ -54,8 +64,26 @@ def answer_question(
 ) -> tuple[str, str]:
     """(답, 답한 모델 표시 이름). 빈 답은 사람이 읽을 수 있는 ValueError 로 알린다."""
     user_prompt = build_user_prompt(platform, problem_reference, title, statement, question, code, history)
+    return _ask_tutor(_SYSTEM_PROMPT, user_prompt)
 
-    claude_text = ask_claude(_SYSTEM_PROMPT, user_prompt)
+
+def write_hint(
+    platform: str, problem_reference: str, title: str, statement: str, step: int, received_hints: list[str]
+) -> str:
+    """step(1부터) 단계의 힌트. received_hints 는 앞 단계에서 준 힌트다."""
+    name, scope = HINT_STEPS[step - 1]
+    history = [
+        {"question": f"{index}단계 힌트를 주세요.", "answer": hint}
+        for index, hint in enumerate(received_hints, start=1)
+    ]
+    question = f"{step}단계 힌트({name})를 주세요. {scope}"
+    user_prompt = build_user_prompt(platform, problem_reference, title, statement, question, history=history)
+    return _ask_tutor(_HINT_SYSTEM_PROMPT, user_prompt)[0]
+
+
+def _ask_tutor(system_prompt: str, user_prompt: str) -> tuple[str, str]:
+    """(답, 답한 모델 표시 이름)."""
+    claude_text = ask_claude(system_prompt, user_prompt)
     if claude_text is not None:
         return claude_text, "Claude"
 
@@ -63,7 +91,7 @@ def answer_question(
     response = get_client().chat.completions.create(
         model=model,
         messages=[
-            {"role": "system", "content": _SYSTEM_PROMPT},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
         max_tokens=_MAX_TOKENS,

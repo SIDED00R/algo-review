@@ -1,6 +1,7 @@
 """code_drafts 테이블 CRUD — 에디터 임시 저장본.
 
-키 하나가 에디터 자리 하나다(문제 뷰어 `{platform}:{ref}`, 언어별 풀이 모드 `{platform}:{ref}:{language}`).
+키 하나가 에디터 자리 하나다(문제 뷰어 `{platform}:{ref}`, 언어별 풀이 모드 `{platform}:{ref}:{language}`,
+코드 리뷰 탭 `review`).
 빈 코드는 저장하지 않고 행을 지운다.
 """
 
@@ -22,6 +23,7 @@ def get_draft(draft_key: str) -> dict | None:
             "key": draft.draft_key,
             "code": draft.code,
             "language": draft.language,
+            "problem_input": draft.problem_input,
             "updated_at": draft.updated_at,
         }
 
@@ -40,7 +42,7 @@ def get_unfinished_drafts(limit: int) -> list[dict]:
     select_statement = (
         select(CodeDraft.draft_key, CodeDraft.title, CodeDraft.tier_name, CodeDraft.language, CodeDraft.updated_at)
         .where(
-            # 문제 키가 아닌 옛 자리(코드 리뷰 탭의 `main`)는 열 문제가 없다.
+            # 문제 키가 아닌 자리(코드 리뷰 탭의 `review`, 옛 `main`)는 뷰어로 열 문제가 없다.
             or_(*[CodeDraft.draft_key.startswith(f"{platform}:") for platform in PLATFORMS]),
             ~exists().where(problem_key == CodeDraft.draft_key, Review.created_at >= CodeDraft.updated_at),
             ~exists().where(solution_key == CodeDraft.draft_key, LanguageSolution.updated_at >= CodeDraft.updated_at),
@@ -63,7 +65,9 @@ def _merge_draft(draft: dict) -> None:
         session.merge(CodeDraft(**draft))
 
 
-def save_draft(draft_key: str, code: str, language: str = "", title: str = "", tier_name: str = "") -> str | None:
+def save_draft(
+    draft_key: str, code: str, language: str = "", title: str = "", tier_name: str = "", problem_input: str = ""
+) -> str | None:
     """임시 저장본을 upsert 하고 저장 시각을 돌려준다. 코드가 비면 지우고 None 을 돌려준다."""
     if not code.strip():
         delete_draft(draft_key)
@@ -75,6 +79,7 @@ def save_draft(draft_key: str, code: str, language: str = "", title: str = "", t
         "language": language,
         "title": title,
         "tier_name": tier_name,
+        "problem_input": problem_input,
         "updated_at": now,
     }
     try:

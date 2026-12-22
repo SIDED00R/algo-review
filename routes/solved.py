@@ -28,10 +28,13 @@ def review_imported(platform: str, problem_reference: str) -> ReviewResponse:
         raise HTTPException(status_code=404, detail="가져온 기록에서 해당 문제를 찾을 수 없습니다.")
 
     try:
-        return _review_claimed_problem(platform, problem_reference, problem)
+        response = _review_claimed_problem(platform, problem_reference, problem)
     except Exception:
         _restore_claimed_problem(platform, problem_reference, problem)
         raise
+    # 리뷰가 저장되기 전에 돈 가져오기는 이 문제를 새 문제로 보고 다시 넣는다. 리뷰한 문제는 원래 가져오지 않는다.
+    db.claim_solved_problem(platform, problem_reference)
+    return response
 
 
 def _restore_claimed_problem(platform: str, problem_reference: str, problem: dict) -> None:
@@ -47,6 +50,7 @@ def _restore_claimed_problem(platform: str, problem_reference: str, problem: dic
         problem_reference=problem_reference,
         tier_name=problem.get("tier_name", ""),
         imported_at=problem.get("imported_at", ""),
+        solved_at=problem.get("solved_at", ""),
     )
 
 
@@ -79,15 +83,19 @@ def _review_claimed_problem(platform: str, problem_reference: str, problem: dict
     if problem.get("tags"):
         problem_information["tags"] = problem["tags"]
 
-    # 행은 이미 선점 시점에 지웠다 — 여기서 또 지우면 그 사이 사용자가 다시 가져온
-    # 같은 문제까지 지운다.
-    return save_and_build_response(problem_information, problem["code"], result, problem.get("language", ""))
+    return save_and_build_response(
+        problem_information,
+        problem["code"],
+        result,
+        problem.get("language", ""),
+        solved_at=problem.get("solved_at", ""),
+    )
 
 
 def _build_imported_problem_information(platform: str, problem_reference: str, problem: dict) -> dict:
-    if platform == "codeforces":
+    if platform in ("codeforces", "leetcode"):
         # 조회 실패를 400/500 으로 매핑하는 공용 해석기를 쓴다(직접 호출하면 ValueError 가 500 으로만 샌다).
-        return resolve_problem_information("codeforces", None, problem_reference)
+        return resolve_problem_information(platform, None, problem_reference)
     if platform == "boj":
         problem_id = problem["problem_id"]
         return {

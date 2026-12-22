@@ -14,6 +14,7 @@ from lxml import etree
 from clients.errors import ProblemSearchError, UpstreamUnavailableError
 from clients.http_headers import BROWSER_USER_AGENT
 from clients.problem_snapshot import ProblemSnapshot
+from timestamps import convert_epoch_to_iso
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -437,6 +438,7 @@ def get_codeforces_user_submissions(
                 "tags": problem.get("tags", []),
                 "language": submission.get("programmingLanguage", ""),
                 "code": submission.get("source", "") or "",
+                "solved_at": convert_epoch_to_iso(submission.get("creationTimeSeconds")),
                 "problem_url": build_codeforces_problem_url(problem_reference),
             }
         )

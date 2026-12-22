@@ -13,6 +13,9 @@ GPT_MODEL = settings.openai_model or "gpt-4o"
 _MAX_TOKENS_REVIEW = settings.openai_max_tokens or 2048
 _MAX_TOKENS_REPORT = settings.openai_report_max_tokens
 _MAX_STATEMENT_CHARACTERS = 2000
+# 리포트에 싣는 개선할 점 — 유형마다 최근 것 몇 개를, 문장마다 이만큼만.
+_REPORT_EXAMPLES_PER_TYPE = 3
+_REPORT_EXAMPLE_CHARACTERS = 200
 # clients.solved_ac.get_problem_statement 가 붙이는 예제 머리. 라벨이 바뀌면 글자 단위로 자른다.
 _SAMPLE_HEAD = "\n\n【예제 입력 "
 
@@ -239,18 +242,30 @@ def analyze_code(problem_information: dict, problem_statement: str, code: str, l
     return normalize_review_result(parse_review_json(raw))
 
 
-def get_cumulative_analysis(tag_statistics: list[dict], review_history: list[dict]) -> str:
+def get_cumulative_analysis(tag_statistics: list[dict], review_history: list[dict], weaknesses: list[dict]) -> str:
     # 빈 입력 안내는 라우터(routes/report.py)가 400 으로 낸다.
 
-    prompt = _build_cumulative_prompt(tag_statistics, review_history)
+    prompt = _build_cumulative_prompt(tag_statistics, review_history, weaknesses)
     claude_text = ask_claude("", prompt)
     if claude_text is not None:
         return claude_text
     return _ask_cumulative_report(prompt)
 
 
-def _build_cumulative_prompt(tag_statistics: list[dict], review_history: list[dict]) -> str:
-    """태그 통계 상위 20개와 최근 풀이 10개로 누적 분석 프롬프트를 만든다."""
+def _build_weakness_text(weaknesses: list[dict]) -> str:
+    """유형마다 문제 수와 최근 지적 _REPORT_EXAMPLES_PER_TYPE 개. weaknesses 는 group_weaknesses 의 결과다."""
+    lines = []
+    for group in weaknesses:
+        lines.append(f"- {group['label']}: 문제 {group['problem_count']}개")
+        lines += [
+            f"  - {item['title']}: {item['text'][:_REPORT_EXAMPLE_CHARACTERS]}"
+            for item in group["items"][:_REPORT_EXAMPLES_PER_TYPE]
+        ]
+    return "\n".join(lines) or "(없음)"
+
+
+def _build_cumulative_prompt(tag_statistics: list[dict], review_history: list[dict], weaknesses: list[dict]) -> str:
+    """태그 통계 상위 20개, 최근 풀이 10개, 유형별로 묶은 개선할 점으로 누적 분석 프롬프트를 만든다."""
     statistics_text = "\n".join(
         f"- {statistic['tag']}: 총 {statistic['total_count']}회 "
         f"(잘함 {statistic['good_count']}회, 부족 {statistic['poor_count']}회)"
@@ -273,11 +288,15 @@ def _build_cumulative_prompt(tag_statistics: list[dict], review_history: list[di
 ## 최근 풀이 기록
 {recent_problems}
 
+## 리뷰에서 받은 개선할 점 (유형별)
+{_build_weakness_text(weaknesses)}
+
 이 데이터를 분석하여:
 1. 강점 알고리즘 영역 (2-3가지)
 2. 취약 알고리즘 영역 (2-3가지)
-3. 학습 우선순위 추천
-4. 전반적인 성장 방향
+3. 되풀이되는 지적과 고치는 방법 (2-3가지)
+4. 학습 우선순위 추천
+5. 전반적인 성장 방향
 
 을 300자 이상으로 설명해주세요."""
     return prompt

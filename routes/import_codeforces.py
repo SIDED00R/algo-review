@@ -35,7 +35,10 @@ def import_codeforces_history(request: CodeforcesImportRequest) -> dict:
     skipped = len(submissions) - len(new_submissions)
 
     github_repository, github_token = merge_github_target(request.github_repository or "", request.github_token or "")
+    db.fill_missing_solved_values("codeforces", submissions)
     github_pushed = _save_and_push_submissions(new_submissions, github_repository, github_token)
+    if request.is_automatic:
+        db.save_import_source("codeforces", handle, request.count)
 
     return {
         "handle": user.get("handle", handle),
@@ -91,6 +94,7 @@ def _save_and_push_submissions(new_submissions: list[dict], github_repository: s
             language=submission["language"],
             platform="codeforces",
             problem_reference=submission["problem_reference"],
+            solved_at=submission["solved_at"],
         )
         if github_push_enabled and submission.get("code"):
             # get_codeforces_user_submissions 가 아래 키를 전부 채운다 — 계약을 믿고 직접 인덱싱한다.

@@ -1,6 +1,6 @@
 // 에디터 임시 저장 — 작성 중인 코드를 서버(`/api/drafts/{key}`)에 자동 저장하고 다시 열 때 복원한다.
 // 문제 뷰어 에디터만 저장한다. 키는 문제마다 `{platform}:{ref}` 고, 언어별 풀이 모드는 언어마다
-// `{platform}:{ref}:{language}` 다. 코드 리뷰 탭 에디터는 저장하지 않는다.
+// `{platform}:{ref}:{language}` 다. 코드 리뷰 탭 에디터는 `review-draft.js` 가 저장한다.
 (function () {
   // 입력이 멎고 이만큼 뒤에 저장한다.
   const DEBOUNCE_MILLISECONDS = 1500;

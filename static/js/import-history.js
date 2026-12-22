@@ -5,6 +5,11 @@ let importToken = 0;
 // 페이지 이동이 목록을 innerHTML 로 교체할 때 사라져, 같은 문제에 유료 호출이 두 번 나간다.
 const reviewingKeys = new Set();
 
+// 한꺼번에 AI 리뷰할 문제의 `platform-ref`. 페이지를 넘겨도 남는다. 리뷰 하나가 10~20초라 개수를 막는다.
+const BULK_REVIEW_LIMIT = 5;
+const selectedImportKeys = new Set();
+let isBulkReviewing = false;
+
 // 목록은 서버가 걸러 준다 — 전 행을 받아 클라이언트에서 거르면 응답이 기록 수에 비례해
 // 자라고, 그 스냅샷을 잡은 클로저가 늦게 끝나 화면을 되돌린다.
 let importPage = 1;
@@ -69,10 +74,18 @@ function renderImportShell(list) {
                 aria-label="페이지당 개수"></select>
         <select id="import-sort" class="select filter-fixed" data-options="import-sorts" aria-label="정렬"></select>
       </div>
+      <div class="toolbar">
+        <button type="button" id="import-bulk-btn" class="btn-secondary btn-sm"></button>
+        <span id="import-bulk-msg" class="hint" aria-live="polite">코드가 있는 문제를 골라 한꺼번에 리뷰받습니다.</span>
+      </div>
       <div id="import-cards"></div>
       <div id="import-pager" class="pager"></div>
     </div>`;
   fillDataOptions(list);
+  document
+    .getElementById('import-bulk-btn')
+    .addEventListener('click', reviewSelectedProblems);
+  syncBulkReviewControls();
 
   // 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
   const reloadFirstPage = debounce(() => {
@@ -113,12 +126,21 @@ async function refreshImportList() {
   if (token !== importToken) return;
 
   importTotalCount = data.total || 0;
+  const lastPage = Math.max(
+    1,
+    Math.ceil(importTotalCount / getImportPageSize())
+  );
+  // 마지막 페이지의 문제를 다 리뷰하면 보던 페이지가 없어진다.
+  if (importPage > lastPage) {
+    importPage = lastPage;
+    return refreshImportList();
+  }
   document.getElementById('import-count').textContent = importTotalCount;
   renderImportCards(container, data.problems || []);
   renderPager(
     document.getElementById('import-pager'),
     importPage,
-    Math.max(1, Math.ceil(importTotalCount / getImportPageSize())),
+    lastPage,
     page => {
       importPage = page;
       refreshImportList();
@@ -140,8 +162,14 @@ function buildImportCardHtml(problem) {
   const badgeClass = getDifficultyClass(problem.platform, problem.tier);
   const cardKey = `${problem.platform || 'boj'}-${problem.problem_reference || problem.problem_id}`;
   const platformLabel = getPlatformSpecification(problem.platform).label;
+  const dateText = problem.solved_at
+    ? `${formatLocalDate(problem.solved_at)} 풀이`
+    : `${formatLocalDate(problem.imported_at)} 가져옴`;
   return `
       <div class="row row-static">
+        <input type="checkbox" class="import-select" data-key="${escapeHtml(cardKey)}"
+          aria-label="${escapeHtml(problem.title)} 고르기"
+          ${problem.has_code ? '' : 'data-no-code'}${selectedImportKeys.has(cardKey) ? ' checked' : ''} />
         <div class="row-main">
           <div class="row-title">
             <a href="${escapeHtml(getProblemUrl(problem))}" target="_blank" rel="noopener noreferrer">
@@ -153,7 +181,7 @@ function buildImportCardHtml(problem) {
         <div class="row-side">
           ${buildTierBadgeHtml(badgeClass, escapeHtml(problem.tier_name || ''))}
           ${buildImportActionButtonsHtml(problem, cardKey)}
-          <span class="row-dim">${escapeHtml(formatLocalDate(problem.imported_at))}</span>
+          <span class="row-dim">${escapeHtml(dateText)}</span>
         </div>
       </div>
       <div id="code-view-${escapeHtml(cardKey)}" class="hidden"></div>`;
@@ -164,6 +192,7 @@ function renderImportCards(container, problems) {
     container.innerHTML = hasImportFilter()
       ? '<div class="hint pad-y">검색 결과가 없습니다.</div>'
       : '<div class="alert alert-info">가져온 기록이 없습니다.</div>';
+    syncBulkReviewControls();
     return;
   }
 
@@ -175,6 +204,61 @@ function renderImportCards(container, problems) {
   container.querySelectorAll('.btn-review-imported').forEach(button => {
     button.addEventListener('click', () => requestImportedReview(button));
   });
+  container.querySelectorAll('.import-select').forEach(checkbox => {
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked) selectedImportKeys.add(checkbox.dataset.key);
+      else selectedImportKeys.delete(checkbox.dataset.key);
+      syncBulkReviewControls();
+    });
+  });
+  syncBulkReviewControls();
+}
+
+/** 고른 개수에 맞춰 버튼 글자와 체크박스를 맞춘다. 다 골랐으면 고르지 않은 칸을 잠근다. */
+function syncBulkReviewControls() {
+  const count = selectedImportKeys.size;
+  const button = document.getElementById('import-bulk-btn');
+  button.textContent = `고른 문제 AI 리뷰 (${count}/${BULK_REVIEW_LIMIT})`;
+  button.disabled = isBulkReviewing || count === 0;
+  document.querySelectorAll('.import-select').forEach(checkbox => {
+    const isFull = count >= BULK_REVIEW_LIMIT && !checkbox.checked;
+    checkbox.disabled =
+      isBulkReviewing || isFull || 'noCode' in checkbox.dataset;
+  });
+}
+
+/** 고른 문제를 하나씩 리뷰한다. 실패한 문제는 고른 채로 남겨 다시 할 수 있게 한다. */
+async function reviewSelectedProblems() {
+  const keys = [...selectedImportKeys];
+  const failures = [];
+  const showMessage = text => {
+    // 탭을 다시 열면 목록 껍데기가 새로 그려진다.
+    document.getElementById('import-bulk-msg').textContent = text;
+  };
+  isBulkReviewing = true;
+  for (const [i, key] of keys.entries()) {
+    showMessage(`${i + 1}/${keys.length} 리뷰 중... (한 문제에 10~20초)`);
+    syncBulkReviewControls();
+    try {
+      await reviewImportedProblem(...splitImportKey(key));
+      selectedImportKeys.delete(key);
+    } catch (e) {
+      failures.push(`${splitImportKey(key)[1]}: ${e.message}`);
+    }
+    await refreshImportList();
+  }
+  isBulkReviewing = false;
+  syncBulkReviewControls();
+  const successCount = keys.length - failures.length;
+  showMessage(
+    [`${successCount}개 리뷰를 마쳤습니다.`, ...failures].join(' · ')
+  );
+}
+
+/** `platform-ref` → [platform, ref]. ref(LeetCode slug)에도 하이픈이 있어 첫 하이픈에서만 가른다. */
+function splitImportKey(key) {
+  const separatorIndex = key.indexOf('-');
+  return [key.slice(0, separatorIndex), key.slice(separatorIndex + 1)];
 }
 
 async function toggleCodeView(button) {
@@ -214,29 +298,35 @@ async function toggleCodeView(button) {
   }
 }
 
-// 목록 데이터를 클로저에 잡지 않는다 — 서버가 정본이라 완료 후 그 페이지를 다시 받으면
-// 개수·페이지가 함께 맞는다. 클로저를 잡으면 늦게 끝난 호출이 옛 스냅샷을 되살린다.
-async function requestImportedReview(button) {
-  const platform = button.dataset.platform;
-  const problemReference = button.dataset.problemRef;
+/** 가져온 기록 하나를 리뷰한다. 이미 리뷰 중이면 오류로 알린다. */
+async function reviewImportedProblem(platform, problemReference) {
   const key = `${platform}-${problemReference}`;
-  if (reviewingKeys.has(key)) return;
+  if (reviewingKeys.has(key)) throw new Error('이미 리뷰 중입니다.');
   reviewingKeys.add(key);
-  button.disabled = true;
-  button.innerHTML = '<span class="spinner"></span>';
-
   try {
     await fetchJsonOk(
-      `/api/review-imported/${encodeURIComponent(platform)}/${encodeURIComponent(problemReference)}`,
+      buildProblemUrl('/api/review-imported', platform, problemReference),
       {method: 'POST'},
       'AI 리뷰 실패'
     );
-  } catch (e) {
+  } finally {
     reviewingKeys.delete(key);
-    await refreshImportList();
-    alert('오류: ' + e.message);
-    return;
   }
-  reviewingKeys.delete(key);
+}
+
+// 목록 데이터를 클로저에 잡지 않는다 — 서버가 정본이라 완료 후 그 페이지를 다시 받으면
+// 개수·페이지가 함께 맞는다. 클로저를 잡으면 늦게 끝난 호출이 옛 스냅샷을 되살린다.
+async function requestImportedReview(button) {
+  const {platform, problemRef} = button.dataset;
+  button.disabled = true;
+  button.innerHTML = '<span class="spinner"></span>';
+  let errorMessage = '';
+  try {
+    await reviewImportedProblem(platform, problemRef);
+    selectedImportKeys.delete(`${platform}-${problemRef}`);
+  } catch (e) {
+    errorMessage = e.message;
+  }
   await refreshImportList();
+  if (errorMessage) alert('오류: ' + errorMessage);
 }

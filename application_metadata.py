@@ -8,11 +8,13 @@
 import json
 
 import problem_pool
+import recommender
 import themes
 from db import PENDING_EFFICIENCY
 from db.paging import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
 from difficulty_levels import CODEFORCES_RANKS, LEETCODE_DIFFICULTY_NAMES, TIER_GROUPS, TIER_NAMES, TIER_STEPS
 from platforms import PLATFORM_LABELS
+from problem_tutor import HINT_STEPS
 from programming_languages import DEFAULT_REVIEW_LANGUAGE, REVIEW_LANGUAGES, RUN_LANGUAGES
 from review_efficiency import EFFICIENCY_LABELS
 from routes.api_schemas import (
@@ -20,12 +22,12 @@ from routes.api_schemas import (
     CODEFORCES_IMPORT_DEFAULT,
     LEETCODE_IMPORT_COUNTS,
     LEETCODE_IMPORT_DEFAULT,
+    MAX_NOTE_LENGTH,
 )
 
 # 화면에 놓는 플랫폼 순서.
 PLATFORM_ORDER = ("boj", "codeforces", "leetcode")
 DEFAULT_PLATFORM = "codeforces"
-# 통계·리포트는 레이팅 그래프가 백준 기준이라 백준으로 연다.
 DEFAULT_STATISTICS_PLATFORM = "boj"
 
 # Codeforces 난이도 눈금 — 문제 레이팅은 100 단위다.
@@ -150,6 +152,13 @@ def build_application_metadata() -> dict:
         "import_sorts": [{"value": value, "label": label} for value, label in IMPORT_SORTS],
         "efficiencies": [{"key": key, "label": label, "mark": mark} for key, label, mark in EFFICIENCIES],
         "pending_efficiency": PENDING_EFFICIENCY,
+        "recommend_tags": {
+            platform: [{"value": search_tag, "label": name} for search_tag, name in recommender.CORE_TAGS[platform]]
+            for platform in PLATFORM_ORDER
+        },
+        "recommend_feedbacks": [{"key": key, "label": label} for key, label in recommender.FEEDBACKS],
+        "hint_steps": [name for name, _scope in HINT_STEPS],
+        "max_note_length": MAX_NOTE_LENGTH,
         # 기록 탭 난이도 필터의 '난이도 없음' 그룹(백준 티어 0).
         "unrated_group": {"key": "unrated", "name": TIER_NAMES[0], "label": TIER_NAMES[0], "low": 0, "high": 0},
     }

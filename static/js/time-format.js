@@ -16,11 +16,24 @@ function formatLocalDate(value) {
   return `${date.getFullYear()}-${padTwoDigits(date.getMonth() + 1)}-${padTwoDigits(date.getDate())}`;
 }
 
-/** 보는 사람의 시간대 기준 `MM-DD HH:MM`. */
-function formatLocalMonthDayTime(value) {
+/** 보는 사람의 시간대 기준 `YYYY-MM-DD HH:MM`. */
+function formatLocalDateTime(value) {
   const date = parseStoredTime(value);
   if (!date) return '';
   const padTwoDigits = number => String(number).padStart(2, '0');
-  const monthDay = `${padTwoDigits(date.getMonth() + 1)}-${padTwoDigits(date.getDate())}`;
-  return `${monthDay} ${padTwoDigits(date.getHours())}:${padTwoDigits(date.getMinutes())}`;
+  return `${formatLocalDate(value)} ${padTwoDigits(date.getHours())}:${padTwoDigits(date.getMinutes())}`;
+}
+
+/** 보는 사람의 시간대 기준 `MM-DD HH:MM`. */
+function formatLocalMonthDayTime(value) {
+  return formatLocalDateTime(value).slice('YYYY-'.length);
+}
+
+/** 초를 `1시간 2분`·`3분 4초` 로. 가장 큰 두 단위만 쓴다. */
+function formatDuration(totalSeconds) {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours) return `${hours}시간 ${minutes}분`;
+  return minutes ? `${minutes}분 ${seconds}초` : `${seconds}초`;
 }

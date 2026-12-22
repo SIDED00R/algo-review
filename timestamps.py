@@ -17,6 +17,11 @@ def get_utc_now_iso() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def convert_epoch_to_iso(seconds: int | str | None) -> str:
+    """외부 서비스가 준 유닉스 시각(초)을 저장용 문자열로. 없으면 빈 문자열이다."""
+    return datetime.fromtimestamp(int(seconds), UTC).isoformat() if seconds else ""
+
+
 def parse_stored(value: str) -> datetime:
     """저장된 시각 문자열을 aware datetime 으로. 오프셋이 없으면 UTC 로 본다."""
     moment = datetime.fromisoformat(value)

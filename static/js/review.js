@@ -8,8 +8,71 @@ function syncProblemInputUi() {
   problemIdHelp.textContent = specification.help;
 }
 
-platformSelect.addEventListener('change', syncProblemInputUi);
 syncProblemInputUi();
+
+// ── 입력한 번호의 제목·난이도 ──
+const problemNameElement = document.getElementById('problem-id-name');
+// 조회 세대 — 번호를 고쳐 쓰는 동안 앞 번호의 늦은 응답을 버린다.
+let problemNameToken = 0;
+
+const lookUpReviewProblem = debounce(async () => {
+  const token = problemNameToken;
+  const reference = problemIdInput.value.trim();
+  if (!reference) return;
+  try {
+    const problem = await lookupProblem(platformSelect.value, reference);
+    if (token !== problemNameToken) return;
+    problemNameElement.textContent = [problem.title, problem.tier_name].join(
+      ' · '
+    );
+  } catch (e) {
+    if (token !== problemNameToken) return;
+    problemNameElement.textContent = e.message;
+    problemNameElement.classList.add('hint-bad');
+  }
+}, 600);
+
+/** 플랫폼이나 번호가 바뀌면 앞 문제에 딸린 것(이름·예제 결과·풀이 시간)을 지운다. */
+function changeReviewProblem() {
+  problemNameToken++;
+  problemNameElement.textContent = '';
+  problemNameElement.classList.remove('hint-bad');
+  resetReviewRun();
+  setReviewSolveTime(null);
+  lookUpReviewProblem();
+}
+
+platformSelect.addEventListener('change', () => {
+  syncProblemInputUi();
+  changeReviewProblem();
+});
+problemIdInput.addEventListener('input', changeReviewProblem);
+
+// ── 문제 뷰어에서 잰 풀이 시간 ── {platform, reference, seconds} 를 리뷰와 함께 기록한다. 재지 않았으면 null.
+let reviewSolveTime = null;
+
+function setReviewSolveTime(solveTime) {
+  reviewSolveTime = solveTime;
+  document
+    .getElementById('review-solve-time')
+    .classList.toggle('hidden', !solveTime);
+  if (!solveTime) return;
+  document.getElementById('review-solve-time-text').textContent =
+    `풀이 시간 ${formatDuration(solveTime.seconds)} — 리뷰와 함께 기록합니다.`;
+}
+
+document
+  .getElementById('review-solve-time-remove')
+  .addEventListener('click', () => setReviewSolveTime(null));
+
+/** 기록이 끝난 코드의 쓰다 만 저장본과 풀이 시간을 치운다. solveTime 은 요청에 실은 것이다. */
+function finishReviewedProblem(code, solveTime) {
+  finishReviewDraft(code);
+  if (!solveTime) return;
+  clearSolveTime(solveTime.platform, solveTime.reference);
+  // 기다리는 사이 다른 문제로 바꿨으면 그 문제의 시간은 둔다.
+  if (reviewSolveTime === solveTime) setReviewSolveTime(null);
+}
 
 const reviewButton = document.getElementById('review-btn');
 reviewButton.dataset.label = '분석 시작';
@@ -46,6 +109,7 @@ function readReviewPayload() {
     platform,
     ...readCodeAndLanguage(),
     problem_statement: problemStatement || null,
+    solve_seconds: reviewSolveTime?.seconds ?? 0,
   };
   // BOJ 만 정수 problem_id 를 보낸다. 문자열 식별자를 쓰는 플랫폼은 problem_reference 다.
   payload[specification.referenceField] =
@@ -67,6 +131,7 @@ async function submitReview() {
   const problemId = document.getElementById('problem-id').value.trim();
   const result = document.getElementById('review-result');
   const payload = readReviewPayload();
+  const solveTime = reviewSolveTime;
   const inputError = findReviewInputError(problemId, payload);
   if (inputError) {
     showError(result, inputError);
@@ -89,6 +154,7 @@ async function submitReview() {
       '분석 실패'
     );
     renderReview(result, data, payload);
+    finishReviewedProblem(payload.code, solveTime);
   } catch (e) {
     // LLM 토큰이 없어 리뷰가 안 되는 경우가 있다 — 등록 자체가 막히지 않게 대기 push 경로를 준다.
     showError(result, e.message);
@@ -125,6 +191,7 @@ async function pushPendingReview() {
   messageElement.className = 'action-msg';
   // 입력값은 클릭 시점에 다시 읽는다 — 리뷰 실패 후 문제 번호나 코드를 고쳤을 수 있다.
   const pendingPayload = readReviewPayload();
+  const solveTime = reviewSolveTime;
   if (!pendingPayload.language) {
     setLoading(button, false);
     messageElement.textContent = LANGUAGE_UNKNOWN_MESSAGE;
@@ -145,6 +212,7 @@ async function pushPendingReview() {
     button.textContent = '완료';
     messageElement.textContent = `${data.repository || ''}에 push 완료 (리뷰 대기)`;
     messageElement.classList.add('ok');
+    finishReviewedProblem(pendingPayload.code, solveTime);
   } catch (e) {
     setLoading(button, false);
     messageElement.textContent = e.message;

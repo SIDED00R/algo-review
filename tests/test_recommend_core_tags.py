@@ -211,6 +211,24 @@ def test_get_recommendations_problem_cached_in_two_tier_groups_picked_once(monke
 # ── 범위 ──
 
 
+@pytest.mark.parametrize(
+    "feedback, count, expected",
+    [
+        ("easy", 1, (2, 2, 3, 3)),
+        ("easy", 2, (3, 3, 3, 3)),
+        ("hard", 1, (2, 2, 3, 3)),
+        ("hard", 2, (1, 1, 2, 3)),
+    ],
+)
+def test_level_feedback_leetcode_moves_range_once_per_two_feedbacks(feedback, count, expected):
+    """LeetCode 는 난이도가 셋뿐이라 반응 하나로 옮기면 바로 Hard 만 나온다. 반응이 없으면 Medium ~ Hard 다."""
+    level_shift = recommender.count_level_shift("leetcode", [{"feedback": feedback}] * count)
+
+    average = recommender.shift_average("leetcode", 2.0, level_shift)
+
+    assert recommender.build_bands("leetcode", average) == expected
+
+
 def test_build_bands_no_range_spans_one_below_to_five_above_average():
     assert recommender.build_bands("boj", 10.0) == (9, 12, 13, 15)
 

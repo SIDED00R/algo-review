@@ -175,9 +175,14 @@ function getProblemLabel(problem) {
   return getPlatformSpecification(problem.platform).getProblemLabel(problem);
 }
 
-/** 추천·테마 문제 목록의 행 하나 — 약칭 배지 · 제목 · #번호 · (extraHtml) 테마 라벨. 누르면 인앱 뷰어로 연다.
- *  problem 은 서버 문제 dict 다. id 는 플랫폼 식별자(BOJ 번호·CF ref·LC slug)이고, CF 문제는 rating 을 갖는다. */
-function buildProblemRowHtml(platform, problem, extraHtml = '') {
+/** 추천·테마 문제 목록의 행 하나 — 약칭 배지 · 제목 · #번호 · (tagsHtml) 테마 라벨 · (sideHtml) 버튼.
+ *  누르면 인앱 뷰어로 연다. problem 은 서버 문제 dict 다. id 는 플랫폼 식별자(BOJ 번호·CF ref·LC slug)이고,
+ *  CF 문제는 rating 을 갖는다. */
+function buildProblemRowHtml(
+  platform,
+  problem,
+  {tagsHtml = '', sideHtml = ''} = {}
+) {
   const level = findLevel(
     platform,
     getPlatformSpecification(platform).getLevelValue(problem)
@@ -204,7 +209,8 @@ function buildProblemRowHtml(platform, problem, extraHtml = '') {
             title="${badgeTitle}">${escapeHtml(level?.short ?? tierName)}</span>
       <span class="problem-row-title">${escapeHtml(problem.title)}
         <span class="problem-row-id">#${escapeHtml(label)}</span></span>
-      ${extraHtml ? `<span class="problem-row-tags">${extraHtml}</span>` : ''}
+      ${tagsHtml ? `<span class="problem-row-tags">${tagsHtml}</span>` : ''}
+      ${sideHtml ? `<span class="problem-row-side">${sideHtml}</span>` : ''}
     </div>`;
 }
 

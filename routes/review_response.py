@@ -4,7 +4,14 @@ from routes.api_schemas import ReviewResponse
 
 
 def save_and_build_response(
-    information: dict, code: str, result: dict, language: str = "", problem_statement: str = ""
+    information: dict,
+    code: str,
+    result: dict,
+    language: str = "",
+    problem_statement: str = "",
+    *,
+    solve_seconds: int = 0,
+    solved_at: str = "",
 ) -> ReviewResponse:
     """리뷰 결과로 응답을 조립·검증한 뒤 저장한다. review/solved 라우터 공용.
 
@@ -51,5 +58,7 @@ def save_and_build_response(
         problem_reference=information["problem_reference"],
         language=language,
         problem_statement=problem_statement,
+        solve_seconds=solve_seconds,
+        solved_at=solved_at,
     )
     return response

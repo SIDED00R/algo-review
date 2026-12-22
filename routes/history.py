@@ -15,6 +15,8 @@ def list_reviews_grouped(
     tier_min: int | None = Query(None),
     tier_max: int | None = Query(None),
     efficiency: str = Query(""),
+    tag: str = Query(""),
+    favorites_only: bool = Query(False),
     sort: str = Query("recent"),
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1),
@@ -25,6 +27,8 @@ def list_reviews_grouped(
         tier_min=tier_min,
         tier_max=tier_max,
         efficiency=efficiency,
+        tag=tag,
+        favorites_only=favorites_only,
         sort=sort,
         page=page,
         per_page=per_page,
@@ -32,6 +36,9 @@ def list_reviews_grouped(
 
 
 @router.get("/api/reviews/problem/{platform}/{problem_reference}", response_model=None)
-def get_reviews_by_problem(platform: str, problem_reference: str) -> dict[str, list[dict]]:
+def get_reviews_by_problem(platform: str, problem_reference: str) -> dict:
     platform = require_platform(platform)
-    return {"reviews": db.get_reviews_by_problem(platform, problem_reference)}
+    return {
+        "reviews": db.get_reviews_by_problem(platform, problem_reference),
+        "mark": db.get_problem_mark(platform, problem_reference),
+    }

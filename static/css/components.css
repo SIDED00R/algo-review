@@ -131,6 +131,13 @@
 .draft-row { display: flex; align-items: center; gap: var(--s-2);
   flex-wrap: wrap; margin-top: var(--s-1); }
 
+/* 글자를 눌러도 켜지는 체크박스 */
+.check-label { display: inline-flex; align-items: center; gap: var(--s-2); cursor: pointer; }
+.automatic-import { margin: var(--s-4) 0; }
+
+/* 안내 문구와 그에 대한 버튼을 한 줄로 둔다(쓰다 만 코드) */
+.notice-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+
 /* 한 줄 다중 필드 */
 .field-row { display: grid; gap: var(--s-3); margin-bottom: var(--s-4); }
 @media (min-width: 720px) {
@@ -450,6 +457,10 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 }
 .code-block { max-height: var(--h-code-max); overflow-y: auto; }
 .code-section { margin-top: var(--s-4); }
+/* 회차 비교(code-diff.js) — 줄마다 배경을 칠한다. 격자 한 열이라 모든 줄이 가장 긴 줄의 폭까지 칠해진다 */
+.code-diff { display: grid; }
+.diff-removed { background: var(--status-danger-bg); color: var(--status-danger-fg); }
+.diff-added { background: var(--status-ok-bg); color: var(--status-ok-fg); }
 .tc-detail pre, .tc-stderr pre { white-space: pre-wrap; word-break: break-all; font-size: var(--fs-xs);
   padding: var(--s-2); margin: var(--s-0) 0 var(--s-2); }
 
@@ -492,7 +503,19 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat-bar-wrap { flex: 1; background: var(--surface-2); border-radius: var(--r-pill);
   height: var(--h-bar); overflow: hidden; }
-.stat-bar { height: 100%; border-radius: var(--r-pill); transition: width var(--dur-slow) var(--ease); }
+.stat-bar { display: block; height: 100%; border-radius: var(--r-pill);
+  transition: width var(--dur-slow) var(--ease); }
+/* 진행도는 데이터 색, 개수는 좋고 나쁨이 없어 무채색이다. 태그 막대 색은 statistics.js 가 비율로 고른다 */
+.stat-bar-progress { background: var(--chart-line); }
+.stat-bar-count { background: var(--line-control); }
+.stat-bar-link { cursor: pointer; border-radius: var(--r-sm); }
+.stat-bar-link:hover .stat-tag-name { color: var(--fg); text-decoration: underline;
+  text-underline-offset: var(--underline-offset); }
+/* 테마 진행도 — 카드 안쪽 여백은 머리줄과 같다 */
+.theme-progress { padding: 0 var(--s-5) var(--s-3); }
+.weakness-items { list-style: none; padding: 0 0 var(--s-3); font-size: var(--fs-sm); color: var(--fg-muted); }
+.weakness-items li { padding: var(--s-2) 0; border-bottom: var(--bw) solid var(--line); overflow-wrap: anywhere; }
+.weakness-items li:last-child { border-bottom: none; }
 .stat-counts { font-size: var(--fs-xs); color: var(--fg-dim); white-space: nowrap;
   min-width: var(--w-stat-count); text-align: right; font-family: var(--font-mono);
   font-variant-numeric: tabular-nums; }
@@ -536,11 +559,17 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .problem-row-id { color: var(--fg-muted); font-weight: 400; }
 .problem-row-tags { display: flex; gap: var(--s-1); flex-shrink: 0; }
+/* 행 오른쪽의 날짜·버튼(홈 목록, 담기, 추천 반응) */
+.problem-row-side { display: flex; align-items: center; gap: var(--s-3); flex-shrink: 0;
+  font-size: var(--fs-xs); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.problem-row-side .btn-ghost { font-size: inherit; }
+.problem-row-feedback { display: inline-flex; align-items: center; gap: var(--s-3); }
+.feedback-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
 /* 좁은 화면에서는 테마 라벨을 제목 아래 줄로 내린다 — 한 줄에 두면 라벨이 제목 칸을 밀어 없애고 행을 넘친다.
    들여쓰기는 배지 칸(행 첫 자식) 폭을 따른다. */
 @media (max-width: 640px) {
   .problem-row { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s-3); row-gap: var(--s-1); }
-  .problem-row-tags { grid-column: 2; flex-wrap: wrap; }
+  .problem-row-tags, .problem-row-side { grid-column: 2; flex-wrap: wrap; }
 }
 /* 행이 호버로 회색 칸이 되면 그 안의 회색 채움 칸이 묻힌다 — 안쪽 칸은 카드색으로 띄운다. */
 .row:hover .btn-code:not(:hover), .row:hover .btn-sm:disabled,
@@ -569,7 +598,17 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: var(--fs-
 .problem-title-id { color: var(--fg-muted); font-weight: 300; }
 .push-right { margin-left: auto; }
 
+/* 문제 메모(problem-marks.js) — 기록 창의 태그와 제출 원장 사이 */
+.problem-note { margin-bottom: var(--s-4); }
+.problem-note textarea { font-family: var(--font-ui); }
+
+/* 리포트 비교 — 좁은 화면에서는 위아래로 놓는다 */
+.report-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s-4);
+  align-items: start; }
+@media (max-width: 980px) { .report-columns { grid-template-columns: minmax(0, 1fr); } }
+
 /* ═══ 테스트 케이스 ═══ */
+.run-result:not(:empty) { margin-top: var(--s-4); }
 .test-case { border-radius: var(--r); padding: var(--s-2) var(--s-3);
   margin-bottom: var(--s-2); border: var(--bw) solid var(--line); font-size: var(--fs-sm); }
 .test-case.pass    { border-color: var(--status-ok-line); background: var(--status-ok-bg); }

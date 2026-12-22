@@ -179,20 +179,29 @@ def merge_theme_problems(platform: str, pools: list[tuple[str, list[dict]]], sol
 
 
 def build_theme_response(platform: str, selected: list[dict], low: int, high: int) -> dict:
-    """고른 테마들의 [low, high] 난이도 문제를 합친 응답. 모든 테마의 풀을 못 가져왔으면 error 를 싣는다."""
-    response = {
-        "platform": platform,
-        "themes": [{"id": theme["id"], "label": theme["label"]} for theme in selected],
-        "range": {"min": low, "max": high},
-    }
-    pools = []
+    """고른 테마들의 [low, high] 난이도 문제를 합친 응답. 모든 테마의 풀을 못 가져왔으면 error 를 싣는다.
+
+    테마마다 진행률(범위 안 대표 문제 total 개 중 푼 solved 개)을 함께 준다. 풀을 못 가져온 테마는 둘 다 0 이다.
+    """
+    solved = _get_solved_problems(platform)
+    pools, progress = [], []
     for theme in selected:
         pool = problem_pool.get_pool(platform, get_theme_tag(platform, theme), low, high)
         if pool is not None:
             pools.append((theme["id"], pool))
+        references = {problem["id"] for problem in pool or []}
+        progress.append(
+            {
+                "id": theme["id"],
+                "label": theme["label"],
+                "solved": len(references & solved),
+                "total": len(references),
+            }
+        )
+    response = {"platform": platform, "themes": progress, "range": {"min": low, "max": high}}
     if not pools:
         response["problems"] = []
         response["error"] = "문제 목록을 불러오지 못했습니다. 잠시 후 다시 시도해주세요."
         return response
-    response["problems"] = merge_theme_problems(platform, pools, _get_solved_problems(platform))
+    response["problems"] = merge_theme_problems(platform, pools, solved)
     return response

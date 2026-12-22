@@ -1,3 +1,5 @@
+// 통계 탭의 난이도 그래프. 백준은 아래 공식으로 만든 레이팅, Codeforces·LeetCode 는 최근에 푼 문제들의 평균 난이도다.
+//
 // 커스텀 레이팅 공식:
 //   base   = avg(top 20% tiers) × 60           (티어 상한 30 → 사실상 최대 1800, 별도 캡 없음)
 //   volume = round(400 × (1 − 0.99^N))         max  400  (N≈460 수렴)
@@ -33,17 +35,11 @@ function convertHexToRgba(hex, alpha) {
 
 let tierChartInstance = null;
 
-// 기본 안내 문구는 index.html 이 정본이다 — 여기에 복제하면 둘이 갈린다. 되돌리지 않으면
-// 라이브러리 안내문이 "기록 없음" 자리에 그대로 남는다.
-let defaultEmptyText = null;
-
-/** 차트를 숨기고 안내 문구를 띄운다. text 를 생략하면 기본 문구로 되돌린다. */
+/** 차트를 숨기고 안내 문구를 띄운다. */
 function showChartMessage(text) {
   const emptyElement = document.getElementById('tier-chart-empty');
-  if (defaultEmptyText === null)
-    defaultEmptyText = emptyElement.textContent.trim();
   document.getElementById('tier-chart').classList.add('hidden');
-  emptyElement.textContent = text || defaultEmptyText;
+  emptyElement.textContent = text;
   emptyElement.classList.remove('hidden');
 }
 
@@ -78,8 +74,15 @@ function calculateRating(sortedTiers, recentTiers) {
   return Math.round(base + volume + trend);
 }
 
-/** 날짜마다 그날까지의 레이팅 한 점({x: 날짜, y: 레이팅}). */
-function computeRatingPoints(history) {
+/** 푼 난이도의 최근 TREND_WINDOW 개 평균. */
+function calculateRecentAverage(sortedLevels, recentLevels) {
+  return (
+    recentLevels.reduce((sum, level) => sum + level, 0) / recentLevels.length
+  );
+}
+
+/** 날짜마다 그날까지의 값 한 점({x: 날짜, y: 값}). calculate 는 (내림차순 난이도 전부, 최근 10문제) 로 값을 낸다. */
+function computeChartPoints(history, calculate) {
   // 서버가 문제당 첫 등장 한 점씩, created_at 오름차순으로 준다(db.get_tier_history).
   // 여기서 다시 거르지 않는다 — 같은 규칙을 두 곳에 두면 한쪽만 바뀌어 갈린다.
   const reviewsByDate = {};
@@ -89,19 +92,64 @@ function computeRatingPoints(history) {
     reviewsByDate[date].push(review);
   });
 
-  const sortedTiers = []; // 내림차순 정렬, 상위 20% 계산용
-  const recentTiers = []; // 최근 10문제 큐
-  const ratingPoints = [];
+  const sortedLevels = []; // 내림차순 정렬, 상위 20% 계산용
+  const recentLevels = []; // 최근 10문제 큐
+  const points = [];
   for (const date of Object.keys(reviewsByDate).sort()) {
     for (const review of reviewsByDate[date]) {
-      insertDescending(sortedTiers, review.tier);
-      recentTiers.push(review.tier);
-      if (recentTiers.length > TREND_WINDOW) recentTiers.shift();
+      insertDescending(sortedLevels, review.level);
+      recentLevels.push(review.level);
+      if (recentLevels.length > TREND_WINDOW) recentLevels.shift();
     }
-    ratingPoints.push({x: date, y: calculateRating(sortedTiers, recentTiers)});
+    points.push({x: date, y: calculate(sortedLevels, recentLevels)});
   }
-  return ratingPoints;
+  return points;
 }
+
+/** 난이도 등급표를 세로축 눈금으로. */
+function buildLevelTicks(platform) {
+  return getLevelGroups(platform).map(group => ({
+    min: group.low,
+    label: group.label,
+  }));
+}
+
+// 플랫폼마다 그리는 값이 다르다. minimum 은 세로축 바닥, headroom 은 가장 높은 점 위에 두는 여백이다.
+const CHART_SPECIFICATIONS = {
+  boj: {
+    title: '레이팅 변화',
+    description:
+      '백준 리뷰 기준 — 상위 20% 문제 평균 난이도 기반 레이팅입니다. 풀이량이 보조 지표로 가산됩니다.',
+    seriesLabel: '내 레이팅',
+    calculate: calculateRating,
+    ticks: RATING_TIERS,
+    minimum: 0,
+    getMaximum: highest => Math.max(highest * 1.2, 50),
+    formatValue: value =>
+      `레이팅: ${Math.round(value)} (${getTierLabel(value)})`,
+  },
+  codeforces: {
+    title: '난이도 변화',
+    description: `Codeforces 리뷰 기준 — 최근에 푼 ${TREND_WINDOW}문제의 평균 레이팅입니다.`,
+    seriesLabel: '푼 문제 평균 레이팅',
+    calculate: calculateRecentAverage,
+    ticks: buildLevelTicks('codeforces'),
+    minimum: getLevels('codeforces')[0].value,
+    // 가장 넓은 등급(Newbie 800~1199)만큼 띄워 다음 등급 경계가 늘 보이게 한다.
+    getMaximum: highest => highest + 400,
+    formatValue: value => `평균 레이팅: ${Math.round(value)}`,
+  },
+  leetcode: {
+    title: '난이도 변화',
+    description: `LeetCode 리뷰 기준 — 최근에 푼 ${TREND_WINDOW}문제의 평균 난이도입니다 (Easy 1, Medium 2, Hard 3).`,
+    seriesLabel: '푼 문제 평균 난이도',
+    calculate: calculateRecentAverage,
+    ticks: buildLevelTicks('leetcode'),
+    minimum: getLevels('leetcode')[0].value,
+    getMaximum: () => getLevels('leetcode').at(-1).value,
+    formatValue: value => `평균 난이도: ${value.toFixed(1)}`,
+  },
+};
 
 function readChartColors() {
   const readCssVariable = name =>
@@ -113,11 +161,11 @@ function readChartColors() {
   };
 }
 
-function buildRatingDataset(ratingPoints, lineColor) {
+function buildChartDataset(specification, points, lineColor) {
   const root = document.documentElement;
   return {
-    label: '내 레이팅',
-    data: ratingPoints,
+    label: specification.seriesLabel,
+    data: points,
     borderColor: lineColor,
     // 면적도 데이터다 — 토큰 색에서 투명도만 낮춰 쓴다
     backgroundColor: convertHexToRgba(lineColor, 0.1),
@@ -130,14 +178,14 @@ function buildRatingDataset(ratingPoints, lineColor) {
   };
 }
 
-// 티어 경계를 눈금으로 쓰되 너무 붙은 것은 버린다 —
+// 등급 경계를 눈금으로 쓰되 너무 붙은 것은 버린다 —
 // 그러지 않으면 축 하단에서 Bronze/Unrated 라벨이 겹쳐 읽을 수 없다.
-function keepSpacedTierTicks(scale) {
-  const minGap = scale.max * 0.07;
+function keepSpacedTicks(scale, ticks) {
+  const minGap = (scale.max - scale.min) * 0.07;
   const keptTicks = [];
-  const tickValues = RATING_TIERS.map(tier => tier.min);
+  const tickValues = ticks.map(tick => tick.min);
   for (const value of tickValues.sort((first, second) => first - second)) {
-    if (value > scale.max + 20) continue;
+    if (value > scale.max) continue;
     if (keptTicks.length && value - keptTicks[keptTicks.length - 1] < minGap)
       continue;
     keptTicks.push(value);
@@ -145,13 +193,10 @@ function keepSpacedTierTicks(scale) {
   scale.ticks = keptTicks.map(value => ({value}));
 }
 
-function buildScaleOptions(ratingPoints, colors) {
-  const maxScore = ratingPoints.length
-    ? Math.max(...ratingPoints.map(point => point.y))
-    : 50;
-  const yMax = Math.max(maxScore * 1.2, 50);
+function buildScaleOptions(specification, points, colors) {
+  const highest = Math.max(...points.map(point => point.y));
   const tickLabels = Object.fromEntries(
-    RATING_TIERS.map(tier => [tier.min, tier.label])
+    specification.ticks.map(tick => [tick.min, tick.label])
   );
   return {
     x: {
@@ -161,9 +206,9 @@ function buildScaleOptions(ratingPoints, colors) {
       grid: {color: colors.gridColor},
     },
     y: {
-      min: 0,
-      suggestedMax: yMax,
-      afterBuildTicks: keepSpacedTierTicks,
+      min: specification.minimum,
+      suggestedMax: specification.getMaximum(highest),
+      afterBuildTicks: scale => keepSpacedTicks(scale, specification.ticks),
       ticks: {
         color: colors.textColor,
         callback: value => tickLabels[value] ?? '',
@@ -173,10 +218,12 @@ function buildScaleOptions(ratingPoints, colors) {
   };
 }
 
-function buildTierChartConfig(ratingPoints, colors) {
+function buildTierChartConfig(specification, points, colors) {
   return {
     type: 'line',
-    data: {datasets: [buildRatingDataset(ratingPoints, colors.lineColor)]},
+    data: {
+      datasets: [buildChartDataset(specification, points, colors.lineColor)],
+    },
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -190,22 +237,19 @@ function buildTierChartConfig(ratingPoints, colors) {
         },
         tooltip: {
           callbacks: {
-            label: ctx => {
-              const score = Math.round(ctx.parsed.y);
-              return `레이팅: ${score} (${getTierLabel(score)})`;
-            },
+            label: ctx => specification.formatValue(ctx.parsed.y),
           },
         },
       },
-      scales: buildScaleOptions(ratingPoints, colors),
+      scales: buildScaleOptions(specification, points, colors),
     },
   };
 }
 
-function renderTierChart(history) {
+function renderTierChart(specification, history) {
   document.getElementById('tier-chart').classList.remove('hidden');
   document.getElementById('tier-chart-empty').classList.add('hidden');
-  const ratingPoints = computeRatingPoints(history);
+  const points = computeChartPoints(history, specification.calculate);
 
   if (typeof Chart === 'undefined') {
     showChartMessage(
@@ -217,7 +261,7 @@ function renderTierChart(history) {
   const ctx = document.getElementById('tier-chart').getContext('2d');
   tierChartInstance = new Chart(
     ctx,
-    buildTierChartConfig(ratingPoints, readChartColors())
+    buildTierChartConfig(specification, points, readChartColors())
   );
 }
 
@@ -225,8 +269,12 @@ function renderTierChart(history) {
 // "Canvas is already in use" 가 난다.
 let chartToken = 0;
 
-async function loadTierChart() {
+async function loadTierChart(platform) {
   const token = ++chartToken;
+  const specification = CHART_SPECIFICATIONS[platform];
+  document.getElementById('tier-chart-title').textContent = specification.title;
+  document.getElementById('tier-chart-description').textContent =
+    specification.description;
   if (tierChartInstance) {
     tierChartInstance.destroy();
     tierChartInstance = null;
@@ -235,7 +283,7 @@ async function loadTierChart() {
     // fetchJsonOk 를 쓴다 — res.ok 를 안 보면 503(온디맨드 DB 정지)이 빈 배열로 흘러
     // "기록이 없습니다"로 표시되고 사용자가 장애를 알 수 없다.
     const data = await fetchJsonOk(
-      '/api/tier-history',
+      `/api/tier-history?platform=${platform}`,
       undefined,
       '성장 곡선 로딩 실패'
     );
@@ -243,10 +291,13 @@ async function loadTierChart() {
     const history = data.history || [];
 
     if (!history.length) {
-      showChartMessage();
+      const {label} = getPlatformSpecification(platform);
+      showChartMessage(
+        `난이도를 아는 ${label} 리뷰 기록이 없습니다. ${label} 문제를 리뷰하면 그래프가 표시됩니다.`
+      );
       return;
     }
-    renderTierChart(history);
+    renderTierChart(specification, history);
   } catch (e) {
     if (token !== chartToken) return;
     showChartMessage(e.message || '성장 곡선을 불러오지 못했습니다.');

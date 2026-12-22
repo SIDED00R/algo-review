@@ -18,6 +18,24 @@ async function fetchJsonOk(url, options, fallbackMessage) {
   return data;
 }
 
+/** body 를 JSON 본문으로 POST 한다. */
+function postJson(url, body, fallbackMessage) {
+  return fetchJsonOk(
+    url,
+    {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body),
+    },
+    fallbackMessage
+  );
+}
+
+/** `/api/…/{platform}/{ref}` 꼴의 문제 하나짜리 주소. */
+function buildProblemUrl(prefix, platform, reference) {
+  return `${prefix}/${encodeURIComponent(platform)}/${encodeURIComponent(reference)}`;
+}
+
 function getErrorDetail(data) {
   const detail = data && data.detail;
   if (Array.isArray(detail))

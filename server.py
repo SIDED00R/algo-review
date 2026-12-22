@@ -30,18 +30,23 @@ from routes import (
     import_codeforces,
     import_github,
     import_leetcode,
+    import_sources,
     language_solutions,
     leetcode_judge,
     pending_review,
     problem_ask,
     problem_boj,
     problem_codeforces,
+    problem_hint,
     problem_leetcode,
     problem_lookup,
+    problem_marks,
+    problem_samples,
     recommend,
     report,
     rereview,
     review,
+    saved_problems,
     solved,
     statistics,
     themes,
@@ -127,6 +132,10 @@ application.include_router(problem_codeforces.router)
 application.include_router(problem_leetcode.router)
 application.include_router(problem_boj.router)
 application.include_router(problem_lookup.router)
+application.include_router(problem_samples.router)
+application.include_router(problem_hint.router)
+application.include_router(problem_marks.router)
+application.include_router(saved_problems.router)
 application.include_router(execute.router)
 application.include_router(recommend.router)
 application.include_router(history.router)
@@ -134,6 +143,7 @@ application.include_router(solved.router)
 application.include_router(import_github.router)
 application.include_router(import_codeforces.router)
 application.include_router(import_leetcode.router)
+application.include_router(import_sources.router)
 application.include_router(leetcode_judge.router)
 application.include_router(statistics.router)
 application.include_router(report.router)

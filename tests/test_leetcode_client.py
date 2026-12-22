@@ -276,6 +276,7 @@ def test_get_leetcode_user_submissions_public_list_keeps_latest_submission_per_p
             "language": "Python 3",
             "code": "",
             "problem_url": "https://leetcode.com/problems/two-sum/",
+            "solved_at": "1970-01-01T00:00:02+00:00",
         },
         {
             "problem_reference": "add-two-numbers",
@@ -287,6 +288,7 @@ def test_get_leetcode_user_submissions_public_list_keeps_latest_submission_per_p
             "language": "MySQL",
             "code": "",
             "problem_url": "https://leetcode.com/problems/add-two-numbers/",
+            "solved_at": "1970-01-01T00:00:00+00:00",
         },
     ]
 
@@ -303,6 +305,7 @@ def test_get_leetcode_user_submissions_session_reads_accepted_code_across_pages(
             "language": "Python 3",
             "code": "code-12",
             "problem_url": "https://leetcode.com/problems/two-sum/",
+            "solved_at": "1970-01-01T00:00:02+00:00",
         },
         {
             "problem_reference": "combine-two-tables",
@@ -314,6 +317,7 @@ def test_get_leetcode_user_submissions_session_reads_accepted_code_across_pages(
             "language": "MySQL",
             "code": "code-13",
             "problem_url": "https://leetcode.com/problems/combine-two-tables/",
+            "solved_at": "1970-01-01T00:00:01+00:00",
         },
     ]
 

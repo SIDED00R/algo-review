@@ -49,3 +49,45 @@ def test_run_migrations_legacy_db_without_version_creates_missing_tables():
     # baseline 이후 리비전도 이미 반영된 상태를 덮어쓰지 않고 통과해야 한다. 컬럼이 없으면 이 SELECT 가 실패한다.
     with open_session() as session:
         session.execute(text("SELECT language, problem_statement, space_complexity FROM reviews"))
+
+
+def test_run_migrations_legacy_solved_history_key_stores_records_sharing_problem_id():
+    """백준만 있던 때의 표는 기본키가 problem_id 하나다. CF 기록은 problem_id 가 모두 0 이라 하나만 남는다."""
+    db.save_solved_problem(1000, "A+B", 1, ["수학"], code="print(1)", platform="boj", solved_at="")
+    _restore_problem_id_primary_key()
+
+    db.run_migrations()
+
+    db.save_solved_problem(0, "Watermelon", 0, [], platform="codeforces", problem_reference="4A")
+    db.save_solved_problem(0, "Way Too Long Words", 0, [], platform="codeforces", problem_reference="71A")
+    problems = db.get_solved_history()["problems"]
+    assert {problem["problem_reference"] for problem in problems} == {"1000", "4A", "71A"}
+    assert db.get_solved_problem("boj", "1000")["code"] == "print(1)"
+
+
+def _restore_problem_id_primary_key():
+    """solved_history 를 옛 기본키로, 스키마 버전을 그것을 고치기 전으로 되돌린다."""
+    if IS_POSTGRES:
+        statements = [
+            "ALTER TABLE solved_history DROP CONSTRAINT solved_history_pkey",
+            "ALTER TABLE solved_history ADD PRIMARY KEY (problem_id)",
+        ]
+    else:
+        # 옛 SQLite 표는 기본키가 이름 없이 컬럼 정의에 붙어 있다.
+        statements = [
+            "ALTER TABLE solved_history RENAME TO current_history",
+            """CREATE TABLE solved_history (
+                problem_id INTEGER PRIMARY KEY, title TEXT NOT NULL, tier INTEGER NOT NULL,
+                tags TEXT NOT NULL DEFAULT '[]', code TEXT NOT NULL DEFAULT '', language TEXT NOT NULL DEFAULT '',
+                imported_at TEXT NOT NULL, platform TEXT NOT NULL DEFAULT 'boj', problem_ref TEXT NOT NULL DEFAULT '',
+                tier_name TEXT NOT NULL DEFAULT '', solved_at TEXT NOT NULL DEFAULT '')""",
+            """INSERT INTO solved_history
+                SELECT problem_id, title, tier, tags, code, language, imported_at, platform, problem_ref, tier_name,
+                    solved_at FROM current_history""",
+            "DROP TABLE current_history",
+        ]
+    with open_session(commit=True) as session:
+        for statement in statements:
+            session.execute(text(statement))
+        session.execute(text("UPDATE alembic_version SET version_num = 'e7c3b9a1d528'"))
+    dispose_engine()
