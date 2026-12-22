@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter
 
 import db
+import weakness_types
 from application_metadata import PLATFORM_ORDER
 from routes.average_difficulty import get_average_difficulty
 from routes.request_validation import build_unsupported_platform_response, require_platform
@@ -39,8 +40,14 @@ def _build_platform_overview(platform: str) -> dict:
 
 
 @router.get("/api/tier-history", response_model=None)
-def get_tier_history() -> dict[str, list[dict]]:
-    return {"history": db.get_tier_history()}
+def get_tier_history(platform: str = "boj") -> dict[str, list[dict]]:
+    return {"history": db.get_tier_history(require_platform(platform))}
+
+
+@router.get("/api/weaknesses", response_model=None)
+def list_weaknesses(platform: str = "boj") -> dict[str, list[dict]]:
+    """리뷰의 '개선할 점'을 유형별로 묶은 반복되는 약점."""
+    return {"weaknesses": weakness_types.group_weaknesses(db.get_weaknesses(require_platform(platform)))}
 
 
 @router.get("/api/stats", response_model=None)

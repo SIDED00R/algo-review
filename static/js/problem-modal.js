@@ -294,6 +294,7 @@ function renderProblemStatement(data) {
       .join(' · ');
     statementElement.innerHTML = renderHtmlStatement(data);
     statementElement.classList.remove('hidden');
+    showProblemHints();
     showProblemAsk();
     return;
   }
@@ -307,6 +308,7 @@ function renderProblemStatement(data) {
     link.rel = 'noopener noreferrer';
   });
   statementElement.classList.remove('hidden');
+  showProblemHints();
   showProblemAsk();
   renderStatementMath(statementElement, Boolean(data.statement_sections_html));
 }
@@ -346,8 +348,11 @@ async function openProblemModal(
   currentProblem = problem;
   // 질문 대화는 문제마다 새로 시작한다(problem-ask.js).
   resetProblemAsk(problem);
+  resetProblemHints(problem);
   resetProblemModal(specification, reference, title, tierName);
   const solutionLanguage = options.solutionLanguage;
+  // 언어별 풀이는 이미 푼 문제를 옮겨 쓰는 것이라 풀이 시간을 재지 않는다.
+  startSolveTimer(platform, reference, !solutionLanguage);
   const solutionsLoaded = startViewerSolutionMode(
     problem,
     tierName,
@@ -399,6 +404,7 @@ async function loadViewerProblem(problem, specification) {
 
 function closeProblemModal() {
   document.getElementById('problem-modal').classList.add('hidden');
+  stopSolveTimer();
   // unbindDraft 는 대기 중인 임시 저장을 먼저 보낸다. 홈의 '이어서 풀기'는 그 저장이 끝난 뒤에 바뀐다.
   window.unbindDraft('pm-code').then(refreshHome);
   // 언어 고정은 그 뒤에 푼다 — 먼저 풀면 보낸 임시 저장본에 바뀐 언어가 실린다.
@@ -644,16 +650,19 @@ function proceedToReview() {
   // 손대지 않은 스텁은 바뀐 언어의 스텁으로 바뀐다.
   const viewerLanguage = document.getElementById('pm-language').value;
   const code = window.getEditorValue('pm-code');
+  const seconds = readSolveSeconds();
+  const {platform, reference} = currentProblem;
   closeProblemModal();
   fillReviewForm({
-    platform: currentProblem.platform,
-    problem_reference: currentProblem.reference,
+    platform,
+    problem_reference: reference,
     code,
     // 뷰어 언어 값(python3) → 리뷰 폼의 언어 값(Python 3).
     language: APPLICATION_METADATA.run_languages.find(
       language => language.value === viewerLanguage
     )?.review_language,
   });
+  if (seconds) setReviewSolveTime({platform, reference, seconds});
 }
 
 // ── 이벤트 배선 ── 마크업에 인라인 onclick 을 두지 않고 여기서 모아 건다.

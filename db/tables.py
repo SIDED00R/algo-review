@@ -40,6 +40,10 @@ class Review(Base):
     # 불러오기로 폼을 복원할 때 쓴다. 사용자가 붙여 넣은 원문만 담는다 —
     # 서버가 스크래핑한 본문은 재제출 시 어차피 다시 해석된다(routes/problem_resolve.py).
     problem_statement: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    # 문제 뷰어에서 잰 풀이 시간(초). 재지 않은 회차는 0 이다.
+    solve_seconds: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    # 가져온 기록을 리뷰한 회차만 원래 사이트에서 푼 시각이 있다. created_at 은 리뷰한 시각이다.
+    solved_at: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     created_at: Mapped[str] = mapped_column(Text, nullable=False)
 
     __table_args__ = (
@@ -74,6 +78,8 @@ class SolvedHistory(Base):
     code: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     language: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     imported_at: Mapped[str] = mapped_column(Text, nullable=False)
+    # 원래 사이트에서 푼 시각. GitHub 저장소에서 가져온 백준 기록에는 없어 빈 문자열이다.
+    solved_at: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
 
     __table_args__ = (
         Index("idx_solved_platform_ref", "platform", "problem_ref"),
@@ -101,7 +107,8 @@ class ApiCache(Base):
 class CodeDraft(Base):
     __tablename__ = "code_drafts"
 
-    # 키 하나가 에디터 자리 하나다 — 문제 뷰어는 '{platform}:{ref}', 언어별 풀이 모드는 '{platform}:{ref}:{language}'.
+    # 키 하나가 에디터 자리 하나다 — 문제 뷰어는 '{platform}:{ref}', 언어별 풀이 모드는 '{platform}:{ref}:{language}',
+    # 코드 리뷰 탭은 'review'.
     draft_key: Mapped[str] = mapped_column(Text, primary_key=True)
     code: Mapped[str] = mapped_column(Text, nullable=False)
     # 복원할 때 되돌릴 언어 선택 값이다.
@@ -109,7 +116,77 @@ class CodeDraft(Base):
     # 임시 저장 목록에 보일 문제 제목과 난이도 이름이다. 뷰어가 저장할 때 함께 보낸다.
     title: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     tier_name: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    # 코드 리뷰 탭 저장본만 쓴다 — 고른 플랫폼과 입력칸의 문제 번호 '{platform}:{입력값}'.
+    problem_input: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     updated_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class Report(Base):
+    __tablename__ = "reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    platform: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    # 만든 시점의 약한 분야 [{"tag", "search_tag"}] JSON.
+    weak_tags: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'[]'"))
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+    __table_args__ = (Index("idx_reports_platform_created", "platform", "created_at"),)
+
+
+class SavedProblem(Base):
+    __tablename__ = "saved_problems"
+
+    platform: Mapped[str] = mapped_column(Text, primary_key=True)
+    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
+    # 화면에 보일 번호다. LeetCode 는 problem_ref 가 slug 라 따로 둔다.
+    problem_id: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    tier_name: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class RecommendationFeedback(Base):
+    __tablename__ = "recommendation_feedback"
+
+    platform: Mapped[str] = mapped_column(Text, primary_key=True)
+    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
+    # recommender.FEEDBACKS 의 키.
+    feedback: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class ProblemMark(Base):
+    __tablename__ = "problem_marks"
+
+    platform: Mapped[str] = mapped_column(Text, primary_key=True)
+    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
+    note: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    is_favorite: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    # 제출 없이 '복습함'을 누른 시각 목록 JSON.
+    repeated_at: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'[]'"))
+
+
+class ProblemHint(Base):
+    __tablename__ = "problem_hints"
+
+    platform: Mapped[str] = mapped_column(Text, primary_key=True)
+    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
+    # 1 부터 센다(problem_tutor.HINT_STEPS).
+    step: Mapped[int] = mapped_column(Integer, primary_key=True)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class ImportSource(Base):
+    __tablename__ = "import_sources"
+
+    platform: Mapped[str] = mapped_column(Text, primary_key=True)
+    # Codeforces 핸들, LeetCode 사용자 이름, BaekjoonHub 저장소(owner/repo). 키·토큰은 담지 않는다.
+    account: Mapped[str] = mapped_column(Text, nullable=False)
+    import_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    attempted_at: Mapped[str] = mapped_column(Text, nullable=False)
+    last_error: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
 
 
 class LanguageSolution(Base):

@@ -27,6 +27,19 @@ def test_save_solved_problem_existing_key_keeps_first_row():
     assert history[0]["title"] == "첫 제목"
 
 
+def test_fill_missing_solved_values_fills_only_empty_columns():
+    """다시 가져온 값으로 덮으면 먼저 가져온 코드가 최근 제출로 바뀐다."""
+    save_solved(platform="codeforces", problem_reference="1A", code="원래 코드", language="Python 3")
+    save_solved(platform="codeforces", problem_reference="2A", solved_at="2026-01-01T00:00:00+00:00")
+    fetched = {"code": "새 코드", "language": "C++", "solved_at": "2026-05-05T00:00:00+00:00"}
+
+    db.fill_missing_solved_values("codeforces", [{"problem_reference": ref, **fetched} for ref in ("1A", "2A")])
+
+    first, second = (db.claim_solved_problem("codeforces", reference) for reference in ("1A", "2A"))
+    assert (first["code"], first["language"], first["solved_at"]) == ("원래 코드", "Python 3", fetched["solved_at"])
+    assert (second["code"], second["language"], second["solved_at"]) == ("새 코드", "C++", "2026-01-01T00:00:00+00:00")
+
+
 def test_claim_solved_problem_restored_row_keeps_imported_at():
     """리뷰가 실패하면 라우터가 선점한 행을 같은 값으로 되돌린다.
 

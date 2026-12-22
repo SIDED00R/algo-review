@@ -52,8 +52,12 @@ function loadTab(name) {
   // CodeMirror 는 숨은 채 만들어지면 크기를 0 으로 잰다 — 보인 뒤에 다시 재게 한다.
   if (name === 'review') window.codeMirrorEditors?.['code-input']?.refresh();
   if (name === 'history') loadHistory();
-  if (name === 'import') loadImportedHistory();
-  if (name === 'stats') loadTierChart();
+  if (name === 'import') {
+    loadImportSources();
+    loadImportedHistory();
+  }
+  if (name === 'stats') loadTierChart(selectedStatisticsPlatform);
+  if (name === 'report') loadReports();
   if (name === 'themes') loadThemes();
 }
 

@@ -183,7 +183,7 @@ async function fetchThemeProblems(query) {
 
 // localStorage 에는 플랫폼마다 마지막 쿼리 하나만 둔다 — 조합마다 키를 만들면 저장소가 끝없이 는다.
 function getProblemsStorageKey(platform) {
-  return `themes:problems:v3:${platform}`;
+  return `themes:problems:v4:${platform}`;
 }
 
 function cacheThemeProblems(query, data) {
@@ -250,11 +250,12 @@ async function loadThemeProblems({force = false} = {}) {
 
 const formatProblemCount = count => `${count}문제`;
 
-// 개수 표시는 문제 목록이 그려질 때만 보인다 — 로딩·안내·오류 중에는 감춘다.
+// 개수 표시는 문제 목록이 그려질 때만 보인다 — 로딩·안내·오류 중에는 감춘다. 뽑을 문제가 없으면 뽑기 버튼도 잠근다.
 function setThemeCount(count) {
   const counter = document.getElementById('themes-count');
   counter.textContent = count === null ? '' : formatProblemCount(count);
   counter.classList.toggle('hidden', count === null);
+  document.getElementById('themes-random-btn').disabled = !count;
 }
 
 // 응답은 난이도 오름차순이라 같은 그룹(티어 계열)이 이어 나온다.
@@ -285,7 +286,7 @@ function buildThemeProblemListHtml(data, problems) {
     html += `<h3 class="group-strip"><span class="group-strip-name">${escapeHtml(group.name)}</span>
       <span class="group-strip-note">${formatProblemCount(group.items.length)}</span></h3>`;
     for (const problem of group.items) {
-      const tags = shouldShowThemeTags
+      const tagsHtml = shouldShowThemeTags
         ? (problem.themes || [])
             .map(
               id =>
@@ -293,10 +294,30 @@ function buildThemeProblemListHtml(data, problems) {
             )
             .join('')
         : '';
-      html += buildProblemRowHtml(data.platform, problem, tags);
+      html += buildProblemRowHtml(data.platform, problem, {
+        tagsHtml,
+        sideHtml: buildSaveButtonHtml(problem),
+      });
     }
   }
   return `${html}</div>`;
+}
+
+/** 고른 테마마다 이 난이도 범위의 대표 문제 중 몇 개를 풀었는지. */
+function buildThemeProgressHtml(themes) {
+  const rowsHtml = themes
+    .filter(theme => theme.total > 0)
+    .map(theme => {
+      const percent = Math.round((theme.solved / theme.total) * 100);
+      return `
+      <div class="stat-bar-row">
+        <span class="stat-tag-name" title="${escapeHtml(theme.label)}">${escapeHtml(theme.label)}</span>
+        <div class="stat-bar-wrap"><div class="stat-bar stat-bar-progress" style="width:${percent}%"></div></div>
+        <span class="stat-counts">${theme.total}문제 중 ${theme.solved}문제 풀음</span>
+      </div>`;
+    })
+    .join('');
+  return rowsHtml ? `<div class="theme-progress">${rowsHtml}</div>` : '';
 }
 
 function renderThemeProblems(container, data) {
@@ -306,14 +327,30 @@ function renderThemeProblems(container, data) {
     container.innerHTML = `<div class="alert alert-error">${escapeHtml(data.error)}</div>`;
     return;
   }
+  const progressHtml = buildThemeProgressHtml(data.themes || []);
   if (problems.length === 0) {
-    container.innerHTML =
-      '<div class="alert alert-info">이 범위에 표시할 문제가 없습니다. 이미 푼 문제는 제외됩니다.</div>';
+    container.innerHTML = `${progressHtml}
+      <div class="alert alert-info">이 범위에 표시할 문제가 없습니다. 이미 푼 문제는 제외됩니다.</div>`;
     return;
   }
-  container.innerHTML = buildThemeProblemListHtml(data, problems);
+  container.innerHTML =
+    progressHtml + buildThemeProblemListHtml(data, problems);
   bindProblemClicks(container);
+  bindSaveButtons(container);
 }
+
+/** 지금 보이는 목록에서 하나를 무작위로 골라 뷰어로 연다. */
+function openRandomThemeProblem() {
+  const rows = document.querySelectorAll('#themes-result .problem-row');
+  if (!rows.length) return;
+  const {platform, ref, title, tier} =
+    rows[Math.floor(Math.random() * rows.length)].dataset;
+  openProblemModal(platform, ref, title, tier);
+}
+
+document
+  .getElementById('themes-random-btn')
+  .addEventListener('click', openRandomThemeProblem);
 
 document
   .getElementById('themes-refresh-btn')

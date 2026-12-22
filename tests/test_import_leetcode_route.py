@@ -15,6 +15,7 @@ _SUBMISSION = {
     "tags": ["Array"],
     "language": "Python 3",
     "code": "print(1)",
+    "solved_at": "2026-01-01T00:00:00+00:00",
     "problem_url": "https://leetcode.com/problems/two-sum/",
 }
 _IMPORT_TO_GITHUB = {"username": "me", "github_repository": "u/r", "github_token": "t"}

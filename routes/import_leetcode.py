@@ -26,7 +26,10 @@ def import_leetcode_history(request: LeetcodeImportRequest) -> dict:
     skipped = len(submissions) - len(new_submissions)
 
     github_repository, github_token = merge_github_target(request.github_repository or "", request.github_token or "")
+    db.fill_missing_solved_values("leetcode", submissions)
     github_pushed = _save_and_push_submissions(new_submissions, github_repository, github_token)
+    if request.is_automatic:
+        db.save_import_source("leetcode", request.username, request.count)
 
     return {
         "username": request.username,
@@ -71,6 +74,7 @@ def _save_and_push_submissions(new_submissions: list[dict], github_repository: s
             language=submission["language"],
             platform="leetcode",
             problem_reference=submission["problem_reference"],
+            solved_at=submission["solved_at"],
         )
         if github_push_enabled and submission.get("code"):
             extension = api_client.get_file_extension(submission["language"])

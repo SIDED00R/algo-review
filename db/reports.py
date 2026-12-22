@@ -1,0 +1,47 @@
+"""reports 테이블 CRUD — 만들 때마다 한 행씩 쌓이는 종합 리포트."""
+
+import json
+
+from sqlalchemy import delete, select
+
+from db.connection import open_session
+from db.tables import Report
+from timestamps import get_utc_now_iso
+
+
+def _to_dict(report: Report) -> dict:
+    return {
+        "id": report.id,
+        "platform": report.platform,
+        "content": report.content,
+        "weak_tags": json.loads(report.weak_tags),
+        "created_at": report.created_at,
+    }
+
+
+def save_report(platform: str, content: str, weak_tags: list[dict]) -> dict:
+    """weak_tags 는 만든 시점의 약한 분야 [{"tag": 표시 이름, "search_tag": 추천 검색 키}] 다."""
+    report = Report(
+        platform=platform,
+        content=content,
+        weak_tags=json.dumps(weak_tags, ensure_ascii=False),
+        created_at=get_utc_now_iso(),
+    )
+    with open_session(commit=True) as session:
+        session.add(report)
+        session.flush()
+        return _to_dict(report)
+
+
+def get_reports(platform: str, limit: int) -> list[dict]:
+    """최근 것부터 limit 개."""
+    with open_session() as session:
+        reports = session.scalars(
+            select(Report).where(Report.platform == platform).order_by(Report.created_at.desc()).limit(limit)
+        ).all()
+        return [_to_dict(report) for report in reports]
+
+
+def delete_report(report_id: int) -> bool:
+    with open_session(commit=True) as session:
+        return session.execute(delete(Report).where(Report.id == report_id)).rowcount > 0

@@ -3,6 +3,7 @@ import re
 from pydantic import BaseModel, Field, field_validator
 
 from platforms import build_unsupported_platform_error, is_supported_platform, normalize_platform
+from problem_tutor import HINT_STEPS
 
 MAX_CODE_LENGTH = 50_000
 MAX_STATEMENT_LENGTH = 100_000
@@ -12,6 +13,8 @@ MAX_TITLE_LENGTH = 200
 MAX_TAGS = 30
 MAX_TAG_LENGTH = 100
 MAX_URL_LENGTH = 500
+MAX_SOLVE_SECONDS = 24 * 3600
+MAX_NOTE_LENGTH = 5_000
 
 
 def validate_code_length(value: str) -> str:
@@ -58,6 +61,14 @@ class ReviewRequest(BaseModel):
     code: str
     # 저장소 파일 확장자에 쓰인다 — 나중에 재업로드할 때 같은 파일명을 재현하려면 기록해 두어야 한다.
     language: str = ""
+    # 문제 뷰어에서 잰 풀이 시간(초). 재지 않았으면 0 이다.
+    solve_seconds: int = 0
+
+    @field_validator("solve_seconds")
+    @classmethod
+    def clamp_solve_seconds(cls, value):
+        # 부가 정보라 벗어난 값으로 리뷰를 막지 않고 하루 안으로 자른다.
+        return max(0, min(value, MAX_SOLVE_SECONDS))
 
     @field_validator("platform")
     @classmethod
@@ -83,6 +94,8 @@ class ReviewRequest(BaseModel):
 class GithubImportRequest(BaseModel):
     repository: str
     token: str | None = None
+    # 이 계정을 자동 가져오기에 등록한다. 아래 두 요청도 같다.
+    is_automatic: bool = False
 
     @field_validator("repository")
     @classmethod
@@ -108,6 +121,7 @@ class CodeforcesImportRequest(BaseModel):
     api_secret: str | None = None
     github_repository: str | None = None
     github_token: str | None = None
+    is_automatic: bool = False
 
     @field_validator("handle")
     @classmethod
@@ -130,6 +144,7 @@ class LeetcodeImportRequest(BaseModel):
     session: str | None = None
     github_repository: str | None = None
     github_token: str | None = None
+    is_automatic: bool = False
 
     @field_validator("username")
     @classmethod
@@ -301,11 +316,48 @@ class DraftSaveRequest(BaseModel):
     # 임시 저장 목록에 보일 문제 제목과 난이도 이름이다.
     title: str = Field(default="", max_length=MAX_TITLE_LENGTH)
     tier_name: str = Field(default="", max_length=50)
+    # 코드 리뷰 탭의 플랫폼과 문제 번호 칸 '{platform}:{입력값}'. 입력값은 문제 주소일 수 있다.
+    problem_input: str = Field(default="", max_length=MAX_URL_LENGTH)
 
     @field_validator("code")
     @classmethod
     def check_code_length(cls, value: str) -> str:
         return validate_code_length(value)
+
+
+class SavedProblemRequest(BaseModel):
+    """'나중에 풀기'에 담을 문제. 화면이 이미 그린 추천·테마 행의 값이다."""
+
+    platform: str
+    problem_reference: str = Field(min_length=1, max_length=100)
+    problem_id: int = 0
+    title: str = Field(min_length=1, max_length=MAX_TITLE_LENGTH)
+    tier_name: str = Field(default="", max_length=50)
+
+    @field_validator("platform")
+    @classmethod
+    def _validate_platform(cls, value):
+        return validate_platform(value)
+
+
+class RecommendationFeedbackRequest(BaseModel):
+    """추천받은 문제에 남기는 반응. 반응 값은 라우터가 400 으로 막는다."""
+
+    platform: str
+    problem_reference: str = Field(min_length=1, max_length=100)
+    feedback: str = Field(max_length=20)
+
+    @field_validator("platform")
+    @classmethod
+    def _validate_platform(cls, value):
+        return validate_platform(value)
+
+
+class ProblemMarkRequest(BaseModel):
+    """메모와 즐겨찾기. 보내지 않은 값은 그대로 둔다."""
+
+    note: str | None = Field(default=None, max_length=MAX_NOTE_LENGTH)
+    is_favorite: bool | None = None
 
 
 class LanguageSolutionSaveRequest(BaseModel):
@@ -365,6 +417,26 @@ class ProblemAskRequest(BaseModel):
     @classmethod
     def check_code_length(cls, value: str) -> str:
         return validate_code_length(value)
+
+
+class ProblemHintRequest(BaseModel):
+    """단계별 힌트 한 단계. 본문은 질문과 같이 뷰어가 이미 받아 그린 것이다."""
+
+    platform: str
+    problem_reference: str = Field(min_length=1, max_length=100)
+    title: str = Field(default="", max_length=MAX_TITLE_LENGTH)
+    statement: str = ""
+    step: int = Field(ge=1, le=len(HINT_STEPS))
+
+    @field_validator("platform")
+    @classmethod
+    def _validate_platform(cls, value):
+        return validate_platform(value)
+
+    @field_validator("statement")
+    @classmethod
+    def check_statement_length(cls, value):
+        return validate_statement_length(value)
 
 
 class ReviewResponse(BaseModel):

@@ -10,28 +10,56 @@ let historyToken = 0;
 let historyPage = 1;
 let historyTotalCount = 0;
 const HISTORY_PER_PAGE = APPLICATION_METADATA.page_sizes.default;
+// 통계의 태그 막대에서 넘어온 태그 조건과 즐겨찾기 조건. 선택칸이 아니라 버튼으로 바꾼다.
+let historyTag = '';
+let isFavoritesOnly = false;
 
 function buildHistoryQuery() {
-  const tierKey = document.getElementById('h-tier')?.value || '';
+  const tierKey = document.getElementById('h-tier').value;
   return buildListQuery({
-    query: document.getElementById('h-search')?.value || '',
-    efficiency: document.getElementById('h-eff')?.value || '',
-    sort: document.getElementById('h-sort')?.value,
+    query: document.getElementById('h-search').value,
+    platform: document.getElementById('h-platform').value,
+    efficiency: document.getElementById('h-eff').value,
+    tag: historyTag,
+    favorites_only: isFavoritesOnly || '',
+    sort: document.getElementById('h-sort').value,
     page: historyPage,
     per_page: HISTORY_PER_PAGE,
+    // 난이도 그룹은 백준 전용이라 고르면 플랫폼도 백준으로 덮는다.
     ...getTierGroupParameters(tierKey),
   });
 }
 
 /** 검색 조건을 정해 리뷰 기록 탭을 연다. 주지 않은 조건은 기본값으로 되돌린다. */
-function openHistoryTab({efficiency = '', sort} = {}) {
+function openHistoryTab({
+  efficiency = '',
+  sort = APPLICATION_METADATA.review_sorts[0].value,
+  platform = '',
+  tag = '',
+} = {}) {
   ensureHistoryControls();
   document.getElementById('h-search').value = '';
+  document.getElementById('h-platform').value = platform;
   document.getElementById('h-tier').value = '';
   document.getElementById('h-eff').value = efficiency;
-  document.getElementById('h-sort').value =
-    sort || APPLICATION_METADATA.review_sorts[0].value;
+  document.getElementById('h-sort').value = sort;
+  setHistoryTag(tag);
+  setFavoritesOnly(false);
   activateTab('history');
+}
+
+function setHistoryTag(tag) {
+  historyTag = tag;
+  const chip = document.getElementById('h-tag');
+  chip.textContent = `태그: ${tag} ✕`;
+  chip.classList.toggle('hidden', !tag);
+}
+
+function setFavoritesOnly(isOn) {
+  isFavoritesOnly = isOn;
+  const button = document.getElementById('h-favorites');
+  button.classList.toggle('active', isOn);
+  button.setAttribute('aria-pressed', String(isOn));
 }
 
 async function loadHistory({keepPage = false} = {}) {
@@ -76,8 +104,12 @@ async function loadHistory({keepPage = false} = {}) {
 
 /** 필터가 하나라도 걸려 있는지 — "기록 없음" 과 "검색 결과 없음" 을 가른다. */
 function hasHistoryFilter() {
-  return ['h-search', 'h-tier', 'h-eff'].some(
-    id => document.getElementById(id)?.value || ''
+  return (
+    Boolean(historyTag) ||
+    isFavoritesOnly ||
+    ['h-search', 'h-platform', 'h-tier', 'h-eff'].some(
+      id => document.getElementById(id).value
+    )
   );
 }
 
@@ -91,9 +123,12 @@ function ensureHistoryControls() {
   controls.innerHTML = `
     <input id="h-search" class="input filter-grow" type="text" aria-label="리뷰 기록 검색"
            placeholder="제목 또는 태그 검색..." />
+    <select id="h-platform" class="select filter-fixed" data-options="platform-filter" aria-label="플랫폼 필터"></select>
     <select id="h-tier" class="select filter-fixed" data-options="tier-filter" aria-label="난이도 필터"></select>
     <select id="h-eff" class="select filter-fixed" data-options="eff-filter" aria-label="효율 필터"></select>
-    <select id="h-sort" class="select filter-fixed" data-options="review-sorts" aria-label="정렬"></select>`;
+    <select id="h-sort" class="select filter-fixed" data-options="review-sorts" aria-label="정렬"></select>
+    <button type="button" id="h-favorites" class="theme-chip" aria-pressed="false">즐겨찾기만</button>
+    <button type="button" id="h-tag" class="theme-chip active hidden" title="태그 조건 지우기"></button>`;
   fillDataOptions(controls);
   container.appendChild(controls);
   const pager = document.createElement('div');
@@ -103,14 +138,35 @@ function ensureHistoryControls() {
   const rows = document.createElement('div');
   rows.id = 'h-rows';
   container.appendChild(rows);
+  bindHistoryControls();
+}
 
+function bindHistoryControls() {
   // 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
   const reloadFirstPage = debounce(() => {
     historyPage = 1;
     loadHistory({keepPage: true});
   });
-  ['h-search', 'h-tier', 'h-eff', 'h-sort'].forEach(id => {
+  ['h-search', 'h-platform', 'h-tier', 'h-eff', 'h-sort'].forEach(id => {
     document.getElementById(id).addEventListener('input', reloadFirstPage);
+  });
+  document.getElementById('h-favorites').addEventListener('click', () => {
+    setFavoritesOnly(!isFavoritesOnly);
+    reloadFirstPage();
+  });
+  document.getElementById('h-tag').addEventListener('click', () => {
+    setHistoryTag('');
+    // 칩이 사라지며 포커스가 <body> 로 떨어진다 — 검색칸으로 옮긴다.
+    document.getElementById('h-search').focus();
+    reloadFirstPage();
+  });
+  // 난이도 그룹은 백준 전용이다 — 다른 플랫폼을 고르면 풀고, 그룹을 고르면 플랫폼을 백준으로 맞춘다.
+  document.getElementById('h-platform').addEventListener('change', event => {
+    if (event.target.value !== 'boj')
+      document.getElementById('h-tier').value = '';
+  });
+  document.getElementById('h-tier').addEventListener('change', event => {
+    if (event.target.value) document.getElementById('h-platform').value = 'boj';
   });
 }
 
@@ -125,11 +181,13 @@ function createHistoryRow(problem) {
   row.innerHTML = `
       <div class="row-main">
         <div class="row-title">
+          ${problem.is_favorite ? '<span role="img" aria-label="즐겨찾기">★</span>' : ''}
           <a href="${escapeHtml(getProblemUrl(problem))}" target="_blank" rel="noopener noreferrer">
             ${escapeHtml(getProblemLabel(problem))}. ${escapeHtml(problem.title)}
           </a>
         </div>
         <div class="row-meta">${escapeHtml((problem.tags || []).slice(0, 3).join(' · '))}</div>
+        ${problem.note ? `<div class="row-meta row-note">메모: ${escapeHtml(problem.note)}</div>` : ''}
       </div>
       <div class="row-side">
         ${buildTierBadgeHtml(badgeClass, escapeHtml(problem.tier_name || ''))}
@@ -182,7 +240,7 @@ function buildLedgerHtml(reviews) {
     .join('');
 }
 
-function buildReviewModalHtml(reviews) {
+function buildReviewModalHtml(reviews, mark) {
   const first = reviews[0];
   const badgeClass = getDifficultyClass(first.platform, first.tier);
   const tagsHtml = (first.tags || [])
@@ -196,9 +254,11 @@ function buildReviewModalHtml(reviews) {
           </a>
         </span>
         ${buildTierBadgeHtml(badgeClass, escapeHtml(first.tier_name || ''))}
+        ${buildFavoriteButtonHtml(mark.is_favorite)}
         <span class="hint push-right">총 ${reviews.length}회 제출</span>
       </div>
       <div class="tag-list">${tagsHtml || '<span class="tag">태그 없음</span>'}</div>
+      ${buildNoteHtml(mark.note)}
       <div class="ledger">${buildLedgerHtml(reviews)}</div>
       <div id="language-solutions-area"></div>
       <div id="submission-detail-area" tabindex="-1"></div>`;
@@ -224,6 +284,7 @@ async function openReviewModal(platform, problemReference) {
   const modal = document.getElementById('review-modal');
   const content = document.getElementById('modal-content');
   const token = ++reviewModalToken;
+  flushProblemNote();
   modal.classList.remove('hidden');
   content.innerHTML =
     '<div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>';
@@ -238,7 +299,8 @@ async function openReviewModal(platform, problemReference) {
     if (token !== reviewModalToken) return;
     const reviews = data.reviews;
     if (!reviews.length) throw new Error('기록이 없습니다.');
-    content.innerHTML = buildReviewModalHtml(reviews);
+    content.innerHTML = buildReviewModalHtml(reviews, data.mark);
+    bindProblemMark(platform, problemReference, data.mark);
     bindLedgerRows(content, reviews);
     renderReviewDetail(reviews, 0);
     // 언어별 풀이는 따로 조회한다 — 늦거나 실패해도 리뷰 기록은 먼저 보인다.
@@ -267,6 +329,12 @@ function buildReviewDetailSummaryHtml(review) {
             <div class="summary-value">${escapeHtml(review.space_complexity)}</div></div>`
               : ''
           }
+          ${
+            review.solve_seconds
+              ? `<div class="summary-item"><div class="summary-label">풀이 시간</div>
+            <div class="summary-value">${formatDuration(review.solve_seconds)}</div></div>`
+              : ''
+          }
           ${review.better_algorithm ? `<div class="summary-item"><div class="summary-label">더 나은 알고리즘</div><div class="summary-value summary-value-sm">${escapeHtml(review.better_algorithm)}</div></div>` : ''}
         </div>`;
 }
@@ -286,7 +354,7 @@ function buildReviewPointsHtml(review) {
         </div>`;
 }
 
-function buildReviewDetailHtml(review, isPending, actionHtml) {
+function buildReviewDetailHtml(review, isPending, actionHtml, hasPrevious) {
   return `${buildReviewDetailSummaryHtml(review)}
         ${actionHtml}
         ${buildReviewPointsHtml(review)}
@@ -303,9 +371,24 @@ function buildReviewDetailHtml(review, isPending, actionHtml) {
           <div class="field-head">
             <span class="label">제출 코드</span>
             <button type="button" id="reuse-code-btn" class="btn-ghost">이 코드로 다시 풀기</button>
+            ${hasPrevious ? '<button type="button" id="code-diff-btn" class="btn-ghost" aria-pressed="false">이전 회차와 비교</button>' : ''}
           </div>
-          <pre class="code-block">${escapeHtml(review.code)}</pre>
+          <div id="submitted-code">${buildSubmittedCodeHtml(review)}</div>
         </div>`;
+}
+
+function buildSubmittedCodeHtml(review) {
+  return `<pre class="code-block">${escapeHtml(review.code)}</pre>`;
+}
+
+/** 제출 코드 자리를 이전 회차에서 바뀐 줄 표시로 바꾸거나 되돌린다. */
+function toggleCodeDiff(button, review, previous) {
+  const isComparing = button.getAttribute('aria-pressed') !== 'true';
+  button.setAttribute('aria-pressed', String(isComparing));
+  button.textContent = isComparing ? '제출 코드만 보기' : '이전 회차와 비교';
+  document.getElementById('submitted-code').innerHTML = isComparing
+    ? buildCodeDiffHtml(previous.code, review.code)
+    : buildSubmittedCodeHtml(review);
 }
 
 function renderReviewDetail(reviews, index) {
@@ -313,9 +396,15 @@ function renderReviewDetail(reviews, index) {
   const isPending = review.efficiency === PENDING_EFFICIENCY;
   // index 0 이 최신 회차 — 서버의 재리뷰/재푸시는 문제의 최신 회차를 대상으로 동작한다.
   const actionHtml = buildRereviewActionHtml(review, isPending, index === 0);
+  const previous = reviews[index + 1];
   document.getElementById('submission-detail-area').innerHTML =
-    buildReviewDetailHtml(review, isPending, actionHtml);
+    buildReviewDetailHtml(review, isPending, actionHtml, Boolean(previous));
 
+  document
+    .getElementById('code-diff-btn')
+    ?.addEventListener('click', event =>
+      toggleCodeDiff(event.currentTarget, review, previous)
+    );
   document
     .getElementById('rereview-btn')
     ?.addEventListener('click', runRereview);
@@ -398,6 +487,7 @@ async function runRereview(event) {
 // 닫기 경로를 한 곳으로 모은다 — 세대 토큰 무효화와 .hidden 부여가 항상 함께 일어나야
 // 진행 중인 조회의 늦은 응답이 닫힌 모달에 렌더되지 않는다.
 function closeReviewModal() {
+  flushProblemNote();
   reviewModalToken++;
   document.getElementById('review-modal').classList.add('hidden');
 }

@@ -63,7 +63,11 @@ async function importFromGithub() {
       {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({repository, token: token || null}),
+        body: JSON.stringify({
+          repository,
+          token: token || null,
+          is_automatic: document.getElementById('gh-automatic').checked,
+        }),
       },
       '실패'
     );
@@ -71,6 +75,7 @@ async function importFromGithub() {
     document
       .getElementById('gh-reimport-btn')
       .addEventListener('click', () => reimportFromGithub(result));
+    loadImportSources();
     loadImportedHistory();
   } catch (e) {
     showError(result, e.message);

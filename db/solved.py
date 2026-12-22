@@ -1,6 +1,6 @@
 import json
 
-from sqlalchemy import case, delete, func, inspect, select
+from sqlalchemy import case, delete, func, inspect, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from db.connection import open_session
@@ -30,6 +30,7 @@ def save_solved_problem(
     problem_reference: str | None = None,
     tier_name: str = "",
     imported_at: str = "",
+    solved_at: str = "",
 ) -> None:
     platform = (platform or "boj").strip().lower()
     problem_reference = (problem_reference or str(problem_id)).strip()
@@ -48,12 +49,35 @@ def save_solved_problem(
                 code=code,
                 language=language,
                 imported_at=imported_at or get_utc_now_iso(),
+                solved_at=solved_at,
             )
         )
         try:
             session.commit()
         except IntegrityError:
             session.rollback()  # 동시 삽입 경합 — 이미 존재하면 무시
+
+
+def fill_missing_solved_values(platform: str, submissions: list[dict]) -> None:
+    """이미 가져온 기록의 빈 자리(푼 시각, 코드)만 다시 가져온 값으로 채운다. 들어 있는 값은 덮지 않는다.
+
+    키 없이 가져온 기록은 코드가 비어 있다 — 나중에 키를 넣고 다시 가져오면 채워진다.
+    """
+    submission_by_reference = {submission["problem_reference"]: submission for submission in submissions}
+    with open_session(commit=True) as session:
+        incomplete = session.scalars(
+            select(SolvedHistory).where(
+                SolvedHistory.platform == platform, or_(SolvedHistory.solved_at == "", SolvedHistory.code == "")
+            )
+        )
+        for solved in incomplete:
+            submission = submission_by_reference.get(solved.problem_reference)
+            if submission is None:
+                continue
+            solved.solved_at = solved.solved_at or submission["solved_at"]
+            if not solved.code and submission["code"]:
+                solved.code = submission["code"]
+                solved.language = submission["language"]
 
 
 def claim_solved_problem(platform: str, problem_reference: str) -> dict | None:
@@ -183,6 +207,7 @@ def _filter_solved_history(query: str, platform: str, tier_min: int | None, tier
         SolvedHistory.tier_name,
         SolvedHistory.language,
         SolvedHistory.imported_at,
+        SolvedHistory.solved_at,
         has_code,
     )
     if platform:

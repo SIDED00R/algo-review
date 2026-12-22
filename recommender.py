@@ -25,6 +25,14 @@ WANTED_TAG_COUNT = 3  # 추천을 채울 태그 수
 MAX_TRIED_TAG_COUNT = 6  # 문제가 없는 태그를 건너뛰며 시도하는 최대 태그 수
 NEAR_LEVEL_BELOW = 3  # 백준: 평균 티어 - 3 이상에서 푼 문제만 '지금 수준의 풀이'로 센다
 
+# 추천받은 문제에 남기는 반응 — (키, 이름). 셋 다 그 문제를 다시 추천하지 않는다.
+# '너무 쉬움'과 '너무 어려움'은 다음 추천의 난이도를 한 단계씩 옮긴다.
+FEEDBACKS = (("easy", "너무 쉬움"), ("hard", "너무 어려움"), ("dislike", "관심 없음"))
+_LEVEL_FEEDBACK_WINDOW = 10  # 난이도에 반영하는 최근 반응 수
+_MAX_LEVEL_SHIFT = 3
+# 한 단계의 크기 — 백준 티어 1, CF 레이팅 100. LeetCode 는 난이도가 셋뿐이라 두 번 모여야 한 칸을 옮긴다.
+_LEVEL_SHIFT_SIZE = {"boj": 1, "codeforces": 100, "leetcode": 0.5}
+
 # 추천 후보가 되는 핵심 태그(코딩 테스트 단골 분야) — (검색 키, 표시 이름).
 # 희귀 태그(런타임 전의 전처리·3차원 기하학 등)는 인기 문제가 거의 없어, 취약 1~3위가 되면 추천이 통째로 빈다.
 # 순서는 대략 문제 수 순이다 — 한 번도 안 푼 태그끼리는 점수가 같아 이 순서로 시도한다.
@@ -120,6 +128,19 @@ CORE_TAGS = {
         ("database", "Database"),
     ],
 }
+
+
+def count_level_shift(feedbacks: list[dict]) -> int:
+    """최근 난이도 반응으로 옮길 단계 수. 양수면 어렵게, 음수면 쉽게 한다. feedbacks 는 최근 것부터다."""
+    level_feedbacks = [row["feedback"] for row in feedbacks if row["feedback"] in ("easy", "hard")]
+    recent = level_feedbacks[:_LEVEL_FEEDBACK_WINDOW]
+    return max(-_MAX_LEVEL_SHIFT, min(_MAX_LEVEL_SHIFT, recent.count("easy") - recent.count("hard")))
+
+
+def shift_average(platform: str, average: float, level_shift: int) -> float:
+    """난이도 반응만큼 옮긴 평균 난이도. 플랫폼의 난이도 한계 안에 둔다."""
+    low, high = problem_pool.LEVEL_LIMITS[platform]
+    return max(low, min(high, average + level_shift * _LEVEL_SHIFT_SIZE[platform]))
 
 
 def _build_boj_bands(average_tier: float) -> tuple[int, int, int, int]:
@@ -250,6 +271,16 @@ def get_near_level_floor(platform: str, average: float) -> int | None:
     return max(1, int(average) - NEAR_LEVEL_BELOW) if platform == "boj" else None
 
 
+def build_chosen_tag_candidate(platform: str, average: float, search_tag: str) -> dict:
+    """사용자가 직접 고른 분야의 후보 하나. 기록이 없어도 만든다. 핵심 태그가 아니면 ValueError."""
+    name = next((name for key, name in CORE_TAGS[platform] if key == search_tag), None)
+    if name is None:
+        raise ValueError("추천할 수 없는 분야입니다.")
+    candidates = find_weak_core_tags(platform, average)
+    unsolved = {"tag": name, "search_tag": search_tag, "solve_count": 0, "last_solved_at": "", "poor_ratio": 0.0}
+    return next((candidate for candidate in candidates if candidate["search_tag"] == search_tag), unsolved)
+
+
 def find_weak_core_tags(platform: str, average: float) -> list[dict]:
     """취약한 순서의 핵심 태그 후보. 태그 달린 기록이 하나도 없으면 빈 목록이다.
 
@@ -331,12 +362,14 @@ def get_recommendations(
     extra_exclude: set | None = None,
     *,
     average: float,
+    tag_share: int = 1,
 ) -> list[dict]:
     """취약한 후보부터 태그마다 쉬운 쪽(same) SAME_PER_TAG 개, 어려운 쪽(hard) HARD_PER_TAG 개를 고른다.
 
     안 푼 문제가 없는 태그는 건너뛰고 다음 후보로 넘어간다 — WANTED_TAG_COUNT 개를 채우거나 MAX_TRIED_TAG_COUNT 개를
     시도하면 멈춘다.
     태그가 여럿인 문제가 두 태그에 같이 나오지 않게, 앞 태그에서 고른 문제는 뒤 태그에서 뺀다.
+    tag_share 를 주면 태그마다 그 배수만큼 고른다 — 분야 하나만 고른 추천도 문제 수가 같게 할 때 쓴다.
     문제 풀은 problem_pool(그룹 캐시)에서 가져온다. 시도한 태그의 풀을 하나도 못 가져왔으면 ProblemSearchError.
     """
     same_low, same_high, hard_low, hard_high = band
@@ -352,8 +385,8 @@ def get_recommendations(
         if same_pool is None and hard_pool is None:
             failed += 1
             continue
-        same = _pick(same_pool, exclude, SAME_PER_TAG)
-        hard = _pick(hard_pool, exclude, HARD_PER_TAG)
+        same = _pick(same_pool, exclude, SAME_PER_TAG * tag_share)
+        hard = _pick(hard_pool, exclude, HARD_PER_TAG * tag_share)
         if not same and not hard:
             continue
         recommendations.append(

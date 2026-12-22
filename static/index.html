@@ -165,8 +165,26 @@
               <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
             </div>
           </div>
+          <div class="card box">
+            <div class="box-header">
+              <h2 class="box-title">나중에 풀기</h2>
+              <p class="hint">담아 둔 문제 — 리뷰를 받으면 빠집니다</p>
+            </div>
+            <div id="home-saved" class="home-list">
+              <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
+            </div>
+          </div>
         </div>
         <div>
+          <div class="card box">
+            <div class="box-header">
+              <h2 class="box-title">복습할 문제</h2>
+              <p class="hint">리뷰받은 뒤 1일, 7일, 30일 간격</p>
+            </div>
+            <div id="home-repeats" class="home-list">
+              <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
+            </div>
+          </div>
           <div class="card box">
             <div class="box-header">
               <h2 class="box-title">다시 풀어볼 문제</h2>
@@ -208,6 +226,7 @@
             <input id="problem-id" type="text" placeholder="예) 1000"
               aria-describedby="problem-id-help" />
             <p id="problem-id-help" class="hint">백준: 숫자만 입력하세요. 예) 1000</p>
+            <p id="problem-id-name" class="hint" aria-live="polite"></p>
           </div>
           <div>
             <label class="label" for="code-language">언어</label>
@@ -232,12 +251,27 @@
           <button type="button" id="load-submission-btn" class="btn-ghost">지난 제출 불러오기</button>
           <span id="load-submission-msg" class="hint" aria-live="polite"></span>
         </div>
+        <!-- 쓰다 만 코드(review-draft.js) — 자동으로 채우지 않고 물어본다 -->
+        <div id="review-draft-offer" class="alert alert-info notice-row hidden">
+          <span id="review-draft-text"></span>
+          <button type="button" id="review-draft-restore" class="btn-ghost">불러오기</button>
+          <button type="button" id="review-draft-discard" class="btn-ghost">지우기</button>
+        </div>
         <div id="code-input" class="cm-wrap"></div>
-        <p id="code-input-escape-help" class="hint">Esc 를 누르면 에디터 밖으로 나갑니다.</p>
+        <div class="draft-row">
+          <p id="code-input-escape-help" class="hint">Esc 를 누르면 에디터 밖으로 나갑니다.</p>
+          <span id="review-draft-status" class="hint push-right" aria-live="polite"></span>
+        </div>
 
         <div class="action-row">
           <button id="review-btn" class="btn-primary">분석 시작</button>
+          <button type="button" id="review-run-btn" class="btn-secondary">예제 실행</button>
+          <span id="review-solve-time" class="hint hidden">
+            <span id="review-solve-time-text"></span>
+            <button type="button" id="review-solve-time-remove" class="btn-ghost">빼기</button>
+          </span>
         </div>
+        <div id="review-run-result" class="run-result" aria-live="polite"></div>
       </div>
 
       <div id="review-result" class="hidden" aria-live="polite"></div>
@@ -248,9 +282,15 @@
       <div class="card">
         <h2>문제 추천</h2>
         <p class="desc">누적 분석 데이터를 바탕으로 취약점을 보완할 문제를 추천합니다.</p>
-        <div class="form-row">
-          <label class="label" for="recommend-platform">플랫폼</label>
-          <select id="recommend-platform" data-options="platforms"></select>
+        <div class="field-row cols-2">
+          <div>
+            <label class="label" for="recommend-platform">플랫폼</label>
+            <select id="recommend-platform" data-options="platforms"></select>
+          </div>
+          <div>
+            <label class="label" for="recommend-tag">분야</label>
+            <select id="recommend-tag"></select>
+          </div>
         </div>
         <div class="range-filter">
           <span class="range-label">난이도</span>
@@ -285,6 +325,8 @@
               <span>까지</span>
             </div>
             <span id="themes-count" class="counter push-right hidden"></span>
+            <button type="button" id="themes-random-btn" class="btn-secondary btn-sm" disabled
+              title="보이는 목록에서 한 문제를 무작위로 엽니다">하나 뽑기</button>
             <button type="button" id="themes-refresh-btn" class="btn-secondary btn-sm">새로고침</button>
           </div>
         </div>
@@ -296,27 +338,26 @@
     <section id="tab-stats" class="tab-content hidden measure-list" role="tabpanel" aria-labelledby="tabbtn-stats">
       <div class="card">
         <div class="list-head">
-          <h2>레이팅 변화</h2>
-          <p class="desc">백준 리뷰 기준 — 상위 20% 문제 평균 난이도 기반 레이팅입니다. 풀이량이 보조 지표로 가산됩니다.</p>
-        </div>
-        <div class="chart-frame">
-          <canvas id="tier-chart"></canvas>
-        </div>
-        <div id="tier-chart-empty" class="empty-note hidden">
-          백준 AI 리뷰 기록이 없습니다. 백준 문제 코드 리뷰를 진행하면 그래프가 표시됩니다.
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="list-head">
           <h2>풀이 통계</h2>
-          <p class="desc">태그별 강점 / 취약점 누적 현황입니다.</p>
+          <p class="desc">난이도 변화와 태그별 강점 / 취약점 누적 현황입니다.</p>
         </div>
         <div class="toolbar">
           <div class="platform-toggle" role="group" aria-label="플랫폼" data-platform-toggle="platform"
             data-platform-default="stats"></div>
           <button id="stats-btn" class="btn-primary btn-sm">통계 불러오기</button>
         </div>
+      </div>
+
+      <!-- 제목·설명·빈 안내는 고른 플랫폼에 맞춰 tier-chart.js 가 채운다 -->
+      <div class="card">
+        <div class="list-head">
+          <h2 id="tier-chart-title"></h2>
+          <p id="tier-chart-description" class="desc"></p>
+        </div>
+        <div class="chart-frame">
+          <canvas id="tier-chart"></canvas>
+        </div>
+        <div id="tier-chart-empty" class="empty-note hidden"></div>
       </div>
       <div id="stats-result" aria-live="polite"></div>
     </section>
@@ -331,8 +372,19 @@
             data-platform-default="stats"></div>
           <button id="report-btn" class="btn-primary btn-sm">리포트 생성</button>
         </div>
+        <div id="report-picker" class="field-row cols-2 hidden">
+          <div>
+            <label class="label" for="report-select">저장된 리포트</label>
+            <select id="report-select"></select>
+          </div>
+          <div>
+            <label class="label" for="report-compare">나란히 비교</label>
+            <select id="report-compare"></select>
+          </div>
+        </div>
       </div>
-      <div id="report-result" aria-live="polite"></div>
+      <div id="report-status" aria-live="polite"></div>
+      <div id="report-result"></div>
     </section>
 
     <!-- ── 리뷰 기록 탭 ── -->
@@ -349,6 +401,7 @@
 
     <!-- ── 기록 가져오기 탭 ── -->
     <section id="tab-import" class="tab-content hidden measure-list" role="tabpanel" aria-labelledby="tabbtn-import">
+      <div id="import-sources" class="hidden" aria-live="polite"></div>
       <div class="card">
         <details>
           <summary>
@@ -367,6 +420,11 @@
             <label class="label" for="gh-token">GitHub 토큰 (선택 · 비공개 저장소일 때 필요)</label>
             <input id="gh-token" type="password" placeholder="ghp_..." />
             <p class="hint">github.com → Settings → Developer settings → Personal access tokens → repo 권한</p>
+          </div>
+
+          <div class="automatic-import">
+            <label class="label check-label"><input type="checkbox" id="gh-automatic"> 하루에 한 번 자동으로 가져오기</label>
+            <p class="hint">앱을 열 때 확인합니다. 위에 넣은 토큰은 저장하지 않고, 비공개 저장소는 GitHub에 연결된 계정으로 읽습니다.</p>
           </div>
 
           <button id="gh-import-btn" class="btn-primary">GitHub에서 가져오기</button>
@@ -409,6 +467,12 @@
             입력칸을 비워두면 서버의 <code>.env</code>에 있는 <code>CODEFORCES_API_KEY</code>,
             <code>CODEFORCES_API_SECRET</code>을 우선 사용합니다.
           </p>
+
+          <div class="automatic-import">
+            <label class="label check-label"><input type="checkbox" id="cf-automatic"> 하루에 한 번 자동으로 가져오기</label>
+            <p class="hint">앱을 열 때 확인합니다. 위에 넣은 키는 저장하지 않고 서버에 설정된 값만 씁니다.
+              GitHub에 연결되어 있으면 새 풀이를 고른 저장소에도 올립니다.</p>
+          </div>
 
           <details class="nested-toggle">
             <summary>
@@ -466,6 +530,12 @@
             </p>
           </div>
 
+          <div class="automatic-import">
+            <label class="label check-label"><input type="checkbox" id="lc-automatic"> 하루에 한 번 자동으로 가져오기</label>
+            <p class="hint">앱을 열 때 확인합니다. 위에 넣은 쿠키는 저장하지 않고 서버에 설정된 값만 씁니다.
+              GitHub에 연결되어 있으면 새 풀이를 고른 저장소에도 올립니다.</p>
+          </div>
+
           <details class="nested-toggle">
             <summary>
               <span class="toggle-arrow"><svg aria-hidden="true"><use href="#i-chevron" /></svg></span>
@@ -513,6 +583,12 @@
         <span id="pm-difficulty" class="tier-badge"></span>
         <span id="pm-meta" class="pm-meta"></span>
         <span id="pm-link" class="pm-link"></span>
+        <!-- 풀이 시간(solve-timer.js) — 언어별 풀이 모드에서는 숨긴다 -->
+        <span id="pm-timer" class="pm-timer hidden" role="group" aria-label="풀이 시간">
+          <span id="pm-timer-value" class="pm-timer-value">00:00</span>
+          <button type="button" id="pm-timer-toggle" class="btn-ghost">일시정지</button>
+          <button type="button" id="pm-timer-reset" class="btn-ghost">초기화</button>
+        </span>
         <!-- 뷰어가 상단 헤더를 가리므로 연습장 여는 버튼을 여기에도 둔다 -->
         <button type="button" id="pm-scratch-btn" class="scratch-open-btn">코드 연습장</button>
         <button id="pm-close-btn" class="pm-close" aria-label="닫기">
@@ -526,6 +602,14 @@
             <span class="spinner"></span> 문제 불러오는 중...
           </div>
           <div id="pm-statement" class="hidden"></div>
+          <section id="pm-hints" class="pm-ask hidden" aria-labelledby="pm-hints-title">
+            <h3 id="pm-hints-title" class="pm-ask-title">단계별 힌트</h3>
+            <div id="pm-hint-list" class="pm-ask-thread" aria-live="polite"></div>
+            <div class="pm-ask-row">
+              <button type="button" id="pm-hint-btn" class="btn-secondary btn-sm"></button>
+              <span id="pm-hint-msg" class="hint hint-bad" aria-live="polite"></span>
+            </div>
+          </section>
           <section id="pm-ask" class="pm-ask hidden" aria-labelledby="pm-ask-title">
             <h3 id="pm-ask-title" class="pm-ask-title">이 문제에 대해 질문하기</h3>
             <div id="pm-ask-thread" class="pm-ask-thread" aria-live="polite"></div>
@@ -667,6 +751,8 @@
   <script src="/static/js/language-detection.js?v=__V__"></script>
   <script src="/static/js/local-storage.js?v=__V__"></script>
   <script src="/static/js/problem-display.js?v=__V__"></script>
+  <!-- 나중에 풀기 담기 버튼 (api-requests 의존) — 추천·테마·홈이 쓴다 -->
+  <script src="/static/js/saved-problems.js?v=__V__"></script>
   <!-- registerModal 을 제공한다 — 소비자(problem-modal·history·command-palette)보다 먼저 -->
   <script src="/static/js/modal-accessibility.js?v=__V__"></script>
   <!-- 에디터 임시 저장 (editor 의 codeMirrorEditors·api-requests 의 fetchJsonOk 의존) -->
@@ -677,6 +763,7 @@
   <script src="/static/js/tier-chart.js?v=__V__"></script>
   <script src="/static/js/tabs.js?v=__V__"></script>
   <script src="/static/js/review.js?v=__V__"></script>
+  <script src="/static/js/review-samples.js?v=__V__"></script>
   <script src="/static/js/recommend.js?v=__V__"></script>
   <script src="/static/js/themes.js?v=__V__"></script>
   <!-- 분할 손잡이 (local-storage 의 readLocalStorage/writeLocalStorage 를 쓴다) — 소비자 problem-modal 보다 먼저 -->
@@ -684,13 +771,19 @@
   <script src="/static/js/problem-modal.js?v=__V__"></script>
   <!-- 문제 바로 열기 카드 (problem-modal 의 openProblemModal·problem-display 의 getPlatformSpecification 의존) -->
   <script src="/static/js/problem-open.js?v=__V__"></script>
+  <script src="/static/js/solve-timer.js?v=__V__"></script>
   <script src="/static/js/problem-ask.js?v=__V__"></script>
+  <!-- 단계별 힌트 (problem-ask 의 buildProblemContextText·renderTextMath 를 누를 때 쓴다) -->
+  <script src="/static/js/problem-hint.js?v=__V__"></script>
   <script src="/static/js/leetcode-judge.js?v=__V__"></script>
   <!-- 언어별 풀이 (problem-modal 의 openProblemModal·closeProblemModal 을 쓴다. 기록 모달 history 가 부른다) -->
   <script src="/static/js/language-solutions.js?v=__V__"></script>
   <!-- 코드 연습장 (modal-accessibility 의 registerModal 을 로드 시점에 쓴다) -->
   <script src="/static/js/scratchpad.js?v=__V__"></script>
   <script src="/static/js/statistics.js?v=__V__"></script>
+  <!-- 기록 창이 쓰는 회차 비교와 메모·즐겨찾기 -->
+  <script src="/static/js/code-diff.js?v=__V__"></script>
+  <script src="/static/js/problem-marks.js?v=__V__"></script>
   <script src="/static/js/history.js?v=__V__"></script>
   <!-- 홈 (history 의 openHistoryTab·openReviewModal, problem-modal 의 openProblemModal 을 누를 때 쓴다) -->
   <script src="/static/js/home.js?v=__V__"></script>
@@ -698,9 +791,12 @@
   <script src="/static/js/import-github.js?v=__V__"></script>
   <script src="/static/js/import-codeforces.js?v=__V__"></script>
   <script src="/static/js/import-leetcode.js?v=__V__"></script>
+  <script src="/static/js/import-sources.js?v=__V__"></script>
   <script src="/static/js/report.js?v=__V__"></script>
   <!-- 지난 제출 불러오기 (공통 도구·editor·tabs 의존) -->
   <script src="/static/js/load-submission.js?v=__V__"></script>
+  <!-- 쓰다 만 코드 (review 의 입력칸·load-submission 의 confirmEditorOverwrite 의존) — 읽자마자 저장본을 찾는다 -->
+  <script src="/static/js/review-draft.js?v=__V__"></script>
   <script src="/static/js/command-palette.js?v=__V__"></script>
 </body>
 </html>

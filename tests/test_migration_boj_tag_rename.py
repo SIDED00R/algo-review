@@ -60,15 +60,24 @@ def _insert_review(problem_id: int, tags: list, platform: str = "boj") -> None:
         )
 
 
+def _insert_solved_problem(problem_id: int, tags: list) -> None:
+    with open_session(commit=True) as session:
+        session.execute(
+            text(
+                "INSERT INTO solved_history (problem_id, platform, problem_ref, title, tier, tags, imported_at)"
+                " VALUES (:id, 'boj', :reference, 't', 5, :tags, '2026-01-01T00:00:00Z')"
+            ),
+            {"id": problem_id, "reference": str(problem_id), "tags": json.dumps(tags, ensure_ascii=False)},
+        )
+
+
 def test_rename_boj_tags_migration_v3_names_become_v4_names():
     _run_alembic("downgrade", _BEFORE)
     _insert_review(1000, ["그래프 이론", "수학", "그리디 알고리즘"])
     _insert_review(1001, ["브루트포스 알고리즘", "브루트포싱"])  # 새 이름이 이미 있으면 옛 이름만 사라진다
     _insert_review(1002, ["그래프 이론"], platform="codeforces")  # BOJ 가 아닌 행은 그대로
-    db.save_solved_problem(
-        2000, "t", 5, ["임의 정밀도 / 큰 수 연산", "트리에서의 다이나믹 프로그래밍", "utf-8 입력 처리"]
-    )
-    db.save_solved_problem(2001, "t", 5, ["다이나믹 프로그래밍"])  # 바뀌지 않은 이름은 그대로
+    _insert_solved_problem(2000, ["임의 정밀도 / 큰 수 연산", "트리에서의 다이나믹 프로그래밍", "utf-8 입력 처리"])
+    _insert_solved_problem(2001, ["다이나믹 프로그래밍"])  # 바뀌지 않은 이름은 그대로
 
     _run_alembic("upgrade", "head")
 

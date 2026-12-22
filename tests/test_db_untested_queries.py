@@ -28,7 +28,7 @@ def test_get_tier_history_resubmitted_problem_keeps_first_date(at_time):
     at_time("2026-08-01T10:00:00")
     _save(1000, "1000")
 
-    rows = db.get_tier_history()
+    rows = db.get_tier_history("boj")
 
     assert len(rows) == 1
     assert rows[0]["created_at"] == "2026-01-01T10:00:00+00:00"
@@ -40,10 +40,20 @@ def test_get_tier_history_other_platforms_and_unrated_excluded():
     _save(9999, "9999", tier=0, tier_name="Unrated")
     _save(1000, "1000")
 
-    rows = db.get_tier_history()
+    rows = db.get_tier_history("boj")
 
     assert len(rows) == 1
     assert rows[0]["problem_reference"] == "1000"
+
+
+def test_get_tier_history_codeforces_reads_rating_from_label():
+    """CF 행의 tier 는 항상 0 이다. 레이팅은 라벨에만 있고, 레이팅 없는 문제는 곡선에서 빠진다."""
+    _save(0, "4A", platform="codeforces", tier=0, tier_name="Codeforces 800")
+    _save(0, "9999Z", platform="codeforces", tier=0, tier_name="Codeforces Unrated")
+
+    rows = db.get_tier_history("codeforces")
+
+    assert [(row["problem_reference"], row["level"]) for row in rows] == [("4A", 800)]
 
 
 def test_get_average_codeforces_rating_resubmitted_problem_uses_latest_rating(at_time):

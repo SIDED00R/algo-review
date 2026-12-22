@@ -80,11 +80,13 @@ def test_review_imported_code_over_50000_characters_returns_400_without_llm_call
     assert prompts == {}
 
 
-def test_review_imported_review_fails_restores_claimed_row_with_original_imported_at(minimal_client):
+def test_review_imported_review_fails_restores_claimed_row_with_original_times(minimal_client):
     """리뷰를 시작하며 지운(선점한) 행은 실패하면 되돌린다. imported_at 이 지금 시각으로 덮이면 목록 순서가 바뀐다."""
-    db.save_solved_problem(**{**_SOLVED_BOJ, "code": "", "imported_at": "2026-01-01T00:00:00+00:00"})
+    times = {"imported_at": "2026-01-01T00:00:00+00:00", "solved_at": "2025-05-05T00:00:00+00:00"}
+    db.save_solved_problem(**{**_SOLVED_BOJ, "code": "", **times})
 
     minimal_client.post("/api/review-imported/boj/1000")
 
     restored = db.get_solved_problem("boj", "1000")
-    assert (restored["title"], restored["imported_at"]) == ("A+B", "2026-01-01T00:00:00+00:00")
+    assert restored["title"] == "A+B"
+    assert {name: restored[name] for name in times} == times

@@ -16,6 +16,7 @@ function readLeetcodeImportRequest() {
     session: document.getElementById('lc-session').value.trim() || null,
     github_repository: githubRepository || null,
     github_token: githubToken || null,
+    is_automatic: document.getElementById('lc-automatic').checked,
   };
 }
 
@@ -63,6 +64,7 @@ async function importFromLeetcode() {
       '가져오기 실패'
     );
     result.innerHTML = buildLeetcodeImportResultHtml(data);
+    loadImportSources();
     loadImportedHistory();
   } catch (e) {
     showError(result, e.message);

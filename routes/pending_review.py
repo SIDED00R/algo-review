@@ -44,18 +44,18 @@ def push_without_review(request: ReviewRequest) -> dict:
     )
 
     # push 성공 후에만 기록한다 — 저장소에 없는 유령 기록이 남지 않는다.
-    _save_pending_review(information, request.code, language, request.problem_statement or "")
+    _save_pending_review(information, request, language)
     return {"pushed": True, "repository": github_repository, "path": folder}
 
 
-def _save_pending_review(information: dict, code: str, language: str, problem_statement: str) -> None:
+def _save_pending_review(information: dict, request: ReviewRequest, language: str) -> None:
     db.save_review(
         problem_id=information["id"],
         title=information["title"],
         tier=information["tier"],
         tier_name=information["tier_name"],
         tags=information["tags"],
-        code=code,
+        code=request.code,
         feedback="",
         efficiency=db.PENDING_EFFICIENCY,
         strengths=[],
@@ -63,5 +63,6 @@ def _save_pending_review(information: dict, code: str, language: str, problem_st
         platform=information["platform"],
         problem_reference=information["problem_reference"],
         language=language,
-        problem_statement=problem_statement,
+        problem_statement=request.problem_statement or "",
+        solve_seconds=request.solve_seconds,
     )

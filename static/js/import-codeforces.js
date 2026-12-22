@@ -17,6 +17,7 @@ function readCodeforcesImportRequest() {
     api_secret: document.getElementById('cf-api-secret').value.trim() || null,
     github_repository: githubRepository || null,
     github_token: githubToken || null,
+    is_automatic: document.getElementById('cf-automatic').checked,
   };
 }
 
@@ -62,6 +63,7 @@ async function importFromCodeforces() {
       '가져오기 실패'
     );
     result.innerHTML = buildCodeforcesImportResultHtml(data);
+    loadImportSources();
     loadImportedHistory();
   } catch (e) {
     showError(result, e.message);

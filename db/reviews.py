@@ -5,13 +5,13 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from sqlalchemy import distinct, func, select, update
+from sqlalchemy import and_, delete, distinct, func, select, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from db.connection import open_session
 from db.normalize import normalize_common_row
 from db.paging import DEFAULT_PAGE_SIZE, build_search_filter, clamp_paging_bounds
-from db.tables import Review, SolvedHistory, TagStatistic
+from db.tables import ProblemMark, Review, SavedProblem, SolvedHistory, TagStatistic
 from timestamps import get_utc_now_iso
 
 logger = logging.getLogger("uvicorn.error")
@@ -95,7 +95,10 @@ def save_review(
     tier_name: str = "",
     language: str = "",
     problem_statement: str = "",
+    solve_seconds: int = 0,
+    solved_at: str = "",
 ) -> None:
+    """제출 회차 하나를 쌓는다. 이 문제를 '나중에 풀기'에 담아 뒀으면 함께 뺀다."""
     tags = tags or []
     strengths = strengths or []
     weaknesses = weaknesses or []
@@ -126,7 +129,14 @@ def save_review(
                 weaknesses=json.dumps(weaknesses, ensure_ascii=False),
                 language=language or "",
                 problem_statement=problem_statement or "",
+                solve_seconds=solve_seconds,
+                solved_at=solved_at or "",
                 created_at=get_utc_now_iso(),
+            )
+        )
+        session.execute(
+            delete(SavedProblem).where(
+                SavedProblem.platform == platform, SavedProblem.problem_reference == problem_reference
             )
         )
 
@@ -368,13 +378,35 @@ def get_total_review_count(platform: str) -> int:
 
 
 def get_submission_times(since: str) -> list[str]:
-    """since(UTC ISO 문자열) 이후 모든 회차의 제출 시각을 오래된 순으로 돌려준다."""
+    """since(UTC ISO 문자열) 이후 문제를 푼 시각을 오래된 순으로 돌려준다.
+
+    모든 회차의 제출과, 원래 사이트에서 푼 시각을 아는 가져온 기록이다. 가져온 기록을 리뷰한 회차는 리뷰한
+    시각이 아니라 푼 시각으로 센다.
+    """
+    review_time = func.coalesce(func.nullif(Review.solved_at, ""), Review.created_at)
     with open_session() as session:
-        return list(
-            session.scalars(
-                select(Review.created_at).where(Review.created_at >= since).order_by(Review.created_at.asc())
-            ).all()
-        )
+        times = list(session.scalars(select(review_time).where(review_time >= since)).all())
+        times += session.scalars(select(SolvedHistory.solved_at).where(SolvedHistory.solved_at >= since)).all()
+    return sorted(times)
+
+
+def get_weaknesses(platform: str) -> list[dict]:
+    """판정이 있는 회차의 '개선할 점'을 최근 것부터 돌려준다. 없는 회차는 뺀다."""
+    with open_session() as session:
+        rows = session.execute(
+            select(
+                Review.platform,
+                Review.problem_reference,
+                Review.problem_id,
+                Review.title,
+                Review.tier_name,
+                Review.weaknesses,
+                Review.created_at,
+            )
+            .where(Review.platform == platform, Review.weaknesses.not_in(("[]", "null", "")))
+            .order_by(Review.created_at.desc())
+        ).mappings()
+        return [{**row, "weaknesses": json.loads(row["weaknesses"])} for row in rows]
 
 
 def _tally_tag_efficiency(rows: list) -> dict:
@@ -479,6 +511,8 @@ def get_problems_grouped(
     sort: str = "recent",
     page: int = 1,
     per_page: int = DEFAULT_PAGE_SIZE,
+    tag: str = "",
+    favorites_only: bool = False,
 ) -> dict:
     """문제 단위로 접은 리뷰 기록 **한 페이지**. `{"problems": [...], "total": N}`.
 
@@ -491,6 +525,13 @@ def get_problems_grouped(
     page, per_page = clamp_paging_bounds(page, per_page)
     ranked = _build_ranked_reviews()
     select_statement = _filter_latest_rounds(ranked, query, platform, tier_min, tier_max, efficiency)
+    if tag:
+        # tags 는 JSON 목록 문자열이라 따옴표까지 맞춘다 — 'dp' 가 'dp_tree' 에 걸리지 않는다.
+        select_statement = select_statement.where(
+            ranked.c.tags.contains(json.dumps(tag, ensure_ascii=False), autoescape=True)
+        )
+    if favorites_only:
+        select_statement = select_statement.where(ProblemMark.is_favorite == 1)
     order = {
         "oldest": (ranked.c.last_submitted.asc(), ranked.c.problem_reference.asc()),
         "tier_desc": (ranked.c.tier.desc(), ranked.c.problem_reference.asc()),
@@ -499,13 +540,16 @@ def get_problems_grouped(
         "pid_asc": (ranked.c.problem_id.asc(), ranked.c.problem_reference.asc()),
     }.get(sort, (ranked.c.last_submitted.desc(), ranked.c.problem_reference.asc()))
 
+    has_filter = bool(
+        platform or efficiency or tag or favorites_only or query.strip() or tier_min is not None or tier_max is not None
+    )
     with open_session() as session:
-        if not (platform or efficiency or (query or "").strip() or tier_min is not None or tier_max is not None):
-            # 필터가 없으면 문제 수가 곧 전체 수다 — 싼 DISTINCT 로 센다.
-            total = session.scalar(select(func.count(distinct(Review.platform + ":" + Review.problem_reference))))
-        else:
+        if has_filter:
             # 필터는 최신 회차의 값에 걸린다 — DISTINCT 로 세면 수가 달라진다.
             total = session.scalar(select(func.count()).select_from(select_statement.subquery()))
+        else:
+            # 필터가 없으면 문제 수가 곧 전체 수다 — 싼 DISTINCT 로 센다.
+            total = session.scalar(select(func.count(distinct(Review.platform + ":" + Review.problem_reference))))
         rows = (
             session.execute(select_statement.order_by(*order).limit(per_page).offset((page - 1) * per_page))
             .mappings()
@@ -515,6 +559,7 @@ def get_problems_grouped(
     problems = []
     for row in rows:
         item = {key: value for key, value in row.items() if key != "round_rank"}
+        item["is_favorite"] = bool(item["is_favorite"])
         problems.append(normalize_common_row(item))
     return {"problems": problems, "total": total or 0}
 
@@ -545,8 +590,22 @@ def _build_ranked_reviews():
 def _filter_latest_rounds(
     ranked, query: str, platform: str, tier_min: int | None, tier_max: int | None, efficiency: str
 ):
-    """문제별 최신 회차만 남기고 필터를 건 select."""
-    select_statement = select(ranked).where(ranked.c.round_rank == 1)
+    """문제별 최신 회차만 남기고 메모·즐겨찾기를 붙여 필터를 건 select."""
+    select_statement = (
+        select(
+            ranked,
+            func.coalesce(ProblemMark.note, "").label("note"),
+            func.coalesce(ProblemMark.is_favorite, 0).label("is_favorite"),
+        )
+        .outerjoin(
+            ProblemMark,
+            and_(
+                ProblemMark.platform == ranked.c.platform,
+                ProblemMark.problem_reference == ranked.c.problem_reference,
+            ),
+        )
+        .where(ranked.c.round_rank == 1)
+    )
     if platform:
         select_statement = select_statement.where(ranked.c.platform == platform.strip().lower())
     if tier_min is not None:
@@ -585,6 +644,7 @@ def get_reviews_by_problem(platform: str, problem_reference: str) -> list:
                     Review.feedback,
                     Review.language,
                     Review.problem_statement,
+                    Review.solve_seconds,
                     Review.created_at,
                 )
                 .where(Review.platform == platform, Review.problem_reference == problem_reference)
@@ -646,12 +706,14 @@ def set_problem_statement(platform: str, problem_reference: str, statement: str)
         return result.rowcount or 0
 
 
-def get_tier_history() -> list:
-    """성장 곡선용 — 문제당 첫 등장 한 점씩, created_at 오름차순.
+def get_tier_history(platform: str) -> list:
+    """성장 곡선용 — 난이도 있는 문제의 첫 등장 한 점씩, created_at 오름차순.
 
+    `level` 은 백준 티어(1~30), Codeforces 레이팅, LeetCode 난이도(1~3)다.
     첫 등장을 남긴다. 마지막 회차를 남기면 재제출이 그 점을 오늘로 옮겨 지난 구간의
     곡선이 소급해서 바뀐다.
     """
+    has_level = _CODEFORCES_RATED if platform == "codeforces" else (Review.platform == platform, Review.tier > 0)
     round_rank = (
         func.row_number()
         .over(partition_by=(Review.platform, Review.problem_reference), order_by=Review.created_at.asc())
@@ -668,7 +730,7 @@ def get_tier_history() -> list:
             Review.created_at,
             round_rank,
         )
-        .where(Review.platform == "boj", Review.tier > 0)
+        .where(*has_level)
         .subquery()
     )
     with open_session() as session:
@@ -689,7 +751,16 @@ def get_tier_history() -> list:
             .mappings()
             .all()
         )
-    return [dict(row) for row in rows]
+    if platform == "codeforces":
+        # 레이팅은 라벨("Codeforces 1400")에만 있다. 숫자가 아닌 라벨은 뺀다.
+        ratings = [_parse_codeforces_rating(row["tier_name"]) for row in rows]
+        return [{**row, "level": rating} for row, rating in zip(rows, ratings, strict=True) if rating]
+    return [{**row, "level": row["tier"]} for row in rows]
+
+
+def _parse_codeforces_rating(tier_name: str) -> int | None:
+    rating = (tier_name or "").removeprefix("Codeforces ")
+    return int(rating) if rating.isdigit() else None
 
 
 def get_review_history(limit: int = 10, platform: str | None = None) -> list:
@@ -733,13 +804,7 @@ def get_average_codeforces_rating() -> float:
             .limit(_AVERAGE_TIER_WINDOW)
         ).all()
 
-    ratings = []
-    for tier_name in tier_names:
-        if tier_name and tier_name.startswith("Codeforces "):
-            try:
-                ratings.append(int(tier_name.split()[-1]))
-            except ValueError:
-                continue  # 숫자가 아닌 라벨은 뺀다. Unrated 는 위 쿼리(_CODEFORCES_RATED)가 이미 뺐다
+    ratings = [rating for rating in map(_parse_codeforces_rating, tier_names) if rating]
     return sum(ratings) / len(ratings) if ratings else 1200.0
 
 
