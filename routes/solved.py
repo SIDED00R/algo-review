@@ -28,10 +28,13 @@ def review_imported(platform: str, problem_reference: str) -> ReviewResponse:
         raise HTTPException(status_code=404, detail="가져온 기록에서 해당 문제를 찾을 수 없습니다.")
 
     try:
-        return _review_claimed_problem(platform, problem_reference, problem)
+        response = _review_claimed_problem(platform, problem_reference, problem)
     except Exception:
         _restore_claimed_problem(platform, problem_reference, problem)
         raise
+    # 리뷰가 저장되기 전에 돈 가져오기는 이 문제를 새 문제로 보고 다시 넣는다. 리뷰한 문제는 원래 가져오지 않는다.
+    db.claim_solved_problem(platform, problem_reference)
+    return response
 
 
 def _restore_claimed_problem(platform: str, problem_reference: str, problem: dict) -> None:
@@ -80,8 +83,6 @@ def _review_claimed_problem(platform: str, problem_reference: str, problem: dict
     if problem.get("tags"):
         problem_information["tags"] = problem["tags"]
 
-    # 행은 이미 선점 시점에 지웠다 — 여기서 또 지우면 그 사이 사용자가 다시 가져온
-    # 같은 문제까지 지운다.
     return save_and_build_response(
         problem_information,
         problem["code"],

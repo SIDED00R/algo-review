@@ -11,11 +11,11 @@ let reportToken = 0;
 let selectedReportPlatform = APPLICATION_METADATA.default_statistics_platform;
 // 고른 플랫폼의 저장된 리포트, 최근 것부터.
 let reports = [];
+// 리포트를 만드는 중인 플랫폼. 플랫폼을 바꿨다 돌아왔을 때 같은 리포트를 또 만들지 못하게 한다.
+const creatingReportPlatforms = new Set();
 
 /** 저장된 리포트를 불러와 최근 것을 보인다. */
 async function loadReports() {
-  // 만드는 중이면 그 결과가 목록을 새로 그린다 — 여기서 세대를 올리면 결과가 버려진다.
-  if (reportButton.disabled) return;
   const token = ++reportToken;
   reportStatus.innerHTML =
     '<div class="alert alert-info"><span class="spinner"></span> 저장된 리포트를 불러오는 중...</div>';
@@ -34,24 +34,37 @@ async function loadReports() {
 }
 
 async function createReport() {
-  const token = ++reportToken;
+  const platform = selectedReportPlatform;
+  creatingReportPlatforms.add(platform);
   setLoading(reportButton, true);
-  reportStatus.innerHTML =
-    '<div class="alert alert-info"><span class="spinner"></span> 종합 분석 중입니다... (10~20초 소요)</div>';
+  renderReportStatus();
+  let errorMessage = '';
   try {
-    const report = await fetchJsonOk(
-      `/api/reports?platform=${selectedReportPlatform}`,
+    await fetchJsonOk(
+      `/api/reports?platform=${platform}`,
       {method: 'POST'},
       '리포트 생성 실패'
     );
-    if (token !== reportToken) return;
-    showReports([report, ...reports]);
   } catch (e) {
-    if (token !== reportToken) return;
-    showError(reportStatus, e.message);
-  } finally {
-    if (token === reportToken) setLoading(reportButton, false);
+    errorMessage = e.message;
   }
+  creatingReportPlatforms.delete(platform);
+  // 다른 플랫폼을 보고 있으면 저장만 된다. 돌아올 때 목록을 다시 읽는다.
+  if (platform !== selectedReportPlatform) return;
+  setLoading(reportButton, false);
+  if (errorMessage) showError(reportStatus, errorMessage);
+  else loadReports();
+}
+
+function renderReportStatus() {
+  if (creatingReportPlatforms.has(selectedReportPlatform)) {
+    reportStatus.innerHTML =
+      '<div class="alert alert-info"><span class="spinner"></span> 종합 분석 중입니다... (10~20초 소요)</div>';
+    return;
+  }
+  reportStatus.innerHTML = reports.length
+    ? ''
+    : '<div class="alert alert-info">저장된 리포트가 없습니다. \'리포트 생성\'을 눌러 첫 리포트를 만드세요.</div>';
 }
 
 function formatReportTime(report) {
@@ -64,9 +77,7 @@ function showReports(nextReports) {
   document
     .getElementById('report-picker')
     .classList.toggle('hidden', reports.length === 0);
-  reportStatus.innerHTML = reports.length
-    ? ''
-    : '<div class="alert alert-info">저장된 리포트가 없습니다. \'리포트 생성\'을 눌러 첫 리포트를 만드세요.</div>';
+  renderReportStatus();
   fillSelect(
     reportSelect,
     reports.map(report => ({value: report.id, label: formatReportTime(report)}))
@@ -165,8 +176,10 @@ document.querySelectorAll('[data-report-platform]').forEach(button => {
         toggleButton.classList.toggle('active', isActive);
         toggleButton.setAttribute('aria-pressed', String(isActive));
       });
-    // 만드는 중이던 이전 플랫폼 리포트는 서버가 저장한다 — 화면에서는 버튼만 되돌리고 새 목록을 읽는다.
-    setLoading(reportButton, false);
+    setLoading(
+      reportButton,
+      creatingReportPlatforms.has(selectedReportPlatform)
+    );
     showReports([]);
     loadReports();
   });

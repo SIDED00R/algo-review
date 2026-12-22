@@ -80,6 +80,24 @@ def test_review_imported_code_over_50000_characters_returns_400_without_llm_call
     assert prompts == {}
 
 
+def test_review_imported_import_during_review_leaves_no_duplicate_row(minimal_client, monkeypatch):
+    """리뷰가 도는 동안 가져오기가 돌면 그 문제는 어느 표에도 없어 새 문제로 다시 들어온다."""
+    monkeypatch.setattr(clients, "get_problem_statement", lambda problem_id: "본문")
+
+    def _import_while_reviewing(system_prompt, user_prompt):
+        db.save_solved_problem(**_SOLVED_BOJ)
+        return _LLM_ANSWER
+
+    monkeypatch.setattr(claude_client, "is_configured", lambda: True)
+    monkeypatch.setattr(claude_client, "complete", _import_while_reviewing)
+    db.save_solved_problem(**_SOLVED_BOJ)
+
+    response = minimal_client.post("/api/review-imported/boj/1000")
+
+    assert response.status_code == 200
+    assert db.get_solved_history()["problems"] == []
+
+
 def test_review_imported_review_fails_restores_claimed_row_with_original_times(minimal_client):
     """리뷰를 시작하며 지운(선점한) 행은 실패하면 되돌린다. imported_at 이 지금 시각으로 덮이면 목록 순서가 바뀐다."""
     times = {"imported_at": "2026-01-01T00:00:00+00:00", "solved_at": "2025-05-05T00:00:00+00:00"}

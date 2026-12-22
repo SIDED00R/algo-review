@@ -126,12 +126,21 @@ async function refreshImportList() {
   if (token !== importToken) return;
 
   importTotalCount = data.total || 0;
+  const lastPage = Math.max(
+    1,
+    Math.ceil(importTotalCount / getImportPageSize())
+  );
+  // 마지막 페이지의 문제를 다 리뷰하면 보던 페이지가 없어진다.
+  if (importPage > lastPage) {
+    importPage = lastPage;
+    return refreshImportList();
+  }
   document.getElementById('import-count').textContent = importTotalCount;
   renderImportCards(container, data.problems || []);
   renderPager(
     document.getElementById('import-pager'),
     importPage,
-    Math.max(1, Math.ceil(importTotalCount / getImportPageSize())),
+    lastPage,
     page => {
       importPage = page;
       refreshImportList();
@@ -183,6 +192,7 @@ function renderImportCards(container, problems) {
     container.innerHTML = hasImportFilter()
       ? '<div class="hint pad-y">검색 결과가 없습니다.</div>'
       : '<div class="alert alert-info">가져온 기록이 없습니다.</div>';
+    syncBulkReviewControls();
     return;
   }
 
@@ -288,10 +298,10 @@ async function toggleCodeView(button) {
   }
 }
 
-/** 가져온 기록 하나를 리뷰한다. 이미 리뷰 중이면 아무것도 하지 않는다. */
+/** 가져온 기록 하나를 리뷰한다. 이미 리뷰 중이면 오류로 알린다. */
 async function reviewImportedProblem(platform, problemReference) {
   const key = `${platform}-${problemReference}`;
-  if (reviewingKeys.has(key)) return;
+  if (reviewingKeys.has(key)) throw new Error('이미 리뷰 중입니다.');
   reviewingKeys.add(key);
   try {
     await fetchJsonOk(

@@ -12,6 +12,8 @@ let offeredReviewDraft = null;
 let canSaveReviewDraft = false;
 // 저장하지 않아도 되는 코드 — 서버에 있는 것, 지난 제출에서 불러온 것, 방금 리뷰한 것.
 let settledReviewCode = '';
+// 이 탭이 서버에 올려 둔 저장본(JSON). 없으면 '' 다 — 다른 곳에 저장된 코드는 번호나 언어를 바꿔도 저장하지 않는다.
+let storedReviewDraft = '';
 let reviewDraftTimer = null;
 
 function showReviewDraftStatus(text, isError = false) {
@@ -32,20 +34,28 @@ function postReviewDraft(draft, keepalive = false) {
   );
 }
 
+function readReviewDraft() {
+  return {
+    code: window.getEditorValue('code-input'),
+    language: document.getElementById('code-language').value,
+    problem_input: `${platformSelect.value}:${problemIdInput.value.trim()}`,
+  };
+}
+
 async function saveReviewDraft(keepalive = false) {
   clearTimeout(reviewDraftTimer);
-  const code = window.getEditorValue('code-input');
-  if (!canSaveReviewDraft || code === settledReviewCode) return;
+  if (!canSaveReviewDraft) return;
+  const draft = readReviewDraft();
+  const serialized = JSON.stringify(draft);
+  if (
+    draft.code === settledReviewCode &&
+    (!storedReviewDraft || serialized === storedReviewDraft)
+  )
+    return;
   try {
-    const data = await postReviewDraft(
-      {
-        code,
-        language: document.getElementById('code-language').value,
-        problem_input: `${platformSelect.value}:${problemIdInput.value.trim()}`,
-      },
-      keepalive
-    );
-    settledReviewCode = code;
+    const data = await postReviewDraft(draft, keepalive);
+    settledReviewCode = draft.code;
+    storedReviewDraft = data.updated_at ? serialized : '';
     showReviewDraftStatus(
       data.updated_at
         ? `임시 저장됨 ${formatLocalMonthDayTime(data.updated_at)}`
@@ -67,14 +77,15 @@ function scheduleReviewDraftSave() {
 /** 지금 에디터의 코드를 저장할 필요가 없는 것으로 본다. 지난 제출을 불러온 뒤에 부른다. */
 function settleReviewDraft() {
   settledReviewCode = window.getEditorValue('code-input');
+  storedReviewDraft = '';
 }
 
 /** 리뷰를 마친 코드의 저장본을 지운다. 기다리는 사이 코드를 고쳤거나 정하지 않은 저장본이 있으면 둔다. */
 async function finishReviewDraft(reviewedCode) {
-  if (offeredReviewDraft || !canSaveReviewDraft) return;
   if (window.getEditorValue('code-input').trim() !== reviewedCode) return;
   clearTimeout(reviewDraftTimer);
   settleReviewDraft();
+  if (offeredReviewDraft || !canSaveReviewDraft) return;
   try {
     await postReviewDraft({code: ''});
     showReviewDraftStatus('');
@@ -121,11 +132,15 @@ function restoreReviewDraft() {
   platformSelect.dispatchEvent(new Event('change'));
   problemIdInput.value = reference.join(':');
   problemIdInput.dispatchEvent(new Event('input'));
+  // 저장본에는 본문이 없다. 앞 문제의 붙여넣은 본문이 남으면 이 문제가 그 본문으로 리뷰된다.
+  document.getElementById('problem-statement').value = '';
+  document.getElementById('statement-toggle').open = false;
   const languageSelect = document.getElementById('code-language');
   languageSelect.value = draft.language;
   languageSelect.dispatchEvent(new Event('change'));
   window.setEditorValue('code-input', draft.code);
   settleReviewDraft();
+  storedReviewDraft = JSON.stringify(readReviewDraft());
   showReviewDraftOffer(null);
   showReviewDraftStatus('쓰다 만 코드를 불러왔습니다.');
 }
@@ -152,6 +167,11 @@ document
   .getElementById('review-draft-discard')
   .addEventListener('click', event => discardReviewDraft(event.currentTarget));
 window.codeMirrorEditors?.['code-input']?.on('change', scheduleReviewDraftSave);
+platformSelect.addEventListener('change', scheduleReviewDraftSave);
+problemIdInput.addEventListener('input', scheduleReviewDraftSave);
+document
+  .getElementById('code-language')
+  .addEventListener('change', scheduleReviewDraftSave);
 // 앱을 떠나면 기다리는 저장이 사라진다 — 바로 보낸다.
 window.addEventListener('pagehide', () => saveReviewDraft(true));
 loadReviewDraft();

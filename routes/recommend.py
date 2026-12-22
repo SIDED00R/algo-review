@@ -35,7 +35,7 @@ def get_recommendations(
         raise HTTPException(status_code=400, detail=str(e)) from e
 
     feedbacks = db.get_recommendation_feedback(platform)
-    level_shift = recommender.count_level_shift(feedbacks)
+    level_shift = recommender.count_level_shift(platform, feedbacks)
     extra_exclude = _convert_references(
         platform, exclude.split(",") + [feedback["problem_reference"] for feedback in feedbacks]
     )

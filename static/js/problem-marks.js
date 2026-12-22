@@ -1,5 +1,8 @@
 // 리뷰 기록 창의 즐겨찾기와 메모 — 회차가 아니라 문제에 남긴다(`/api/problem-marks`).
 
+// 마지막 메모 저장. 끝나기 전에 창을 다시 그리면 옛 메모를 읽어 그 위에 덮어쓰게 된다.
+let pendingNoteSave = null;
+
 function saveProblemMark(platform, reference, mark) {
   return postJson(
     buildProblemUrl('/api/problem-marks', platform, reference),
@@ -59,7 +62,7 @@ function bindNote(platform, reference, savedNote) {
     button.disabled = input.value === savedNote;
     showStatus('', false);
   });
-  button.addEventListener('click', async () => {
+  const saveNote = async () => {
     const note = input.value;
     setLoading(button, true);
     try {
@@ -76,13 +79,17 @@ function bindNote(platform, reference, savedNote) {
       // 저장하는 사이 더 고쳤으면 다시 저장할 수 있게 둔다.
       button.disabled = input.value === savedNote;
     }
+  };
+  button.addEventListener('click', () => {
+    pendingNoteSave = saveNote();
   });
 }
 
-/** 저장하지 않은 메모가 있으면 저장한다. 창을 닫거나 다시 그리기 전에 부른다. */
+/** 저장하지 않은 메모가 있으면 저장한다. 창을 닫거나 다시 그리기 전에 부른다. 저장이 끝나면 풀리는 promise 를 준다. */
 function flushProblemNote() {
   const button = document.getElementById('problem-note-save');
   if (button && !button.disabled) button.click();
+  return pendingNoteSave;
 }
 
 function bindProblemMark(platform, reference, mark) {

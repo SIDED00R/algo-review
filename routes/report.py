@@ -48,9 +48,10 @@ def create_report(platform: str = "boj") -> dict:
         if review["efficiency"] != db.PENDING_EFFICIENCY
     ][:10]
     weaknesses = weakness_types.group_weaknesses(db.get_weaknesses(platform))
+    weak_tags = _find_weak_tags(platform)
 
     content = run_llm("리포트 생성 실패", analyzer.get_cumulative_analysis, tag_statistics, history, weaknesses)
-    return db.save_report(platform, content, _find_weak_tags(platform))
+    return db.save_report(platform, content, weak_tags)
 
 
 def _find_weak_tags(platform: str) -> list[dict]:

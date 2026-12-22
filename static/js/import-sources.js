@@ -76,7 +76,7 @@ async function runAutomaticImports() {
   refreshHome();
   if (document.getElementById('tab-import').classList.contains('active')) {
     loadImportSources();
-    loadImportedHistory();
+    refreshImportList();
   }
 }
 

@@ -26,12 +26,14 @@ MAX_TRIED_TAG_COUNT = 6  # 문제가 없는 태그를 건너뛰며 시도하는 
 NEAR_LEVEL_BELOW = 3  # 백준: 평균 티어 - 3 이상에서 푼 문제만 '지금 수준의 풀이'로 센다
 
 # 추천받은 문제에 남기는 반응 — (키, 이름). 셋 다 그 문제를 다시 추천하지 않는다.
-# '너무 쉬움'과 '너무 어려움'은 다음 추천의 난이도를 한 단계씩 옮긴다.
+# '너무 쉬움'과 '너무 어려움'은 다음 추천의 난이도를 옮긴다.
 FEEDBACKS = (("easy", "너무 쉬움"), ("hard", "너무 어려움"), ("dislike", "관심 없음"))
 _LEVEL_FEEDBACK_WINDOW = 10  # 난이도에 반영하는 최근 반응 수
 _MAX_LEVEL_SHIFT = 3
-# 한 단계의 크기 — 백준 티어 1, CF 레이팅 100. LeetCode 는 난이도가 셋뿐이라 두 번 모여야 한 칸을 옮긴다.
-_LEVEL_SHIFT_SIZE = {"boj": 1, "codeforces": 100, "leetcode": 0.5}
+# 한 단계의 크기 — 백준 티어 1, CF 레이팅 100, LeetCode 난이도 한 칸.
+_LEVEL_SHIFT_SIZE = {"boj": 1, "codeforces": 100, "leetcode": 1}
+# 한 단계를 옮기는 데 필요한 반응 수. LeetCode 는 난이도가 셋뿐이라 두 번 모여야 옮긴다.
+_FEEDBACKS_PER_SHIFT = {"boj": 1, "codeforces": 1, "leetcode": 2}
 
 # 추천 후보가 되는 핵심 태그(코딩 테스트 단골 분야) — (검색 키, 표시 이름).
 # 희귀 태그(런타임 전의 전처리·3차원 기하학 등)는 인기 문제가 거의 없어, 취약 1~3위가 되면 추천이 통째로 빈다.
@@ -130,11 +132,13 @@ CORE_TAGS = {
 }
 
 
-def count_level_shift(feedbacks: list[dict]) -> int:
+def count_level_shift(platform: str, feedbacks: list[dict]) -> int:
     """최근 난이도 반응으로 옮길 단계 수. 양수면 어렵게, 음수면 쉽게 한다. feedbacks 는 최근 것부터다."""
     level_feedbacks = [row["feedback"] for row in feedbacks if row["feedback"] in ("easy", "hard")]
     recent = level_feedbacks[:_LEVEL_FEEDBACK_WINDOW]
-    return max(-_MAX_LEVEL_SHIFT, min(_MAX_LEVEL_SHIFT, recent.count("easy") - recent.count("hard")))
+    # int 는 0 쪽으로 버린다 — `//` 로 나누면 '너무 어려움' 하나(-1)가 -1 단계가 된다.
+    shift = int((recent.count("easy") - recent.count("hard")) / _FEEDBACKS_PER_SHIFT[platform])
+    return max(-_MAX_LEVEL_SHIFT, min(_MAX_LEVEL_SHIFT, shift))
 
 
 def shift_average(platform: str, average: float, level_shift: int) -> float:

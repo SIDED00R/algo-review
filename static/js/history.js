@@ -80,6 +80,15 @@ async function loadHistory({keepPage = false} = {}) {
     );
     if (token !== historyToken) return;
     historyTotalCount = data.total || 0;
+    const lastPage = Math.max(
+      1,
+      Math.ceil(historyTotalCount / HISTORY_PER_PAGE)
+    );
+    // 마지막 페이지의 하나 남은 문제가 목록에서 빠지면 보던 페이지가 없어진다.
+    if (historyPage > lastPage) {
+      historyPage = lastPage;
+      return loadHistory({keepPage: true});
+    }
     renderProblemList(
       document.getElementById('h-rows'),
       data.problems || [],
@@ -88,7 +97,7 @@ async function loadHistory({keepPage = false} = {}) {
     renderPager(
       document.getElementById('h-pager'),
       historyPage,
-      Math.max(1, Math.ceil(historyTotalCount / HISTORY_PER_PAGE)),
+      lastPage,
       page => {
         historyPage = page;
         loadHistory({keepPage: true});
@@ -284,13 +293,14 @@ async function openReviewModal(platform, problemReference) {
   const modal = document.getElementById('review-modal');
   const content = document.getElementById('modal-content');
   const token = ++reviewModalToken;
-  flushProblemNote();
+  const noteSaved = flushProblemNote();
   modal.classList.remove('hidden');
   content.innerHTML =
     '<div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>';
   recoverModalFocus(modal);
 
   try {
+    await noteSaved;
     const data = await fetchJsonOk(
       `/api/reviews/problem/${encodeURIComponent(platform)}/${encodeURIComponent(problemReference)}`,
       undefined,

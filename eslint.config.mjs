@@ -42,7 +42,7 @@ const SHARED_NAMES_BY_FILE = {
     'openReviewModal',
   ],
   'home.js': ['loadHome', 'refreshHome'],
-  'import-history.js': ['loadImportedHistory'],
+  'import-history.js': ['loadImportedHistory', 'refreshImportList'],
   'import-sources.js': ['loadImportSources'],
   'language-detection.js': ['detectLanguage'],
   'language-solutions.js': [

@@ -36,7 +36,7 @@ def list_reviews_grouped(
 
 
 @router.get("/api/reviews/problem/{platform}/{problem_reference}", response_model=None)
-def get_reviews_by_problem(platform: str, problem_reference: str) -> dict[str, list[dict]]:
+def get_reviews_by_problem(platform: str, problem_reference: str) -> dict:
     platform = require_platform(platform)
     return {
         "reviews": db.get_reviews_by_problem(platform, problem_reference),

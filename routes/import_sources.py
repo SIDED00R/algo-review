@@ -46,7 +46,11 @@ def run_due_imports() -> dict[str, list[dict]]:
         error = ""
         imported = 0
         try:
-            imported = _import_new_solutions(platform, claimed["account"], claimed["import_count"])["imported"]
+            outcome = _import_new_solutions(platform, claimed["account"], claimed["import_count"])
+            imported = outcome["imported"]
+            # 백준만 일부 실패를 돌려준다. 저장하지 못한 문제는 다음 자동 가져오기가 다시 시도한다.
+            if outcome.get("failed"):
+                error = f"{len(outcome['failed'])}개 문제를 가져오지 못했습니다."
         except HTTPException as e:
             error = str(e.detail)
         except Exception as e:  # noqa: BLE001 항목별 처리(다음 계정은 이어서 가져온다)

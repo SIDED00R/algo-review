@@ -66,7 +66,7 @@ class ReviewRequest(BaseModel):
 
     @field_validator("solve_seconds")
     @classmethod
-    def clamp_solve_seconds(cls, value):
+    def clamp_solve_seconds(cls, value: int) -> int:
         # 부가 정보라 벗어난 값으로 리뷰를 막지 않고 하루 안으로 자른다.
         return max(0, min(value, MAX_SOLVE_SECONDS))
 
@@ -435,7 +435,7 @@ class ProblemHintRequest(BaseModel):
 
     @field_validator("statement")
     @classmethod
-    def check_statement_length(cls, value):
+    def check_statement_length(cls, value: str) -> str:
         return validate_statement_length(value)
 
 

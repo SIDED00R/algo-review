@@ -1,4 +1,4 @@
-"""복습할 문제 — 풀고 1일, 그 복습에서 7일, 다시 30일 뒤에 다시 볼 문제를 고른다."""
+"""복습할 문제 — 리뷰에 내고 1일, 그 복습에서 7일, 다시 30일 뒤에 다시 볼 문제를 고른다."""
 
 from datetime import date, datetime, timedelta, timezone
 

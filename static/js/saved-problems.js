@@ -11,6 +11,12 @@ function rememberSavedProblems(problems) {
   problems.forEach(problem =>
     savedProblemKeys.add(`${problem.platform}:${problem.problem_reference}`)
   );
+  syncSaveButtons();
+}
+
+/** 같은 문제가 추천과 테마에 함께 떠 있을 수 있어 화면의 담기 버튼을 모두 맞춘다. */
+function syncSaveButtons() {
+  document.querySelectorAll('[data-save-problem]').forEach(syncSaveButton);
 }
 
 /** 문제 행(buildProblemRowHtml)에 넣는 담기 버튼. 글자는 bindSaveButtons 가 담긴 상태를 보고 채운다. */
@@ -54,7 +60,7 @@ async function toggleSavedProblem(button) {
     savedProblemsToken++;
     if (isSaved) savedProblemKeys.delete(key);
     else savedProblemKeys.add(key);
-    syncSaveButton(button);
+    syncSaveButtons();
   } catch (e) {
     alert(e.message);
   } finally {
@@ -80,9 +86,7 @@ async function bindSaveButtons(container) {
   const token = savedProblemsToken;
   try {
     const data = await fetchJsonOk('/api/saved-problems', undefined, '');
-    if (token !== savedProblemsToken) return;
-    rememberSavedProblems(data.problems);
-    buttons.forEach(syncSaveButton);
+    if (token === savedProblemsToken) rememberSavedProblems(data.problems);
   } catch {
     // 담긴 표시만 비어 보인다. 누르면 담기는 그대로 동작한다.
   }
