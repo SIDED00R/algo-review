@@ -422,7 +422,7 @@ def get_leetcode_user_submissions(username: str, count: int = 20, session: str |
     username = (username or "").strip()
     if not username:
         raise ValueError("LeetCode 사용자 이름을 입력해주세요.")
-    _snapshot.get()
+    _snapshot.get()  # 목록을 못 받으면 제출을 읽기 전에 멈춘다
 
     if not session:
         latest = _fetch_recent_accepted_submissions(username, count)

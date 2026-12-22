@@ -4,6 +4,7 @@
 문제 뷰어는 한 요청에 섹션 4개를 동시 번역하므로 클라이언트 재사용의 이득이 크다.
 """
 
+import threading
 from functools import cache
 
 from openai import OpenAI
@@ -19,8 +20,17 @@ _MAX_RETRIES = settings.openai_max_retries
 
 # 클라이언트는 프로세스에 하나만 둔다 — 호출마다 새로 만들면 httpx 커넥션 풀과 TLS
 # 핸드셰이크를 매번 버린다. settings 는 기동 시 고정되므로 재생성할 이유가 없다.
-@cache
+# cache 는 동시에 온 첫 호출을 합치지 않아 잠근다.
+_client_lock = threading.Lock()
+
+
 def get_client() -> OpenAI:
+    with _client_lock:
+        return _create_client()
+
+
+@cache
+def _create_client() -> OpenAI:
     return OpenAI(
         api_key=settings.openai_api_key,
         base_url=settings.openai_base_url or None,

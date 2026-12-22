@@ -52,9 +52,7 @@ def make_safe_path_segment(text: str) -> str:
     return " ".join(text.translate(_PATH_SEPARATORS).split()).strip(". ") or "제목 없음"
 
 
-def build_solution_target(
-    platform: str, problem_reference: str | int, title: str, tier_name: str = ""
-) -> tuple[str, str]:
+def build_solution_target(platform: str, problem_reference: str, title: str, tier_name: str = "") -> tuple[str, str]:
     """플랫폼별 저장소 폴더명과 커밋 메시지를 조립해 (folder, message) 반환."""
     name = make_safe_path_segment(str(title))
     if platform == "boj":

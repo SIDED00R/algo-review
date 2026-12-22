@@ -12,7 +12,7 @@ _REFRESH_COOLDOWN_SECONDS = 600
 
 
 class ProblemSnapshot[T]:
-    """lru_cache 는 cache_clear() 가 먼저 버리고 나중에 받으며, 동시에 온 첫 조회를 합치지 못해 쓰지 않는다."""
+    """처음 쓸 때 한 번 받아 여러 스레드가 나눠 쓰는 문제 목록. 다시 받는 데 실패하면 받아 둔 목록을 그대로 쓴다."""
 
     def __init__(self, platform_name: str, load: Callable[[], T], fetch: Callable[[], T]) -> None:
         """load 는 첫 조회에, fetch 는 다시 받을 때 부른다. 둘 다 목록을 얻지 못하면 예외를 던진다."""

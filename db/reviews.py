@@ -739,7 +739,7 @@ def get_average_codeforces_rating() -> float:
             try:
                 ratings.append(int(tier_name.split()[-1]))
             except ValueError:
-                continue  # "Codeforces Unrated" 는 평균에서 뺀다
+                continue  # 숫자가 아닌 라벨은 뺀다. Unrated 는 위 쿼리(_CODEFORCES_RATED)가 이미 뺐다
     return sum(ratings) / len(ratings) if ratings else 1200.0
 
 
