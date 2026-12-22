@@ -3,7 +3,6 @@
 import pytest
 
 import db
-import problem_pool
 import recommender
 from clients import solved_ac
 
@@ -27,10 +26,6 @@ def _save_leetcode_review(slug, tags, efficiency):
     )
 
 
-def _build_boj_problem(problem_id, tier):
-    return {"id": problem_id, "title": f"p{problem_id}", "tier": tier, "tier_name": "x"}
-
-
 def _build_candidate(key):
     return {
         "tag": key,
@@ -43,13 +38,27 @@ def _build_candidate(key):
     }
 
 
-def _fake_search_by_group(monkeypatch, problems_by_group):
-    """solved.ac 태그 검색 대역 — (태그, 그룹 최소, 그룹 최대)마다 정한 문제를 돌려준다. 없는 조합은 빈 결과."""
-    monkeypatch.setattr(
-        problem_pool,
-        "search_problems_by_tag",
-        lambda tag, low, high, exclude_ids, min_solved: problems_by_group.get((tag, low, high), []),
+def _save_boj_problems(*problems):
+    """(번호, 티어, 태그 키 목록)을 문제 목록에 넣는다. 앞에 적은 문제일수록 많이 풀린 문제다."""
+    db.save_problems(
+        "boj",
+        [
+            {
+                "problem_reference": str(problem_id),
+                "problem_id": problem_id,
+                "title": f"p{problem_id}",
+                "level": tier,
+                "tags": tag_keys,
+                "tag_keys": tag_keys,
+                "solved_count": 1000 - order,
+            }
+            for order, (problem_id, tier, tag_keys) in enumerate(problems)
+        ],
     )
+
+
+def _get_problem_ids(recommendation):
+    return [problem["problem_id"] for problem in recommendation["problems"]]
 
 
 # ── 후보 ──
@@ -105,17 +114,8 @@ def test_find_weak_core_tags_leetcode_old_and_new_tag_names_counted_as_one_tag()
 # ── 고르기 ──
 
 
-def test_get_recommendations_tags_without_unsolved_problems_skipped_until_three_filled(monkeypatch):
-    _fake_search_by_group(
-        monkeypatch,
-        {
-            ("b", 6, 10): [_build_boj_problem(20, 10)],
-            ("b", 11, 15): [_build_boj_problem(21, 14)],
-            ("d", 6, 10): [_build_boj_problem(40, 9)],
-            ("e", 11, 15): [_build_boj_problem(50, 13)],
-            ("f", 6, 10): [_build_boj_problem(60, 9)],
-        },
-    )
+def test_get_recommendations_tags_without_unsolved_problems_skipped_until_three_filled():
+    _save_boj_problems((20, 10, ["b"]), (21, 14, ["b"]), (40, 9, ["d"]), (50, 13, ["e"]), (60, 9, ["f"]))
     candidates = [
         _build_candidate("a"),
         _build_candidate("b"),
@@ -131,8 +131,8 @@ def test_get_recommendations_tags_without_unsolved_problems_skipped_until_three_
     assert (recommendations[0]["tag"], recommendations[1]["tag"], recommendations[2]["tag"]) == ("b", "d", "e")
 
 
-def test_get_recommendations_only_seventh_tag_has_problems_returns_empty(monkeypatch):
-    _fake_search_by_group(monkeypatch, {("g", 6, 10): [_build_boj_problem(70, 10)]})
+def test_get_recommendations_only_seventh_tag_has_problems_returns_empty():
+    _save_boj_problems((70, 10, ["g"]))
     candidates = [
         _build_candidate("a"),
         _build_candidate("b"),
@@ -146,66 +146,33 @@ def test_get_recommendations_only_seventh_tag_has_problems_returns_empty(monkeyp
     assert recommender.get_recommendations(candidates, "boj", (9, 12, 13, 15), average=10) == []
 
 
-def test_get_recommendations_solved_and_excluded_problems_skipped_one_easy_two_hard(monkeypatch):
-    _fake_search_by_group(
-        monkeypatch,
-        {
-            ("dp", 6, 10): [_build_boj_problem(1, 9), _build_boj_problem(2, 10)],
-            ("dp", 11, 15): [_build_boj_problem(3, 13), _build_boj_problem(4, 14), _build_boj_problem(5, 15)],
-        },
-    )
+def test_get_recommendations_solved_and_excluded_problems_skipped_one_easy_two_hard():
+    _save_boj_problems((1, 9, ["dp"]), (2, 10, ["dp"]), (3, 13, ["dp"]), (4, 14, ["dp"]), (5, 15, ["dp"]))
     _save_boj_solved(1, 9, ["x"])
 
-    recommendations = recommender.get_recommendations([_build_candidate("dp")], "boj", (9, 12, 13, 15), {3}, average=10)
+    recommendations = recommender.get_recommendations(
+        [_build_candidate("dp")], "boj", (9, 12, 13, 15), {"3"}, average=10
+    )
 
-    assert recommendations[0]["problems"] == [
-        _build_boj_problem(2, 10),
-        _build_boj_problem(4, 14),
-        _build_boj_problem(5, 15),
-    ]
+    assert _get_problem_ids(recommendations[0]) == [2, 4, 5]
 
 
-def test_get_recommendations_problem_shared_by_two_tags_recommended_once(monkeypatch):
-    """태그가 여럿인 인기 문제는 두 태그의 풀 맨 앞에 같이 있다 — 앞 태그에서 고른 문제는 뒤 태그에서 뺀다."""
-    _fake_search_by_group(
-        monkeypatch,
-        {
-            ("greedy", 6, 10): [_build_boj_problem(1, 10), _build_boj_problem(4, 10)],
-            ("greedy", 11, 15): [_build_boj_problem(2, 13), _build_boj_problem(3, 14), _build_boj_problem(5, 15)],
-            ("dp", 6, 10): [_build_boj_problem(1, 10), _build_boj_problem(6, 9)],
-            ("dp", 11, 15): [_build_boj_problem(2, 13), _build_boj_problem(3, 14), _build_boj_problem(7, 13)],
-        },
+def test_get_recommendations_problem_shared_by_two_tags_recommended_once():
+    """태그가 여럿인 인기 문제는 두 태그에서 모두 맨 앞이다 — 앞 태그에서 고른 문제는 뒤 태그에서 뺀다."""
+    _save_boj_problems(
+        (1, 10, ["greedy", "dp"]),
+        (2, 13, ["greedy", "dp"]),
+        (3, 14, ["greedy", "dp"]),
+        (6, 9, ["dp"]),
+        (7, 13, ["dp"]),
     )
 
     recommendations = recommender.get_recommendations(
         [_build_candidate("greedy"), _build_candidate("dp")], "boj", (9, 12, 13, 15), average=10
     )
 
-    assert recommendations[0]["problems"] == [
-        _build_boj_problem(1, 10),
-        _build_boj_problem(2, 13),
-        _build_boj_problem(3, 14),
-    ]
-    assert recommendations[1]["problems"] == [_build_boj_problem(6, 9), _build_boj_problem(7, 13)]
-
-
-def test_get_recommendations_problem_cached_in_two_tier_groups_picked_once(monkeypatch):
-    """백준 풀은 인접 그룹 캐시를 이어 붙인다 — 티어가 바뀐 문제(100: 15 → 16)가 두 그룹에 다 있을 수 있다."""
-    _fake_search_by_group(
-        monkeypatch,
-        {
-            ("dp", 11, 15): [_build_boj_problem(90, 14), _build_boj_problem(100, 15)],
-            ("dp", 16, 20): [_build_boj_problem(100, 16), _build_boj_problem(101, 16), _build_boj_problem(102, 17)],
-        },
-    )
-
-    recommendations = recommender.get_recommendations([_build_candidate("dp")], "boj", (11, 14, 15, 17), average=12)
-
-    assert recommendations[0]["problems"] == [
-        _build_boj_problem(90, 14),
-        _build_boj_problem(100, 15),
-        _build_boj_problem(101, 16),
-    ]
+    assert _get_problem_ids(recommendations[0]) == [1, 2, 3]
+    assert _get_problem_ids(recommendations[1]) == [6, 7]
 
 
 # ── 범위 ──

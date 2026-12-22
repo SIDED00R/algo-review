@@ -12,9 +12,10 @@ import requests
 from bs4 import BeautifulSoup
 from lxml import etree
 
-from clients.errors import ProblemSearchError, UpstreamUnavailableError
+from clients.errors import UpstreamUnavailableError
 from clients.http_headers import BROWSER_USER_AGENT
 from clients.problem_snapshot import ProblemSnapshot
+from difficulty_levels import get_codeforces_rating_label
 from timestamps import convert_epoch_to_iso
 
 logger = logging.getLogger("uvicorn.error")
@@ -42,11 +43,6 @@ def normalize_codeforces_problem_reference(problem_reference: str) -> tuple[int,
 def build_codeforces_problem_url(problem_reference: str) -> str:
     contest_id, index = normalize_codeforces_problem_reference(problem_reference)
     return f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
-
-
-def get_codeforces_rating_label(rating: int | None) -> str:
-    """저장·파싱되는 CF 난이도 표준 라벨: 있으면 'Codeforces {rating}', 없으면 'Codeforces Unrated'."""
-    return f"Codeforces {rating}" if rating else "Codeforces Unrated"
 
 
 def get_codeforces_problem_information(problem_reference: str) -> dict:
@@ -453,46 +449,18 @@ def _decode_submission_source(submission: dict) -> str:
     return source.replace("\r\n", "\n")
 
 
-def search_codeforces_problems_by_tag(
-    tag: str, min_rating: int, max_rating: int, exclude_references: set
-) -> list[dict]:
-    # 태그별 API 재호출 대신 프로세스 1회 스냅샷을 로컬 필터링 — 테마/추천에서 반복 호출돼도 fetch는 1번.
-    try:
-        problemset = _snapshot.get()
-    except Exception as e:
-        # 전면 실패를 빈 목록으로 돌려주면 호출부가 "다 풀었음"과 구분할 수 없다.
-        logger.warning("CF 문제셋 스냅샷 조회 실패: %s", e)
-        raise ProblemSearchError("Codeforces 문제 검색에 실패했습니다.") from e
-
-    results = []
-    for problem in problemset.problems:
-        if tag not in problem.get("tags", []):
-            continue
-        rating = problem.get("rating", 0)
-        if not rating or not (min_rating <= rating <= max_rating):
-            continue
-        contest_id = problem.get("contestId")
-        index = problem.get("index", "")
-        if not contest_id or not index:
-            continue
-        reference = f"{contest_id}{index}"
-        if reference in exclude_references:
-            continue
-        results.append(
-            {
-                "id": reference,
-                "title": problem.get("name", reference),
-                "tier": 0,
-                # 배지 표시 전용 짧은 라벨. 저장 경로로 흘리면 안 된다 —
-                # 리뷰에 남는 라벨은 get_codeforces_rating_label('Codeforces N')이고 평균 레이팅 파서가 그 접두사를 읽는다.
-                "tier_name": f"CF {rating}",
-                "rating": rating,
-                "url": f"https://codeforces.com/problemset/problem/{contest_id}/{index}",
-                "_solved_count": problemset.solved_count_by_problem.get((contest_id, index), 0),
-            }
-        )
-
-    results.sort(key=lambda result: -result["_solved_count"])
-    for result in results:
-        del result["_solved_count"]
-    return results
+def list_codeforces_problems() -> list[dict]:
+    """문제 목록 전체를 db.save_problems 형식으로. 스냅샷이 아니라 지금 목록을 새로 읽는다."""
+    problemset = _fetch_codeforces_problemset()
+    return [
+        {
+            "problem_reference": f"{contest_id}{index}",
+            "problem_id": 0,
+            "title": problem.get("name") or f"{contest_id}{index}",
+            "level": problem.get("rating") or 0,
+            "tags": problem.get("tags", []),
+            "tag_keys": problem.get("tags", []),
+            "solved_count": problemset.solved_count_by_problem.get((contest_id, index), 0),
+        }
+        for (contest_id, index), problem in problemset.problem_by_key.items()
+    ]

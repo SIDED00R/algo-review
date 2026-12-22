@@ -85,7 +85,7 @@ def fake_api(monkeypatch):
     [
         pytest.param(lambda: solved_ac.get_problem_information(1000), id="problem_information"),
         pytest.param(lambda: solved_ac.get_problems_bulk([1000]), id="bulk"),
-        pytest.param(lambda: solved_ac.search_problems_by_tag("math", 1, 5, exclude_ids=set()), id="tag_search"),
+        pytest.param(lambda: solved_ac.list_boj_problems_after(999), id="problem_list"),
     ],
 )
 def test_solved_ac_request_any_endpoint_sends_application_credentials(fake_api, request_problems):
@@ -186,11 +186,21 @@ def test_get_problems_bulk_nine_ids_searches_eight_then_one(fake_api):
     assert list(result) == [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008]
 
 
-def test_search_problems_by_tag_tier_range_and_floor_queries_boj_only(fake_api):
-    """v4 는 다른 OJ 문제도 돌려준다. `oj:boj` 가 빠지면 백준에 없는 번호가 추천된다."""
-    fake_api["search_result"] = [_build_problem(1541, level=9), _build_problem(1000, level=9)]
+def test_list_boj_problems_after_queries_boj_only_and_keeps_tag_names_and_keys(fake_api):
+    """v4 는 다른 OJ 문제도 돌려준다. `oj:boj` 가 빠지면 백준에 없는 번호가 문제 목록에 섞인다."""
+    fake_api["search_result"] = [{**_build_problem(1541, level=9, tags=("math", "impl")), "solvedUserCount": 77}]
 
-    found = solved_ac.search_problems_by_tag("math", 9, 13, exclude_ids={1000}, min_solved=200)
+    found = solved_ac.list_boj_problems_after(1540)
 
-    assert fake_api["searches"] == ["tag:math tier:s2..g3 solved:200.. oj:boj"]
-    assert found == [{"id": 1541, "title": "에이 더하기 비", "tier": 9, "tier_name": "Silver II"}]
+    assert fake_api["searches"] == ["oj:boj id:1541.."]
+    assert found == [
+        {
+            "problem_reference": "1541",
+            "problem_id": 1541,
+            "title": "에이 더하기 비",
+            "level": 9,
+            "tags": ["수학", "구현"],
+            "tag_keys": ["math", "impl"],
+            "solved_count": 77,
+        }
+    ]

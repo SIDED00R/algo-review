@@ -6,13 +6,12 @@ from clients.codeforces import (
     get_codeforces_problem_statement,
     get_codeforces_user_information,
     get_codeforces_user_submissions,
+    list_codeforces_problems,
     normalize_codeforces_problem_reference,
     scrape_codeforces_problem,
-    search_codeforces_problems_by_tag,
 )
 from clients.errors import (
     ProblemNotFoundError,
-    ProblemSearchError,
     UpstreamUnavailableError,
 )
 from clients.file_extensions import get_file_extension
@@ -36,9 +35,9 @@ from clients.leetcode import (
     get_leetcode_problem_sections,
     get_leetcode_problem_statement,
     get_leetcode_user_submissions,
+    list_leetcode_problems,
     normalize_leetcode_problem_reference,
     scrape_leetcode_problem,
-    search_leetcode_problems_by_tag,
 )
 from clients.problem_urls import get_problem_url
 from clients.solved_ac import (
@@ -46,7 +45,8 @@ from clients.solved_ac import (
     get_problem_information,
     get_problem_statement,
     get_problems_bulk,
-    search_problems_by_tag,
+    list_boj_problems_after,
+    list_recent_boj_problems,
 )
 
 __all__ = [
@@ -54,7 +54,8 @@ __all__ = [
     "get_problem_information",
     "get_problem_statement",
     "get_boj_problem_sections",
-    "search_problems_by_tag",
+    "list_boj_problems_after",
+    "list_recent_boj_problems",
     "scrape_boj_problem",
     "get_codeforces_problem_information",
     "get_codeforces_problem_statement",
@@ -63,13 +64,13 @@ __all__ = [
     "convert_tex_markers_to_markdown",
     "get_codeforces_user_information",
     "get_codeforces_user_submissions",
-    "search_codeforces_problems_by_tag",
+    "list_codeforces_problems",
     "normalize_leetcode_problem_reference",
     "get_leetcode_problem_information",
     "get_leetcode_problem_statement",
     "get_leetcode_problem_sections",
     "scrape_leetcode_problem",
-    "search_leetcode_problems_by_tag",
+    "list_leetcode_problems",
     "get_leetcode_user_submissions",
     "exchange_github_code",
     "get_github_user",
@@ -84,7 +85,6 @@ __all__ = [
     "exchange_google_code",
     "build_google_authorization_url",
     "ProblemNotFoundError",
-    "ProblemSearchError",
     "UpstreamUnavailableError",
     "get_problem_url",
     "get_file_extension",

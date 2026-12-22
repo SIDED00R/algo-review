@@ -64,10 +64,9 @@ def test_js_file_markdown_rendering_never_calls_marked_parse_directly(path):
     assert "marked.parse" not in path.read_text(encoding="utf-8")
 
 
-# 제목을 이스케이프 없이 끼우는 곳. 모두 글자로 들어간다(아래 테스트가 그 자리를 고정한다).
+# 제목을 이스케이프 없이 끼우는 곳. 그릴 때 이스케이프한다(아래 테스트가 그 자리를 고정한다).
 _RAW_TITLE_INTERPOLATIONS = {
-    "command-palette.js": ["problem.title", "problem.title"],
-    "problem-modal.js": ["title", "data.title"],
+    "home.js": ["problem.title", "pickObjectParticle(problem.title)"],
 }
 
 
@@ -79,19 +78,15 @@ def test_js_file_problem_title_interpolation_escaped_outside_text_sinks(path):
     assert raw == _RAW_TITLE_INTERPOLATIONS.get(path.name, [])
 
 
-def test_raw_title_interpolation_in_allowlist_assigned_as_text(js):
-    """위 목록의 제목은 팔레트 항목 이름(그릴 때 이스케이프), 팔레트 경로 표시, 뷰어 제목으로 가며 모두 글자로 들어간다."""
-    palette = js["command-palette.js"]
-    search = _extract_js_function_body(palette, "async function searchProblems")
-    assert re.search(r"label:\s*`[^`]*\$\{problem\.title\}", search)
-    assert re.search(r"escapeHtml\(\s*row\.label\s*\)", _extract_js_function_body(palette, "function render()"))
-    ledger = _extract_js_function_body(palette, "async function showLedger")
-    assert re.search(r"setCrumb\(\s*`[^`]*\$\{problem\.title\}", ledger)
-    assert re.search(r"crumbElement\.textContent\s*=\s*text\b", _extract_js_function_body(palette, "function setCrumb"))
-    reset = _extract_js_function_body(js["problem-modal.js"], "function resetProblemModal")
-    assert re.search(r"getElementById\(\s*['\"]pm-title['\"]\s*\)\.textContent\s*=\s*`[^`]*\$\{title\}", reset)
+def test_raw_title_outside_escape_call_is_inserted_as_text(js):
+    """위 목록의 제목은 홈의 오늘 풀 문제 문장으로 가고, 풀이 창 제목은 보간 없이 넣는다. 둘 다 글자로 들어간다."""
+    today = _extract_js_function_body(js["home.js"], "function showTodayProblem")
+    assert re.search(r"buildTodayHtml\(\{\s*heading:\s*`[^`]*\$\{problem\.title\}", today)
+    assert re.search(
+        r"escapeHtml\(\s*heading\s*\)", _extract_js_function_body(js["home.js"], "function buildTodayHtml")
+    )
     header = _extract_js_function_body(js["problem-modal.js"], "function renderProblemHeader")
-    assert re.search(r"getElementById\(\s*['\"]pm-title['\"]\s*\)\.textContent\s*=\s*`[^`]*\$\{data\.title\}", header)
+    assert re.search(r"getElementById\(\s*['\"]pm-title['\"]\s*\)\.textContent\s*=\s*problem\.title\b", header)
 
 
 def test_build_sections_html_html_sections_are_sanitized(js):

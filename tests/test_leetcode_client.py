@@ -1,4 +1,6 @@
-"""LeetCode 클라이언트 — GraphQL·REST 응답을 대역으로 두고 스냅샷·본문·검색·제출 파싱을 본다. 네트워크 없음."""
+"""LeetCode 클라이언트 — GraphQL 응답을 대역으로 두고 스냅샷·본문·목록·제출 파싱을 본다. 네트워크 없음."""
+
+import json
 
 import pytest
 import requests
@@ -29,6 +31,7 @@ def _build_question(slug, frontend_id, difficulty, tags, paid=False, category="A
         "difficulty": difficulty,
         "isPaidOnly": paid,
         "categoryTitle": category,
+        "stats": json.dumps({"totalAccepted": "24.5M", "totalAcceptedRaw": frontend_id * 10}),
         "topicTags": [{"name": tag, "slug": tag.lower().replace(" ", "-")} for tag in tags],
     }
 
@@ -44,15 +47,6 @@ _QUESTIONS = [
 # questionList 는 한 번에 100개까지 준다 — 둘째 페이지가 생기도록 채운다.
 _FILLERS = [_build_question(f"filler-{number}", number, "Medium", ["Filler"]) for number in range(1000, 1100)]
 _PROBLEMSET = _QUESTIONS + _FILLERS
-# 목록 순서와 인기순이 달라야 정렬이 보인다(edit-distance 가 climbing-stairs 보다 뒤에 있지만 더 많이 풀렸다).
-_ACCEPTED_COUNTS = {
-    "two-sum": 100,
-    "add-two-numbers": 50,
-    "climbing-stairs": 80,
-    "edit-distance": 90,
-    "combine-two-tables": 60,
-    "consecutive-available-seats": 5,
-}
 _CONTENT = "<p>Given <code>nums</code>, 10<sup>9</sup></p><pre>Input: a\nOutput: b</pre>"
 
 
@@ -145,23 +139,11 @@ def _respond_to_post(url, json=None, headers=None, cookies=None, timeout=None):
     raise AssertionError(f"대역이 모르는 쿼리: {query[:60]}")
 
 
-def _respond_to_get(url, headers=None, timeout=None):
-    return _Response(
-        {
-            "stat_status_pairs": [
-                {"stat": {"question__title_slug": slug, "total_acs": accepted_count}}
-                for slug, accepted_count in _ACCEPTED_COUNTS.items()
-            ]
-        }
-    )
-
-
 @pytest.fixture
 def fake_api(monkeypatch):
-    """requests.post/get 대역. 연속 호출 사이 대기는 없앤다."""
+    """requests.post 대역. 연속 호출 사이 대기는 없앤다."""
     monkeypatch.setattr(leetcode.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(leetcode.requests, "post", _respond_to_post)
-    monkeypatch.setattr(leetcode.requests, "get", _respond_to_get)
 
 
 def test_get_leetcode_problem_information_number_on_second_page_is_found(fake_api):
@@ -226,42 +208,19 @@ def test_scrape_leetcode_problem_question_response_maps_viewer_and_judge_fields(
     }
 
 
-def test_search_leetcode_problems_by_tag_name_sorts_by_popularity(fake_api):
-    assert leetcode.search_leetcode_problems_by_tag("Dynamic Programming", 1, 3, set()) == [
-        {
-            "id": "edit-distance",
-            "problem_id": 72,
-            "title": "Edit Distance",
-            "tier": 3,
-            "tier_name": "Hard",
-            "url": "https://leetcode.com/problems/edit-distance/",
-        },
-        {
-            "id": "climbing-stairs",
-            "problem_id": 70,
-            "title": "Climbing Stairs",
-            "tier": 1,
-            "tier_name": "Easy",
-            "url": "https://leetcode.com/problems/climbing-stairs/",
-        },
-    ]
+def test_list_leetcode_problems_keeps_tag_keys_and_solved_count_without_paid_problems(fake_api):
+    problems = leetcode.list_leetcode_problems()
 
-
-def test_search_leetcode_problems_by_tag_paid_problem_is_excluded(fake_api):
-    assert leetcode.search_leetcode_problems_by_tag("database", 1, 3, set()) == [
-        {
-            "id": "combine-two-tables",
-            "problem_id": 175,
-            "title": "Combine Two Tables",
-            "tier": 1,
-            "tier_name": "Easy",
-            "url": "https://leetcode.com/problems/combine-two-tables/",
-        }
-    ]
-
-
-def test_search_leetcode_problems_by_tag_solved_problem_is_excluded(fake_api):
-    assert leetcode.search_leetcode_problems_by_tag("dynamic-programming", 3, 3, {"edit-distance"}) == []
+    assert problems[3] == {
+        "problem_reference": "edit-distance",
+        "problem_id": 72,
+        "title": "Edit Distance",
+        "level": 3,
+        "tags": ["Dynamic Programming", "String"],
+        "tag_keys": ["dynamic-programming", "string"],
+        "solved_count": 720,
+    }
+    assert len(problems) == 105  # 106문제 가운데 유료 하나를 뺀다
 
 
 def test_get_leetcode_user_submissions_public_list_keeps_latest_submission_per_problem(fake_api):

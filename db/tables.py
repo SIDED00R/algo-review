@@ -200,3 +200,32 @@ class LanguageSolution(Base):
     code: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class Problem(Base):
+    __tablename__ = "problems"
+
+    platform: Mapped[str] = mapped_column(Text, primary_key=True)
+    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
+    # 백준과 LeetCode 의 문제 번호. Codeforces 는 번호가 따로 없어 0 이다.
+    problem_id: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    # 백준 티어, Codeforces 레이팅, LeetCode 난이도(1~3). 0 은 난이도 없음이다.
+    level: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    # 화면에 보일 태그 이름과, 조건으로 거를 때 쓰는 태그 키의 JSON 배열.
+    tags: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'[]'"))
+    tag_keys: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'[]'"))
+    solved_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+
+    __table_args__ = (
+        Index("idx_problems_platform_level", "platform", "level"),
+        Index("idx_problems_platform_id", "platform", "problem_id"),
+    )
+
+
+class ProblemCatalog(Base):
+    __tablename__ = "problem_catalogs"
+
+    platform: Mapped[str] = mapped_column(Text, primary_key=True)
+    # 이 시각이 지나면 문제 목록을 다시 확인한다(problem_catalog.update_due_catalogs).
+    next_check_at: Mapped[str] = mapped_column(Text, nullable=False)

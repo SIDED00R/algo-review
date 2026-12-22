@@ -4,7 +4,7 @@ import requests
 from bs4 import BeautifulSoup, ParserRejectedMarkup
 
 from clients.boj_problem import extract_samples, fetch_boj_soup, get_section_text, is_special_judge
-from clients.errors import ProblemNotFoundError, ProblemSearchError
+from clients.errors import ProblemNotFoundError
 from clients.http_headers import BROWSER_USER_AGENT
 from config import settings
 
@@ -174,56 +174,39 @@ def get_boj_problem_sections(problem_id: int) -> dict | None:
     }
 
 
-def search_problems_by_tag(
-    tag_key: str, min_tier: int, max_tier: int, exclude_ids: set[int], min_solved: int = 1000
-) -> list[dict]:
-    """min_solved 명 이상이 푼 문제를 풀이 수 내림차순으로 한 페이지(최대 50개) 가져온다."""
-    tier_code_by_level = _build_tier_key_map()
-    # 직접 인덱싱한다 — 맵이 1~30 을 다 채우고 호출처가 그 범위로 클램프한다.
-    # .get 으로 삼키면 범위 밖 tier 가 조용히 엉뚱한 검색이 된다.
-    min_key = tier_code_by_level[min_tier]
-    max_key = tier_code_by_level[max_tier]
-
-    # oj:boj — v4 는 정올 등 다른 OJ 문제도 돌려준다. 백준에 없는 번호가 추천되면 링크가 깨진다.
-    # 모르는 필터는 오류 없이 무시되므로 필터 이름을 바꿀 땐 /search/analyze 로 확인한다.
-    query = f"tag:{tag_key} tier:{min_key}..{max_key} solved:{min_solved}.. oj:boj"
-    url = f"{SOLVED_AC_BASE}/problems"
-    parameters = {
-        "q": query,
-        "page": 1,
-        "sort": "solved",
-        "direction": "desc",
-    }
-
-    try:
-        response = requests.get(url, params=parameters, headers=_build_headers(), timeout=10)
-        response.raise_for_status()
-        data = response.json()
-        items = data.get("problems", [])
-    except Exception as e:
-        # 전면 실패를 빈 목록으로 돌려주면 호출부가 "조건에 맞는 문제 없음"과 구분할 수 없다.
-        logger.warning("solved.ac 태그 검색 실패: %s", e)
-        raise ProblemSearchError("solved.ac 문제 검색에 실패했습니다.") from e
-    return _build_search_results(items, exclude_ids)
+def list_boj_problems_after(problem_id: int) -> list[dict]:
+    """그 번호보다 큰 백준 문제를 번호순으로 한 쪽(최대 50개). 형식은 db.save_problems 의 것이다."""
+    return _list_problems(f"oj:boj id:{problem_id + 1}..", page=1, direction="asc")
 
 
-def _build_search_results(items: list[dict], exclude_ids: set[int]) -> list[dict]:
-    results = []
-    for item in items:
-        problem_id = item.get("problemId")
-        if problem_id in exclude_ids:
-            continue
-        tier = item.get("level", 0)
-        results.append(
-            {
-                "id": problem_id,
-                "title": _pick_title(item, problem_id),
-                "tier": tier,
-                "tier_name": TIER_NAMES.get(tier, "Unknown"),
-            }
-        )
+def list_recent_boj_problems(page: int) -> list[dict]:
+    """번호가 큰 백준 문제부터 한 쪽(최대 50개)."""
+    return _list_problems("oj:boj", page=page, direction="desc")
 
-    return results
+
+def _list_problems(query: str, page: int, direction: str) -> list[dict]:
+    """실패는 예외로 올린다. 빈 목록은 '더 없다'는 뜻이라 실패를 빈 목록으로 바꾸면 수집이 끝난 것으로 보인다.
+
+    `oj:boj` 를 빼면 정올처럼 다른 사이트에만 있는 문제가 섞인다."""
+    response = requests.get(
+        f"{SOLVED_AC_BASE}/problems",
+        params={"q": query, "page": page, "sort": "id", "direction": direction},
+        headers=_build_headers(),
+        timeout=15,
+    )
+    response.raise_for_status()
+    return [
+        {
+            "problem_reference": str(item["problemId"]),
+            "problem_id": item["problemId"],
+            "title": _pick_title(item, item["problemId"]),
+            "level": item.get("level") or 0,
+            "tags": _get_tag_names(item),
+            "tag_keys": [tag["key"] for tag in item.get("tags") or [] if tag.get("key")],
+            "solved_count": item.get("solvedUserCount") or 0,
+        }
+        for item in response.json()["problems"]
+    ]
 
 
 # key → 표시 이름(한국어, 없으면 영어). 태그 목록(`/tags`) 조회로 채운다.
@@ -251,39 +234,3 @@ def _fetch_tag_catalog() -> None:
 def clear_tag_names() -> None:
     """key→이름 캐시를 비운다. 다음 조회가 `/tags` 를 다시 받는다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
     _TAG_NAME_BY_KEY.clear()
-
-
-def _build_tier_key_map() -> dict[int, str]:
-    codes = [
-        "b5",
-        "b4",
-        "b3",
-        "b2",
-        "b1",
-        "s5",
-        "s4",
-        "s3",
-        "s2",
-        "s1",
-        "g5",
-        "g4",
-        "g3",
-        "g2",
-        "g1",
-        "p5",
-        "p4",
-        "p3",
-        "p2",
-        "p1",
-        "d5",
-        "d4",
-        "d3",
-        "d2",
-        "d1",
-        "r5",
-        "r4",
-        "r3",
-        "r2",
-        "r1",
-    ]
-    return {i + 1: codes[i] for i in range(len(codes))}

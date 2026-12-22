@@ -326,7 +326,7 @@ class DraftSaveRequest(BaseModel):
 
 
 class SavedProblemRequest(BaseModel):
-    """'나중에 풀기'에 담을 문제. 화면이 이미 그린 추천·테마 행의 값이다."""
+    """'나중에 풀기'에 담을 문제. 화면이 이미 그린 행의 값이다."""
 
     platform: str
     problem_reference: str = Field(min_length=1, max_length=100)

@@ -369,14 +369,6 @@ def get_tag_statistics() -> list:
     return _read_tag_statistics()
 
 
-def get_total_review_count(platform: str) -> int:
-    """플랫폼 하나에서 리뷰한 고유 문제 수."""
-    with open_session() as session:
-        return session.scalar(
-            select(func.count(distinct(Review.problem_reference))).where(Review.platform == platform.strip().lower())
-        )
-
-
 def get_submission_times(since: str) -> list[str]:
     """since(UTC ISO 문자열) 이후 문제를 푼 시각을 오래된 순으로 돌려준다.
 
@@ -524,12 +516,7 @@ def get_problems_grouped(
     """
     page, per_page = clamp_paging_bounds(page, per_page)
     ranked = _build_ranked_reviews()
-    select_statement = _filter_latest_rounds(ranked, query, platform, tier_min, tier_max, efficiency)
-    if tag:
-        # tags 는 JSON 목록 문자열이라 따옴표까지 맞춘다 — 'dp' 가 'dp_tree' 에 걸리지 않는다.
-        select_statement = select_statement.where(
-            ranked.c.tags.contains(json.dumps(tag, ensure_ascii=False), autoescape=True)
-        )
+    select_statement = _filter_latest_rounds(ranked, query, platform, tier_min, tier_max, efficiency, tag)
     if favorites_only:
         select_statement = select_statement.where(ProblemMark.is_favorite == 1)
     order = {
@@ -564,6 +551,21 @@ def get_problems_grouped(
     return {"problems": problems, "total": total or 0}
 
 
+def count_problems_by_efficiency(
+    query: str = "", platform: str = "", tier_min: int | None = None, tier_max: int | None = None, tag: str = ""
+) -> dict[str, int]:
+    """조건에 맞는 문제를 최신 판정마다 센 수. 즐겨찾기한 문제 수는 `favorites` 에 따로 담는다."""
+    rounds = _filter_latest_rounds(_build_ranked_reviews(), query, platform, tier_min, tier_max, "", tag).subquery()
+    with open_session() as session:
+        rows = session.execute(
+            select(rounds.c.last_efficiency, func.count(), func.sum(rounds.c.is_favorite)).group_by(
+                rounds.c.last_efficiency
+            )
+        ).all()
+    counts = {efficiency: count for efficiency, count, _ in rows}
+    return {**counts, "favorites": int(sum(favorites for _, _, favorites in rows))}
+
+
 def _build_ranked_reviews():
     """문제별 최신 회차 순위(round_rank)·회차 수·마지막 제출 시각을 붙인 리뷰 서브쿼리."""
     # (platform, problem_reference) 로 묶는다 — 재제출 사이 제목/태그가 바뀌어도 한 문제다.
@@ -581,6 +583,7 @@ def _build_ranked_reviews():
         Review.tier_name,
         Review.tags,
         Review.efficiency.label("last_efficiency"),
+        Review.complexity,
         latest,
         total_rounds,
         last_at,
@@ -588,7 +591,7 @@ def _build_ranked_reviews():
 
 
 def _filter_latest_rounds(
-    ranked, query: str, platform: str, tier_min: int | None, tier_max: int | None, efficiency: str
+    ranked, query: str, platform: str, tier_min: int | None, tier_max: int | None, efficiency: str, tag: str
 ):
     """문제별 최신 회차만 남기고 메모·즐겨찾기를 붙여 필터를 건 select."""
     select_statement = (
@@ -614,6 +617,11 @@ def _filter_latest_rounds(
         select_statement = select_statement.where(ranked.c.tier <= tier_max)
     if efficiency:
         select_statement = select_statement.where(ranked.c.last_efficiency == efficiency)
+    if tag:
+        # tags 는 JSON 목록 문자열이라 따옴표까지 맞춘다 — 'dp' 가 'dp_tree' 에 걸리지 않는다.
+        select_statement = select_statement.where(
+            ranked.c.tags.contains(json.dumps(tag, ensure_ascii=False), autoescape=True)
+        )
     if (query or "").strip():
         select_statement = select_statement.where(
             build_search_filter((ranked.c.title, ranked.c.problem_reference, ranked.c.tags), query)
@@ -753,12 +761,12 @@ def get_tier_history(platform: str) -> list:
         )
     if platform == "codeforces":
         # 레이팅은 라벨("Codeforces 1400")에만 있다. 숫자가 아닌 라벨은 뺀다.
-        ratings = [_parse_codeforces_rating(row["tier_name"]) for row in rows]
+        ratings = [parse_codeforces_rating(row["tier_name"]) for row in rows]
         return [{**row, "level": rating} for row, rating in zip(rows, ratings, strict=True) if rating]
     return [{**row, "level": row["tier"]} for row in rows]
 
 
-def _parse_codeforces_rating(tier_name: str) -> int | None:
+def parse_codeforces_rating(tier_name: str) -> int | None:
     rating = (tier_name or "").removeprefix("Codeforces ")
     return int(rating) if rating.isdigit() else None
 
@@ -804,7 +812,7 @@ def get_average_codeforces_rating() -> float:
             .limit(_AVERAGE_TIER_WINDOW)
         ).all()
 
-    ratings = [rating for rating in map(_parse_codeforces_rating, tier_names) if rating]
+    ratings = [rating for rating in map(parse_codeforces_rating, tier_names) if rating]
     return sum(ratings) / len(ratings) if ratings else 1200.0
 
 

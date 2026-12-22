@@ -5,6 +5,7 @@
 42 요청이라 프로세스 캐시 외에 api_cache 에 하루 동안 저장한다.
 """
 
+import json
 import logging
 import re
 import time
@@ -14,7 +15,7 @@ import requests
 from bs4 import BeautifulSoup
 
 import db
-from clients.errors import ProblemNotFoundError, ProblemSearchError, UpstreamUnavailableError
+from clients.errors import ProblemNotFoundError, UpstreamUnavailableError
 from clients.http_headers import BROWSER_USER_AGENT
 from clients.problem_snapshot import ProblemSnapshot
 from difficulty_levels import get_leetcode_difficulty_label
@@ -23,7 +24,6 @@ from timestamps import convert_epoch_to_iso
 logger = logging.getLogger("uvicorn.error")
 
 LEETCODE_GRAPHQL = "https://leetcode.com/graphql"
-LEETCODE_PROBLEMS_ALL = "https://leetcode.com/api/problems/all/"
 LEETCODE_HEADERS = {
     "User-Agent": BROWSER_USER_AGENT,
     "Content-Type": "application/json",
@@ -69,7 +69,7 @@ _LEETCODE_LANGUAGE_NAMES = {
 _QUESTION_LIST_QUERY = (
     "query($categorySlug:String,$limit:Int,$skip:Int,$filters:QuestionListFilterInput){"
     "questionList(categorySlug:$categorySlug,limit:$limit,skip:$skip,filters:$filters){"
-    "totalNum data{titleSlug title questionFrontendId difficulty isPaidOnly categoryTitle "
+    "totalNum data{titleSlug title questionFrontendId difficulty isPaidOnly categoryTitle stats "
     "topicTags{name slug}}}}"
 )
 _QUESTION_QUERY = (
@@ -153,7 +153,8 @@ def _build_snapshot_item(question: dict) -> dict | None:
         "category": question.get("categoryTitle") or "",
         "tags": [tag.get("name", "") for tag in tags if tag.get("name")],
         "tag_slugs": [tag.get("slug", "") for tag in tags if tag.get("slug")],
-        "total_acs": 0,
+        # stats 는 JSON 문자열이고 목록 조회에만 있다.
+        "total_acs": json.loads(question.get("stats") or "{}").get("totalAcceptedRaw") or 0,
     }
 
 
@@ -177,20 +178,6 @@ def _fetch_leetcode_problemset() -> list[dict]:
         time.sleep(_REQUEST_DELAY_SECONDS)
     if not items:
         raise ValueError("LeetCode 문제 목록 응답이 비어 있습니다.")
-
-    # 풀이 수는 구 REST 에만 있다. 없으면 0 으로 두고 스냅샷은 그대로 쓴다(정렬만 무너진다).
-    try:
-        response = requests.get(LEETCODE_PROBLEMS_ALL, headers=LEETCODE_HEADERS, timeout=60)
-        response.raise_for_status()
-        accepted_count_by_slug = {
-            pair["stat"]["question__title_slug"]: int(pair["stat"].get("total_acs") or 0)
-            for pair in response.json().get("stat_status_pairs", [])
-        }
-    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as e:
-        logger.warning("LeetCode 풀이 수 목록 조회 실패 — 인기순 정렬 없이 진행한다: %s", e)
-        accepted_count_by_slug = {}
-    for item in items:
-        item["total_acs"] = accepted_count_by_slug.get(item["slug"], 0)
     return items
 
 
@@ -376,35 +363,21 @@ def scrape_leetcode_problem(problem_reference: str) -> dict:
     }
 
 
-def search_leetcode_problems_by_tag(tag: str, min_tier: int, max_tier: int, exclude_references: set) -> list[dict]:
-    """스냅샷 로컬 필터. tag 는 이름("Dynamic Programming")과 slug("dynamic-programming") 모두 받는다.
-    유료 문제는 빼고 풀이 수 내림차순. 실패는 ProblemSearchError."""
-    try:
-        problemset = _snapshot.get()
-    except Exception as e:
-        logger.warning("LeetCode 문제셋 스냅샷 조회 실패: %s", e)
-        raise ProblemSearchError("LeetCode 문제 검색에 실패했습니다.") from e
-
-    key = (tag or "").strip().lower()
-    results = []
-    for item in problemset.items:
-        if item["paid"] or not (min_tier <= item["tier"] <= max_tier) or item["slug"] in exclude_references:
-            continue
-        if key not in item["tag_slugs"] and key not in [name.lower() for name in item["tags"]]:
-            continue
-        results.append(
-            {
-                "id": item["slug"],
-                "problem_id": item["id"],
-                "title": item["title"],
-                "tier": item["tier"],
-                # 배지 표시 전용 짧은 라벨. 저장 경로에는 get_leetcode_difficulty_label 을 쓴다.
-                "tier_name": item["difficulty"],
-                "url": build_leetcode_problem_url(item["slug"]),
-            }
-        )
-    results.sort(key=lambda result: problemset.item_by_slug[result["id"]]["total_acs"], reverse=True)
-    return results
+def list_leetcode_problems() -> list[dict]:
+    """무료 문제 전체를 db.save_problems 형식으로. 스냅샷이 아니라 지금 목록을 새로 읽는다."""
+    return [
+        {
+            "problem_reference": item["slug"],
+            "problem_id": item["id"],
+            "title": item["title"],
+            "level": item["tier"],
+            "tags": item["tags"],
+            "tag_keys": item["tag_slugs"],
+            "solved_count": item["total_acs"],
+        }
+        for item in _refetch_problemset().items
+        if not item["paid"]
+    ]
 
 
 def _get_submission_metadata(slug: str) -> dict:

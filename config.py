@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     # 서버 공개 URL — 구글 로그인·GitHub OAuth 콜백 주소와 쿠키 Secure 판정의 기준.
     application_url: str = "http://localhost:8080"
 
-    # --- solved.ac (백준 문제 메타·태그 검색) ---
+    # --- solved.ac (백준 문제 메타·문제 목록) ---
     # backstage.solved.ac 에 등록한 앱의 값. v4 API 는 모든 요청에 이 둘을 헤더로 요구한다.
     solved_ac_client_id: str = ""
     solved_ac_client_secret: str = ""

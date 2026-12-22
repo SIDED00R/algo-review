@@ -37,6 +37,19 @@ from db.problem_marks import (
     get_study_times,
     save_problem_mark,
 )
+from db.problems import (
+    SOLVED_STATUS,
+    UNSOLVED_STATUS,
+    claim_problem_catalog,
+    get_highest_problem_id,
+    get_problem,
+    get_unsolved_problems,
+    has_problems,
+    pick_random_problem,
+    save_problems,
+    schedule_problem_catalog,
+    search_problems,
+)
 from db.recommendation_feedback import (
     clear_recommendation_feedback,
     delete_recommendation_feedback,
@@ -50,6 +63,7 @@ from db.reports import (
 )
 from db.reviews import (
     PENDING_EFFICIENCY,
+    count_problems_by_efficiency,
     get_average_codeforces_rating,
     get_average_tier,
     get_platform_tag_statistics,
@@ -62,7 +76,6 @@ from db.reviews import (
     get_tag_statistics,
     get_tag_weakness_data,
     get_tier_history,
-    get_total_review_count,
     get_weaknesses,
     has_codeforces_rating,
     has_graded_tier,
@@ -77,6 +90,7 @@ from db.saved_problems import (
     get_saved_problems,
     save_problem_for_later,
 )
+from db.solve_statistics import get_solved_levels
 from db.solved import (
     claim_solved_problem,
     clear_solved_history,
@@ -92,12 +106,24 @@ from db.solved import (
 
 __all__ = [
     "run_migrations",
+    "SOLVED_STATUS",
+    "UNSOLVED_STATUS",
+    "claim_problem_catalog",
+    "get_highest_problem_id",
+    "get_problem",
+    "get_unsolved_problems",
+    "has_problems",
+    "pick_random_problem",
+    "save_problems",
+    "schedule_problem_catalog",
+    "search_problems",
     "PENDING_EFFICIENCY",
+    "count_problems_by_efficiency",
+    "get_solved_levels",
     "save_review",
     "update_pending_review",
     "get_tag_statistics",
     "reset_tag_statistics_rebuild_flag",
-    "get_total_review_count",
     "get_platform_tag_statistics",
     "get_average_tier",
     "has_graded_tier",
