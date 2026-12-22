@@ -2,8 +2,8 @@ import hashlib
 import logging
 import random
 import re
-import threading
 import time
+from dataclasses import dataclass
 from itertools import zip_longest
 from urllib.parse import urlencode, urljoin
 
@@ -13,6 +13,7 @@ from lxml import etree
 
 from clients.errors import ProblemSearchError, UpstreamUnavailableError
 from clients.http_headers import BROWSER_USER_AGENT
+from clients.problem_snapshot import ProblemSnapshot
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -41,28 +42,17 @@ def build_codeforces_problem_url(problem_reference: str) -> str:
     return f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
 
 
-def get_codeforces_rating_label(rating) -> str:
+def get_codeforces_rating_label(rating: int | None) -> str:
     """저장·파싱되는 CF 난이도 표준 라벨: 있으면 'Codeforces {rating}', 없으면 'Codeforces Unrated'."""
     return f"Codeforces {rating}" if rating else "Codeforces Unrated"
 
 
-# problemset 전체는 수 MB · timeout 30s — 강제 갱신에 프로세스당 쿨다운을 둔다.
-_FORCE_REFRESH_COOLDOWN_SECONDS = 600  # 10분에 1회만 강제 갱신
-_last_force_refresh = 0.0
-
-# 스냅샷은 직접 관리한다. lru_cache 는 cache_clear() 가 먼저 버리고 나중에 받으며,
-# 동시 miss 를 합치지 못한다.
-_snapshot_lock = threading.Lock()
-_snapshot: tuple[list[dict], dict] | None = None
-_lookup: dict[tuple[int, str], dict] | None = None
-
-
 def get_codeforces_problem_information(problem_reference: str) -> dict:
     contest_id, index = normalize_codeforces_problem_reference(problem_reference)
-    problem = _get_codeforces_problem_lookup().get((contest_id, index))
-    if not problem:
-        if _try_refresh_snapshot():
-            problem = _get_codeforces_problem_lookup().get((contest_id, index))
+    problem = _snapshot.get().problem_by_key.get((contest_id, index))
+    # 스냅샷을 받은 뒤 새로 열린 대회의 문제일 수 있다.
+    if not problem and _snapshot.try_refresh():
+        problem = _snapshot.get().problem_by_key.get((contest_id, index))
     if not problem:
         raise ValueError(f"Codeforces 문제를 찾을 수 없습니다: {contest_id}{index}")
 
@@ -195,7 +185,7 @@ def _replace_tex_images_with_markers(element) -> None:
             _drop_element_keeping_tail(image, f"⟦img:{source}⟧")
 
 
-def extract_codeforces_xpath_text(tree, expression: str) -> str:
+def extract_codeforces_xpath_text(tree: etree._Element, expression: str) -> str:
     """선택한 요소의 텍스트를 뽑는다.
 
     조회 전용이 아니라 tree 를 in-place 로 변경한다 — 선택된 서브트리에서
@@ -368,9 +358,15 @@ def _parse_api_response(response: requests.Response) -> dict:
     return result
 
 
-def _fetch_codeforces_problemset() -> tuple[list[dict], dict]:
-    """problemset.problems 전체 다운로드 — (문제 목록, solvedCount 맵).
-    빈 응답은 raise 한다. 호출부가 성공했을 때만 스냅샷을 교체하므로 실패가 박제되지 않는다."""
+@dataclass(frozen=True)
+class _Problemset:
+    problems: list[dict]
+    solved_count_by_problem: dict[tuple[int, str], int]
+    problem_by_key: dict[tuple[int, str], dict]
+
+
+def _fetch_codeforces_problemset() -> _Problemset:
+    """problemset.problems 전체 다운로드. 빈 응답은 ValueError 로 올려 스냅샷에 남지 않게 한다."""
     result = _request_codeforces_api("problemset.problems")
     problems = result.get("problems", [])
     if not problems:
@@ -382,7 +378,7 @@ def _fetch_codeforces_problemset() -> tuple[list[dict], dict]:
         if not contest_id or not index:
             continue
         solved_count_by_problem[(contest_id, index)] = statistic.get("solvedCount", 0)
-    return problems, solved_count_by_problem
+    return _Problemset(problems, solved_count_by_problem, _build_lookup(problems))
 
 
 def _build_lookup(problems: list[dict]) -> dict[tuple[int, str], dict]:
@@ -395,72 +391,12 @@ def _build_lookup(problems: list[dict]) -> dict[tuple[int, str], dict]:
     return lookup
 
 
-def _install_snapshot(fresh: tuple[list[dict], dict]) -> None:
-    """락을 잡은 상태에서만 부른다.
-
-    **`_snapshot` 대입이 "준비 완료" 신호이므로 반드시 마지막이어야 한다.**
-    `_get_codeforces_problemset_snapshot` 의 빠른 경로는 락을 잡지 않으므로, `_snapshot` 을 먼저
-    공개하면 그 사이 들어온 스레드가 아직 None 인 `_lookup` 을 받아
-    `AttributeError: 'NoneType' object has no attribute 'get'` 로 죽는다.
-    """
-    global _snapshot, _lookup
-    _lookup = _build_lookup(fresh[0])
-    _snapshot = fresh
-
-
-def _get_codeforces_problemset_snapshot() -> tuple[list[dict], dict]:
-    """프로세스당 1회 받아 재사용한다. 성공 후에는 락 없는 빠른 경로다."""
-    if _snapshot is not None:
-        return _snapshot
-    with _snapshot_lock:
-        # 이중 확인 — 기다리는 동안 다른 스레드가 이미 채웠으면 그대로 쓴다.
-        if _snapshot is None:
-            _install_snapshot(_fetch_codeforces_problemset())
-    return _snapshot
+_snapshot = ProblemSnapshot("Codeforces", load=_fetch_codeforces_problemset, fetch=_fetch_codeforces_problemset)
 
 
 def reset_codeforces_problemset() -> None:
-    """스냅샷과 강제 갱신 쿨다운을 기동 직후로 되돌린다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
-    global _snapshot, _lookup, _last_force_refresh
-    with _snapshot_lock:
-        _snapshot = None
-        _lookup = None
-        _last_force_refresh = 0.0
-
-
-def _get_codeforces_problem_lookup() -> dict[tuple[int, str], dict]:
-    _get_codeforces_problemset_snapshot()
-    return _lookup
-
-
-def _try_refresh_snapshot() -> bool:
-    """쿨다운을 소비하고 스냅샷을 새로 받는다. **성공했을 때만** 교체한다.
-
-    스냅샷은 프로세스 기동 시점에 고정되므로 그 뒤 새로 열린 대회의 문제는 miss 가 난다.
-    주기적 TTL 대신 실제 miss 에서만 갱신하되, 쿨다운 중이면 곧바로 miss 로 둔다
-    (오타 반복이 매번 전체 재다운로드로 번지지 않도록).
-    """
-    global _last_force_refresh
-    now = time.time()
-    # 락 밖에서 먼저 본다 — 갱신 중인 스레드를 기다려도 어차피 쿨다운에 걸린다.
-    if now - _last_force_refresh < _FORCE_REFRESH_COOLDOWN_SECONDS:
-        return False
-    if not _snapshot_lock.acquire(blocking=False):
-        return False  # 이미 다른 스레드가 갱신 중이다
-    try:
-        if now - _last_force_refresh < _FORCE_REFRESH_COOLDOWN_SECONDS:
-            return False
-        _last_force_refresh = now
-        try:
-            fresh = _fetch_codeforces_problemset()
-        except (ValueError, AttributeError, TypeError) as e:
-            # 기존 스냅샷을 그대로 둔다 — 여기서 비우면 CF 기능 전부가 열화된다.
-            logger.warning("CF 스냅샷 갱신 실패 — 기존 스냅샷을 유지한다: %s", e)
-            return False
-        _install_snapshot(fresh)
-        return True
-    finally:
-        _snapshot_lock.release()
+    """스냅샷과 갱신 쿨다운을 기동 직후로 되돌린다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
+    _snapshot.clear()
 
 
 def get_codeforces_user_information(handle: str) -> dict:
@@ -512,14 +448,14 @@ def search_codeforces_problems_by_tag(
 ) -> list[dict]:
     # 태그별 API 재호출 대신 프로세스 1회 스냅샷을 로컬 필터링 — 테마/추천에서 반복 호출돼도 fetch는 1번.
     try:
-        problems, solved_count_by_problem = _get_codeforces_problemset_snapshot()
+        problemset = _snapshot.get()
     except Exception as e:
         # 전면 실패를 빈 목록으로 돌려주면 호출부가 "다 풀었음"과 구분할 수 없다.
         logger.warning("CF 문제셋 스냅샷 조회 실패: %s", e)
         raise ProblemSearchError("Codeforces 문제 검색에 실패했습니다.") from e
 
     results = []
-    for problem in problems:
+    for problem in problemset.problems:
         if tag not in problem.get("tags", []):
             continue
         rating = problem.get("rating", 0)
@@ -542,7 +478,7 @@ def search_codeforces_problems_by_tag(
                 "tier_name": f"CF {rating}",
                 "rating": rating,
                 "url": f"https://codeforces.com/problemset/problem/{contest_id}/{index}",
-                "_solved_count": solved_count_by_problem.get((contest_id, index), 0),
+                "_solved_count": problemset.solved_count_by_problem.get((contest_id, index), 0),
             }
         )
 

@@ -1,6 +1,8 @@
 """상류(외부 서비스·LLM) 실패를 HTTP 응답으로 매핑한다."""
 
 import logging
+from collections.abc import Callable
+from typing import Any
 
 from fastapi import HTTPException
 
@@ -16,7 +18,7 @@ def build_upstream_failure(action: str, error: Exception) -> HTTPException:
     return HTTPException(status_code=502, detail=f"{action} ({type(error).__name__})")
 
 
-def run_llm(action: str, call, *args, **kwargs):
+def run_llm[T](action: str, call: Callable[..., T], *args: Any, **kwargs: Any) -> T:
     """LLM 호출의 예외 매핑. analyzer 가 만든 사용자용 안내(ValueError)는 본문을 그대로
     502 로 보내고, 그 밖의 예외는 build_upstream_failure 가 타입명만 노출한다.
 

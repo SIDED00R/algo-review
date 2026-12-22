@@ -13,8 +13,8 @@ logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
 
 
-@router.post("/api/import-leetcode")
-def import_leetcode_history(request: LeetcodeImportRequest):
+@router.post("/api/import-leetcode", response_model=None)
+def import_leetcode_history(request: LeetcodeImportRequest) -> dict:
     # 세션 쿠키가 있으면 내 AC 제출 코드까지, 없으면 공개 API 의 최근 AC 목록만(코드 없음).
     session = (request.session or settings.leetcode_session or "").strip() or None
     submissions = _fetch_leetcode_history(request.username, request.count, session)

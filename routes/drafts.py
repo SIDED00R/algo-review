@@ -22,13 +22,13 @@ def _require_key(draft_key: str) -> str:
     return draft_key
 
 
-@router.get("/api/drafts")
-def list_unfinished_drafts():
+@router.get("/api/drafts", response_model=None)
+def list_unfinished_drafts() -> dict[str, list[dict]]:
     return {"drafts": db.get_unfinished_drafts(_UNFINISHED_DRAFT_LIMIT)}
 
 
-@router.get("/api/drafts/{draft_key}")
-def get_draft(draft_key: str):
+@router.get("/api/drafts/{draft_key}", response_model=None)
+def get_draft(draft_key: str) -> dict:
     key = _require_key(draft_key)
     draft = db.get_draft(key)
     # 없는 임시 저장본은 404 가 아니라 빈 값이다 — 프론트는 이것으로 '아직 없음' 과
@@ -38,8 +38,8 @@ def get_draft(draft_key: str):
     return draft
 
 
-@router.post("/api/drafts/{draft_key}")
-def save_draft(draft_key: str, request: DraftSaveRequest):
+@router.post("/api/drafts/{draft_key}", response_model=None)
+def save_draft(draft_key: str, request: DraftSaveRequest) -> dict[str, str | None]:
     key = _require_key(draft_key)
     # 빈 코드는 삭제다 — updated_at 이 None 이면 저장본이 없다는 뜻이다.
     updated_at = db.save_draft(key, request.code, request.language, request.title, request.tier_name)

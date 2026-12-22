@@ -7,6 +7,7 @@
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 
 _CACHE_MAX = 200
 # key → {"result": dict, "expires": float|None}
@@ -55,7 +56,7 @@ def _release_in_flight(key: str, task: asyncio.Task) -> None:
         task.exception()  # 대기자가 모두 끊긴 경우의 "never retrieved" 경고를 막는다
 
 
-async def run_deduplicated(key: str, factory) -> dict:
+async def run_deduplicated(key: str, factory: Callable[[], Awaitable[dict]]) -> dict:
     """캐시에 있으면 그 값을, 없으면 factory() 작업을 한 번만 띄워 그 결과를 돌려준다.
 
     결과의 캐시 저장은 factory 가 set_cached 로 직접 한다 — 번역 성공 여부를 아는 쪽이다.

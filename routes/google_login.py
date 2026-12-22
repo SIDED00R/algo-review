@@ -57,8 +57,8 @@ def _build_missing_settings_page() -> HTMLResponse | None:
     return _build_login_failed_page(f"로그인 설정({'·'.join(missing)})이 없습니다. 서버 설정을 확인해주세요.", 503)
 
 
-@router.get("/auth/google")
-def start_google_login():
+@router.get("/auth/google", response_model=None)
+def start_google_login() -> HTMLResponse | RedirectResponse:
     if (page := _build_missing_settings_page()) is not None:
         return page
     state = secrets.token_urlsafe(24)
@@ -78,8 +78,10 @@ def start_google_login():
     return response
 
 
-@router.get("/auth/google/callback")
-def handle_google_login_callback(request: Request, code: str = "", state: str = "", error: str = ""):
+@router.get("/auth/google/callback", response_model=None)
+def handle_google_login_callback(
+    request: Request, code: str = "", state: str = "", error: str = ""
+) -> HTMLResponse | RedirectResponse:
     if (page := _build_missing_settings_page()) is not None:
         return page
     expected = request.cookies.get(_STATE_COOKIE, "")

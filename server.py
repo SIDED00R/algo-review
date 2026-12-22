@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -50,7 +51,7 @@ logger = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
-async def manage_lifespan(application: FastAPI):
+async def manage_lifespan(application: FastAPI) -> AsyncIterator[None]:
     try:
         db.run_migrations()
     except OperationalError as e:
@@ -143,17 +144,16 @@ application.include_router(problem_ask.router)
 application.include_router(google_login.router)
 
 
-@application.get("/health")
-def get_health():
+@application.get("/health", response_model=None)
+def get_health() -> dict[str, str]:
     # 경로는 /health — Cloud Run GFE 가 /healthz 를 가로채 컨테이너까지 오지 않는다.
     # 상태코드는 항상 200(프로브가 온디맨드 DB 정지에 묶이면 안 된다). db 필드는 진단용.
-    db_status = "unavailable"
     try:
         with open_session() as session:
             session.execute(text("SELECT 1"))
         db_status = "ok"
     except (SQLAlchemyError, ValueError, ImportError):
-        pass
+        db_status = "unavailable"
     return {"status": "ok", "db": db_status}
 
 
@@ -172,7 +172,7 @@ _INDEX_HTML = (
 )
 
 
-@application.get("/")
-def get_index():
+@application.get("/", response_model=None)
+def get_index() -> HTMLResponse:
     # 셸 문서는 항상 재검증한다 — 자산 URL 이 이 안에 박혀 있어 이게 캐시되면 새 버전이 안 보인다.
     return HTMLResponse(_INDEX_HTML, headers={"Cache-Control": "no-cache"})

@@ -8,8 +8,8 @@ from routes.request_validation import require_language, require_problem_referenc
 router = APIRouter()
 
 
-@router.post("/api/push-review")
-def push_review_to_github(request: PushReviewRequest):
+@router.post("/api/push-review", response_model=None)
+def push_review_to_github(request: PushReviewRequest) -> dict:
     language = require_language(request.language)
     # 조회와 push 가 **같은 ref** 를 써야 한다. 정규화 전 값으로 조회하면 `4/A` 가 0건을
     # 받고, push 는 정규화된 `4A` 경로로 나가 그 문제의 README 를 리뷰 섹션 없이 덮어쓴다.

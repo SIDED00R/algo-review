@@ -3,6 +3,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, field
 
 from sqlalchemy import distinct, func, select, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -87,14 +88,14 @@ def save_review(
     complexity: str = "",
     space_complexity: str = "",
     better_algorithm: str = "",
-    strengths: list = None,
-    weaknesses: list = None,
+    strengths: list | None = None,
+    weaknesses: list | None = None,
     platform: str = "boj",
     problem_reference: str | None = None,
     tier_name: str = "",
     language: str = "",
     problem_statement: str = "",
-):
+) -> None:
     tags = tags or []
     strengths = strengths or []
     weaknesses = weaknesses or []
@@ -258,17 +259,27 @@ def _count_first_submission_tags(session, platform: str) -> dict:
 # 전면 재계산 주기. 그 사이는 `_bump_tag_statistics` 가 증분으로 메우므로 표는 최대 이만큼
 # 뒤처진다.
 _TAG_STATISTICS_RECONCILE_SECONDS = 60
-_tag_statistics_reconciled_at: float | None = None
-# 쿨다운 확인과 갱신 사이를 보호한다.
-_tag_statistics_lock = threading.Lock()
 # 표가 비어 있을 때만 이만큼 기다린다.
 _TAG_STATISTICS_LOCK_WAIT_SECONDS = 5
 
 
+@dataclass
+class _ReconcileState:
+    """이 프로세스가 마지막으로 전면 재계산한 때(time.monotonic). lock 은 쿨다운 확인과 갱신 사이를 보호한다."""
+
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    reconciled_at: float | None = None
+
+    def is_recent(self, now: float) -> bool:
+        return self.reconciled_at is not None and now - self.reconciled_at < _TAG_STATISTICS_RECONCILE_SECONDS
+
+
+_tag_statistics_state = _ReconcileState()
+
+
 def reset_tag_statistics_rebuild_flag() -> None:
     """프로세스 로컬 재계산 쿨다운을 되돌린다. 테스트에서 DB 를 갈아끼울 때 쓴다."""
-    global _tag_statistics_reconciled_at
-    _tag_statistics_reconciled_at = None
+    _tag_statistics_state.reconciled_at = None
 
 
 def _reconcile_tag_statistics() -> None:
@@ -321,23 +332,19 @@ def get_tag_statistics() -> list:
     tag_stats 는 `_bump_tag_statistics` 가 증분으로 채우는 비정규화 표다. 그 경로를 타지 않고
     들어온 행(백필·직접 INSERT)은 빠져 있다. 이 경로가 주기적으로 전면 재계산한다.
     """
-    global _tag_statistics_reconciled_at
-
+    state = _tag_statistics_state
     rows = _read_tag_statistics()
     # 재계산은 한 번에 하나만 돈다. 표가 차 있으면 기다리지 않고, 비어 있으면
     # _TAG_STATISTICS_LOCK_WAIT_SECONDS 만큼 기다린다.
     if rows:
-        acquired = _tag_statistics_lock.acquire(blocking=False)
+        acquired = state.lock.acquire(blocking=False)
     else:
-        acquired = _tag_statistics_lock.acquire(timeout=_TAG_STATISTICS_LOCK_WAIT_SECONDS)
+        acquired = state.lock.acquire(timeout=_TAG_STATISTICS_LOCK_WAIT_SECONDS)
     if not acquired:
         return rows
     try:
         now = time.monotonic()
-        if (
-            _tag_statistics_reconciled_at is not None
-            and now - _tag_statistics_reconciled_at < _TAG_STATISTICS_RECONCILE_SECONDS
-        ):
+        if state.is_recent(now):
             # 대기 중 다른 스레드가 채웠을 수 있다 — 지금 값을 읽는다.
             return _read_tag_statistics()
         try:
@@ -346,9 +353,9 @@ def get_tag_statistics() -> list:
             # 재계산은 멱등이라 다음 주기가 맞춘다. OperationalError 도 DBAPIError 라
             # 버리지 않고 남긴다.
             logger.warning("tag_statistics 재계산 실패 — 다음 주기에 다시 맞춘다: %s", e)
-        _tag_statistics_reconciled_at = now
+        state.reconciled_at = now
     finally:
-        _tag_statistics_lock.release()
+        state.lock.release()
     return _read_tag_statistics()
 
 
@@ -732,7 +739,7 @@ def get_average_codeforces_rating() -> float:
             try:
                 ratings.append(int(tier_name.split()[-1]))
             except ValueError:
-                pass
+                continue  # 숫자가 아닌 라벨은 뺀다. Unrated 는 위 쿼리(_CODEFORCES_RATED)가 이미 뺐다
     return sum(ratings) / len(ratings) if ratings else 1200.0
 
 

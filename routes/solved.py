@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 import analyzer
 import db
+from routes.api_schemas import ReviewResponse
 from routes.problem_resolve import resolve_problem_information, resolve_statement
 from routes.request_validation import (
     build_unsupported_platform_response,
@@ -15,8 +16,8 @@ from routes.upstream_failures import run_llm
 router = APIRouter()
 
 
-@router.post("/api/review-imported/{platform}/{problem_reference}")
-def review_imported(platform: str, problem_reference: str):
+@router.post("/api/review-imported/{platform}/{problem_reference}", response_model=None)
+def review_imported(platform: str, problem_reference: str) -> ReviewResponse:
     platform = require_platform(platform)
     require_openai_key()
 
@@ -101,14 +102,14 @@ def _build_imported_problem_information(platform: str, problem_reference: str, p
     raise build_unsupported_platform_response(platform)
 
 
-@router.delete("/api/solved-history")
-def clear_solved_history():
+@router.delete("/api/solved-history", response_model=None)
+def clear_solved_history() -> dict[str, bool]:
     db.clear_solved_history()
     return {"ok": True}
 
 
-@router.get("/api/solved-history/{platform}/{problem_reference}")
-def get_solved_history_detail(platform: str, problem_reference: str):
+@router.get("/api/solved-history/{platform}/{problem_reference}", response_model=None)
+def get_solved_history_detail(platform: str, problem_reference: str) -> dict[str, str]:
     platform = require_platform(platform)
     problem = db.get_solved_problem(platform, problem_reference)
     if not problem:
@@ -116,7 +117,7 @@ def get_solved_history_detail(platform: str, problem_reference: str):
     return {"code": problem.get("code", "")}
 
 
-@router.get("/api/solved-history")
+@router.get("/api/solved-history", response_model=None)
 def get_solved_history(
     query: str = Query(""),
     platform: str = Query(""),
@@ -125,7 +126,7 @@ def get_solved_history(
     sort: str = Query("date-desc"),
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1),
-):
+) -> dict:
     return db.get_solved_history(
         query=query, platform=platform, tier_min=tier_min, tier_max=tier_max, sort=sort, page=page, per_page=per_page
     )

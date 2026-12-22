@@ -5,8 +5,10 @@
 """
 
 import threading
+from functools import cache
 
 from openai import OpenAI
+from openai.types.chat import ChatCompletion
 
 from config import settings
 
@@ -15,28 +17,29 @@ from config import settings
 _API_TIMEOUT_SECONDS = settings.openai_timeout_seconds
 _MAX_RETRIES = settings.openai_max_retries
 
+
 # 클라이언트는 프로세스에 하나만 둔다 — 호출마다 새로 만들면 httpx 커넥션 풀과 TLS
 # 핸드셰이크를 매번 버린다. settings 는 기동 시 고정되므로 재생성할 이유가 없다.
-_client = None
+# cache 는 동시에 온 첫 호출을 합치지 않아 잠근다.
 _client_lock = threading.Lock()
 
 
 def get_client() -> OpenAI:
-    global _client
-    if _client is not None:
-        return _client
     with _client_lock:
-        if _client is None:
-            _client = OpenAI(
-                api_key=settings.openai_api_key,
-                base_url=settings.openai_base_url or None,
-                timeout=_API_TIMEOUT_SECONDS,
-                max_retries=_MAX_RETRIES,
-            )
-    return _client
+        return _create_client()
 
 
-def require_choice(response) -> None:
+@cache
+def _create_client() -> OpenAI:
+    return OpenAI(
+        api_key=settings.openai_api_key,
+        base_url=settings.openai_base_url or None,
+        timeout=_API_TIMEOUT_SECONDS,
+        max_retries=_MAX_RETRIES,
+    )
+
+
+def require_choice(response: ChatCompletion) -> None:
     """choices 가 비면 인덱싱이 IndexError 로 새어 "list index out of range" 라는 해독
     불가 500 이 된다. .env.example 은 Gemini 호환 엔드포인트를 대안으로 안내하며, 그 경우
     응답 형태가 미묘하게 다를 수 있다. **인덱싱보다 먼저 호출해야 한다.**
@@ -45,7 +48,7 @@ def require_choice(response) -> None:
         raise ValueError("AI 응답에 결과가 없습니다. 제공자 설정(OPENAI_BASE_URL·모델)을 확인해주세요.")
 
 
-def get_choice_text(response) -> str:
+def get_choice_text(response: ChatCompletion) -> str:
     """첫 choice 의 본문. content 가 None 인 응답(도구 호출만 담긴 경우 등)도 있으므로
     `.strip()` 을 바로 붙이지 않는다 — AttributeError 로 새면 원인을 알 수 없다."""
     require_choice(response)

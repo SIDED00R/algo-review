@@ -7,8 +7,8 @@
 
 import logging
 import re
-import threading
 import time
+from dataclasses import dataclass
 
 import requests
 from bs4 import BeautifulSoup
@@ -16,6 +16,7 @@ from bs4 import BeautifulSoup
 import db
 from clients.errors import ProblemNotFoundError, ProblemSearchError, UpstreamUnavailableError
 from clients.http_headers import BROWSER_USER_AGENT
+from clients.problem_snapshot import ProblemSnapshot
 from difficulty_levels import get_leetcode_difficulty_label
 
 logger = logging.getLogger("uvicorn.error")
@@ -35,15 +36,6 @@ _DIFFICULTY_TIER = {"Easy": 1, "Medium": 2, "Hard": 3}
 
 SNAPSHOT_CACHE_KEY = "lc:problemset:v1"
 SNAPSHOT_TTL_SECONDS = 24 * 3600
-
-# 스냅샷은 직접 관리한다(clients/codeforces.py 와 같은 규약). `_snapshot` 대입이 "준비 완료"
-# 신호라 `_by_slug`·`_by_id` 를 먼저 채운 뒤 마지막에 대입한다.
-_FORCE_REFRESH_COOLDOWN_SECONDS = 600
-_last_force_refresh = 0.0
-_snapshot_lock = threading.Lock()
-_snapshot: list[dict] | None = None
-_by_slug: dict[str, dict] | None = None
-_by_id: dict[int, dict] | None = None
 
 # slug → question(titleSlug) 응답. 리뷰 본문·README 섹션·뷰어가 같은 문제를 연달아 읽는다.
 _QUESTION_CACHE_MAX = 300
@@ -201,83 +193,58 @@ def _fetch_leetcode_problemset() -> list[dict]:
     return items
 
 
-def _install_snapshot(items: list[dict]) -> None:
-    """락을 잡은 상태에서만 부른다. `_snapshot` 대입이 마지막이어야 한다."""
-    global _snapshot, _by_slug, _by_id
-    _by_slug = {item["slug"]: item for item in items}
-    _by_id = {item["id"]: item for item in items}
-    _snapshot = items
+@dataclass(frozen=True)
+class _Problemset:
+    items: list[dict]
+    item_by_slug: dict[str, dict]
+    item_by_id: dict[int, dict]
 
 
-def _load_snapshot_items() -> list[dict]:
+def _build_problemset(items: list[dict]) -> _Problemset:
+    return _Problemset(items, {item["slug"]: item for item in items}, {item["id"]: item for item in items})
+
+
+def _load_problemset() -> _Problemset:
     """api_cache(하루) → 원격 → 만료 캐시 순. 전부 실패하면 raise.
 
     스냅샷 42 요청을 인스턴스마다 반복하지 않으려고 api_cache 를 쓴다.
     """
     cached = db.get_cache(SNAPSHOT_CACHE_KEY, SNAPSHOT_TTL_SECONDS)
     if cached:
-        return cached
+        return _build_problemset(cached)
     try:
         fresh = _fetch_leetcode_problemset()
     except Exception as e:
         stale = db.get_stale_cache(SNAPSHOT_CACHE_KEY)
         if stale:
             logger.warning("LeetCode 문제 목록 갱신 실패 — 만료 캐시를 쓴다: %s", e)
-            return stale
+            return _build_problemset(stale)
         raise
     db.set_cache(SNAPSHOT_CACHE_KEY, fresh)
-    return fresh
+    return _build_problemset(fresh)
 
 
-def _get_leetcode_snapshot() -> list[dict]:
-    """프로세스당 1회 받아 재사용한다. 성공 후에는 락 없는 빠른 경로다."""
-    if _snapshot is not None:
-        return _snapshot
-    with _snapshot_lock:
-        if _snapshot is None:
-            _install_snapshot(_load_snapshot_items())
-    return _snapshot
+def _refetch_problemset() -> _Problemset:
+    items = _fetch_leetcode_problemset()
+    db.set_cache(SNAPSHOT_CACHE_KEY, items)
+    return _build_problemset(items)
 
 
-def _try_refresh_snapshot() -> bool:
-    """스냅샷에 없는 문제를 만났을 때 1회 강제 갱신. 쿨다운 안이거나 실패하면 False."""
-    global _last_force_refresh
-    now = time.time()
-    if not _snapshot_lock.acquire(blocking=False):
-        return False
-    try:
-        if now - _last_force_refresh < _FORCE_REFRESH_COOLDOWN_SECONDS:
-            return False
-        _last_force_refresh = now
-        try:
-            fresh = _fetch_leetcode_problemset()
-        except (ValueError, AttributeError, TypeError) as e:
-            logger.warning("LeetCode 스냅샷 갱신 실패 — 기존 스냅샷을 유지한다: %s", e)
-            return False
-        db.set_cache(SNAPSHOT_CACHE_KEY, fresh)
-        _install_snapshot(fresh)
-        return True
-    finally:
-        _snapshot_lock.release()
+_snapshot = ProblemSnapshot("LeetCode", load=_load_problemset, fetch=_refetch_problemset)
 
 
 def reset_leetcode_caches() -> None:
-    """스냅샷·강제 갱신 쿨다운·문제 응답 캐시를 기동 직후로 되돌린다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
-    global _snapshot, _by_slug, _by_id, _last_force_refresh
-    with _snapshot_lock:
-        _snapshot = None
-        _by_slug = None
-        _by_id = None
-        _last_force_refresh = 0.0
+    """스냅샷·갱신 쿨다운·문제 응답 캐시를 기동 직후로 되돌린다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
+    _snapshot.clear()
     _question_cache.clear()
 
 
 def _find_snapshot_item(reference: str) -> dict | None:
-    """번호면 by_id, 아니면 slug 로 찾는다. 형식 오류는 ValueError."""
-    _get_leetcode_snapshot()
+    """번호나 slug 로 찾는다. 형식 오류는 ValueError."""
+    problemset = _snapshot.get()
     if reference.strip().isdigit():
-        return _by_id.get(int(reference))
-    return _by_slug.get(normalize_leetcode_problem_reference(reference))
+        return problemset.item_by_id.get(int(reference))
+    return problemset.item_by_slug.get(normalize_leetcode_problem_reference(reference))
 
 
 def _build_problem_information(item: dict) -> dict:
@@ -296,7 +263,7 @@ def _build_problem_information(item: dict) -> dict:
 def get_leetcode_problem_information(problem_reference: str) -> dict:
     """번호·slug·URL 어느 형식이든 받아 문제 메타를 돌려준다. 없으면 ValueError."""
     item = _find_snapshot_item(problem_reference)
-    if item is None and _try_refresh_snapshot():
+    if item is None and _snapshot.try_refresh():
         item = _find_snapshot_item(problem_reference)
     if item is None:
         raise ValueError(f"LeetCode 문제를 찾을 수 없습니다: {problem_reference.strip()}")
@@ -412,14 +379,14 @@ def search_leetcode_problems_by_tag(tag: str, min_tier: int, max_tier: int, excl
     """스냅샷 로컬 필터. tag 는 이름("Dynamic Programming")과 slug("dynamic-programming") 모두 받는다.
     유료 문제는 빼고 풀이 수 내림차순. 실패는 ProblemSearchError."""
     try:
-        items = _get_leetcode_snapshot()
+        problemset = _snapshot.get()
     except Exception as e:
         logger.warning("LeetCode 문제셋 스냅샷 조회 실패: %s", e)
         raise ProblemSearchError("LeetCode 문제 검색에 실패했습니다.") from e
 
     key = (tag or "").strip().lower()
     results = []
-    for item in items:
+    for item in problemset.items:
         if item["paid"] or not (min_tier <= item["tier"] <= max_tier) or item["slug"] in exclude_references:
             continue
         if key not in item["tag_slugs"] and key not in [name.lower() for name in item["tags"]]:
@@ -435,13 +402,13 @@ def search_leetcode_problems_by_tag(tag: str, min_tier: int, max_tier: int, excl
                 "url": build_leetcode_problem_url(item["slug"]),
             }
         )
-    results.sort(key=lambda result: _by_slug[result["id"]]["total_acs"], reverse=True)
+    results.sort(key=lambda result: problemset.item_by_slug[result["id"]]["total_acs"], reverse=True)
     return results
 
 
 def _get_submission_metadata(slug: str) -> dict:
     """제출 행에 붙일 문제 메타. 스냅샷에 없으면(신규 문제) question 조회로 채운다."""
-    item = _by_slug.get(slug) if _by_slug else None
+    item = _snapshot.get().item_by_slug.get(slug)
     if item is None:
         question = _fetch_leetcode_question(slug)
         if question is None:
@@ -455,7 +422,7 @@ def get_leetcode_user_submissions(username: str, count: int = 20, session: str |
     username = (username or "").strip()
     if not username:
         raise ValueError("LeetCode 사용자 이름을 입력해주세요.")
-    _get_leetcode_snapshot()
+    _snapshot.get()  # 목록을 못 받으면 제출을 읽기 전에 멈춘다
 
     if not session:
         latest = _fetch_recent_accepted_submissions(username, count)

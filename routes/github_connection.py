@@ -66,8 +66,8 @@ def _get_github_oauth_settings():
     return settings.github_client_id, settings.github_client_secret, settings.application_url
 
 
-@router.get("/auth/github")
-def start_github_oauth():
+@router.get("/auth/github", response_model=None)
+def start_github_oauth() -> RedirectResponse:
     client_id, _, application_url = _get_github_oauth_settings()
     if not client_id:
         raise HTTPException(status_code=500, detail="GITHUB_CLIENT_ID가 설정되지 않았습니다.")
@@ -91,8 +91,10 @@ def start_github_oauth():
     return redirect
 
 
-@router.get("/auth/github/callback")
-def handle_github_oauth_callback(request: Request, code: str = "", error: str = "", state: str = ""):
+@router.get("/auth/github/callback", response_model=None)
+def handle_github_oauth_callback(
+    request: Request, code: str = "", error: str = "", state: str = ""
+) -> RedirectResponse:
     client_id, client_secret, application_url = _get_github_oauth_settings()
     if error or not code:
         return RedirectResponse(f"{application_url}/?github=error")
@@ -134,8 +136,8 @@ def handle_github_oauth_callback(request: Request, code: str = "", error: str = 
     return redirect
 
 
-@router.get("/auth/github/status")
-def get_github_status():
+@router.get("/auth/github/status", response_model=None)
+def get_github_status() -> dict:
     github_settings = db.get_github_settings()
     if not github_settings:
         return {"connected": False}
@@ -146,22 +148,22 @@ def get_github_status():
     }
 
 
-@router.post("/auth/github/repo")
-def set_github_repository(request: SetRepositoryRequest):
+@router.post("/auth/github/repo", response_model=None)
+def set_github_repository(request: SetRepositoryRequest) -> dict:
     if not db.get_github_settings():
         raise HTTPException(status_code=400, detail="GitHub 연결 먼저 해주세요.")
     db.update_github_target_repository(request.repository)
     return {"ok": True, "target_repository": request.repository}
 
 
-@router.delete("/auth/github")
-def disconnect_github():
+@router.delete("/auth/github", response_model=None)
+def disconnect_github() -> dict[str, bool]:
     db.delete_github_settings()
     return {"ok": True}
 
 
-@router.get("/auth/github/repos")
-def get_github_repositories():
+@router.get("/auth/github/repos", response_model=None)
+def get_github_repositories() -> dict[str, list[dict]]:
     github_settings = db.get_github_settings()
     if not github_settings:
         raise HTTPException(status_code=400, detail="GitHub 연결이 필요합니다.")

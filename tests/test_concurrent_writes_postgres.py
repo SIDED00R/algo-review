@@ -9,10 +9,11 @@ import threading
 
 import pytest
 from conftest import IS_POSTGRES
+from sqlalchemy import event
+from sqlalchemy.orm import Session
 
 import db
 from db.connection import open_session
-from db.reviews import _bump_tag_statistics
 from db.tables import TagStatistic
 
 pytestmark = pytest.mark.skipif(
@@ -44,33 +45,40 @@ def _run_concurrently(call, count):
     return results, errors
 
 
-def test_bump_tag_statistics_same_new_tag_from_two_transactions_does_not_raise():
-    """두 트랜잭션이 둘 다 "없음" 을 본 뒤 flush 하면 뒤엣것이 PK 중복으로 진다.
-
-    그 예외가 `save_review` 를 빠져나가면 이미 과금된 리뷰 행까지 롤백된다.
-    `session.get` 과 `flush` 사이에 barrier 를 두어 그 창을 겹친다.
-    """
-    tag = "동시성_새태그"
+@pytest.fixture
+def two_aligned_tag_inserts():
+    """두 트랜잭션이 태그를 "없음" 으로 읽은 뒤 INSERT 를 함께 보내게 맞춘다."""
     gate = threading.Barrier(2)
 
-    def bump(_i):
-        with open_session(commit=True) as session:
-            # `_bump_tag_statistics` 의 첫 동작과 같다 — 여기서 둘 다 "없음" 을 본다.
-            assert session.get(TagStatistic, tag) is None
+    def wait_for_other_insert(session, _flush_context, _instances):
+        if any(isinstance(row, TagStatistic) for row in session.new):
             gate.wait(timeout=30)
-            _bump_tag_statistics(session, [tag], "good")
-        return True
 
-    _, errors = _run_concurrently(bump, 2)
+    event.listen(Session, "before_flush", wait_for_other_insert)
+    yield
+    event.remove(Session, "before_flush", wait_for_other_insert)
+
+
+@pytest.mark.usefixtures("two_aligned_tag_inserts")
+def test_save_review_same_new_tag_from_two_transactions_saves_both():
+    """둘 다 "없음" 을 본 뒤 INSERT 하면 뒤엣것이 PK 중복으로 진다.
+
+    그 예외가 `save_review` 를 빠져나가면 이미 과금된 리뷰 행까지 롤백된다.
+    """
+
+    def save(problem_id):
+        db.save_review(problem_id, "문제", 5, ["동시성_새태그"], "print(1)", "fb", "good", tier_name="Silver I")
+
+    _, errors = _run_concurrently(save, 2)
     assert errors == []
 
     with open_session() as session:
-        statistic = session.get(TagStatistic, tag)
+        statistic = session.get(TagStatistic, "동시성_새태그")
     assert statistic.total_count == 2
 
 
 def test_save_review_concurrent_first_reviews_of_new_tag_all_saved():
-    """위 테스트가 좁힌 창을 실제 `save_review` 경로에서 확인한다."""
+    """위 테스트가 맞춘 순서 없이 여러 요청이 겹쳐도 모두 저장된다."""
 
     def save(problem_id):
         db.save_review(problem_id, "문제", 5, ["동시성태그"], "print(1)", "fb", "good", tier_name="Silver I")

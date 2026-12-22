@@ -13,8 +13,8 @@ router = APIRouter()
 _ACTIVITY_WEEKS = 53
 
 
-@router.get("/api/overview")
-def get_overview():
+@router.get("/api/overview", response_model=None)
+def get_overview() -> dict:
     """홈 탭의 현황 — 플랫폼별 문제 수와 평균 난이도, 리뷰 대기 문제 수, 최근 제출 시각."""
     # 시간대 차이로 첫 날의 제출이 잘리지 않게 하루를 더 읽는다.
     since = datetime.now(UTC) - timedelta(weeks=_ACTIVITY_WEEKS, days=1)
@@ -38,13 +38,13 @@ def _build_platform_overview(platform: str) -> dict:
     }
 
 
-@router.get("/api/tier-history")
-def get_tier_history():
+@router.get("/api/tier-history", response_model=None)
+def get_tier_history() -> dict[str, list[dict]]:
     return {"history": db.get_tier_history()}
 
 
-@router.get("/api/stats")
-def get_statistics(platform: str | None = "boj"):
+@router.get("/api/stats", response_model=None)
+def get_statistics(platform: str | None = "boj") -> dict:
     platform = require_platform(platform)
 
     history = db.get_review_history(20, platform=platform)

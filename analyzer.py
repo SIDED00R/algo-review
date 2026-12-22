@@ -124,7 +124,7 @@ def parse_review_json(raw: str) -> dict:
     try:
         return json.loads(raw)
     except json.JSONDecodeError:
-        pass
+        pass  # 백슬래시를 고쳐 아래에서 다시 읽는다
     try:
         return json.loads(_escape_stray_backslashes(raw))
     except json.JSONDecodeError as e:

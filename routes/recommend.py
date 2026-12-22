@@ -9,13 +9,13 @@ from routes.request_validation import build_unsupported_platform_response, requi
 router = APIRouter()
 
 
-@router.get("/api/recommend")
+@router.get("/api/recommend", response_model=None)
 def get_recommendations(
     platform: str = Query("codeforces"),
     exclude: str = Query(""),
     min_level: int | None = Query(None, alias="min"),
     max_level: int | None = Query(None, alias="max"),
-):
+) -> dict:
     """min·max 를 생략하면 평균 난이도로 범위를 자동으로 정한다."""
     # 기본값이 codeforces 라 빈 값만 먼저 채우고 검증은 공용 헬퍼에 맡긴다 —
     # 검증 진입점이 갈리면 케이스 정규화·오류 문구가 라우터마다 달라진다.
@@ -68,7 +68,7 @@ def _parse_excludes(platform: str, exclude: str) -> set:
                 try:
                     extra_exclude.add(int(raw))
                 except ValueError:
-                    pass
+                    continue  # BOJ 번호가 아닌 값은 제외할 문제가 없다
             elif platform == "codeforces":
                 # 저장 시 normalize_codeforces_problem_reference 가 대문자화하므로 여기서도 맞춘다 —
                 # `?exclude=4a` 가 저장된 `4A` 와 매칭되지 않으면 제외가 조용히 무효가 된다.

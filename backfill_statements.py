@@ -128,7 +128,7 @@ def _configure_utf8_stdout() -> None:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
     except (AttributeError, OSError):
-        pass
+        pass  # 인코딩을 바꿀 수 없는 stdout(StringIO 로 갈아 끼웠거나 None)은 그대로 쓴다
 
 
 def _parse_arguments() -> argparse.Namespace:

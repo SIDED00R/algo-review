@@ -85,8 +85,8 @@ def _repush_bundle(platform: str, problem_reference: str, review: dict) -> tuple
     return True, None
 
 
-@router.post("/api/rereview/{platform}/{problem_reference}")
-def rereview_problem(platform: str, problem_reference: str):
+@router.post("/api/rereview/{platform}/{problem_reference}", response_model=None)
+def rereview_problem(platform: str, problem_reference: str) -> dict:
     """문제의 최신 회차가 대기 행이면 AI 리뷰로 채운 뒤, 어느 경우든 저장소 문서를 다시 올린다.
 
     이미 리뷰된 행이면 LLM 을 호출하지 않는다 — push 만 실패했을 때 프론트의

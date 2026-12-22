@@ -20,6 +20,7 @@ import time
 
 from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse, RedirectResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from config import settings
 
@@ -101,10 +102,10 @@ def _is_public(path: str) -> bool:
 class LoginGateMiddleware:
     """로그인하지 않은 요청을 앱에 닿기 전에 돌려보낸다. 셸 문서(/)는 로그인 화면으로 보낸다."""
 
-    def __init__(self, application):
+    def __init__(self, application: ASGIApp) -> None:
         self.application = application
 
-    async def __call__(self, scope, receive, send):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or not is_login_required() or _is_public(scope["path"]):
             await self.application(scope, receive, send)
             return

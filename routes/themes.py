@@ -6,22 +6,22 @@ from routes.request_validation import require_platform
 router = APIRouter()
 
 
-@router.get("/api/themes")
-def get_themes(response: Response, platform: str = "codeforces"):
+@router.get("/api/themes", response_model=None)
+def get_themes(response: Response, platform: str = "codeforces") -> dict[str, list[dict]]:
     # 테마 목록은 정적이라 브라우저 캐시를 허용한다(플랫폼이 쿼리에 있어 URL 별로 갈린다).
     response.headers["Cache-Control"] = "public, max-age=3600"
     platform = require_platform(platform or "codeforces")
     return {"themes": theme_service.list_themes(platform)}
 
 
-@router.get("/api/themes/problems")
+@router.get("/api/themes/problems", response_model=None)
 def get_theme_problems(
     response: Response,
     platform: str = "codeforces",
     themes: str = "",
     min_level: int | None = Query(None, alias="min"),
     max_level: int | None = Query(None, alias="max"),
-):
+) -> dict:
     """themes 는 쉼표로 구분한 테마 id. min·max 를 생략하면 플랫폼 기본 범위다."""
     # 푼 문제 제외 결과라 사용자 상태에 의존 — 브라우저 캐시 금지(클라이언트 캐싱은 localStorage 계층이 담당).
     response.headers["Cache-Control"] = "no-store"

@@ -4,7 +4,7 @@
 결과를 주고, 한쪽에만 상한이 빠진다.
 """
 
-from sqlalchemy import func, or_
+from sqlalchemy import ColumnElement, SQLColumnExpression, func, or_
 
 # 목록 페이지 크기 상한. 프론트가 per_page 를 보내지만 서버가 마지막 말을 한다 —
 # 상한이 없으면 `?per_page=999999` 하나로 전 행 응답이 되살아난다.
@@ -14,14 +14,14 @@ MAX_PAGE_SIZE = 100
 PAGE_SIZE_OPTIONS = (10, 20, 50)
 
 
-def clamp_paging_bounds(page, per_page) -> tuple[int, int]:
+def clamp_paging_bounds(page: int | None, per_page: int | None) -> tuple[int, int]:
     """(page, per_page) 를 안전한 범위로 자른다."""
     page = max(1, int(page or 1))
     per_page = min(MAX_PAGE_SIZE, max(1, int(per_page or DEFAULT_PAGE_SIZE)))
     return page, per_page
 
 
-def build_search_filter(columns, query: str):
+def build_search_filter(columns: tuple[SQLColumnExpression[str], ...], query: str) -> ColumnElement[bool]:
     """제목·문제번호·태그를 한 덩어리로 보는 검색 술어.
 
     검색 판정은 여기 한 곳에만 둔다 — 프론트가 받은 목록을 다시 거르면 같은 검색어가

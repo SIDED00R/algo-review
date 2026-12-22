@@ -17,8 +17,8 @@ from routes.upstream_failures import build_upstream_failure
 router = APIRouter()
 
 
-@router.get("/api/problem/boj/{problem_id}")
-async def get_boj_problem(problem_id: str):
+@router.get("/api/problem/boj/{problem_id}", response_model=None)
+async def get_boj_problem(problem_id: str) -> dict:
     number = int(require_problem_reference("boj", problem_id))
     cache_key = f"boj:{number}"
     return await problem_cache.run_deduplicated(cache_key, lambda: _scrape(cache_key, number))

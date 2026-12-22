@@ -6,7 +6,7 @@ from difficulty_levels import TIER_NAMES
 from platforms import normalize_platform
 
 
-def resolve_tier_name(tier, tier_name) -> str:
+def resolve_tier_name(tier: int, tier_name: str | None) -> str:
     return tier_name or TIER_NAMES.get(tier, "Unrated")
 
 

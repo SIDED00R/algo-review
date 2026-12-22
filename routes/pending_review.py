@@ -17,8 +17,8 @@ router = APIRouter()
 _PENDING_REVIEW = {"efficiency": db.PENDING_EFFICIENCY}
 
 
-@router.post("/api/review/pending")
-def push_without_review(request: ReviewRequest):
+@router.post("/api/review/pending", response_model=None)
+def push_without_review(request: ReviewRequest) -> dict:
     if not request.code.strip():
         raise HTTPException(status_code=400, detail="코드가 비어있습니다.")
     language = require_language(request.language)

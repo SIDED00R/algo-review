@@ -77,12 +77,15 @@ def _kill_tree(process: subprocess.Popen, process_group_id: int | None) -> None:
         try:
             os.killpg(process_group_id, signal.SIGKILL)
         except (ProcessLookupError, PermissionError, OSError):
+            # 남은 프로세스가 없거나(ProcessLookupError), 남았어도 uid 가 달라 죽일 권한이 없다(PermissionError).
             pass
         return
     # 윈도우(로컬 개발)에는 프로세스 그룹 종료가 없다 — 직접 자식만 죽는다.
     try:
         process.kill()
     except OSError:
+        # 윈도우가 살아 있는 자식의 종료를 거부했다. 끝난 자식이면 kill() 은 예외를 내지 않는다.
+        # 호출부의 wait() 는 자식이 스스로 끝날 때까지 기다린다.
         pass
 
 
@@ -111,7 +114,7 @@ def _feed(stream, data: bytes) -> None:
         stream.write(data)
         stream.flush()
     except (BrokenPipeError, ValueError, OSError):
-        # 자식이 입력을 읽지 않고 끝났다 — 정상적인 제출 코드에서도 흔하다.
+        # 자식이 입력을 다 읽지 않고 끝났거나 stdin 을 닫았다 — 정상적인 제출 코드에서도 흔하다.
         pass
     finally:
         _close(stream)
@@ -121,7 +124,7 @@ def _close(stream) -> None:
     try:
         stream.close()
     except (ValueError, OSError):
-        pass
+        pass  # 상대가 먼저 닫은 파이프다. 남은 입력은 버려도 된다
 
 
 def _decode(buffer: bytearray, truncated: bool) -> str:

@@ -12,8 +12,8 @@ router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
 
 
-@router.post("/api/import-github")
-def import_from_github(request: GithubImportRequest):
+@router.post("/api/import-github", response_model=None)
+def import_from_github(request: GithubImportRequest) -> dict:
     repository = request.repository
     problems = _fetch_baekjoonhub_problems(repository, request.token)
 

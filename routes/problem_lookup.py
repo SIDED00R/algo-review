@@ -39,8 +39,8 @@ def _look_up_boj(reference: str) -> dict:
     }
 
 
-@router.get("/api/problem/lookup")
-async def look_up_problem(platform: str, reference: str = ""):
+@router.get("/api/problem/lookup", response_model=None)
+async def look_up_problem(platform: str, reference: str = "") -> dict:
     platform = require_platform(platform)
     # 동기 requests(스냅샷 수 MB·30초) — 이벤트 루프를 막지 않게 스레드로 뺀다.
     # 빈 입력·형식 오류·없는 문제는 400, 상류 장애는 502 다.

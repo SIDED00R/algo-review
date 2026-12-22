@@ -8,8 +8,8 @@ from routes.upstream_failures import run_llm
 router = APIRouter()
 
 
-@router.get("/api/report")
-def get_report(platform: str = "boj"):
+@router.get("/api/report", response_model=None)
+def get_report(platform: str = "boj") -> dict[str, str]:
     # 입력 검증이 환경 검사보다 앞이다 — 반대면 키 없는 서버에서 잘못된 platform 이 500 이 된다.
     # 플랫폼은 statistics.py 와 같이 명시 파라미터로 받는다.
     platform = require_platform(platform)
