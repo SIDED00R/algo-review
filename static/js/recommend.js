@@ -217,22 +217,19 @@ function buildFeedbackButtonsHtml() {
     .join('');
 }
 
-/** 문제 카드 하나. note 는 고른 이유이고, actionsHtml 은 풀기 옆에 놓는 버튼이다. */
-function buildProblemCardHtml(problem, note, actionsHtml = '') {
+/** 문제 카드 하나. note 는 문제 번호 뒤에 잇는 말이고, actionsHtml 은 풀기 옆에 놓는 버튼이다. */
+function buildProblemCardHtml(problem, {note = '', actionsHtml = ''}) {
   return `
     <div class="card problem-card" ${buildProblemAttributes(problem.platform, problem)}>
       ${buildHexagonHtml(problem.platform, problem, 'hexagon-lg')}
-      <div class="item-main">
-        <div class="problem-card-head">
-          <h2>${escapeHtml(problem.title)}</h2>
-          <span class="cell-muted">${escapeHtml(getProblemName(problem))}</span>
-        </div>
-        <p class="desc">${escapeHtml(note)}</p>
-        <div class="problem-card-actions">
-          <button type="button" class="btn-primary btn-sm" data-open-problem>풀기</button>
-          <span class="problem-card-feedback">${actionsHtml}</span>
-          ${buildSaveButtonHtml(problem)}
-        </div>
+      <div>
+        <h3>${escapeHtml(problem.title)}</h3>
+        <p class="desc">${escapeHtml(getProblemName(problem) + note)}</p>
+      </div>
+      ${buildSaveButtonHtml(problem)}
+      <div class="problem-card-actions">
+        <button type="button" class="btn-primary btn-sm" data-open-problem>풀기</button>
+        <span class="problem-card-feedback">${actionsHtml}</span>
       </div>
     </div>`;
 }
@@ -249,24 +246,31 @@ function bindProblemCards(container) {
   bindSaveButtons(container);
 }
 
+/** 태그 하나의 줄 — 태그 이름과 고른 이유, 그 아래 추천한 문제들. */
+function buildRecommendedTagHtml({tag, reason, problems}) {
+  const actionsHtml = buildFeedbackButtonsHtml();
+  return `
+    <section class="tag-row">
+      <div class="tag-row-head">
+        <h2>${escapeHtml(tag)}</h2>
+        <span class="desc">${escapeHtml(reason)}</span>
+      </div>
+      <div class="problem-cards">${problems
+        .map(problem => buildProblemCardHtml(problem, {actionsHtml}))
+        .join('')}</div>
+    </section>`;
+}
+
 function renderRecommendations(data) {
   if (!data.recommendations?.length) {
     recommendResult.innerHTML = buildEmptyRecommendationHtml(data);
     return;
   }
-  const cardsHtml = data.recommendations.flatMap(({tag, reason, problems}) =>
-    problems.map(problem => {
-      rememberShownId(problem.problem_reference);
-      return buildProblemCardHtml(
-        problem,
-        reason ? `${tag}. ${reason}` : tag,
-        buildFeedbackButtonsHtml()
-      );
-    })
-  );
-  recommendResult.innerHTML = `
-    ${buildRecommendationSummaryHtml(data)}
-    <div class="columns problem-cards">${cardsHtml.join('')}</div>`;
+  for (const {problems} of data.recommendations)
+    problems.forEach(problem => rememberShownId(problem.problem_reference));
+  recommendResult.innerHTML =
+    buildRecommendationSummaryHtml(data) +
+    data.recommendations.map(buildRecommendedTagHtml).join('');
 
   bindProblemCards(recommendResult);
   recommendResult.querySelectorAll('.problem-card-feedback').forEach(box => {
@@ -357,12 +361,11 @@ function renderSavedProblems(problems) {
       '<p class="empty-note">저장한 문제가 없습니다. 추천이나 문제 목록에서 책갈피를 누르면 여기에 모입니다.</p>';
     return;
   }
-  recommendResult.innerHTML = `<div class="columns problem-cards">${problems
+  recommendResult.innerHTML = `<div class="problem-cards">${problems
     .map(problem =>
-      buildProblemCardHtml(
-        problem,
-        `${formatLocalDate(problem.created_at)}에 저장했습니다.`
-      )
+      buildProblemCardHtml(problem, {
+        note: `, ${formatLocalDate(problem.created_at)}에 저장`,
+      })
     )
     .join('')}</div>`;
   bindProblemCards(recommendResult);
