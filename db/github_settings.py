@@ -14,7 +14,7 @@ def get_github_settings() -> dict | None:
         }
 
 
-def save_github_settings(access_token: str, github_username: str, target_repository: str = ""):
+def save_github_settings(access_token: str, github_username: str, target_repository: str = "") -> None:
     with open_session(commit=True) as session:
         setting = session.get(GithubSetting, 1)
         if setting is None:
@@ -32,14 +32,14 @@ def save_github_settings(access_token: str, github_username: str, target_reposit
         setting.target_repository = target_repository
 
 
-def update_github_target_repository(target_repository: str):
+def update_github_target_repository(target_repository: str) -> None:
     with open_session(commit=True) as session:
         setting = session.get(GithubSetting, 1)
         if setting is not None:
             setting.target_repository = target_repository
 
 
-def delete_github_settings():
+def delete_github_settings() -> None:
     with open_session(commit=True) as session:
         setting = session.get(GithubSetting, 1)
         if setting is not None:

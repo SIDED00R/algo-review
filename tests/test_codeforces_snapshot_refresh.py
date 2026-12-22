@@ -64,10 +64,10 @@ def test_get_codeforces_problem_information_successful_refresh_finds_new_problem
 
 
 def test_get_codeforces_problem_information_read_during_snapshot_install_finds_problem(monkeypatch):
-    """스냅샷 대입이 "준비 완료" 신호라 lookup 을 다 만든 뒤에 해야 한다.
+    """스냅샷은 lookup 까지 다 만든 뒤에 공개해야 한다.
 
-    빠른 경로는 락을 잡지 않으므로, 스냅샷을 먼저 공개하면 그 사이 들어온 요청이 아직 None 인 lookup 을 받아
-    AttributeError 로 죽는다. lookup 구축을 늦추려고 `_build_lookup` 을 감싼다(공개 경로로는 그 구간을 벌릴 수 없다).
+    빠른 경로는 락을 잡지 않으므로, 먼저 공개하면 그 사이 들어온 요청이 lookup 이 없는 스냅샷을 받아 죽는다.
+    lookup 구축을 늦추려고 `_build_lookup` 을 감싼다(공개 경로로는 그 구간을 벌릴 수 없다).
     """
     real_build = codeforces._build_lookup
     entered = threading.Event()

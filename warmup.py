@@ -10,7 +10,7 @@ logger = logging.getLogger("uvicorn.error")
 WARMUP_DELAY_SECONDS = 0.5  # 외부 API 예절 간격 + 이벤트 루프 양보
 
 
-async def warm_theme_caches():
+async def warm_theme_caches() -> None:
     """기동 직후 백그라운드에서 플랫폼×테마의 기본 범위 문제 풀 캐시를 채운다.
     기본 범위 밖 그룹(백준 다이아·루비)은 그 범위를 고른 첫 요청이 채운다.
     신선한 캐시는 get_group 이 fetch 없이 통과시키므로 반복 기동에 안전하고,

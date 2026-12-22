@@ -10,8 +10,8 @@ from routes.upstream_failures import run_llm
 router = APIRouter()
 
 
-@router.post("/api/problem/ask")
-def ask_about_problem(request: ProblemAskRequest):
+@router.post("/api/problem/ask", response_model=None)
+def ask_about_problem(request: ProblemAskRequest) -> dict[str, str]:
     require_openai_key()
     answer, model = run_llm(
         "질문 답변 실패",

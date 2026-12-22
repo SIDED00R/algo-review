@@ -37,8 +37,8 @@ def _find_run_language(review_language: str) -> str:
     )
 
 
-@router.get("/api/language-solutions/{platform}/{problem_reference}")
-def list_language_solutions(platform: str, problem_reference: str):
+@router.get("/api/language-solutions/{platform}/{problem_reference}", response_model=None)
+def list_language_solutions(platform: str, problem_reference: str) -> dict:
     platform = require_platform(platform)
     problem_reference = require_problem_reference(platform, problem_reference)
     reviews = db.get_reviews_by_problem(platform, problem_reference)
@@ -51,8 +51,10 @@ def list_language_solutions(platform: str, problem_reference: str):
     }
 
 
-@router.post("/api/language-solutions/{platform}/{problem_reference}")
-def save_language_solution(platform: str, problem_reference: str, request: LanguageSolutionSaveRequest):
+@router.post("/api/language-solutions/{platform}/{problem_reference}", response_model=None)
+def save_language_solution(
+    platform: str, problem_reference: str, request: LanguageSolutionSaveRequest
+) -> dict[str, str]:
     platform = require_platform(platform)
     problem_reference = require_problem_reference(platform, problem_reference)
     language = _require_solution_language(request.language)
@@ -63,8 +65,8 @@ def save_language_solution(platform: str, problem_reference: str, request: Langu
     return {"language": language, "updated_at": updated_at}
 
 
-@router.post("/api/language-solutions/{platform}/{problem_reference}/{language}/push")
-def push_language_solution(platform: str, problem_reference: str, language: str):
+@router.post("/api/language-solutions/{platform}/{problem_reference}/{language}/push", response_model=None)
+def push_language_solution(platform: str, problem_reference: str, language: str) -> dict:
     """저장한 풀이의 코드 파일 하나를 리뷰 업로드와 같은 규칙의 문제 폴더에 커밋한다(없으면 새로 생긴다).
 
     README 는 만들지도 덮지도 않는다.

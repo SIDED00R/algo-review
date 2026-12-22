@@ -369,10 +369,14 @@ async function openProblemModal(
     fillSavedSolution(problem);
     fillCodeSnippet();
   });
+  await loadViewerProblem(problem, specification);
+}
 
+/** 문제 본문을 받아 그린다. 실패하면 로딩 자리에 안내를 띄운다. */
+async function loadViewerProblem(problem, specification) {
   try {
     const data = await fetchJsonOk(
-      specification.getViewerUrl(reference),
+      specification.getViewerUrl(problem.reference),
       undefined,
       '문제 로딩 실패'
     );
@@ -383,7 +387,7 @@ async function openProblemModal(
 
     applyProblemData(data);
     applyViewerLanguage(specification, data.category);
-    renderProblemHeader(platform, reference, data);
+    renderProblemHeader(problem.platform, problem.reference, data);
     renderProblemStatement(data);
   } catch (e) {
     // 성공 경로와 같은 세대 가드 — 없으면 늦게 도착한 실패가 다른 모달에 그려진다.

@@ -77,13 +77,13 @@ def _kill_tree(process: subprocess.Popen, process_group_id: int | None) -> None:
         try:
             os.killpg(process_group_id, signal.SIGKILL)
         except (ProcessLookupError, PermissionError, OSError):
-            pass
+            pass  # 그룹이 이미 모두 끝났다
         return
     # 윈도우(로컬 개발)에는 프로세스 그룹 종료가 없다 — 직접 자식만 죽는다.
     try:
         process.kill()
     except OSError:
-        pass
+        pass  # 이미 끝난 프로세스다
 
 
 def _pump(stream, sink: bytearray, truncated: list) -> None:
@@ -121,7 +121,7 @@ def _close(stream) -> None:
     try:
         stream.close()
     except (ValueError, OSError):
-        pass
+        pass  # 닫으며 남은 입력을 비우다 실패해도 자식은 이미 끝났다
 
 
 def _decode(buffer: bytearray, truncated: bool) -> str:

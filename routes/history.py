@@ -6,7 +6,7 @@ from routes.request_validation import require_platform
 router = APIRouter()
 
 
-@router.get("/api/reviews/grouped")
+@router.get("/api/reviews/grouped", response_model=None)
 def list_reviews_grouped(
     query: str = Query(""),
     platform: str = Query(""),
@@ -18,7 +18,7 @@ def list_reviews_grouped(
     sort: str = Query("recent"),
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1),
-):
+) -> dict:
     return db.get_problems_grouped(
         query=query,
         platform=platform,
@@ -31,7 +31,7 @@ def list_reviews_grouped(
     )
 
 
-@router.get("/api/reviews/problem/{platform}/{problem_reference}")
-def get_reviews_by_problem(platform: str, problem_reference: str):
+@router.get("/api/reviews/problem/{platform}/{problem_reference}", response_model=None)
+def get_reviews_by_problem(platform: str, problem_reference: str) -> dict[str, list[dict]]:
     platform = require_platform(platform)
     return {"reviews": db.get_reviews_by_problem(platform, problem_reference)}

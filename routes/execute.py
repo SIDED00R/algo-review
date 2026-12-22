@@ -25,9 +25,8 @@ _METADATA_IDENTITY_URL = "http://metadata.google.internal/computeMetadata/v1/ins
 # ID 토큰 수명은 1시간이다. 만료 판정을 JWT 파싱에 맡기지 않고 넉넉히 짧게 잡아 재발급한다.
 _TOKEN_TTL_SECONDS = 1800
 _token_lock = threading.Lock()
-# (audience, 토큰, 만료 시각). audience 를 함께 들고 있어야 설정이 바뀌었을 때 옛 대상의
-# 토큰을 새 대상에 보내지 않는다 — 그 경우 실행 서비스가 401 을 준다.
-_cached_token: tuple[str, str, float] | None = None
+# audience → (토큰, 만료 시각). 다른 대상의 토큰을 보내면 실행 서비스가 401 을 준다.
+_token_by_audience: dict[str, tuple[str, float]] = {}
 
 # 이 엔드포인트에는 사용자 인증이 없다 — 남용을 IP 단위로만 막을 수 있다.
 # 실행 서비스의 max-instances 가 비용 상한이고, 이쪽은 한 명이 그 상한을 독점하지
@@ -57,11 +56,11 @@ def reset_rate_limit() -> None:
 
 def _get_identity_token(audience: str) -> str:
     """실행 서비스 호출용 ID 토큰. Cloud Run 메타데이터 서버에서 받는다."""
-    global _cached_token
     now = time.time()
     with _token_lock:
-        if _cached_token and _cached_token[0] == audience and _cached_token[2] > now:
-            return _cached_token[1]
+        token, expires_at = _token_by_audience.get(audience, ("", 0.0))
+    if expires_at > now:
+        return token
     response = requests.get(
         _METADATA_IDENTITY_URL,
         params={"audience": audience, "format": "full"},
@@ -71,7 +70,7 @@ def _get_identity_token(audience: str) -> str:
     response.raise_for_status()
     token = response.text.strip()
     with _token_lock:
-        _cached_token = (audience, token, now + _TOKEN_TTL_SECONDS)
+        _token_by_audience[audience] = (token, now + _TOKEN_TTL_SECONDS)
     return token
 
 
@@ -108,8 +107,8 @@ def _delegate_to_executor(base_url: str, execute_request: ExecuteRequest) -> dic
         raise HTTPException(status_code=502, detail="코드 실행 서비스가 오류를 반환했습니다.") from None
 
 
-@router.post("/api/execute")
-def execute_code(execute_request: ExecuteRequest, request: Request):
+@router.post("/api/execute", response_model=None)
+def execute_code(execute_request: ExecuteRequest, request: Request) -> dict:
     _enforce_rate_limit(_get_client_ip(request))
     if settings.executor_url:
         return _delegate_to_executor(settings.executor_url.rstrip("/"), execute_request)

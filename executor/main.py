@@ -25,33 +25,33 @@ class RunRequest(BaseModel):
 
     @field_validator("code")
     @classmethod
-    def validate_code_length(cls, value):
+    def validate_code_length(cls, value: str) -> str:
         if len(value) > MAX_CODE_LENGTH:
             raise ValueError(f"코드는 {MAX_CODE_LENGTH:,}자를 초과할 수 없습니다.")
         return value
 
     @field_validator("stdin")
     @classmethod
-    def validate_stdin_length(cls, value):
+    def validate_stdin_length(cls, value: str) -> str:
         if len(value) > 10_000:
             raise ValueError("입력은 10,000자를 초과할 수 없습니다.")
         return value
 
     @field_validator("timeout_seconds")
     @classmethod
-    def clamp_timeout_seconds(cls, value):
+    def clamp_timeout_seconds(cls, value: int) -> int:
         return max(1, min(value, MAX_TIMEOUT_SECONDS))
 
 
-@application.post("/run")
-def run(request: RunRequest):
+@application.post("/run", response_model=None)
+def run(request: RunRequest) -> dict:
     try:
         return run_code(request.language, request.code, request.stdin, request.timeout_seconds)
     except UnsupportedLanguageError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
 
 
-@application.get("/health")
-def get_health():
+@application.get("/health", response_model=None)
+def get_health() -> dict[str, str]:
     # 경로는 /health — Cloud Run GFE 가 /healthz 를 컨테이너 전에 가로챈다.
     return {"status": "ok"}

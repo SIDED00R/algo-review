@@ -78,8 +78,8 @@ def _call_judge(action: str, call, *args) -> dict:
         raise HTTPException(status_code=502, detail=f"LeetCode {action} 실패 ({type(e).__name__})") from e
 
 
-@router.post("/api/leetcode/run")
-def run_leetcode_examples(request: LeetcodeRunRequest):
+@router.post("/api/leetcode/run", response_model=None)
+def run_leetcode_examples(request: LeetcodeRunRequest) -> dict:
     if not request.cases:
         raise HTTPException(status_code=400, detail="실행할 예제가 없습니다.")
     _enforce_rate_limit()
@@ -87,8 +87,8 @@ def run_leetcode_examples(request: LeetcodeRunRequest):
     return _call_judge("예제 실행", run_examples, slug, question_id, request.language, request.code, request.cases)
 
 
-@router.post("/api/leetcode/submit")
-def submit_to_leetcode(request: LeetcodeSubmitRequest):
+@router.post("/api/leetcode/submit", response_model=None)
+def submit_to_leetcode(request: LeetcodeSubmitRequest) -> dict:
     _enforce_rate_limit()
     slug, question_id = _resolve(request.problem_reference, request.language)
     return _call_judge("제출", submit_solution, slug, question_id, request.language, request.code)

@@ -22,8 +22,8 @@ router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
 
 
-@router.get("/api/problem/lc/{problem_reference}")
-async def get_leetcode_problem(problem_reference: str):
+@router.get("/api/problem/lc/{problem_reference}", response_model=None)
+async def get_leetcode_problem(problem_reference: str) -> dict:
     try:
         slug = normalize_leetcode_problem_reference(problem_reference)
     except ValueError as e:

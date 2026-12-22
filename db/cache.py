@@ -21,7 +21,7 @@ def _fetch(key: str):
         return entry.payload, entry.updated_at
 
 
-def get_cache(key: str, max_age_seconds: int):
+def get_cache(key: str, max_age_seconds: int) -> dict | list | None:
     """신선한 캐시 페이로드를 반환한다. 부재·만료 시 None."""
     row = _fetch(key)
     if not row:
@@ -41,7 +41,7 @@ def get_cache(key: str, max_age_seconds: int):
         return None
 
 
-def get_stale_cache(key: str):
+def get_stale_cache(key: str) -> dict | list | None:
     """수명과 무관하게 캐시 페이로드를 반환한다 — 외부 API 실패 시 폴백용."""
     row = _fetch(key)
     if not row:
@@ -52,7 +52,7 @@ def get_stale_cache(key: str):
         return None
 
 
-def set_cache(key: str, payload) -> None:
+def set_cache(key: str, payload: dict | list) -> None:
     """JSON 직렬화 가능한 페이로드를 upsert한다.
 
     merge() 는 SELECT 후 없으면 INSERT 라, 인스턴스 두 개가 같은 키를 동시에 채우면

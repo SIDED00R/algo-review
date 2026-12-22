@@ -61,7 +61,7 @@ def require_language(language: str) -> str:
     return value
 
 
-def require_problem_reference(platform: str, problem_reference) -> str:
+def require_problem_reference(platform: str, problem_reference: str | None) -> str:
     """저장소 경로·URL 에 쓸 문제 번호를 플랫폼 형식으로 검증한다.
 
     통과시키면 `get_problem_url` 이 던지는 ValueError 가 라우터를 그대로 빠져나가

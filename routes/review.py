@@ -11,7 +11,7 @@ router = APIRouter()
 
 
 @router.post("/api/review", response_model=ReviewResponse)
-def review_code(request: ReviewRequest):
+def review_code(request: ReviewRequest) -> ReviewResponse:
     if not request.code.strip():
         raise HTTPException(status_code=400, detail="코드가 비어있습니다.")
     language = require_language(request.language)

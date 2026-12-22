@@ -17,8 +17,8 @@ router = APIRouter()
 _CODEFORCES_RATE_LIMIT_SECONDS = 2.1
 
 
-@router.post("/api/import-codeforces")
-def import_codeforces_history(request: CodeforcesImportRequest):
+@router.post("/api/import-codeforces", response_model=None)
+def import_codeforces_history(request: CodeforcesImportRequest) -> dict:
     handle = request.handle
 
     api_key = (request.api_key or settings.codeforces_api_key or "").strip() or None

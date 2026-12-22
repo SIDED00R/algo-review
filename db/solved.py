@@ -30,7 +30,7 @@ def save_solved_problem(
     problem_reference: str | None = None,
     tier_name: str = "",
     imported_at: str = "",
-):
+) -> None:
     platform = (platform or "boj").strip().lower()
     problem_reference = (problem_reference or str(problem_id)).strip()
     with open_session() as session:
@@ -85,7 +85,7 @@ def claim_solved_problem(platform: str, problem_reference: str) -> dict | None:
     return normalize_common_row(dict(row))
 
 
-def clear_solved_history():
+def clear_solved_history() -> None:
     with open_session(commit=True) as session:
         session.execute(delete(SolvedHistory))
 

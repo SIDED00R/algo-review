@@ -314,7 +314,14 @@
     editor.getHints = createHintFunction(
       MODE_WORDS[mode || DEFAULT_MODE] || []
     );
+    bindInputHandlers(editor);
 
+    window.codeMirrorEditors[id] = editor;
+    return editor;
+  }
+
+  /** 붙여넣은 들여쓰기를 탭으로 맞추고, 입력할 때 내어쓰기와 자동완성을 돌린다. */
+  function bindInputHandlers(editor) {
     editor.on('beforeChange', (instance, change) => {
       if (change.origin === 'paste') {
         change.update(
@@ -339,9 +346,6 @@
         });
       }
     });
-
-    window.codeMirrorEditors[id] = editor;
-    return editor;
   }
 
   window.getEditorValue = id => window.codeMirrorEditors[id]?.getValue() ?? '';
