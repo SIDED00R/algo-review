@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import logging
 import random
@@ -437,12 +438,19 @@ def get_codeforces_user_submissions(
                 "tier_name": get_codeforces_rating_label(problem.get("rating")),
                 "tags": problem.get("tags", []),
                 "language": submission.get("programmingLanguage", ""),
-                "code": submission.get("source", "") or "",
+                "code": _decode_submission_source(submission),
                 "solved_at": convert_epoch_to_iso(submission.get("creationTimeSeconds")),
                 "problem_url": build_codeforces_problem_url(problem_reference),
             }
         )
     return submissions
+
+
+def _decode_submission_source(submission: dict) -> str:
+    """제출 코드. 키 없이 조회한 제출에는 코드가 없어 빈 문자열이다."""
+    source = base64.b64decode(submission.get("sourceBase64") or "").decode("utf-8", errors="replace")
+    # CF 는 줄바꿈을 CRLF 로 준다. 그대로 두면 에디터에서 낸 회차와 비교할 때 모든 줄이 다르게 나온다.
+    return source.replace("\r\n", "\n")
 
 
 def search_codeforces_problems_by_tag(
