@@ -72,5 +72,5 @@ async def _translate_sections(sections_html: dict[str, str], title: str) -> tupl
         )
     )
     translated = sections_html | {key: html for key, (html, _) in zip(keys, results, strict=True)}
-    # 번역기는 빈 응답을 받으면 원문을 성공으로 돌려준다 — 결과가 여전히 외국어면 실패로 보고 다시 시도하게 한다.
+    # 번역기가 원문을 그대로 돌려줄 수 있다 — 결과가 여전히 외국어면 실패로 보고 다시 시도하게 한다.
     return translated, all(ok for _, ok in results) and not is_foreign_statement(translated.values())

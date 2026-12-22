@@ -11,6 +11,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 
+import anyio
 from sqlalchemy.exc import SQLAlchemyError
 
 import db
@@ -24,7 +25,7 @@ _CACHE_MAX = 200
 _CACHE: dict[str, dict] = {}
 _FALLBACK_TTL_SECONDS = 60  # 번역 실패 시 재시도까지 대기 시간
 
-# 저장된 응답은 그때의 필드 모양 그대로다 — 뷰어 응답의 필드를 바꾸면 v 번호를 올려 옛 저장본을 버린다.
+# 저장된 응답은 만들 때의 코드 그대로다 — 응답 필드, 본문 파싱, 번역 방식을 바꾸면 v 번호를 올려 옛 저장본을 버린다.
 _STORED_KEY_PREFIX = "viewer:v1:"
 _STORED_TTL_SECONDS = 90 * 24 * 60 * 60  # 원래 사이트가 본문·예제를 고치면 이 안에 반영된다
 _STORE_TIMEOUT_SECONDS = 3
@@ -58,9 +59,13 @@ def _set_cached(key: str, result: dict, translation_ok: bool) -> None:
 
 
 async def _call_store(function: Callable, *args):
-    """DB 저장본을 읽거나 쓴다. DB 가 멈춰 있어도 문제는 열려야 하므로 실패는 로그만 남기고 None."""
+    """DB 저장본을 읽거나 쓴다. DB 가 멈춰 있어도 문제는 열려야 하므로 실패는 로그만 남기고 None.
+
+    asyncio.to_thread 를 쓰지 않는다 — 수집·번역과 같은 스레드풀이라, 번역이 풀을 채우면 조회가 줄을 서다
+    시간을 넘기고, DB 가 매달리면 버려진 스레드가 풀을 채워 다른 문제까지 열리지 않는다."""
     try:
-        return await asyncio.wait_for(asyncio.to_thread(function, *args), _STORE_TIMEOUT_SECONDS)
+        with anyio.fail_after(_STORE_TIMEOUT_SECONDS):
+            return await anyio.to_thread.run_sync(function, *args, abandon_on_cancel=True)
     except (SQLAlchemyError, TimeoutError) as e:
         logger.warning("문제 본문 저장본을 읽거나 쓰지 못했다(%s): %s", args[0], type(e).__name__)
         return None

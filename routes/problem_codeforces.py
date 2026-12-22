@@ -56,7 +56,8 @@ async def _scrape_and_translate(cache_key: str, reference_key: str, problem_refe
         "contest_id": raw["contest_id"],
         "index": raw["index"],
     }
-    all_ok = statement_ok and input_ok and output_ok and note_ok
+    # 본문이 없는 200 페이지(구조 변경, 점검)를 오래 저장하면 그 문제는 계속 빈 화면이다.
+    all_ok = bool(statement_ko) and statement_ok and input_ok and output_ok and note_ok
     await problem_cache.save_result(cache_key, result, all_ok)
     return result
 

@@ -20,8 +20,10 @@ TRUNCATION_NOTICE = "_(⚠️ 문제가 너무 길어 번역이 일부 생략되
 
 _INDEX_MARKER_RE = re.compile(r"⟦img:(\d+)⟧")
 
-# HTML 에 적힌 LaTeX 구간. KaTeX 는 텍스트 노드 안에서만 수식을 찾으므로 태그(`<`)를 넘지 않는다.
-_MATH_PATTERN = r"(?<!\\)\$\$(?:\\.|[^$<\\])+\$\$|(?<!\\)\$(?:\\.|[^$<\\])+\$|\\\([^<]*?\\\)|\\\[[^<]*?\\\]"
+# HTML 에 적힌 LaTeX 구간. 문단 같은 블록 태그는 넘지 않는다. 글자 꾸밈 태그는 수식의 일부로 본다 —
+# 빼면 `$ <code>a</code>$. 글 $G$` 에서 `$` 짝이 밀려 사이의 글이 수식으로 묶인다(29000).
+_MATH_BODY = r"(?:\\.|[^$<\\]|</?(?:code|em|strong|b|i|u|span|sub|sup)\b[^>]*>)+"
+_MATH_PATTERN = rf"(?<!\\)\$\${_MATH_BODY}\$\$|(?<!\\)\${_MATH_BODY}\$|\\\([^<]*?\\\)|\\\[[^<]*?\\\]"
 _MATH_RE = re.compile(_MATH_PATTERN, re.DOTALL)
 # 번역기에 원문 대신 `⟦N⟧` 표시로 보내는 부분.
 _PROTECTED_RE = re.compile(r"<pre\b.*?</pre>|<code\b.*?</code>|<img\b[^>]*>|" + _MATH_PATTERN, re.DOTALL)
@@ -36,7 +38,7 @@ _PROTECTED_GUIDE = (
 # 본문 언어를 판정할 때 글로 세는 단어.
 _WORD_RE = re.compile(r"[^\W\d_]{2,}")
 _HANGUL_RE = re.compile(r"[가-힣]")
-# 글자 중 한글이 이 비율에 못 미치면 외국어 본문이다. 한국어 문제는 영어 단어가 많아도 1/3 을 넘고 외국어 문제는 0 이다.
+# 글자 중 한글이 이 비율에 못 미치면 외국어 본문이다. 외국어 본문에 한글 이름이 몇 자 섞여도 뒤집히지 않게 0 보다 크다.
 _KOREAN_LETTER_SHARE = 0.1
 
 # 수식 규칙은 입력 형식에 따라 다르다. CF 텍스트는 프런트가 KaTeX 로 그리므로 $…$ 로 감싼다.
@@ -88,7 +90,7 @@ def _unmask_image_markers(text: str, urls: list[str]) -> str:
 
 
 def _mask_protected_parts(html: str) -> tuple[str, list[str]]:
-    """수식, 그림, `<pre>` 를 `⟦N⟧` 으로 바꾼다. 같은 내용은 같은 번호다.
+    """수식, 그림, 코드를 `⟦N⟧` 으로 바꾼다. 같은 내용은 같은 번호다.
 
     그대로 보내면 LLM 이 `$N$개` 를 `$N개` 로 옮겨 적어 그 뒤의 수식이 모두 깨진다."""
     originals: list[str] = []
@@ -102,17 +104,14 @@ def _mask_protected_parts(html: str) -> tuple[str, list[str]]:
 
 
 def _unmask_protected_parts(html: str, originals: list[str]) -> str:
-    """`⟦N⟧` 을 원문으로 되돌린다. 원문에 있던 수식이나 그림이 하나라도 사라졌거나 표시가 깨졌으면 ValueError."""
-
-    def _replace_with_original(match: re.Match) -> str:
-        index = int(match.group(1))
-        return originals[index] if index < len(originals) else match.group()
-
-    html = _PROTECTED_MARKER_RE.sub(_replace_with_original, html)
-    missing_count = sum(original not in html for original in originals)
-    if missing_count or re.search(r"⟦\d", html):
+    """`⟦N⟧` 을 원문으로 되돌린다. 하나라도 사라졌거나, 없는 번호가 있거나, 표시가 깨졌으면 ValueError."""
+    indexes = {int(number) for number in _PROTECTED_MARKER_RE.findall(html)}
+    # 번역기가 표시 대신 원문을 그대로 적었으면 사라진 것이 아니다.
+    missing_count = sum(index not in indexes and original not in html for index, original in enumerate(originals))
+    has_unknown_index = any(index >= len(originals) for index in indexes)
+    if missing_count or has_unknown_index or re.search("[⟦⟧]", _PROTECTED_MARKER_RE.sub("", html)):
         raise ValueError(f"번역문에서 수식이나 그림이 깨졌다(사라진 것 {missing_count}개)")
-    return html
+    return _PROTECTED_MARKER_RE.sub(lambda match: originals[int(match.group(1))], html)
 
 
 def _count_letters(html: str) -> tuple[int, int]:
@@ -157,20 +156,23 @@ def _build_system_prompt(source: str, html: bool) -> str:
 
 
 def translate_statement(text: str, title: str, *, source: str, html: bool = False, latex: bool = False) -> str:
-    """번역 성공 시 번역문, 응답이 비어 있으면 원문을 그대로 반환. API 예외는 전파한다.
+    """번역문을 돌려준다. 응답이 비어 있으면 ValueError 를 던지고, API 예외는 전파한다.
 
     source 는 프롬프트에 적는 출처("Codeforces" 등). html=True 면 태그를 보존하는 규칙을 더한다.
     latex=True 는 화면이 KaTeX 로 그리는 HTML(백준)이다. 수식과 그림을 원문대로 되돌리고, 하나라도 사라졌으면
     ValueError 를 던진다. LeetCode 에는 쓰지 않는다 — 본문의 `$5 … $10` 이 금액이라 그 사이 글이 번역되지 않는다.
 
-    응답이 max_tokens 에 걸려 잘린 경우도 성공으로 간주해 잘린 번역문 + TRUNCATION_NOTICE 를 반환한다.
-    뷰어 라우터는 성공 결과를 캐시한다(routes/problem_cache.py).
+    응답이 max_tokens 에 걸려 잘린 경우도 성공으로 간주해 잘린 번역문 + TRUNCATION_NOTICE 를 반환한다
+    (latex=True 에서 잘린 뒤쪽에만 있던 수식이나 그림이 있으면 위의 ValueError 다).
 
     CF 입력은 이미 clients.codeforces.normalize_codeforces_math 를 거친 $…$ 형식이다.
     """
     text, image_urls = _mask_image_markers(text)
-    text, originals = _mask_protected_parts(text) if latex else (text, [])
-    translated = _unmask_protected_parts(_request_translation(text, title, source, html, originals), originals)
+    if latex:
+        text, originals = _mask_protected_parts(text)
+        translated = _unmask_protected_parts(_request_translation(text, title, source, html, originals), originals)
+    else:
+        translated = _request_translation(text, title, source, html, [])
     return _unmask_image_markers(translated, image_urls)
 
 
@@ -195,9 +197,11 @@ def _request_translation(text: str, title: str, source: str, html: bool, origina
         temperature=_TEMPERATURE,
     )
     require_choice(response)
+    answer = get_choice_text(response)
+    if not answer:
+        raise ValueError("번역 응답이 비어 있다")
     if response.choices[0].finish_reason == "length":
         # 응답이 max_tokens 에 걸려 문장 중간에서 잘렸다. 잘린 번역을 성공으로 간주해
         # 캐시하고, 잘렸다는 사실만 사용자에게 알린다.
-        return f"{get_choice_text(response) or text}\n\n{TRUNCATION_NOTICE}"
-
-    return get_choice_text(response) or text
+        return f"{answer}\n\n{TRUNCATION_NOTICE}"
+    return answer
