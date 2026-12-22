@@ -4,10 +4,12 @@
 빈 코드는 저장하지 않고 행을 지운다.
 """
 
+from sqlalchemy import exists, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from db.connection import open_session
-from db.tables import CodeDraft
+from db.tables import CodeDraft, LanguageSolution, Review
+from platforms import PLATFORMS
 from timestamps import get_utc_now_iso
 
 
@@ -24,22 +26,61 @@ def get_draft(draft_key: str) -> dict | None:
         }
 
 
-def _merge_draft(draft_key: str, code: str, language: str, now: str) -> None:
+def get_unfinished_drafts(limit: int) -> list[dict]:
+    """아직 끝내지 않은 임시 저장본을 최근 저장 순으로 돌려준다. 코드는 싣지 않는다.
+
+    저장본은 리뷰하거나 풀이로 저장한 뒤에도 남는다. 그 뒤로 고치지 않은 저장본은 끝낸 것으로 보고 뺀다.
+    `solution_language` 는 언어별 풀이 모드의 언어이고 일반 모드면 빈 문자열이다.
+    """
+    problem_key = Review.platform + ":" + Review.problem_reference
+    solution_key = (
+        LanguageSolution.platform + ":" + LanguageSolution.problem_reference + ":" + LanguageSolution.language
+    )
+    select_statement = (
+        select(CodeDraft.draft_key, CodeDraft.title, CodeDraft.tier_name, CodeDraft.language, CodeDraft.updated_at)
+        .where(
+            # 문제 키가 아닌 옛 자리(코드 리뷰 탭의 `main`)는 열 문제가 없다.
+            or_(*[CodeDraft.draft_key.startswith(f"{platform}:") for platform in PLATFORMS]),
+            ~exists().where(problem_key == CodeDraft.draft_key, Review.created_at >= CodeDraft.updated_at),
+            ~exists().where(solution_key == CodeDraft.draft_key, LanguageSolution.updated_at >= CodeDraft.updated_at),
+        )
+        .order_by(CodeDraft.updated_at.desc())
+        .limit(limit)
+    )
+    with open_session() as session:
+        rows = [dict(row) for row in session.execute(select_statement).mappings().all()]
+    for row in rows:
+        platform, problem_reference, *rest = row["draft_key"].split(":")
+        row["platform"] = platform
+        row["problem_reference"] = problem_reference
+        row["solution_language"] = rest[0] if rest else ""
+    return rows
+
+
+def _merge_draft(draft: dict) -> None:
     with open_session(commit=True) as session:
-        session.merge(CodeDraft(draft_key=draft_key, code=code, language=language, updated_at=now))
+        session.merge(CodeDraft(**draft))
 
 
-def save_draft(draft_key: str, code: str, language: str = "") -> str | None:
+def save_draft(draft_key: str, code: str, language: str = "", title: str = "", tier_name: str = "") -> str | None:
     """임시 저장본을 upsert 하고 저장 시각을 돌려준다. 코드가 비면 지우고 None 을 돌려준다."""
     if not code.strip():
         delete_draft(draft_key)
         return None
     now = get_utc_now_iso()
+    draft = {
+        "draft_key": draft_key,
+        "code": code,
+        "language": language,
+        "title": title,
+        "tier_name": tier_name,
+        "updated_at": now,
+    }
     try:
-        _merge_draft(draft_key, code, language, now)
+        _merge_draft(draft)
     except IntegrityError:
         # merge 는 SELECT 후 없으면 INSERT 다. 재시도 시점에는 행이 있어 UPDATE 가 된다.
-        _merge_draft(draft_key, code, language, now)
+        _merge_draft(draft)
     return now
 
 

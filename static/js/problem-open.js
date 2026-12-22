@@ -1,6 +1,4 @@
-// 문제 직접 열기 — 추천 탭 상단 카드. 입력(번호·slug·URL)을 서버(/api/problem/lookup)가 정규 ref 와
-// 제목·난이도로 풀어 주면 추천 카드와 같은 openProblemModal 로 뷰어를 연다. 입력값을 그대로 ref 로 쓰면
-// 임시 저장 키·LeetCode 채점기·push 본문 매칭이 어긋난다.
+// 문제 바로 열기 — 홈 탭의 카드. ⌘K 팔레트(command-palette.js)도 같은 조회(lookupProblem)를 쓴다.
 const openProblemPlatform = document.getElementById('open-problem-platform');
 const openProblemReference = document.getElementById('open-problem-ref');
 const openProblemHelp = document.getElementById('open-problem-help');
@@ -14,6 +12,17 @@ function syncOpenProblemInputUi() {
   const specification = getPlatformSpecification(openProblemPlatform.value);
   openProblemReference.placeholder = specification.placeholder;
   openProblemHelp.textContent = specification.help;
+}
+
+/** 입력(번호·slug·URL)을 서버가 정규 ref·제목·난이도로 푼다. 입력값을 그대로 ref 로 쓰면
+ *  임시 저장 키·LeetCode 채점기·push 본문 매칭이 어긋난다. */
+function lookupProblem(platform, reference) {
+  const parameters = new URLSearchParams({platform, reference});
+  return fetchJsonOk(
+    `/api/problem/lookup?${parameters}`,
+    undefined,
+    '문제 조회 실패'
+  );
 }
 
 // 조회 세대 — 입력칸 Enter 는 버튼 disabled 와 무관하게 조회를 다시 시작한다. 늦게 온 이전 응답이
@@ -32,12 +41,7 @@ async function openProblemByReference() {
   const token = ++openProblemToken;
   setLoading(openProblemButton, true);
   try {
-    const parameters = new URLSearchParams({platform, reference});
-    const problem = await fetchJsonOk(
-      `/api/problem/lookup?${parameters}`,
-      undefined,
-      '문제 조회 실패'
-    );
+    const problem = await lookupProblem(platform, reference);
     if (token !== openProblemToken) return;
     openProblemModal(
       problem.platform,

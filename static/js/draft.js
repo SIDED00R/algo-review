@@ -17,6 +17,7 @@
   //   loaded    : 저장본을 읽었는지. 읽었을 때만 자동 저장한다.
   //   token     : 자리 세대. 늦게 온 응답을 버리는 데 쓴다.
   //   blankCode : 빈 코드로 취급하는 내용(프로그램이 채운 문제 스텁). 저장 때 '' 로 바꾼다.
+  //   problem   : 저장본과 함께 보낼 제목(title)과 난이도(tierName)를 든 객체. 제목은 문제를 읽은 뒤 바뀔 수 있어 저장할 때 읽는다.
   const drafts = {};
 
   function getDraftState(editorId) {
@@ -29,6 +30,7 @@
         timer: null,
         dirtySinceMilliseconds: 0,
         blankCode: '',
+        problem: null,
       };
     }
     return drafts[editorId];
@@ -90,7 +92,12 @@
         {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({code, language: getDraftLanguage(editorId)}),
+          body: JSON.stringify({
+            code,
+            language: getDraftLanguage(editorId),
+            title: state.problem.title || '',
+            tier_name: state.problem.tierName || '',
+          }),
         },
         '임시 저장 실패'
       );
@@ -153,14 +160,16 @@
     );
   }
 
-  /** 에디터를 임시 저장 키에 붙이고, 저장본이 있으면 복원한다. 조회가 끝나면 resolve 된다. */
-  async function bindDraft(editorId, key) {
+  /** 에디터를 임시 저장 키에 붙이고, 저장본이 있으면 복원한다. 조회가 끝나면 resolve 된다.
+   *  problem 의 title·tierName 은 저장본에 함께 담겨 홈의 '이어서 풀기' 목록에 보인다. */
+  async function bindDraft(editorId, key, problem) {
     // 에디터가 없으면(CodeMirror 미로드) 붙지 않는다.
     if (!window.codeMirrorEditors?.[editorId]) return;
     const state = getDraftState(editorId);
     clearTimeout(state.timer);
     const token = ++state.token;
     state.key = key;
+    state.problem = problem;
     state.savedCode = '';
     state.blankCode = '';
     state.loaded = false;
@@ -191,14 +200,15 @@
     restoreDraft(editorId, data);
   }
 
-  /** 자리를 떠난다 — 대기 중인 변경을 보내고 키를 뗀다. 응답을 기다리지 않는다. */
-  function unbindDraft(editorId) {
+  /** 자리를 떠난다 — 대기 중인 변경을 보내고 키를 바로 뗀다. 보낸 저장이 끝나면 resolve 된다. */
+  async function unbindDraft(editorId) {
     const state = getDraftState(editorId);
     if (!state.key) return;
-    saveDraft(editorId, false);
+    const saved = saveDraft(editorId, false);
     state.key = null;
     state.token++;
     setDraftStatus(editorId, '');
+    await saved;
   }
 
   window.bindDraft = bindDraft;

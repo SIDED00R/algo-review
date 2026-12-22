@@ -1,7 +1,8 @@
-// ⌘K 팔레트 — 탭 이동과 '지난 제출 불러오기'.
+// ⌘K 팔레트 — 탭 이동과 '지난 제출 불러오기', 번호로 문제 열기.
 // 내부 이름이 많아 IIFE 로 감싼다(최상위 const 이름이 겹치면 전체 스크립트가 죽는다).
 (function () {
   const TABS = [
+    ['home', '홈'],
     ['review', '코드 리뷰'],
     ['recommend', '문제 추천'],
     ['themes', '테마별 문제'],
@@ -10,6 +11,7 @@
     ['history', '리뷰 기록'],
     ['import', '기록 가져오기'],
   ];
+  const ROOT_PLACEHOLDER = '할 일이나 문제 번호를 입력하세요';
 
   const overlay = document.getElementById('cmdk');
   if (!overlay) return;
@@ -108,13 +110,56 @@
       },
     });
     const normalizedQuery = query.trim().toLowerCase();
-    return normalizedQuery
-      ? items.filter(item => item.label.toLowerCase().includes(normalizedQuery))
-      : items;
+    if (!normalizedQuery) return items;
+    return [
+      ...buildOpenProblemRows(query.trim()),
+      ...items.filter(item =>
+        item.label.toLowerCase().includes(normalizedQuery)
+      ),
+    ];
   }
 
-  // 세대 토큰 — 목록 조회가 늦게 끝나면 이미 다른 모드로 넘어간 팔레트를 덮는다.
+  /** 입력이 문제 번호 모양인 플랫폼마다 '열기' 항목을 만든다. 숫자만이면 백준과 LeetCode 둘 다다. */
+  function buildOpenProblemRows(reference) {
+    return APPLICATION_METADATA.platforms
+      .map(platform => platform.id)
+      .filter(platform =>
+        getPlatformSpecification(platform).referencePattern.test(reference)
+      )
+      .map(platform => ({
+        label: `${getPlatformSpecification(platform).label} ${reference} 열기`,
+        description: '문제 뷰어',
+        run: () => openProblem(platform, reference),
+      }));
+  }
+
+  // 세대 토큰 — 조회가 늦게 끝나면 이미 다른 모드로 넘어간 팔레트를 덮는다.
   let paletteToken = 0;
+
+  async function openProblem(platform, reference) {
+    const token = ++paletteToken;
+    setRows([], '문제 찾는 중...');
+    render();
+    try {
+      const problem = await lookupProblem(platform, reference);
+      if (token !== paletteToken) return;
+      // 팔레트는 문제 뷰어 위에서도 열린다 — 열린 뷰어를 닫아 쓰던 코드를 임시 저장한 뒤 새 문제를 연다.
+      closeOpenModals();
+      // 닫힌 창의 포커스 복원(마이크로태스크)이 끝난 뒤에 연다 — 같은 틱에 열면 그 복원이 포커스를 뷰어 뒤로 가져간다.
+      queueMicrotask(() =>
+        openProblemModal(
+          problem.platform,
+          problem.problem_reference,
+          problem.title,
+          problem.tier_name
+        )
+      );
+    } catch (e) {
+      if (token !== paletteToken) return;
+      setRows(buildRootRows(input.value), e.message);
+      render();
+    }
+  }
 
   const PALETTE_RESULT_LIMIT = 40;
 
@@ -207,6 +252,8 @@
 
   function refresh() {
     if (mode === 'root') {
+      // 찾는 중이던 문제는 버린다 — 입력을 고친 뒤에 옛 문제가 열린다.
+      paletteToken++;
       setRows(buildRootRows(input.value));
       render();
       return;
@@ -230,7 +277,7 @@
     mode = 'root';
     setCrumb('');
     input.value = '';
-    input.placeholder = '무엇을 할까요?';
+    input.placeholder = ROOT_PLACEHOLDER;
     refresh();
     // 포커스 이동·복원은 modal-accessibility 에 맡긴다(registerModal 의 initialFocus).
     // 직접 input.focus() 하면 공통 모듈이 '열기 전 포커스' 로 자기 자신을 기억한다.
@@ -252,7 +299,7 @@
       mode = 'root';
       setCrumb('');
       input.value = '';
-      input.placeholder = '무엇을 할까요?';
+      input.placeholder = ROOT_PLACEHOLDER;
       refresh();
       return true;
     }

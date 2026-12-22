@@ -34,6 +34,7 @@ CODEFORCES_RATING_STEP = 100
 # 서버가 받는 정렬 키와 그 이름. 첫 항목이 기본 정렬이다(db.reviews.get_problems_grouped·db.solved.get_solved_history).
 REVIEW_SORTS = (
     ("recent", "최근순"),
+    ("oldest", "오래된순"),
     ("tier_desc", "난이도 높은순"),
     ("tier_asc", "난이도 낮은순"),
     ("pid_asc", "문제 번호순"),

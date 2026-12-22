@@ -298,6 +298,9 @@ class DraftSaveRequest(BaseModel):
     code: str
     # 복원할 때 되돌릴 언어 선택 값이다 — select 의 option value 라 짧다.
     language: str = Field(default="", max_length=50)
+    # 임시 저장 목록에 보일 문제 제목과 난이도 이름이다.
+    title: str = Field(default="", max_length=MAX_TITLE_LENGTH)
+    tier_name: str = Field(default="", max_length=50)
 
     @field_validator("code")
     @classmethod

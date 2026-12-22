@@ -64,12 +64,14 @@ function findLevelGroupByName(platform, tierName) {
   );
 }
 
+// referencePattern 은 ⌘K 입력이 그 플랫폼의 문제 번호인지 고르는 데 쓴다. 맞는 번호인지는 서버가 판정한다.
 const PLATFORMS = {
   boj: {
     label: getPlatformLabel('boj'),
     referenceField: 'problem_id',
     placeholder: '예) 1000',
     help: '백준: 숫자만 입력하세요. 예) 1000',
+    referencePattern: /^\d+$/,
     averageLabel: '평균 레벨',
     averageMonospace: false,
     // 서버 라벨(TIER_NAMES[int(avg)])과 같은 내림이어야 배지 색과 글자가 맞는다.
@@ -95,6 +97,7 @@ const PLATFORMS = {
     referenceField: 'problem_reference',
     placeholder: '예) 4A 또는 4/A',
     help: 'Codeforces: contestId + index 형식. 예) 4A, 4/A',
+    referencePattern: /^\d+\s*[-/_ ]?\s*[a-z][a-z0-9]*$/i,
     averageLabel: '평균 레이팅',
     averageMonospace: true,
     roundAverageTier: average => Math.floor(average),
@@ -119,6 +122,9 @@ const PLATFORMS = {
     referenceField: 'problem_reference',
     placeholder: '예) 175, two-sum 또는 문제 URL',
     help: 'LeetCode: 번호, slug, 문제 URL 중 하나. 예) 175, two-sum',
+    // 하이픈 없는 slug(triangle)는 명령 이름 검색과 구분되지 않아 뺀다.
+    referencePattern:
+      /^(?:\d+|[a-z0-9]+(?:-[a-z0-9]+)+|https?:\/\/(?:www\.)?leetcode\.(?:com|cn)\/problems\/\S+)$/i,
     averageLabel: '평균 난이도',
     averageMonospace: false,
     // 서버 라벨(get_leetcode_difficulty_label(int(average + 0.5)))과 같은 half-up 반올림 — 2.5 는 양쪽 다 Hard 다.

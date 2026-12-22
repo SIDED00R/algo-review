@@ -12,11 +12,19 @@ router = APIRouter()
 # 이 값이 그대로 PK 가 된다. LeetCode slug 는 길어질 수 있어 상한을 넉넉히 둔다.
 _KEY_PATTERN = re.compile(r"^[A-Za-z0-9:_-]{1,120}$")
 
+# 홈의 '이어서 풀기'에 보일 개수 상한.
+_UNFINISHED_DRAFT_LIMIT = 10
+
 
 def _require_key(draft_key: str) -> str:
     if not _KEY_PATTERN.match(draft_key):
         raise HTTPException(status_code=400, detail="임시 저장 키 형식이 올바르지 않습니다.")
     return draft_key
+
+
+@router.get("/api/drafts")
+def list_unfinished_drafts():
+    return {"drafts": db.get_unfinished_drafts(_UNFINISHED_DRAFT_LIMIT)}
 
 
 @router.get("/api/drafts/{draft_key}")
@@ -34,5 +42,5 @@ def get_draft(draft_key: str):
 def save_draft(draft_key: str, request: DraftSaveRequest):
     key = _require_key(draft_key)
     # 빈 코드는 삭제다 — updated_at 이 None 이면 저장본이 없다는 뜻이다.
-    updated_at = db.save_draft(key, request.code, request.language)
+    updated_at = db.save_draft(key, request.code, request.language, request.title, request.tier_name)
     return {"key": key, "updated_at": updated_at}

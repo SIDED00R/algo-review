@@ -360,6 +360,16 @@ def get_total_review_count(platform: str) -> int:
         )
 
 
+def get_submission_times(since: str) -> list[str]:
+    """since(UTC ISO 문자열) 이후 모든 회차의 제출 시각을 오래된 순으로 돌려준다."""
+    with open_session() as session:
+        return list(
+            session.scalars(
+                select(Review.created_at).where(Review.created_at >= since).order_by(Review.created_at.asc())
+            ).all()
+        )
+
+
 def _tally_tag_efficiency(rows: list) -> dict:
     """행 목록을 태그별로 순회해 good/poor/total 카운트를 누적한 dict를 반환."""
     counts: dict[str, dict] = {}
@@ -475,6 +485,7 @@ def get_problems_grouped(
     ranked = _build_ranked_reviews()
     select_statement = _filter_latest_rounds(ranked, query, platform, tier_min, tier_max, efficiency)
     order = {
+        "oldest": (ranked.c.last_submitted.asc(), ranked.c.problem_reference.asc()),
         "tier_desc": (ranked.c.tier.desc(), ranked.c.problem_reference.asc()),
         "tier_asc": (ranked.c.tier.asc(), ranked.c.problem_reference.asc()),
         # 번호순은 problem_id(정수)로 — problem_reference 는 문자열이라 `1000` 이 `999` 보다 앞선다.
