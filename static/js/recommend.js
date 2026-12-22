@@ -361,13 +361,15 @@ function renderSavedProblems(problems) {
       '<p class="empty-note">저장한 문제가 없습니다. 추천이나 문제 목록에서 책갈피를 누르면 여기에 모입니다.</p>';
     return;
   }
-  recommendResult.innerHTML = `<div class="problem-cards">${problems
-    .map(problem =>
-      buildProblemCardHtml(problem, {
-        note: `, ${formatLocalDate(problem.created_at)}에 저장`,
-      })
-    )
-    .join('')}</div>`;
+  recommendResult.innerHTML = `
+    <h2 class="visually-hidden">저장한 문제</h2>
+    <div class="problem-cards">${problems
+      .map(problem =>
+        buildProblemCardHtml(problem, {
+          note: `, ${formatLocalDate(problem.created_at)}에 저장`,
+        })
+      )
+      .join('')}</div>`;
   bindProblemCards(recommendResult);
 }
 

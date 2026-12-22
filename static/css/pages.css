@@ -11,7 +11,7 @@
 .problem-card h3 { overflow-wrap: anywhere; }
 .problem-card > .icon-button { align-self: start; }
 .problem-card-actions { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-1); }
-.problem-card-actions .btn-sm { padding-inline: 9px; }
+.problem-card-actions .btn-sm { padding-inline: var(--s-2); }
 /* 반응 버튼을 풀기 버튼과 한 줄에 흘린다. 묶음이 상자를 가지면 좁은 화면에서 묶음째 다음 줄로 밀린다 */
 .problem-card-feedback { display: contents; }
 
@@ -23,13 +23,14 @@
 /* ═══ 통계 ═══ */
 .chart-frame { position: relative; height: var(--h-chart); }
 
-.level-summary { display: flex; align-items: center; gap: 22px; }
+/* 숫자표가 도넛 옆에 들지 못하는 폭에서는 아래로 내려간다 */
+.level-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; }
 .donut { flex: none; width: var(--w-donut); }
 .donut circle { fill: none; stroke: var(--level-chart, var(--line-strong)); stroke-width: 26; }
 .donut text { text-anchor: middle; fill: var(--fg); }
 .donut .donut-total { font-size: 30px; font-weight: 800; }
 .donut .donut-unit { font-size: 14px; fill: var(--fg-muted); }
-.level-table { flex: 1; min-width: 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.level-table { flex: 1 1 auto; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .level-table :is(th, td) { padding: 0 var(--s-1); text-align: right; font-weight: 500; }
 .level-table thead :is(th, td) { height: 30px; color: var(--fg-muted); font-size: var(--fs-sm); }
 .level-table tbody :is(th, td) { height: 44px; border-top: var(--bw) solid var(--line); }
@@ -38,7 +39,6 @@
 .level-table .level-total { font-size: var(--fs-base); font-weight: 700; }
 .level-mark { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: var(--r-xs);
   background: var(--level-chart, var(--line-strong)); }
-@media (max-width: 560px) { .level-summary { flex-direction: column; } .level-table { width: 100%; } }
 
 .share { display: flex; align-items: center; gap: var(--s-3); color: var(--fg-muted); }
 .share .bar { flex: 1; max-width: var(--w-share); min-width: var(--w-switch); }
