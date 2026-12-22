@@ -16,23 +16,31 @@ function buildHistoryQuery() {
   return buildListQuery({
     query: document.getElementById('h-search')?.value || '',
     efficiency: document.getElementById('h-eff')?.value || '',
-    // 첫 조회는 필터 줄을 그리기 전이라 정렬 칸이 없다 — 서버 표의 첫 정렬(기본)을 보낸다.
-    sort:
-      document.getElementById('h-sort')?.value ||
-      APPLICATION_METADATA.review_sorts[0].value,
+    sort: document.getElementById('h-sort')?.value,
     page: historyPage,
     per_page: HISTORY_PER_PAGE,
     ...getTierGroupParameters(tierKey),
   });
 }
 
-async function loadHistory({keepControls = false} = {}) {
-  const list = document.getElementById('history-list');
+/** 검색 조건을 정해 리뷰 기록 탭을 연다. 주지 않은 조건은 기본값으로 되돌린다. */
+function openHistoryTab({efficiency = '', sort} = {}) {
+  ensureHistoryControls();
+  document.getElementById('h-search').value = '';
+  document.getElementById('h-tier').value = '';
+  document.getElementById('h-eff').value = efficiency;
+  document.getElementById('h-sort').value =
+    sort || APPLICATION_METADATA.review_sorts[0].value;
+  activateTab('history');
+}
+
+async function loadHistory({keepPage = false} = {}) {
+  ensureHistoryControls();
   const token = ++historyToken;
   setLoading(historyButton, true);
-  if (!keepControls) {
+  if (!keepPage) {
     historyPage = 1;
-    (document.getElementById('h-rows') || list).innerHTML =
+    document.getElementById('h-rows').innerHTML =
       '<div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>';
   }
 
@@ -44,7 +52,6 @@ async function loadHistory({keepControls = false} = {}) {
     );
     if (token !== historyToken) return;
     historyTotalCount = data.total || 0;
-    if (!keepControls) renderHistoryControls(list);
     renderProblemList(
       document.getElementById('h-rows'),
       data.problems || [],
@@ -56,12 +63,12 @@ async function loadHistory({keepControls = false} = {}) {
       Math.max(1, Math.ceil(historyTotalCount / HISTORY_PER_PAGE)),
       page => {
         historyPage = page;
-        loadHistory({keepControls: true});
+        loadHistory({keepPage: true});
       }
     );
   } catch (e) {
     if (token !== historyToken) return;
-    showError(document.getElementById('h-rows') || list, e.message);
+    showError(document.getElementById('h-rows'), e.message);
   } finally {
     if (token === historyToken) setLoading(historyButton, false);
   }
@@ -74,7 +81,10 @@ function hasHistoryFilter() {
   );
 }
 
-function renderHistoryControls(container) {
+/** 검색 줄과 목록 자리를 한 번만 만든다. 다시 만들면 다른 탭에 다녀올 때 고른 조건이 풀린다. */
+function ensureHistoryControls() {
+  if (document.getElementById('history-controls')) return;
+  const container = document.getElementById('history-list');
   const controls = document.createElement('div');
   controls.id = 'history-controls';
   controls.className = 'toolbar';
@@ -85,7 +95,6 @@ function renderHistoryControls(container) {
     <select id="h-eff" class="select filter-fixed" data-options="eff-filter" aria-label="효율 필터"></select>
     <select id="h-sort" class="select filter-fixed" data-options="review-sorts" aria-label="정렬"></select>`;
   fillDataOptions(controls);
-  container.innerHTML = '';
   container.appendChild(controls);
   const pager = document.createElement('div');
   pager.id = 'h-pager';
@@ -98,7 +107,7 @@ function renderHistoryControls(container) {
   // 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
   const reloadFirstPage = debounce(() => {
     historyPage = 1;
-    loadHistory({keepControls: true});
+    loadHistory({keepPage: true});
   });
   ['h-search', 'h-tier', 'h-eff', 'h-sort'].forEach(id => {
     document.getElementById(id).addEventListener('input', reloadFirstPage);
@@ -378,6 +387,7 @@ async function runRereview(event) {
       await openReviewModal(platform, problemReference);
     }
     loadHistory();
+    refreshHome();
   } catch (e) {
     setLoading(button, false);
     messageElement.textContent = e.message;

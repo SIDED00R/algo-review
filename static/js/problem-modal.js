@@ -127,9 +127,11 @@ function refreshViewerEditor() {
 function resetProblemModal(specification, reference, title, tierName) {
   document.getElementById('problem-modal').classList.remove('hidden');
   document.getElementById('pm-title').textContent = `${reference}. ${title}`;
-  document.getElementById('pm-difficulty').className =
-    `tier-badge ${specification.getViewerBadgeClass(tierName)}`;
-  document.getElementById('pm-difficulty').textContent = tierName;
+  const difficulty = document.getElementById('pm-difficulty');
+  difficulty.className = `tier-badge ${specification.getViewerBadgeClass(tierName)}`;
+  difficulty.textContent = tierName;
+  // 제목·난이도를 함께 저장하기 전의 임시 저장본은 난이도를 모른다.
+  difficulty.classList.toggle('hidden', !tierName);
   document.getElementById('pm-meta').textContent = '';
   document.getElementById('pm-link').innerHTML = '';
   document.getElementById('pm-loading').classList.remove('hidden');
@@ -311,11 +313,12 @@ function renderProblemStatement(data) {
 
 // snippets 는 응답이 오면 언어 → 기본 코드 사전이 된다(없는 플랫폼은 빈 사전). draftChecked 는
 // 임시 저장본 조회가 끝나면 선다. appliedSnippet 은 fillCodeSnippet 이 마지막에 채운 값이다.
-function createViewerProblem(platform, reference, title) {
+function createViewerProblem(platform, reference, title, tierName) {
   return {
     platform,
     reference,
     title,
+    tierName,
     samples: [],
     judge: null,
     snippets: null,
@@ -336,8 +339,10 @@ async function openProblemModal(
   tierName,
   options = {}
 ) {
+  // 열려 있던 문제의 자리를 먼저 뗀다 — 아래에서 에디터를 비우고 언어를 바꾸면 그 값이 옛 문제의 저장본을 덮는다.
+  window.unbindDraft('pm-code');
   const specification = getPlatformSpecification(platform);
-  const problem = createViewerProblem(platform, reference, title);
+  const problem = createViewerProblem(platform, reference, title, tierName);
   currentProblem = problem;
   // 질문 대화는 문제마다 새로 시작한다(problem-ask.js).
   resetProblemAsk(problem);
@@ -354,15 +359,16 @@ async function openProblemModal(
   const draftKey = solutionLanguage
     ? `${platform}:${reference}:${solutionLanguage}`
     : `${platform}:${reference}`;
-  Promise.all([window.bindDraft('pm-code', draftKey), solutionsLoaded]).then(
-    () => {
-      if (currentProblem !== problem) return;
-      problem.draftChecked = true;
-      // 임시 저장본이 먼저고, 없으면 저장된 풀이, 그것도 없으면 기본 코드다.
-      fillSavedSolution(problem);
-      fillCodeSnippet();
-    }
-  );
+  Promise.all([
+    window.bindDraft('pm-code', draftKey, problem),
+    solutionsLoaded,
+  ]).then(() => {
+    if (currentProblem !== problem) return;
+    problem.draftChecked = true;
+    // 임시 저장본이 먼저고, 없으면 저장된 풀이, 그것도 없으면 기본 코드다.
+    fillSavedSolution(problem);
+    fillCodeSnippet();
+  });
 
   try {
     const data = await fetchJsonOk(
@@ -389,8 +395,8 @@ async function openProblemModal(
 
 function closeProblemModal() {
   document.getElementById('problem-modal').classList.add('hidden');
-  // unbindDraft 는 대기 중인 임시 저장을 먼저 보낸다.
-  window.unbindDraft('pm-code');
+  // unbindDraft 는 대기 중인 임시 저장을 먼저 보낸다. 홈의 '이어서 풀기'는 그 저장이 끝난 뒤에 바뀐다.
+  window.unbindDraft('pm-code').then(refreshHome);
   // 언어 고정은 그 뒤에 푼다 — 먼저 풀면 보낸 임시 저장본에 바뀐 언어가 실린다.
   stopViewerSolutionMode();
   // 진행 중인 예제 실행이 사라진 노드를 건드리지 않게 세대를 넘긴다.

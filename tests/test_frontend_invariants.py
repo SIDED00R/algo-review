@@ -115,11 +115,38 @@ def test_bind_draft_load_failure_keeps_autosave_off(js):
     assert not re.search(r"state\.loaded\s*=\s*true", catch_body), catch_body
 
 
+def test_bind_draft_locks_editor_and_awaits_pending_save_before_load(js):
+    """조회 중에 친 글자나 아직 끝나지 않은 앞 저장이 있으면, 다음 자동 저장이 저장본을 옛 내용이나 조각으로 덮는다."""
+    body = _extract_js_function_body(js["draft.js"], "async function bindDraft")
+    load = body.index("fetchJsonOk(")
+    assert body.index("lockEditor(editorId, true)") < body.index("await state.pendingSave") < load
+
+
+def test_unbind_draft_chains_pending_saves(js):
+    """앞 저장과 잇지 않으면, 다른 문제를 거쳐 금방 돌아왔을 때 옛 코드가 복원되고 자동 저장이 새 코드를 덮는다."""
+    body = _extract_js_function_body(js["draft.js"], "async function unbindDraft")
+    assert "state.pendingSave = Promise.all([state.pendingSave, saved])" in body
+
+
+def test_save_draft_while_loading_skips_even_manual_save(js):
+    """조회 중인 에디터는 비어 있다. 이때 '임시 저장' 버튼이 저장하면 서버가 저장본을 지운다."""
+    body = _extract_js_function_body(js["draft.js"], "async function saveDraft")
+    assert re.search(r"if\s*\([^)]*\.isReadOnly\(\)\s*\)\s*return", body)
+
+
+def test_open_problem_modal_releases_previous_draft_before_reset(js):
+    """뷰어를 연 채 다른 문제를 열 때다. 자리를 먼저 떼지 않으면 비운 에디터가 옛 문제의 저장본을 덮는다."""
+    body = _extract_js_function_body(js["problem-modal.js"], "async function openProblemModal")
+    release = body.index("unbindDraft('pm-code')")
+    for reset in ("resetProblemModal(", "startViewerSolutionMode(", "setEditorValue('pm-code', '')"):
+        assert release < body.index(reset), reset
+
+
 def test_open_problem_modal_clears_editor_before_binding_draft(js):
     """순서가 뒤집히면 복원한 코드를 곧바로 지우고, 그 빈 값이 임시 저장본을 덮어쓴다."""
     body = _extract_js_function_body(js["problem-modal.js"], "async function openProblemModal")
     clear = re.search(r"setEditorValue\(\s*['\"]pm-code['\"]\s*,\s*['\"]['\"]\s*\)", body)
-    bind = re.search(r"bindDraft\(\s*['\"]pm-code['\"]", body)
+    bind = re.search(r"\bbindDraft\(\s*['\"]pm-code['\"]", body)
     assert clear and bind, "문제 뷰어가 에디터를 비우거나 임시 저장에 붙지 않는다"
     assert clear.start() < bind.start()
 

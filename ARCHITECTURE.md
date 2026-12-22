@@ -4,7 +4,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│  Browser (static/js/*.js — 35개)                                │
+│  Browser (static/js/*.js — 36개)                                │
 │  editor · safe-html · time-format · local-storage · ui-controls │
 │  api-requests · application-metadata · problem-display · theme  │
 │  language-detection · dropdown · github · tier-chart · tabs     │
@@ -13,7 +13,7 @@
 │  modal-accessibility · draft · problem-ask · problem-open       │
 │  import-history · import-github · import-codeforces             │
 │  import-leetcode · leetcode-judge · pane-splitter               │
-│  scratchpad · language-solutions                                │
+│  scratchpad · language-solutions · home                         │
 └────────────────────────┬────────────────────────────────────────┘
                          │ HTTP (fetch)
 ┌────────────────────────▼────────────────────────────────────────┐
@@ -121,7 +121,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `db/solved.py` | solved_history 테이블 CRUD |
 | `db/github_settings.py` | github_settings 테이블 CRUD |
 | `db/cache.py` | api_cache 테이블 CRUD — 외부 API 파생 페이로드 TTL 캐시 (`get_cache`/`get_stale_cache`/`set_cache`) |
-| `db/drafts.py` | code_drafts 테이블 CRUD — 에디터 임시 저장본. 키 하나가 에디터 자리 하나다(문제 뷰어 `{platform}:{ref}`, 언어별 풀이 모드 `{platform}:{ref}:{language}`). 빈 코드는 저장하지 않고 행을 지운다 |
+| `db/drafts.py` | code_drafts 테이블 CRUD — 에디터 임시 저장본. 키 하나가 에디터 자리 하나다(문제 뷰어 `{platform}:{ref}`, 언어별 풀이 모드 `{platform}:{ref}:{language}`). 빈 코드는 저장하지 않고 행을 지운다. `get_unfinished_drafts` 는 저장 뒤에 리뷰나 같은 언어의 풀이가 생긴 저장본을 빼고 돌려준다 |
 | `db/language_solutions.py` | language_solutions 테이블 CRUD — 리뷰한 문제를 다른 언어로 다시 푼 풀이. 문제·언어(실행 언어 값)마다 한 행이고 다시 저장하면 코드와 `updated_at` 만 바뀐다(`created_at` 은 첫 저장 시각) |
 | `db/__init__.py` | 패키지 외부(라우터·서비스)에서 사용하는 함수 re-export |
 | `db/paging.py` | 목록 API 페이지네이션 경계(`clamp_paging_bounds`, 상한 100)와 검색 술어(`build_search_filter`) — 리뷰 기록·가져온 기록 공용 |
@@ -159,11 +159,11 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/execute.py` | `POST /api/execute` | Python/C++/Go/Rust 코드 실행을 실행 전용 서비스로 **위임**(`EXECUTOR_URL`) + IP 레이트리밋. `EXECUTOR_URL` 이 없으면 403 — 앱은 어떤 경로로도 직접 실행하지 않는다 |
 | `routes/recommend.py` | `GET /api/recommend?platform=&exclude=&min=&max=` | 문제 추천 API. min·max 를 생략하면 평균 난이도로 자동 범위, 범위 밖·최소>최대는 400. 빈 결과는 `empty_reason`(`no_history` 태그 달린 기록 없음 / `no_match` 범위 안에 안 푼 문제 없음)과 `error`(검색 실패)로 구분한다 |
 | `routes/themes.py` | `GET /api/themes?platform=`, `GET /api/themes/problems?platform=&themes=a,b&min=&max=` | 플랫폼별 테마 목록 + 고른 테마들의 범위 내 문제 합집합 (푼 문제 제외). 테마 없음·범위 밖·최소>최대는 400, 그 플랫폼에 없는 테마는 404 |
-| `routes/drafts.py` | `GET /api/drafts/{key}`, `POST /api/drafts/{key}` | 에디터 임시 저장본 조회/저장. 없는 저장본은 404 가 아니라 빈 값이다 — 프론트가 '아직 없음' 과 '조회 실패' 를 구분해야 한다 |
+| `routes/drafts.py` | `GET /api/drafts`, `GET /api/drafts/{key}`, `POST /api/drafts/{key}` | 끝내지 않은 임시 저장본 목록(코드 제외), 에디터 임시 저장본 조회/저장. 없는 저장본은 404 가 아니라 빈 값이다 — 프론트가 '아직 없음' 과 '조회 실패' 를 구분해야 한다 |
 | `routes/language_solutions.py` | `GET`·`POST /api/language-solutions/{platform}/{ref}`, `POST /api/language-solutions/{platform}/{ref}/{language}/push` | 언어별 풀이 조회(원래 풀이 언어 포함)·저장(언어당 하나, 덮어쓰기)·저장소에 올리기. 언어는 SQL 전용이 아닌 실행 언어 값만 받고(아니면 400), 빈 코드 저장은 400 이다. 올리기는 리뷰 업로드와 같은 규칙으로 정한 문제 폴더(리뷰를 올린 적 없으면 새로 생긴다)에 그 언어 확장자의 코드 파일 하나만 커밋하고 README 는 건드리지 않는다. 어느 회차든 리뷰와 확장자가 같으면 리뷰한 코드 파일을 덮으므로 409, 저장한 풀이나 리뷰 기록이 없으면 404 |
 | `routes/history.py` | `GET /api/reviews/grouped`, `GET /api/reviews/problem/{platform}/{ref}` | 리뷰 기록 조회 |
 | `routes/solved.py` | `/api/solved-history/*`, `POST /api/review-imported/*` | 가져온 기록 관리 + AI 리뷰 요청 |
-| `routes/statistics.py` | `GET /api/stats`, `GET /api/tier-history` | 통계 및 티어 이력 조회 |
+| `routes/statistics.py` | `GET /api/overview`, `GET /api/stats`, `GET /api/tier-history` | 홈 현황, 통계 및 티어 이력 조회. 홈 현황은 제출 시각을 날짜로 묶지 않고 그대로 준다 — 날짜 경계는 보는 사람의 시간대라 화면이 정한다 |
 | `routes/report.py` | `GET /api/report` | 종합 분석 리포트 생성 |
 | `routes/import_github.py` | `POST /api/import-github` | BaekjoonHub 저장소 가져오기 |
 | `routes/import_codeforces.py` | `POST /api/import-codeforces` | Codeforces 제출 기록 가져오기 |
@@ -176,7 +176,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/rate_limit.py` | — | `ClientRateLimit` — 요청자별·전체 분당 상한과 키 수 상한. `routes/execute.py` 가 쓴다 |
 
 ### 프론트엔드 스타일 (`static/css/`)
-순수 CSS 6개. 빌드 스텝이 없으므로 `index.html` 의 로드 순서가 곧 캐스케이드 순서다 —
+순수 CSS 7개. 빌드 스텝이 없으므로 `index.html` 의 로드 순서가 곧 캐스케이드 순서다 —
 서드파티(CodeMirror·KaTeX) CSS 를 먼저 걸고 앱 CSS 를 뒤에 두어야 오버라이드가 이긴다.
 
 | 파일 | 단일 책임 |
@@ -185,6 +185,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `css/base.css` | 요소 기본값, 타이포 스케일, 전역 `:focus-visible` 링, `prefers-reduced-motion` |
 | `css/components.css` | 버튼·폼·드롭다운(`.dropdown`)·카드(`.card`·`.box`)·문제 목록(`.group-strip`·`.problem-row`)·배지(사이트별 폭 `.badge-short`·`-medium`·`-long`)·태그·알림·스피너·코드블록·표·제출 원장(`.ledger`)·페이지네이션 |
 | `css/layout.css` | 한 줄 헤더(로고·탭·동작 버튼, 좁은 폭에서 햄버거), 콘텐츠 성격별 컨테이너 3종(`.measure-work` / `.measure-list` / `.measure-prose`), 목록 행, 반응형 |
+| `css/home.css` | 홈 탭 — 현황 요약 칸, 제출 달력(칸 색은 tokens.css 의 `--activity-*`), 두 열 목록 |
 | `css/surfaces.css` | 모달·오버레이·드롭다운·문제 풀기 모달(전체 화면, 3열 grid + 우측 상하 패널·분할 손잡이)·CodeMirror 오버라이드 |
 | `css/scratchpad.css` | 코드 연습장 — 여는 버튼, 떠 있는 창(위치는 JS, 크기는 `resize: both`, 상한은 뷰포트), 에디터·결과 높이 배분. CodeMirror 테두리·포커스 링은 surfaces.css 의 공통 규칙을 쓴다 |
 
@@ -197,24 +198,25 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `safe-html.js` · `api-requests.js` · `ui-controls.js` · `time-format.js` · `local-storage.js` · `language-detection.js` | 공통 유틸 — HTML 이스케이프·정화·마크다운(escapeHtml, sanitizeHtml, renderMarkdown) / fetch 골격·목록 쿼리(fetchJsonOk, buildListQuery) / 로딩·오류·페이저·CSS 픽셀(setLoading, showError, renderPager, readCssPixels) / 시각 표시 / localStorage 읽기·쓰기 / 언어 추정(detectLanguage) |
 | `editor.js` | CodeMirror 에디터 초기화 및 관리 — 언어별 모드는 `APPLICATION_METADATA` 언어 목록에서 읽는다 |
 | `load-submission.js` | 지난 제출을 리뷰 폼에 채워 편집 가능한 상태로 만든다. 진입점 넷(메인 탭 버튼·리뷰 기록 모달·⌘K 팔레트·문제 풀기 모달의 '코드 리뷰 진행')이 이 파일의 `fillReviewForm` 을 쓴다 |
-| `command-palette.js` | ⌘K 팔레트 — 탭 이동 + 문제 검색 → 회차 선택 → 불러오기 |
+| `command-palette.js` | ⌘K 팔레트 — 탭 이동, 번호·slug·URL 로 문제 열기(플랫폼 표의 `referencePattern` 이 맞는 플랫폼마다 항목 하나), 문제 검색 → 회차 선택 → 불러오기 |
 | `theme.js` | 다크/라이트 테마 토글 (`html[data-theme]`). 첫 페인트 전 확정은 `index.html` `<head>` 인라인 스크립트가 담당 |
 | `github.js` | GitHub OAuth 연결 UI |
-| `tabs.js` | 탭 전환 네비게이션. `activateTab(name)` 이 유일한 전환 경로다 — 탭별 lazy loader 와 모바일 메뉴 닫기를 반드시 통과한다 |
-| `modal-accessibility.js` | 모달 접근성 공통 — Esc 닫기·포커스 트랩·초기 포커스·복원을 `registerModal()` 한 곳에서 등록한다. 모달마다 복제하면 새 모달에서 또 빠진다. `escapeCloses: false` 는 Esc 닫기만 끈다(에디터가 든 모달용) |
-| `draft.js` | 에디터 임시 저장 — 디바운스 자동 저장·복원·'임시 저장' 버튼. 문제 뷰어만 열 때 `{platform}:{ref}`(언어별 풀이 모드는 `{platform}:{ref}:{language}`) 에 붙는다. 코드 리뷰 탭 에디터는 저장하지 않는다. `setDraftBlank` 로 등록한 내용(문제 스텁)은 빈 코드로 취급한다 |
+| `tabs.js` | 탭 전환 네비게이션. `activateTab(name)` 이 유일한 전환 경로다 — 탭별 lazy loader 와 모바일 메뉴 닫기, 주소(`#탭이름`) 기록을 반드시 통과한다. 뒤로·앞으로 가기는 열린 모달을 닫고 주소의 탭을 연다 |
+| `home.js` | 홈 탭 — 현황 요약과 제출 달력, 이어서 풀기, 다시 풀어볼 문제, 최근 리뷰. 칸마다 따로 조회해 한 칸이 실패해도 나머지는 보인다. 홈 위에 뜬 창이 기록이나 임시 저장본을 바꾸면 `refreshHome()` 을 부른다 |
+| `modal-accessibility.js` | 모달 접근성 공통 — Esc 닫기·포커스 트랩·초기 포커스·복원을 `registerModal()` 한 곳에서 등록한다. 모달마다 복제하면 새 모달에서 또 빠진다. `escapeCloses: false` 는 Esc 닫기만 끈다(에디터가 든 모달용). `closeOpenModals()` 는 열린 모달을 각자의 닫기 함수로 닫는다(코드 연습장 제외) |
+| `draft.js` | 에디터 임시 저장 — 디바운스 자동 저장·복원·'임시 저장' 버튼. 문제 뷰어만 열 때 `{platform}:{ref}`(언어별 풀이 모드는 `{platform}:{ref}:{language}`) 에 붙는다. 코드 리뷰 탭 에디터는 저장하지 않는다. `setDraftBlank` 로 등록한 내용(문제 스텁)은 빈 코드로 취급한다. 홈 목록에 보일 문제 제목과 난이도도 함께 보낸다. 앱을 떠날 때(`pagehide`)는 대기 중인 변경을 바로 보낸다 |
 | `review.js` | 코드 리뷰 제출 및 결과 표시 |
 | `recommend.js` | 문제 추천 표시 |
 | `themes.js` | 테마별 문제 탭 — 플랫폼 토글, 테마 칩 다중 선택, 난이도 최소~최대 드롭다운(선택지·기본 범위는 `APPLICATION_METADATA`), 플랫폼별 선택 기억, 티어 계열별 그룹 제목, 3계층 캐시(메모리/localStorage 는 플랫폼마다 마지막 쿼리 하나/서버), 유휴 프리페치 |
 | `pane-splitter.js` | 분할 손잡이 — `role="separator"` 요소를 포인터 캡처·화살표 키(PageUp/Down·Home/End, 더블클릭은 기본값)로 움직여 첫 패널 비율을 컨테이너 CSS 변수(%)에 쓰고 localStorage(`viewer:split:v1:*`)에 저장한다. 최소 크기는 CSS 가 지키고(clamp() 의 양 끝 — 상하 분할의 아래 패널은 낮은 창에서 min-height 가 지킨다) 여기서는 같은 수치로 aria-valuenow·저장값을 맞춘다. 요소 ID 를 모른다(배선은 problem-modal.js) |
 | `problem-modal.js` | 문제 뷰어 모달(백준·CF·LeetCode, 전체 화면·닫기는 ✕ 버튼) — 조회, 샘플 실행(`samples` 가 있는 응답에서만; `judge: 'leetcode'` 면 `leetcode-judge.js` 로 넘긴다), 리뷰 이동. 샘플 결과는 `getSampleVerdict` 가 판정(통과·출력 불일치·런타임 오류·컴파일 오류·시간 초과·실행 불가)하고 `renderSampleResult` 가 그린다 — stderr 는 stdout 과 별개의 블록에 항상 보인다(통과 케이스는 접힘). 본문이 HTML 한 덩어리인 응답(LeetCode)과 섹션별 HTML 응답(백준 `statement_sections_html`, 링크는 새 탭)은 `sanitizeHtml` 로 그린다. `fillCodeSnippet` 이 선택 언어의 공식 스텁을 채운다(에디터가 비었거나 직전 스텁 그대로일 때만). 분할 손잡이 2개(`#pm-split-v`·`#pm-split-h`)를 `attachPaneSplitter` 로 붙이고(최소 px 는 surfaces.css 의 clamp() 와 같다) 패널 크기가 바뀌면 `refreshViewerEditor` 가 CodeMirror 를 refresh 한다 |
-| `problem-open.js` | 추천 탭 '문제 직접 열기' 카드 — 번호·slug·URL 을 `/api/problem/lookup` 으로 정규 ref·제목·난이도로 풀어 추천 카드와 같은 `openProblemModal` 로 뷰어를 연다. 플랫폼 select 는 뷰어가 있는 CF·LeetCode 만 |
+| `problem-open.js` | 홈 탭 '문제 바로 열기' 카드 — 번호·slug·URL 을 `/api/problem/lookup` 으로 정규 ref·제목·난이도로 풀어 추천 카드와 같은 `openProblemModal` 로 뷰어를 연다. 조회(`lookupProblem`)는 ⌘K 팔레트도 쓴다 |
 | `problem-ask.js` | 문제 뷰어 질문 — 본문 아래 질문 칸. 뷰어가 받은 섹션·예제를 텍스트로 묶고 질문·(선택) 에디터 코드·앞선 문답과 함께 `/api/problem/ask` 로 보낸다. 답은 `renderMarkdown` + KaTeX. 문제를 새로 열면(`resetProblemAsk`) 대화를 비우고, 늦게 온 답은 `askProblem` 세대 확인으로 버린다 |
 | `leetcode-judge.js` | LeetCode 채점기 경로 — 예제 실행(`/api/leetcode/run`, 케이스 전부 한 요청)·제출(`/api/leetcode/submit`, `#pm-submit-btn`) 결과 렌더. `currentProblem`·`currentRunToken`·`resetRunButton`·`setReviewOutcome` 을 problem-modal.js 와 공유한다 |
 | `scratchpad.js` | 코드 연습장 — 풀이와 별개로 코드 조각을 stdin 과 함께 `/api/execute` 로 실행하는 창. 상단 헤더(`#scratch-open-btn`)와 문제 뷰어 헤더(`#pm-scratch-btn`)에서 연다. `aria-modal` 없는 창이라 뒤 화면을 마우스로 그대로 쓰고, 머리 줄 포인터 캡처로 옮기며 창 전체를 뷰포트 안에 둔다. 판정은 problem-modal.js 의 `getSampleVerdict` 를 출력 비교 없이 쓴다(exit 0 = 정상 종료). 닫으면 숨기기만 해 코드·입력·결과가 새로고침 전까지 남는다. 포커스는 `registerModal`(`escapeCloses: false`) |
 | `statistics.js` | 태그 통계 시각화 |
 | `tier-chart.js` | 티어 변화 Chart.js 그래프. 색은 CSS 변수에서 읽고 `data-theme` 변경을 감시해 재렌더한다 |
-| `history.js` | 리뷰 기록 목록 및 상세 모달 |
+| `history.js` | 리뷰 기록 목록 및 상세 모달. 검색 줄은 한 번만 만들어 다른 탭에 다녀와도 고른 조건이 남는다. `openHistoryTab({efficiency, sort})` 은 조건을 걸고 탭을 연다 |
 | `language-solutions.js` | 언어별 풀이 — 리뷰 기록 모달의 '언어별 풀이' 칸(언어마다 최신 하나: 코드 보기·이어서 풀기·저장소에 올리기, 원래 풀이 언어를 뺀 언어로 새로 풀기)과 문제 뷰어의 언어별 풀이 모드(`openProblemModal(..., {solutionLanguage})`). 모드는 언어 선택을 고정하고 임시 저장 자리를 언어마다 나누며, 임시 저장본이 없으면 저장된 풀이를 채운다. '풀이 저장' 은 예제 결과와 상관없이 저장하고, 칩으로 다른 저장 언어로 다시 연다. 닫으면 언어 고정을 풀고 모드 전 언어로 되돌린다 |
 | `report.js` | 종합 분석 리포트 표시 |
 | `import-history.js` | 가져온 기록 목록 표시, 필터/페이징, 코드 보기, AI 리뷰 요청 |
@@ -272,7 +274,9 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `problem-modal.js` | `GET /api/problem/boj/{번호}` · `GET /api/problem/cf/{ref}` · `GET /api/problem/lc/{slug}` | 문제 내용 조회 (플랫폼 표의 `getViewerUrl`) |
 | `problem-modal.js` | `POST /api/execute` | 샘플 테스트 코드 실행(백준·CF) |
 | `scratchpad.js` | `POST /api/execute` | 코드 연습장 실행 |
-| `problem-open.js` | `GET /api/problem/lookup` | 번호·slug·URL → 정규 ref·제목·난이도(뷰어 열기용) |
+| `problem-open.js` | `GET /api/problem/lookup` | 번호·slug·URL → 정규 ref·제목·난이도(뷰어 열기용, 팔레트도 이 함수로 부른다) |
+| `home.js` | `GET /api/overview` · `GET /api/drafts` · `GET /api/reviews/grouped` | 홈 현황 / 이어서 풀기 / 다시 풀어볼 문제·최근 리뷰 |
+| `home.js` | `POST /api/drafts/{key}` | 이어서 풀기의 '지우기'(빈 코드 저장) |
 | `routes/problem_lookup.py` | `routes.problem_resolve.resolve_problem_information` | CF·LeetCode 문제 메타 조회(스냅샷) |
 | `routes/problem_lookup.py` | `clients.get_problem_information` | 백준 문제 메타 조회(solved.ac) |
 | `leetcode-judge.js` | `POST /api/leetcode/run` · `POST /api/leetcode/submit` | LeetCode 채점기 예제 실행·제출 |
@@ -327,7 +331,7 @@ Cloud Run 은 공개(`--allow-unauthenticated`, 위 7번)라 URL 만 알면 요�
 - `GET /api/reviews/problem/...` — 저장된 소스코드·리뷰 전문 열람
 - `/api/report` · `/api/problem/cf/...` — 무제한 유료 LLM 호출
 - `DELETE /api/solved-history` — 가져온 기록 전량 삭제
-- `GET`·`POST /api/drafts/{key}` — 작성 중인 코드 열람·덮어쓰기(빈 코드로 삭제)
+- `GET /api/drafts` · `GET`·`POST /api/drafts/{key}` — 작성 중인 문제 목록, 코드 열람·덮어쓰기(빈 코드로 삭제)
 - `GET`·`POST /api/language-solutions/...` — 언어별 풀이 코드 열람·덮어쓰기, 저장된 토큰으로 연결된 저장소에 커밋
 - `POST /api/leetcode/run` · `/api/leetcode/submit` — 소유자의 LeetCode 세션으로 코드 실행·제출(제출 기록 오염, 인스턴스당 분당 20회)
 - `POST /api/problem/ask` · 리뷰 · 리포트 · 번역 — `CLAUDE_CODE_OAUTH_TOKEN` 이 설정돼 있으면 소유자의 Claude 구독 사용량을 쓴다(동시 2개). 질문과 번역은 DB 없이도 돈다 — 온디맨드 Cloud SQL 이 정지해 있어도 막히지 않는다
@@ -365,8 +369,8 @@ Cloud Run 은 공개(`--allow-unauthenticated`, 위 7번)라 URL 만 알면 요�
 | ARIA 선언 vs 동작 | `role="tablist"` 를 선언하면 보조기술 사용자는 화살표 키 이동을 기대한다. 선언만 있고 동작이 없으면 없는 것보다 나쁘다 | 화살표·Home·End + roving tabindex 를 `tabs.js` 에 둔다. 마크업의 초기 `tabindex` 도 맞춘다(JS 실행 전 상태) |
 | 모달 위치 | 탭 섹션 안에 있는 모달은 다른 탭 활성 시 조상이 `display:none` 이 되어 **열 수도, 포커스할 수도 없다** | 모달·창 넷(리뷰 기록·문제 뷰어·코드 연습장·명령 팔레트) 전부 body 직하위. Esc·포커스 트랩·초기 포커스·복원은 `modal-accessibility.js` 한 곳에서 등록한다(모달마다 복제하면 새 모달에서 또 빠진다) |
 | 에디터 안의 Esc | CodeMirror 의 Esc(포커스 탈출)는 기본 동작만 막고 keydown 을 위로 흘려보낸다 — 모달 루트가 그것으로 닫히면 **작성 중이던 코드가 그대로 사라진다**(문제 뷰어의 에디터 값은 닫는 순간 어디에도 남지 않는다) | 에디터가 든 창(문제 뷰어·코드 연습장)만 `escapeCloses: false` 로 등록한다(닫기는 ✕ 버튼). 연습장은 닫아도 값이 남지만 같은 옵션이다 — Esc 는 에디터 탈출로만 쓴다. 에디터가 없는 모달은 그대로 Esc 로 닫힌다 |
-| 임시 저장 바인딩 순서 | 문제 뷰어는 열 때 에디터를 비운다. 임시 저장에 **먼저** 붙이면 그 비우기가 변경으로 잡혀 복원본이 빈 값으로 덮인다 | `setEditorValue('pm-code', '')` **뒤에** `bindDraft` 한다. 닫을 때는 `unbindDraft` 가 디바운스 대기분을 먼저 넘긴다. 기본 코드 스텁은 저장본 조회가 끝난 **뒤에** 채운다 — 먼저 채우면 복원이 "이미 내용 있음"으로 막힌다 |
-| 못 읽은 임시 저장본 | 조회가 실패했는데(온디맨드 DB 정지 등) 자동 저장을 켜면 **첫 타이핑이 읽지 못한 저장본을 덮어쓴다** — 실패한 순간이 곧 유실이다 | 조회 성공 시에만 `loaded` 를 세우고, 그때만 자동 저장한다. 실패한 자리는 '임시 저장' 버튼(수동)으로만 쓴다 |
+| 임시 저장 바인딩 순서 | 문제 뷰어는 열 때 에디터를 비운다. 임시 저장에 **먼저** 붙이면 그 비우기가 변경으로 잡혀 복원본이 빈 값으로 덮인다 | `setEditorValue('pm-code', '')` **뒤에** `bindDraft` 한다. 닫을 때와 다른 문제를 열 때는 `unbindDraft` 가 디바운스 대기분을 먼저 넘기고, `bindDraft` 는 그 저장이 끝난 뒤에 읽는다(먼저 읽으면 옛 코드가 복원된다). 기본 코드 스텁은 저장본 조회가 끝난 **뒤에** 채운다 — 먼저 채우면 복원이 "이미 내용 있음"으로 막힌다 |
+| 못 읽은 임시 저장본 | 조회가 실패했는데(온디맨드 DB 정지 등) 자동 저장을 켜면 **첫 타이핑이 읽지 못한 저장본을 덮어쓴다** — 실패한 순간이 곧 유실이다. 조회가 끝나기 전에 친 글자도 복원을 막아 같은 결과가 된다 | 조회하는 동안 에디터를 읽기 전용으로 잠근다. 조회 성공 시에만 `loaded` 를 세우고, 그때만 자동 저장한다. 실패한 자리는 '임시 저장' 버튼(수동)으로만 쓴다 |
 | 문자열 수준 테스트 | 빌드 스텝이 없어 JS/CSS 배선은 문자열 검사가 유일한 방어선이다. 정확 문자열은 공백·인용부호에 깨지고, 느슨한 부분문자열은 `ArrowRightX` 같은 오타를 통과시킨다. **결함을 설명하는 주석에 그 결함의 코드 형태가 적혀 있어** 거짓 빨강도 난다 | 정규식으로 쓴다(`tests/test_frontend_invariants.py`) |
 | CSS 형제 결합자 | 인접(`+`)은 DOM 구조 기준이라 `display:none` 형제도 인접을 끊는다 — 가져오기 목록은 행마다 코드 패널 div 를 형제로 끼워 넣으므로 그 탭에서만 구분선이 겹친다 | 목록 행에는 일반 형제(`~`)를 쓴다 |
 | 오버레이 높이 | 모달 박스에 `max-height` 가 없으면 콘텐츠만큼 자라서 내부 `overflow-y:auto` 와 `overflow:hidden` 이 전부 무효가 되고(`scrollHeight == clientHeight`) 헤더가 화면 밖으로 나간다 | `.pm-box` 에 상한을 두고(전체 화면이라 `height:100%; max-height:100%` — 오버레이가 `fixed; inset:0`) 자식은 `min-height:0` 만 갖는다. 자식에 상한을 나눠 주면 헤더 높이를 매직넘버로 빼야 한다 |

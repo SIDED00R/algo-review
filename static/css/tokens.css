@@ -120,6 +120,10 @@
   --w-ledger-language: 10rem; /* 언어별 풀이 원장의 언어 열 */
   --palette-top: 10vh;        /* ⌘K 팔레트 위 여백 · 최대 높이 */
   --h-palette-max: 70vh;
+  --w-activity-cell: 11px;    /* 제출 달력 칸 최소 크기 · 칸 사이 · 요일 열 · 달 이름 줄 */
+  --activity-gap: 3px;
+  --w-activity-weekday: 20px;
+  --h-activity-month: 14px;
   --chart-point: 3px;         /* 성장 곡선 점 · 호버 점 반지름(tier-chart.js 가 읽는다) */
   --chart-point-hover: 5px;
 
@@ -245,6 +249,9 @@
   --bar-mid: var(--eff-ok-fg);
   --bar-high: var(--eff-poor-fg);
   --chart-line: var(--eff-good-fg);
+  /* 제출 달력 — 많을수록 바탕에서 멀어지는 한 색 네 단계. 0 은 빈 칸이다 */
+  --activity-0: var(--surface-2);
+  --activity-1:#33684A; --activity-2:#47906A; --activity-3:#62B98A; --activity-4:#9BE3BB;
 
   /* 구형 CF 문제의 수식은 투명 배경 PNG 라 다크 테마에서 반전해야 보인다. */
   --formula-img-filter: invert(1);
@@ -273,6 +280,8 @@
   --eff-good-fg:#2A7E4D; --eff-good-bg:#F0F7F3; --eff-good-line:#D2E2D9;
   --eff-ok-fg:#8B6818; --eff-ok-bg:#F8F5EF; --eff-ok-line:#E6DFCE;
   --eff-poor-fg:#8F221E; --eff-poor-bg:#F8EFEF; --eff-poor-line:#E5D0CF;
+
+  --activity-1:#6FBF90; --activity-2:#46A06C; --activity-3:#2A7E4D; --activity-4:#165732;
 
   --formula-img-filter: none;
 }

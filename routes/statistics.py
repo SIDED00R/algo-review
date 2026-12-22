@@ -1,10 +1,41 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter
 
 import db
+from application_metadata import PLATFORM_ORDER
 from routes.average_difficulty import get_average_difficulty
 from routes.request_validation import build_unsupported_platform_response, require_platform
 
 router = APIRouter()
+
+# 홈의 제출 달력이 보여주는 주 수. 화면은 응답에 실린 이 값으로 칸 수를 정한다.
+_ACTIVITY_WEEKS = 53
+
+
+@router.get("/api/overview")
+def get_overview():
+    """홈 탭의 현황 — 플랫폼별 문제 수와 평균 난이도, 리뷰 대기 문제 수, 최근 제출 시각."""
+    # 시간대 차이로 첫 날의 제출이 잘리지 않게 하루를 더 읽는다.
+    since = datetime.now(UTC) - timedelta(weeks=_ACTIVITY_WEEKS, days=1)
+    return {
+        "platforms": [_build_platform_overview(platform) for platform in PLATFORM_ORDER],
+        "pending_count": db.get_problems_grouped(efficiency=db.PENDING_EFFICIENCY, per_page=1)["total"],
+        "activity_weeks": _ACTIVITY_WEEKS,
+        # 날짜별로 묶지 않고 시각을 그대로 준다 — 날짜 경계는 보는 사람의 시간대라 화면이 정한다.
+        "submission_times": db.get_submission_times(since.isoformat()),
+    }
+
+
+def _build_platform_overview(platform: str) -> dict:
+    average_tier, graded, average_tier_name = get_average_difficulty(platform)
+    return {
+        "platform": platform,
+        "total_reviews": db.get_total_review_count(platform),
+        # 등급 있는 기록이 없으면 평균은 추천용 기본값이라 화면에 내지 않는다.
+        "average_tier": average_tier if graded else 0,
+        "average_tier_name": average_tier_name,
+    }
 
 
 @router.get("/api/tier-history")

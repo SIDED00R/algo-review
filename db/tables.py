@@ -106,6 +106,9 @@ class CodeDraft(Base):
     code: Mapped[str] = mapped_column(Text, nullable=False)
     # 복원할 때 되돌릴 언어 선택 값이다.
     language: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    # 임시 저장 목록에 보일 문제 제목과 난이도 이름이다. 뷰어가 저장할 때 함께 보낸다.
+    title: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    tier_name: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     updated_at: Mapped[str] = mapped_column(Text, nullable=False)
 
 

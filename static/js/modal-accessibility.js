@@ -18,6 +18,8 @@
   }
 
   const previousFocusByModal = new WeakMap();
+  // 창 루트 → 닫기 함수.
+  const closeByModal = new Map();
 
   /** 모달이 열릴 때 — 여는 쪽의 포커스를 기억하고 첫 컨트롤로 옮긴다. */
   function handleOpen(root, initialSelector) {
@@ -93,6 +95,7 @@
     // tabindex 가 없으면 root.focus() 가 조용히 무효다 — 안에 포커스 가능한 요소가
     // 하나도 없을 때 회수에 실패한다.
     root.tabIndex = -1;
+    closeByModal.set(root, close);
 
     root.addEventListener('keydown', event => {
       if (
@@ -122,6 +125,15 @@
     watchOpenState(root, options.initialFocus);
   }
 
+  /** 뒤 화면을 막는 창(aria-modal)을 모두 닫는다. 코드 연습장은 뒤 화면과 함께 쓰는 창이라 남긴다. */
+  function closeOpenModals() {
+    closeByModal.forEach((close, root) => {
+      if (root.ariaModal === 'true' && !root.classList.contains('hidden'))
+        close();
+    });
+  }
+
   window.registerModal = registerModal;
   window.recoverModalFocus = recoverFocus;
+  window.closeOpenModals = closeOpenModals;
 })();

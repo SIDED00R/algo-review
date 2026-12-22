@@ -30,11 +30,12 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.css" />
 
-  <!-- 앱 스타일 — 책임별 분할. 순서 의존: tokens → base → components → layout → surfaces → scratchpad -->
+  <!-- 앱 스타일 — 책임별 분할. 순서 의존: tokens → base → components → layout → home → surfaces → scratchpad -->
   <link rel="stylesheet" href="/static/css/tokens.css?v=__V__" />
   <link rel="stylesheet" href="/static/css/base.css?v=__V__" />
   <link rel="stylesheet" href="/static/css/components.css?v=__V__" />
   <link rel="stylesheet" href="/static/css/layout.css?v=__V__" />
+  <link rel="stylesheet" href="/static/css/home.css?v=__V__" />
   <link rel="stylesheet" href="/static/css/surfaces.css?v=__V__" />
   <link rel="stylesheet" href="/static/css/scratchpad.css?v=__V__" />
 
@@ -78,9 +79,10 @@
 
   <header>
     <div class="header-inner">
-      <span class="logo">Algo Review</span>
+      <button type="button" id="logo" class="logo" aria-label="Algo Review 홈으로">Algo Review</button>
       <nav id="main-nav" role="tablist" aria-label="주요 화면">
-        <button class="tab-btn active" data-tab="review" role="tab" id="tabbtn-review" aria-selected="true" aria-controls="tab-review" tabindex="0">코드 리뷰</button>
+        <button class="tab-btn active" data-tab="home" role="tab" id="tabbtn-home" aria-selected="true" aria-controls="tab-home" tabindex="0">홈</button>
+        <button class="tab-btn" data-tab="review" role="tab" id="tabbtn-review" aria-selected="false" aria-controls="tab-review" tabindex="-1">코드 리뷰</button>
         <button class="tab-btn" data-tab="recommend" role="tab" id="tabbtn-recommend" aria-selected="false" aria-controls="tab-recommend" tabindex="-1">문제 추천</button>
         <button class="tab-btn" data-tab="themes" role="tab" id="tabbtn-themes" aria-selected="false" aria-controls="tab-themes" tabindex="-1">테마별 문제</button>
         <button class="tab-btn" data-tab="stats" role="tab" id="tabbtn-stats" aria-selected="false" aria-controls="tab-stats" tabindex="-1">통계</button>
@@ -124,8 +126,72 @@
   </header>
 
   <main>
+    <!-- ── 홈 탭 — 첫 화면. 칸마다 home.js 가 따로 채운다 ── -->
+    <section id="tab-home" class="tab-content active measure-list" role="tabpanel" aria-labelledby="tabbtn-home">
+      <div class="card">
+        <h2>내 현황</h2>
+        <div id="home-overview">
+          <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
+        </div>
+      </div>
+      <div class="home-columns">
+        <div>
+          <div class="card">
+            <h2>문제 바로 열기</h2>
+            <p class="desc">백준·Codeforces·LeetCode 문제 번호를 입력하면 인앱 뷰어로 바로 엽니다.</p>
+            <div class="field-row cols-2">
+              <div>
+                <label class="label" for="open-problem-platform">플랫폼</label>
+                <select id="open-problem-platform" data-options="platforms"></select>
+              </div>
+              <div>
+                <label class="label" for="open-problem-ref">문제 번호</label>
+                <input id="open-problem-ref" type="text" placeholder="예) 4A 또는 4/A"
+                  aria-describedby="open-problem-help" />
+                <p id="open-problem-help" class="hint">Codeforces: contestId + index 형식. 예) 4A, 4/A</p>
+              </div>
+            </div>
+            <div class="action-row">
+              <button id="open-problem-btn" class="btn-primary">뷰어로 열기</button>
+              <span id="open-problem-msg" class="hint" aria-live="polite"></span>
+            </div>
+          </div>
+          <div class="card box">
+            <div class="box-header">
+              <h2 class="box-title">이어서 풀기</h2>
+              <p class="hint">임시 저장만 하고 아직 끝내지 않은 코드</p>
+            </div>
+            <div id="home-drafts" class="home-list">
+              <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="card box">
+            <div class="box-header">
+              <h2 class="box-title">다시 풀어볼 문제</h2>
+              <p class="hint">비효율적 판정을 받은 지 오래된 순</p>
+              <button type="button" id="home-retry-all" class="btn-ghost push-right">전체 보기</button>
+            </div>
+            <div id="home-retry" class="home-list">
+              <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
+            </div>
+          </div>
+          <div class="card box">
+            <div class="box-header">
+              <h2 class="box-title">최근 리뷰</h2>
+              <button type="button" id="home-recent-all" class="btn-ghost push-right">전체 보기</button>
+            </div>
+            <div id="home-recent" class="home-list">
+              <div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ── 코드 리뷰 탭 — 작업 화면. 입력부 전체가 카드 하나다 ── -->
-    <section id="tab-review" class="tab-content active measure-work" role="tabpanel" aria-labelledby="tabbtn-review">
+    <section id="tab-review" class="tab-content hidden measure-work" role="tabpanel" aria-labelledby="tabbtn-review">
       <div class="card">
         <div class="work-head">
           <h2>코드 리뷰</h2>
@@ -179,26 +245,6 @@
 
     <!-- ── 문제 추천 탭 ── -->
     <section id="tab-recommend" class="tab-content hidden measure-prose" role="tabpanel" aria-labelledby="tabbtn-recommend">
-      <div class="card">
-        <h2>문제 직접 열기</h2>
-        <p class="desc">백준·Codeforces·LeetCode 문제 번호를 입력하면 인앱 뷰어로 바로 엽니다.</p>
-        <div class="field-row cols-2">
-          <div>
-            <label class="label" for="open-problem-platform">플랫폼</label>
-            <select id="open-problem-platform" data-options="platforms"></select>
-          </div>
-          <div>
-            <label class="label" for="open-problem-ref">문제 번호</label>
-            <input id="open-problem-ref" type="text" placeholder="예) 4A 또는 4/A"
-              aria-describedby="open-problem-help" />
-            <p id="open-problem-help" class="hint">Codeforces: contestId + index 형식. 예) 4A, 4/A</p>
-          </div>
-        </div>
-        <div class="action-row">
-          <button id="open-problem-btn" class="btn-primary">뷰어로 열기</button>
-          <span id="open-problem-msg" class="hint" aria-live="polite"></span>
-        </div>
-      </div>
       <div class="card">
         <h2>문제 추천</h2>
         <p class="desc">누적 분석 데이터를 바탕으로 취약점을 보완할 문제를 추천합니다.</p>
@@ -569,7 +615,7 @@
       <div class="cmdk-head">
         <span id="cmdk-crumb" class="cmdk-crumb hidden"></span>
         <input id="cmdk-input" class="cmdk-input" type="text" autocomplete="off"
-               spellcheck="false" placeholder="무엇을 할까요?" aria-label="명령 검색"
+               spellcheck="false" placeholder="할 일이나 문제 번호를 입력하세요" aria-label="명령 검색"
                role="combobox" aria-expanded="true" aria-controls="cmdk-list"
                aria-autocomplete="list" />
         <button type="button" id="cmdk-close" class="cmdk-close" aria-label="닫기">
@@ -636,7 +682,7 @@
   <!-- 분할 손잡이 (local-storage 의 readLocalStorage/writeLocalStorage 를 쓴다) — 소비자 problem-modal 보다 먼저 -->
   <script src="/static/js/pane-splitter.js?v=__V__"></script>
   <script src="/static/js/problem-modal.js?v=__V__"></script>
-  <!-- 문제 직접 열기 카드 (problem-modal 의 openProblemModal·problem-display 의 getPlatformSpecification 의존) -->
+  <!-- 문제 바로 열기 카드 (problem-modal 의 openProblemModal·problem-display 의 getPlatformSpecification 의존) -->
   <script src="/static/js/problem-open.js?v=__V__"></script>
   <script src="/static/js/problem-ask.js?v=__V__"></script>
   <script src="/static/js/leetcode-judge.js?v=__V__"></script>
@@ -646,6 +692,8 @@
   <script src="/static/js/scratchpad.js?v=__V__"></script>
   <script src="/static/js/statistics.js?v=__V__"></script>
   <script src="/static/js/history.js?v=__V__"></script>
+  <!-- 홈 (history 의 openHistoryTab·openReviewModal, problem-modal 의 openProblemModal 을 누를 때 쓴다) -->
+  <script src="/static/js/home.js?v=__V__"></script>
   <script src="/static/js/import-history.js?v=__V__"></script>
   <script src="/static/js/import-github.js?v=__V__"></script>
   <script src="/static/js/import-codeforces.js?v=__V__"></script>
