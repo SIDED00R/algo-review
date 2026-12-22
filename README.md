@@ -41,7 +41,9 @@ python -m uvicorn server:application --reload --port 8080
   - 나중에 '기록' 탭에서 AI 리뷰를 실행하면 같은 기록이 채워지고(제출 회차는 늘지 않음) README의 리뷰 섹션도 갱신됩니다.
   - 대기 상태는 태그 통계에 섞이지 않고, 실제 리뷰가 채워질 때 처음 집계됩니다.
 - **인앱 문제 뷰어 (백준, Codeforces, LeetCode)**
-  - 문제를 앱 내에서 바로 보고, Codeforces 와 LeetCode 는 한국어 번역까지 제공합니다. 백준은 원문(그림과 수식 포함)을 그대로 보여 주고 시간 제한, 메모리 제한과 힌트, 제한 섹션도 함께 표시합니다.
+  - 문제를 앱 내에서 바로 보고, 한국어가 아닌 본문은 한국어로 번역해 보여 줍니다. Codeforces 와 LeetCode 는 모든 문제를 번역합니다. 백준은 외국어 문제만 번역하고 한국어 문제는 원문을 그대로 보여 줍니다. 백준은 시간 제한, 메모리 제한과 힌트, 제한 섹션도 함께 표시합니다.
+  - 백준 문제의 언어는 수식, 코드, 숫자, 변수 이름을 뺀 글자 중 한글 비율로 판정합니다. 번역할 때도 수식과 그림, 코드는 원문대로 두고, 예제 입출력은 번역기에 보내지 않습니다.
+  - 한 번 연 문제의 본문과 번역은 DB 에 90일 동안 저장해 다시 열 때 바로 보여 줍니다. 번역에 실패하면 원문을 보여 주고, 1분 뒤부터 다시 열면 번역을 다시 시도합니다.
   - 백준과 Codeforces 는 예제 입출력 직접 실행 (Python / C++ / Go / Rust) 을 지원합니다. 결과는 통과 / 출력 불일치 / 런타임 오류(exit 코드) / 컴파일 오류 / 시간 초과 / 실행 불가(실행 환경 없음)로 표시되고, stderr(트레이스백, 컴파일러 메시지)는 부분 출력과 함께 별도 블록에 보입니다(통과한 케이스는 접힘). LeetCode 는 **LeetCode 채점기**로 예제 실행(Python 3 / C++ / Go / Rust / MySQL 전부, 기대 출력은 LeetCode 가 계산)과 **실제 제출**(`LeetCode 에 제출` 버튼을 누르면 Accepted/오답, 통과 케이스 수, 실행 시간, 제출 기록 링크를 보여 줌)을 지원합니다. 커스텀 예제는 입력만(인자당 한 줄) 넣습니다. 유료 문제는 본문 없이 링크만 보여줍니다. Database 문제는 에디터 언어가 MySQL 로 시작합니다. LeetCode 문제를 처음 열면 에디터에 LeetCode 공식 코드 스텁(Database 문제는 SQL 주석 한 줄)이 채워지고, 언어를 바꾸면 그 언어 스텁으로 바뀝니다. 임시 저장본이 있으면 스텁 대신 그 코드가 복원되며, 손대지 않은 스텁은 저장되거나 제출되지 않습니다.
   - 뷰어는 메뉴를 뺀 화면 전체로 열립니다. 왼쪽 탭에서 문제, 힌트, 질문, 메모, 지난 제출을 오갑니다. 문제문과 에디터 사이, 에디터와 실행 결과 사이의 손잡이를 끌거나(포커스 후 화살표 키, 더블클릭은 기본값) 칸 크기를 바꿀 수 있고, 비율은 브라우저에 저장됩니다. 좁은 화면(860px 이하)에서는 한 열이고 손잡이가 없습니다.
   - 코드를 쓰는 창이라 `Esc` 로는 닫히지 않습니다 (닫기는 ✕ 버튼). 에디터 안에서 `Esc` 는 포커스만 빼냅니다.
@@ -347,7 +349,7 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 
 - **Backend**: FastAPI + Uvicorn
 - **Frontend**: HTML / CSS / Vanilla JS
-- **AI**: OpenAI API (코드 리뷰와 리포트: GPT-4o, CF 와 LeetCode 문제 번역: GPT-4o-mini). Claude 구독 토큰이 설정돼 있으면 Claude 구독(Claude Agent SDK)을 먼저 쓴다
+- **AI**: OpenAI API (코드 리뷰와 리포트: GPT-4o, 문제 번역: GPT-4o-mini). Claude 구독 토큰이 설정돼 있으면 Claude 구독(Claude Agent SDK)을 먼저 쓴다
 - **BOJ 데이터**: solved.ac API
 - **Codeforces 데이터**: Codeforces API + 크롤링
 - **LeetCode 데이터**: LeetCode GraphQL(공개), 내 제출은 세션 쿠키
@@ -358,7 +360,7 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 
 | 변수 | 필수 | 설명 |
 |------|------|------|
-| `OPENAI_API_KEY` | ✅ | AI 코드 리뷰, 리포트와 CF, LeetCode 문제 번역 |
+| `OPENAI_API_KEY` | ✅ | AI 코드 리뷰, 리포트와 문제 번역 |
 | `GITHUB_CLIENT_ID` | 선택 | GitHub OAuth 앱 Client ID |
 | `GITHUB_CLIENT_SECRET` | 선택 | GitHub OAuth 앱 Client Secret |
 | `APPLICATION_URL` | 운영 필수 | 서버 공개 https 주소. 구글 로그인과 GitHub OAuth 콜백 주소, 미로그인 `/` 를 보내는 로그인 주소, 쿠키 Secure 판정의 기준이다. 설정하지 않으면 기본값 `http://localhost:8080` 이 쓰인다. Cloud Run 에서 https 주소가 아니면 로그인 게이트가 예외 경로(`/health` 등) 밖의 모든 요청을 503 으로 막는다 |

@@ -1,5 +1,4 @@
 import asyncio
-import logging
 
 import requests
 from fastapi import APIRouter, HTTPException
@@ -7,11 +6,10 @@ from fastapi import APIRouter, HTTPException
 import clients as api_client
 from clients.codeforces import normalize_codeforces_problem_reference
 from routes import problem_cache
+from routes.statement_translation import translate_or_keep_original
 from routes.upstream_failures import build_upstream_failure
-from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
 
 router = APIRouter()
-logger = logging.getLogger("uvicorn.error")
 
 
 @router.get("/api/problem/cf/{problem_reference}", response_model=None)
@@ -37,10 +35,10 @@ async def _scrape_and_translate(cache_key: str, reference_key: str, problem_refe
         (output_ko, output_ok),
         (note_ko, note_ok),
     ) = await asyncio.gather(
-        _translate_section(raw["statement"], title),
-        _translate_section(raw["input"], title),
-        _translate_section(raw["output"], title),
-        _translate_section(raw["note"], title),
+        translate_or_keep_original(raw["statement"], title, source="Codeforces"),
+        translate_or_keep_original(raw["input"], title, source="Codeforces"),
+        translate_or_keep_original(raw["output"], title, source="Codeforces"),
+        translate_or_keep_original(raw["note"], title, source="Codeforces"),
     )
 
     result = {
@@ -59,14 +57,13 @@ async def _scrape_and_translate(cache_key: str, reference_key: str, problem_refe
         "index": raw["index"],
     }
     all_ok = statement_ok and input_ok and output_ok and note_ok
-    # 번역 성공 시 영구 캐시, 실패 시 60초 단기 TTL — retry storm 방지
-    problem_cache.set_cached(cache_key, result, all_ok)
+    await problem_cache.save_result(cache_key, result, all_ok)
     return result
 
 
 async def _scrape(reference_key: str, problem_reference: str) -> dict:
     try:
-        # 동기 HTTP 호출(최대 10초)이라 이벤트 루프를 막지 않게 스레드로 뺀다 — 아래 번역과 같은 이유.
+        # 동기 HTTP 호출(최대 10초)이라 이벤트 루프를 막지 않게 스레드로 뺀다.
         return await asyncio.to_thread(api_client.scrape_codeforces_problem, problem_reference)
     except ValueError as e:
         raise HTTPException(400, "잘못된 문제 번호 형식 (예: 4A, 1234B)") from e
@@ -77,18 +74,3 @@ async def _scrape(reference_key: str, problem_reference: str) -> dict:
         raise build_upstream_failure("CF 페이지 로딩 실패", e) from e
     except Exception as e:
         raise build_upstream_failure("CF 페이지 로딩 실패", e) from e
-
-
-async def _translate_section(text: str, title: str) -> tuple[str, bool]:
-    if not text:
-        return "", True
-    if len(text) > MAX_TRANSLATE_LENGTH:
-        # 유료 호출이다 — 상한이 없으면 긴 본문을 순회하는 것만으로 과금이 늘어난다.
-        # 상한을 넘으면 원문을 그대로 보여준다(번역 실패와 같은 처리).
-        return text, False
-    try:
-        translated = await asyncio.to_thread(translate_statement, text, title, source="Codeforces")
-        return translated, True
-    except Exception as e:  # noqa: BLE001 항목별 처리(번역 실패는 원문으로 폴백)
-        logger.warning("Codeforces 본문 번역 실패, 원문으로 대신한다: %s: %s", type(e).__name__, e)
-        return text, False

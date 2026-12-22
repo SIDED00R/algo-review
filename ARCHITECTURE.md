@@ -103,7 +103,7 @@
 | `recommender.py` | 취약 태그 기반 문제 추천 알고리즘. 후보는 플랫폼별 핵심 태그(`CORE_TAGS`)뿐이고 안 푼 핵심 태그도 넣는다. 점수는 수준 근처 풀이 수(백준은 평균 티어 −3 이상, `near_count`)·비효율 비율·경과일. 문제는 DB 의 문제 목록에서 안 푼 것을 많이 푼 순으로 읽어 고르며, 안 푼 문제가 없는 태그는 건너뛰어 3개 태그를 채운다(최대 6개 시도). 범위는 자동(BOJ 평균 −1~+5 / CF −100~+500 / LC 같은 난이도~Hard)이거나 사용자 범위를 절반으로 나눈 것(아래 절반 1문제·위 절반 2문제). 분야를 직접 고르면(`build_chosen_tag_candidate`) 그 태그 하나에서 같은 수의 문제를 고른다. 추천에 남긴 반응(`FEEDBACKS`)은 그 문제를 다시 추천하지 않게 하고, 최근 난이도 반응 10개의 '쉬움 − 어려움' 만큼(최대 3단계, LeetCode 는 둘에 한 단계) 자동 범위를 옮긴다(`count_level_shift`·`shift_average`). 태그마다 추천 이유 한 줄(`reason`) |
 | `problem_query.py` | 찾기 창과 문제 화면의 검색어를 사이트·난이도 범위·낱말로 나눈다(`parse_problem_query` — '골드 dp', 'g3 최단', 'codeforces 1400') |
 | `problem_tags.py` | 사이트마다 태그 키가 다른 같은 분야를 묶은 공통 태그(`COMMON_TAGS`)와, 고른 태그를 사이트별 키로 바꾸는 `resolve_tag_keys`. 사이트를 고르면 그 사이트의 추천 핵심 태그도 받는다 |
-| `statement_translator.py` | 문제 본문 한국어 번역(출처·HTML 보존 여부는 호출자가 지정). `claude_gate` 의 답을 먼저 쓰고, 없으면 `llm_client` 를 쓴다 — CF 뷰어는 한 요청에 섹션 4개를 동시 번역하므로 싱글턴의 근거가 가장 큰 곳이다 |
+| `statement_translator.py` | 문제 본문 한국어 번역(출처·HTML 보존 여부는 호출자가 지정)과 외국어 본문 판정(`is_foreign_statement`·`has_prose` — 수식·코드·숫자·변수 이름은 글로 치지 않는다). `latex=True`(백준)는 수식·그림·코드를 `⟦N⟧` 표시로 바꿔 보내고 받은 뒤 원문으로 되돌리며, 하나라도 사라졌으면 실패로 올린다. `claude_gate` 의 답을 먼저 쓰고, 없으면 `llm_client` 를 쓴다 — CF 뷰어는 한 요청에 섹션 4개를 동시 번역하므로 싱글턴의 근거가 가장 큰 곳이다 |
 
 ### 실행 전용 서비스 (`executor/`)
 앱과 **다른 Cloud Run 서비스**로 배포한다(`--source executor`). 앱 모듈을 import 하지 않는다 —
@@ -169,10 +169,11 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/problem_resolve.py` | — | 문제 식별자 → 문제 메타/본문 해석 (review·pending·rereview 공용). `is_scrape_failure()` 로 수집 실패 문자열을 걸러 LLM 프롬프트에 들어가지 않게 한다 |
 | `routes/problem_codeforces.py` | `GET /api/problem/cf/{problem_reference}` | CF 문제 조회 라우트 (스크래핑 + 번역) |
 | `routes/problem_leetcode.py` | `GET /api/problem/lc/{slug}` | LeetCode 문제 조회 라우트 — 본문 HTML 을 태그 보존 번역. `samples`(공식 예제 입력만)와 `judge: "leetcode"`, `code_snippets`(뷰어 언어별 공식 코드 스텁), `statement_text_ko`(번역 본문의 텍스트판 — GitHub README 본문. 없으면 push 가 영문 원문을 긁어 넣는다)를 함께 준다. 유료 문제는 본문 없이 |
-| `routes/problem_boj.py` | `GET /api/problem/boj/{번호}` | 백준 문제 조회 라우트 — 번역하지 않는다. `statement_sections_html`(화면이 DOMPurify 로 정화해 그리는 원문 HTML)과 `statement_sections_ko`(같은 섹션의 텍스트판 — 질문 칸 문맥·GitHub README 본문), 키는 `statement`·`input`·`output`·`limit`·`hint`. `samples` 는 이 앱의 실행기로 채점한다. 숫자 아닌 번호 400, 없는 문제 404, 상류 502. 성공 결과는 만료 없이 캐시 |
+| `routes/problem_boj.py` | `GET /api/problem/boj/{번호}` | 백준 문제 조회 라우트 — 외국어 본문만 섹션별로 번역한다(글이 없는 섹션과 예제는 번역하지 않는다. 다 번역하지 못했으면 `translation_failed`). `statement_sections_html`(화면이 DOMPurify 로 정화해 그리는 HTML)과 `statement_sections_ko`(같은 섹션의 텍스트판 — 질문 칸 문맥·GitHub README 본문), 키는 `statement`·`input`·`output`·`limit`·`hint`. `samples` 는 이 앱의 실행기로 채점한다. 숫자 아닌 번호 400, 없는 문제 404, 상류 502 |
 | `routes/problem_lookup.py` | `GET /api/problem/lookup?platform=&reference=` | 문제 번호·slug·URL → 뷰어가 여는 정규 ref + 제목·난이도 라벨. DB 의 문제 목록에서 먼저 찾고, 없는 번호만 원래 사이트에 묻는다(CF·LeetCode 는 `resolve_problem_information` 재사용, 백준은 solved.ac 직접 조회, LLM 미사용). 미지원 플랫폼·빈 입력·형식 오류·없는 문제 400, 상류 502 |
 | `routes/leetcode_judge.py` | `POST /api/leetcode/run` · `POST /api/leetcode/submit` | 뷰어의 예제 실행·제출을 LeetCode 채점기로 위임. 언어는 `python3`·`cpp`·`golang`·`rust`·`mysql`(뷰어 select 값 = langSlug). 세션 없음·만료 401, 429(프로세스 전역 분당 20회 상한 또는 LeetCode 자체 제한 — 연속 실행 서너 번이면 걸린다), 상류 502 |
-| `routes/problem_cache.py` | — | 문제 뷰어 응답의 프로세스 캐시 + 같은 문제 동시 요청 병합. 라우터가 `cf:{ref}`·`lc:{slug}`·`boj:{번호}` 키로 쓴다 |
+| `routes/problem_cache.py` | — | 문제 뷰어 응답의 캐시 + 같은 문제 동시 요청 병합. 라우터가 `cf:{ref}`·`lc:{slug}`·`boj:{번호}` 키로 쓴다. 번역까지 끝난 응답은 `api_cache`(`viewer:v1:{키}`)에 90일 저장하고, 번역 실패는 메모리에 60초만 둔다. DB 를 3초 안에 쓰지 못하면 저장본 없이 진행한다. 뷰어 응답의 필드를 바꾸면 `v1` 을 올린다 |
+| `routes/statement_translation.py` | — | 뷰어 라우터 공용 `translate_or_keep_original` — 본문 하나를 번역하고, 너무 길거나 실패하면 원문과 실패 표시를 돌려준다 |
 | `routes/execute.py` | `POST /api/execute` | Python/C++/Go/Rust 코드 실행을 실행 전용 서비스로 **위임**(`EXECUTOR_URL`) + IP 레이트리밋. `EXECUTOR_URL` 이 없으면 403 — 앱은 어떤 경로로도 직접 실행하지 않는다 |
 | `routes/recommend.py` | `GET /api/recommend?platform=&exclude=&tag=&min=&max=`, `POST /api/recommend/feedback`, `DELETE /api/recommend/feedback/{platform}[/{ref}]` | 문제 추천 API 와 추천에 남긴 반응의 저장·취소·초기화. min·max 를 생략하면 평균 난이도와 난이도 반응으로 자동 범위, tag 를 생략하면 약한 순서로 분야를 고른다. 범위 밖·최소>최대·핵심 태그가 아닌 tag 는 400. 빈 결과는 `empty_reason`(`no_history` 태그 달린 기록 없음 / `no_match` 범위 안에 안 푼 문제 없음)과 `error`(문제 목록을 아직 모으지 못함)로 구분한다 |
 | `routes/problems.py` | `GET /api/problems?query=&platform=&tag=&min=&max=&status=&page=&per_page=`, `GET /api/problems/random`, `POST /api/problems/update` | 문제 목록 검색(검색어 안의 난이도가 따로 고른 난이도보다 우선), 같은 조건에서 하나 뽑기(없으면 404), 확인할 때가 된 사이트의 새 문제 더하기. 난이도로 거르려면 사이트를 골라야 하고, 범위 밖·모르는 태그·모르는 풀이 여부는 400 |
@@ -286,10 +287,12 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/repository_upload.py` | `clients.push_files_to_github` | 코드+README 단일 커밋 GitHub push |
 | `routes/language_solutions.py` | `clients.push_files_to_github` | 언어별 풀이 코드 파일 하나 커밋(README 없음) |
 | `routes/problem_codeforces.py` | `clients.scrape_codeforces_problem` | CF 문제 본문 스크래핑 |
-| `routes/problem_codeforces.py` | `statement_translator.translate_statement` | CF 본문 OpenAI 한국어 번역 |
-| `routes/problem_codeforces.py` | `routes.problem_cache.run_deduplicated` · `set_cached` | 응답 캐시 조회·동시 요청 병합·저장 |
-| `routes/problem_leetcode.py` | `clients.scrape_leetcode_problem` · `clients.leetcode_judge.split_example_cases` · `statement_translator.translate_statement(html=True)` · `routes.problem_cache` | LeetCode 본문 조회·예제 케이스 분할·HTML 보존 번역·캐시 |
-| `routes/problem_boj.py` | `clients.scrape_boj_problem` · `routes.problem_cache` | 백준 본문·제한·예제 수집·캐시 |
+| `routes/problem_codeforces.py` | `routes.statement_translation.translate_or_keep_original` | CF 본문 한국어 번역 |
+| `routes/problem_codeforces.py` | `routes.problem_cache.run_deduplicated` · `save_result` | 응답 캐시 조회·동시 요청 병합·저장 |
+| `routes/problem_cache.py` | `db.get_cache` · `db.set_cache` | 번역까지 끝난 뷰어 응답의 DB 저장본 |
+| `routes/statement_translation.py` | `statement_translator.translate_statement` | 본문 번역, 실패 시 원문 |
+| `routes/problem_leetcode.py` | `clients.scrape_leetcode_problem` · `clients.leetcode_judge.split_example_cases` · `routes.statement_translation.translate_or_keep_original(html=True)` · `routes.problem_cache` | LeetCode 본문 조회·예제 케이스 분할·HTML 보존 번역·캐시 |
+| `routes/problem_boj.py` | `clients.scrape_boj_problem` · `statement_translator.is_foreign_statement` · `routes.statement_translation.translate_or_keep_original(html=True)` · `routes.problem_cache` | 백준 본문·제한·예제 수집·외국어 본문 번역·캐시 |
 | `routes/leetcode_judge.py` | `clients.scrape_leetcode_problem`(question_id) · `clients.leetcode_judge.run_examples / submit_solution` | LeetCode 채점기 예제 실행·제출 |
 | `routes/import_leetcode.py` | `clients.get_leetcode_user_submissions` | LeetCode AC 제출 조회(세션 쿠키 유무에 따라 코드 포함 여부) |
 | `routes/repository_upload.py` | `clients.convert_tex_markers_to_markdown` | README push 시 수식 이미지 마커 → 마크다운 |
