@@ -57,14 +57,15 @@ function setReviewOutcome(allPassed) {
   }
 }
 
+const TRANSLATION_FAILED_NOTICE =
+  '<p class="hint">번역에 실패해 원문을 표시합니다.</p>';
+
 // 본문이 HTML 한 덩어리로 오는 응답(LeetCode). 서버가 번역한 HTML 을 정화해 그린다.
 function renderHtmlStatement(data) {
   if (!data.content_html_ko) {
     return '<div class="alert">유료(Premium) 문제라 본문을 가져올 수 없습니다. 원래 사이트에서 확인하세요.</div>';
   }
-  const notice = data.translated
-    ? ''
-    : '<p class="hint">번역에 실패해 원문을 표시합니다.</p>';
+  const notice = data.translated ? '' : TRANSLATION_FAILED_NOTICE;
   return `${notice}<div class="pm-html">${sanitizeHtml(data.content_html_ko)}</div>`;
 }
 
@@ -241,7 +242,7 @@ function formatSectionText(sectionText) {
     .join('');
 }
 
-// 백준은 섹션이 원문 HTML 로 온다(statement_sections_html) — 정화해 그대로 그린다.
+// 백준은 섹션이 HTML 로 온다(statement_sections_html) — 정화해 그대로 그린다.
 // CF 는 번역 텍스트(statement_sections_ko)라 이스케이프하고 수식 구간만 살린다.
 function buildSectionsHtml(data) {
   const htmlSections = data.statement_sections_html;
@@ -287,8 +288,9 @@ function renderProblemStatement(data) {
     statementElement.classList.remove('hidden');
     return;
   }
+  const notice = data.translation_failed ? TRANSLATION_FAILED_NOTICE : '';
   statementElement.innerHTML =
-    buildSectionsHtml(data) + buildSamplesHtml(data.samples);
+    notice + buildSectionsHtml(data) + buildSamplesHtml(data.samples);
   // 본문 링크는 새 탭으로 연다 — 같은 탭으로 이동하면 앱이 닫힌다.
   statementElement.querySelectorAll('.pm-html a[href]').forEach(link => {
     link.target = '_blank';

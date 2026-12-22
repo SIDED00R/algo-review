@@ -1,8 +1,8 @@
 """백준 문제 페이지 수집 — 인앱 뷰어(`/api/problem/boj/{번호}`)가 쓰고, 리뷰·README 본문 수집
 (`clients.solved_ac`)도 페이지 요청·섹션 텍스트판·예제·스페셜 저지 표시를 같이 쓴다.
 
-본문은 한국어 원문이라 번역하지 않는다. 섹션 HTML 은 프런트가 DOMPurify 로 정화해 그리고,
-수식(`$…$`·`\\(…\\)`)은 KaTeX 가 렌더한다.
+본문은 받은 언어 그대로다(번역은 뷰어 라우터가 한다). 섹션 HTML 은 프런트가 DOMPurify 로 정화해
+그리고, 수식(`$…$`·`\\(…\\)`)은 KaTeX 가 렌더한다.
 """
 
 import copy
@@ -76,15 +76,22 @@ def _format_script(operator: str, text: str) -> str:
 
 
 def get_section_text(soup: BeautifulSoup, element_id: str) -> str:
-    """섹션의 텍스트판. 첨자는 `2^{31}`·`F_{n-1}` 로 접는다. 요소가 없으면 빈 문자열.
+    """섹션의 텍스트판. 요소가 없으면 빈 문자열."""
+    element = soup.find(id=element_id)
+    return "" if element is None else _convert_element_to_text(copy.copy(element))  # 화면용 HTML 은 원본에서 뽑는다
+
+
+def convert_section_html_to_text(html: str) -> str:
+    """섹션 HTML 의 텍스트판. 번역한 본문을 get_section_text 와 같은 모양으로 바꾼다."""
+    return _convert_element_to_text(BeautifulSoup(html, "html.parser"))
+
+
+def _convert_element_to_text(element) -> str:
+    """요소를 텍스트로 바꾼다(요소를 고쳐 쓴다). 첨자는 `2^{31}`·`F_{n-1}` 로 접는다.
 
     줄은 블록 요소·`<br>`·원문 개행에서 나누고, 줄마다 앞뒤 공백을 지우고 빈 줄은 버린다.
     `<pre>` 안은 원문 그대로 둔다 — 의사 코드·격자는 들여쓰기가 뜻을 가진다.
     `get_text("\\n")` 로 평탄화하면 `2<sup>31</sup>` 이 `2` 와 `31` 두 줄이 된다."""
-    element = soup.find(id=element_id)
-    if element is None:
-        return ""
-    element = copy.copy(element)  # 화면용 HTML 은 원본 트리에서 뽑는다
     # 안쪽 첨자부터 접는다 — 바깥을 먼저 바꾸면 안쪽 노드가 트리에서 떨어져 replace_with 가 실패한다.
     for node in reversed(element.find_all(["sup", "sub"])):
         node.replace_with(_format_script("^" if node.name == "sup" else "_", node.get_text(strip=True)))
