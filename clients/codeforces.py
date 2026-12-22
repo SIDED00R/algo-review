@@ -449,7 +449,7 @@ def get_codeforces_user_submissions(
 def _decode_submission_source(submission: dict) -> str:
     """제출 코드. 키 없이 조회한 제출에는 코드가 없어 빈 문자열이다."""
     source = base64.b64decode(submission.get("sourceBase64") or "").decode("utf-8", errors="replace")
-    # CF 는 줄바꿈을 CRLF 로 준다. 그대로 두면 에디터에서 낸 회차와 비교할 때 모든 줄이 다르게 나온다.
+    # CF 는 줄바꿈을 CRLF 로 준다. 에디터에서 낸 코드와 같은 LF 로 저장한다.
     return source.replace("\r\n", "\n")
 
 

@@ -87,6 +87,7 @@ def _save_and_push_submissions(new_submissions: list[dict], github_repository: s
                 submission["tags"],
                 submission["language"],
                 submission["problem_url"],
+                submitted_at=submission["solved_at"],
             )
             if push_solution(
                 github_repository, github_token, folder, reference, extension, submission["code"], readme, message

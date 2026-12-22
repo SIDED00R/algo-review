@@ -10,16 +10,33 @@ _SUBMISSION = {
     "programmingLanguage": "PyPy 3-64",
     "creationTimeSeconds": 1_700_000_000,
 }
+_SOURCE_BASE64 = base64.b64encode("n = int(input())\r\nprint(n)  # 출력\r\n".encode()).decode()
 
 
-def _stub_submissions(monkeypatch, submission):
-    monkeypatch.setattr(codeforces, "_request_codeforces_api", lambda *arguments, **options: [submission])
+class _SubmissionsResponse:
+    """CF 처럼 `includeSources=true` 로 요청했을 때만 코드를 싣는다."""
+
+    status_code = 200
+    ok = True
+
+    def __init__(self, parameters):
+        self._includes_source = parameters.get("includeSources") == "true"
+
+    def json(self):
+        source = {"sourceBase64": _SOURCE_BASE64} if self._includes_source else {}
+        return {"status": "OK", "result": [{**_SUBMISSION, **source}]}
+
+    def raise_for_status(self):
+        pass
 
 
-def test_get_codeforces_user_submissions_base64_source_decoded_with_lf_line_endings(monkeypatch):
+def _fake_get(url, params=None, headers=None, timeout=None):
+    return _SubmissionsResponse(params)
+
+
+def test_get_codeforces_user_submissions_with_key_source_decoded_with_lf_line_endings(monkeypatch):
     """CF 는 코드를 `sourceBase64` 에 CRLF 줄바꿈으로 준다. 다른 필드를 읽으면 오류 없이 코드가 빈다."""
-    encoded = base64.b64encode("n = int(input())\r\nprint(n)  # 출력\r\n".encode()).decode()
-    _stub_submissions(monkeypatch, {**_SUBMISSION, "sourceBase64": encoded})
+    monkeypatch.setattr(codeforces.requests, "get", _fake_get)
 
     submissions = codeforces.get_codeforces_user_submissions("x", api_key="key", api_secret="secret")
 
@@ -27,6 +44,6 @@ def test_get_codeforces_user_submissions_base64_source_decoded_with_lf_line_endi
 
 
 def test_get_codeforces_user_submissions_without_key_code_empty(monkeypatch):
-    _stub_submissions(monkeypatch, _SUBMISSION)
+    monkeypatch.setattr(codeforces.requests, "get", _fake_get)
 
     assert codeforces.get_codeforces_user_submissions("x")[0]["code"] == ""
