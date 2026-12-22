@@ -5,6 +5,24 @@
 
 import itertools
 
+from platforms import build_unsupported_platform_error
+
+# 요청으로 고를 수 있는 난이도 끝값(백준 티어 1~30 / CF 레이팅 / LC Easy~Hard).
+LEVEL_LIMITS = {"boj": (1, 30), "codeforces": (800, 3500), "leetcode": (1, 3)}
+
+
+def check_level_range(platform: str, low: int | None, high: int | None) -> None:
+    """주어진 끝값이 플랫폼 한계 안인지, 둘 다 주어졌으면 최소 ≤ 최대인지. 아니면 ValueError(사용자 문구)."""
+    if platform not in LEVEL_LIMITS:
+        raise build_unsupported_platform_error(platform)
+    limit_low, limit_high = LEVEL_LIMITS[platform]
+    for level in (low, high):
+        if level is not None and not limit_low <= level <= limit_high:
+            raise ValueError(f"난이도는 {limit_low}~{limit_high} 사이여야 합니다.")
+    if low is not None and high is not None and low > high:
+        raise ValueError("최소 난이도가 최대 난이도보다 큽니다.")
+
+
 # LeetCode 난이도. reviews.tier 에 1~3 으로 저장하고 tier_name 은 아래 라벨을 쓴다.
 LEETCODE_DIFFICULTY_NAMES = {1: "Easy", 2: "Medium", 3: "Hard"}
 
@@ -31,6 +49,11 @@ TIER_NAMES = {0: "Unrated"} | {
     tier: f"{name} {step}"
     for tier, ((_, name, _, _), step) in enumerate(itertools.product(TIER_GROUPS, TIER_STEPS), start=1)
 }
+# 화면에 보이는 이름("골드 IV").
+TIER_LABELS = {
+    tier: f"{label} {step}"
+    for tier, ((_, _, label, _), step) in enumerate(itertools.product(TIER_GROUPS, TIER_STEPS), start=1)
+}
 
 # Codeforces 레이팅 등급 — (key, 이름, 하한). 상한은 다음 등급 하한 - 1. key 는 배지 색 클래스(cf-<key>)다.
 CODEFORCES_RANKS = (
@@ -42,3 +65,19 @@ CODEFORCES_RANKS = (
     ("master", "Master", 2100),
     ("grandmaster", "Grandmaster", 2400),
 )
+
+
+def get_codeforces_rating_label(rating: int | None) -> str:
+    """저장·파싱되는 CF 난이도 표준 라벨: 있으면 'Codeforces {rating}', 없으면 'Codeforces Unrated'."""
+    return f"Codeforces {rating}" if rating else "Codeforces Unrated"
+
+
+def build_level_name(platform: str, level: int) -> str:
+    """기록에 저장하는 난이도 이름(tier_name)."""
+    if platform == "boj":
+        return TIER_NAMES.get(level, "Unknown")
+    if platform == "codeforces":
+        return get_codeforces_rating_label(level)
+    if platform == "leetcode":
+        return get_leetcode_difficulty_label(level)
+    raise build_unsupported_platform_error(platform)

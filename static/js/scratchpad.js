@@ -1,4 +1,4 @@
-// 코드 연습장 — 풀이와 별개로 코드 조각을 입력값과 함께 실행해 보는 창. 상단 헤더와 문제 뷰어 헤더에서 연다.
+// 코드 연습장 — 풀이와 별개로 코드 조각을 입력값과 함께 실행해 보는 창. 왼쪽 메뉴와 문제 풀이 창의 머리줄에서 연다.
 // 뒤 화면을 막지 않아 문제문·풀이 에디터를 그대로 쓸 수 있고, 머리 줄을 끌어 옮긴다. 닫으면 숨기기만 하므로
 // 코드·입력·결과는 새로고침 전까지 남는다. 실행은 예제 실행과 같은 /api/execute 다.
 (function () {
@@ -37,6 +37,7 @@
   }
 
   function openScratchWindow() {
+    closeNavigation();
     if (!scratchWindow.classList.contains('hidden')) {
       window.codeMirrorEditors['scratch-code']?.focus();
       return;
@@ -74,7 +75,7 @@
       : '<p class="hint">출력 없음</p>';
     const errorOutputHtml = result.stderr
       ? `
-      <span class="label">오류 출력 (stderr)</span>
+      <span class="label">오류 출력</span>
       <pre class="code-block">${escapeHtml(result.stderr)}</pre>`
       : '';
     return `
@@ -82,7 +83,7 @@
         <span class="tc-badge">${VERDICT_LABELS[verdict]}</span>
         <span class="tc-time">${result.elapsed_milliseconds}ms</span>${exitHtml}
       </div>
-      <span class="label">출력 (stdout)</span>
+      <span class="label">출력</span>
       ${standardOutputHtml}${errorOutputHtml}`;
   }
 
@@ -91,7 +92,7 @@
     const code = window.getEditorValue('scratch-code');
     if (!code.trim()) {
       resultElement.innerHTML =
-        '<div class="alert alert-info">코드를 먼저 작성해주세요.</div>';
+        '<div class="alert">코드를 먼저 써 주세요.</div>';
       return;
     }
     // 포커스를 가진 버튼을 막으면 포커스가 body 로 떨어진다 — 먼저 에디터로 옮긴다.

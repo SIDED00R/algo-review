@@ -2,286 +2,276 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   디자인 토큰 — 토스 느낌: 회색 바탕 위의 둥근 흰 카드, 파란 강조색, Pretendard
+   디자인 토큰 — 화면이 쓰는 색·글꼴·치수의 유일한 출처. 다른 CSS·JS 는 값을 적지 않고 이름으로 부른다.
 
-   규칙 하나: 크롬(헤더·탭·버튼·폼·경계선)은 무채색이고, 화면의 유채색은 데이터다
-   — 백준 티어, CF 레이팅, 효율 판정, 차트.
-   예외는 강조색(--accent*) 하나다: 동작 버튼·선택 상태(칩·현재 페이지)·포커스에만 쓴다.
+   옅은 바탕 위의 흰 카드, 파란 강조색, SUIT 한 글꼴. 강조색 밖의 유채색은 데이터(난이도·판정·사이트)다.
    ══════════════════════════════════════════════════════════════════════════ */
 
+@font-face {
+  font-family: 'SUIT Variable';
+  font-weight: 100 900;
+  /* 글꼴 파일이 늦어도 글자가 먼저 보인다 */
+  font-display: swap;
+  src: url('https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2.0.5/fonts/variable/woff2/SUIT-Variable.woff2') format('woff2');
+}
+
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* 뉴트럴 — 바탕(--bg) 위에 카드(--surface-1)를 띄우고, 카드 안의 칸·호버·묶음 띠는 --surface-2 다 */
-  --bg: #111114;
-  --surface-1: #1C1C21;
-  --surface-2: #26262D;
-  --line: #2C2C33;         /* 카드 안 구분선 — 장식이라 1.4.11 비적용 */
-  --line-strong: #3A3A42;
-  /* 입력칸 경계 전용. 빈 입력칸은 테두리가 유일한 식별 수단이라 WCAG 1.4.11(비텍스트 3:1)이
-     걸린다. --line 계열은 이 용도에 못 미친다. 세 표면 위에서 3:1 을 넘기는 값이다
-     (--bg 4.10 / --surface-1 3.69 / --surface-2 3.27). 글자가 있는 버튼·칩은 글자가 식별 수단이라 채움으로 둔다. */
-  --line-control: #6E7681;
-  --fg: #F2F4F6;
-  --fg-muted: #B0B8C1;
-  --fg-dim: #8B95A1;      /* 작은 라벨·힌트 — --bg 6.20:1 / --surface-2 4.95:1 */
-  --scrim: rgba(0,0,0,.66);
-  --shadow-sm: 0 1px 3px rgba(0,0,0,.4);   /* 세그먼트 컨트롤의 선택 칸 */
+  /* 바탕(--bg) 위에 카드(--surface-1)를 놓고, 카드 안의 칸·표 머리는 --surface-2 다 */
+  --bg: #f8fafc;
+  --surface-1: #ffffff;
+  --surface-2: #f5f9fe;
+  --line: #e2e6ec;            /* 카드·표 구분선 */
+  --line-strong: #c9d1db;
+  --line-control: #868f9b;    /* 체크박스·스위치 테두리 — 세 표면 위에서 3:1 이상(WCAG 1.4.11) */
+  --fg: #152336;
+  --fg-muted: #566579;
+  --fg-dim: #617085;          /* 힌트·자리 표시 — 세 표면 위에서 4.5:1 이상 */
+  --scrim: rgba(20, 32, 50, .45);
+  --shadow-card: 0 2px 8px rgba(24, 36, 51, .06);
+  --shadow-overlay: 0 16px 48px rgba(24, 36, 51, .18);
+  --neutral-muted: rgba(24, 36, 51, .05);   /* 호버 칸 */
+  --track: #e4eefa;           /* 막대 빈 자리 */
 
-  /* 버튼(기본)·칩·페이지 버튼 — 회색 채움, 호버는 한 단계 진하게(밝게) */
-  --btn-bg: #26262D;
-  --btn-hover: #2C2C33;
-  /* 회색 칸 위의 호버·카운터 바탕. 반투명이라 어느 표면 위에서도 한 단계 어둡게(밝게) 보인다 */
-  --neutral-muted: rgba(139,149,161,.14);
-  /* 펼친 목록(드롭다운) — 트리거에 붙어 내려오는 판 */
-  --overlay-bg: #1C1C21;
-  --shadow-overlay: 0 12px 24px rgba(0,0,0,.45);
+  /* 강조색 — 주 버튼·현재 메뉴·고른 탭·포커스에만 쓴다 */
+  --accent: #066fd1;
+  --accent-hover: #0562ba;
+  --accent-deep: #07509a;     /* 주 버튼 아래 면 */
+  --accent-fg: #ffffff;
+  --accent-text: #0660b5;
+  --accent-weak: #e6f1fb;
 
-  /* 강조색 — 버튼 채움은 두 테마 공통(흰 글자 5.41:1). 선택 칩 글자는 테마별로
-     --accent-text 를 쓴다(--accent-weak 위 5.96:1 / --surface-1 7.00:1). */
-  --accent: #1B64DA;
-  --accent-hover: #1957C2;
-  --accent-fg: #FFFFFF;
-  --accent-text: #6AA8FF;
-  --accent-weak: #1B2A40;
+  /* 난이도 배지 — 표에서는 난이도 색으로 채우고 이 글자색을 쓴다 */
+  --badge-fill: 100%;
+  --badge-ink: #ffffff;
+  --hexagon-fill: 17%;
 
-  /* 주 버튼 — 강조색 채움 */
-  --primary: var(--accent);
-  --primary-hover: var(--accent-hover);
-  --primary-fg: var(--accent-fg);
-  --primary-line: var(--accent);
-
-  /* 간격 — 4px 기반 8단 + 배지·작은 줄 간격용 반 단계(--s-0) */
+  /* 간격 */
   --s-0: 2px;
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px;
-  --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px;
+  --s-5: 20px; --s-6: 32px; --s-7: 48px;
 
-  /* radius — kbd·인라인 코드 4 · 배지·버튼·입력칸·드롭다운·세그먼트 칸 8 · 카드 안의 칸·떠 있는 창 12 ·
-     카드와 기록 모달 20 · 칩·원(스피너) pill */
-  --r-xs: 4px;
-  --r-sm: 8px;
-  --r: 12px;
-  --r-lg: 20px;
+  /* 모서리 — 태그·인라인 코드 5 · 버튼·입력칸·메뉴 9 · 카드 12 · 떠 있는 창 16 */
+  --r-xs: 3px;
+  --r-sm: 5px;
+  --r: 9px;
+  --r-lg: 12px;
+  --r-xl: 16px;
   --r-pill: 999px;
 
-  /* 선 — 경계선 1 · 포커스 링·스피너·현재 항목 표시 2. 작은 스피너와 햄버거 줄은 1.5 */
+  /* 선 */
   --bw: 1px;
   --bw-2: 2px;
-  --bw-thin: 1.5px;
+  --bw-3: 3px;                /* 고른 탭의 아래줄 */
   --ring-offset: 2px;
   --underline-offset: 3px;
 
-  /* 컨트롤 높이 — 칩·입력칸·드롭다운·세그먼트 칸·페이지 버튼·아이콘 버튼은 --h-sm,
-     추천·테마 문제 한 줄(.problem-row)은 --h-row */
-  --h-xs: 26px;
-  --h-sm: 32px;
-  --h-label: 20px;            /* 태그 */
-  --h-badge: 22px;            /* 난이도 배지·판정 라벨·개수 */
-  --h-row: 44px;
-  --h-header: 56px;
+  /* 높이 */
+  --h-sm: 34px;               /* 작은 버튼·페이지 버튼 */
+  --h-control: 40px;          /* 버튼·입력칸·드롭다운 */
+  --h-badge: 22px;
+  --h-tab: 42px;              /* 메뉴 항목·탭 */
+  --h-row: 46px;              /* 표의 줄 */
+  --h-table-head: 40px;
+  --h-work-head: 62px;        /* 문제 풀이·코드 리뷰의 머리줄 */
+  --h-viewer-actions: 60px;   /* 문제 풀이 창의 실행 버튼 줄. problem-modal.js 가 끌기 범위로 읽는다 */
+  --h-bar: 7px;
 
   /* 아이콘·스피너 */
-  --icon-sm: 12px;
-  --icon-xs: 13px;
-  --icon: 16px;
+  --icon-sm: 14px;
+  --icon: 18px;
+  --icon-menu: 19px;
   --spinner: 14px;
   --spinner-sm: 11px;
 
-  /* 컴포넌트 치수 — 컴포넌트 하나에서만 쓰는 폭·높이. 이름이 쓰는 곳이다 */
-  --w-filter: 160px;          /* 툴바 검색칸 최소 폭 */
-  --w-range-select: 130px;    /* 난이도 최소·최대 선택칸 */
-  /* 난이도 배지 폭 — 약칭 글자 수로 셋. 플랫폼마다 하나를 쓴다(APPLICATION_METADATA.badge_sizes):
-     short 2글자(백준 G5) · medium 4글자(CF 1500) · long 6글자(LeetCode Medium) */
-  --w-badge-short: 36px;
-  --w-badge-medium: 52px;
-  --w-badge-long: 64px;
-  --w-stat-name: 140px;       /* 통계 태그 이름 열 */
-  --w-stat-name-sm: 88px;
-  --w-stat-count: 80px;
-  --w-popover: 260px;         /* GitHub 연결 팝오버 */
-  --w-modal: 860px;
-  --w-palette: 560px;         /* ⌘K 팔레트 */
-  --w-hint-min: 160px;        /* 에디터 자동완성 목록 */
-  --h-menu-max: 320px;        /* 드롭다운 목록 최대 높이 — 넘치면 목록 안에서 스크롤 */
-  --w-menu-scrollbar: 12px;   /* 드롭다운 트리거 폭에 미리 더하는 목록 스크롤바 자리 — 내용 폭 칸에서 가장 긴 선택지가 한 줄에 든다 */
-  --w-summary-min: 180px;     /* 리뷰 요약 칸 최소 폭 */
-  --indent-list: 2em;         /* 리뷰 잘한 점·개선할 점 목록 들여쓰기 — 글자 크기를 따른다 */
-  --pad-code-inline: .2em .4em;  /* 마크다운 본문(피드백·리포트·문제 질문 답변)의 인라인 코드 칸 */
-  --h-bar: 6px;               /* 통계 막대 */
-  --h-chart: 280px;
-  --h-code-max: 420px;
+  /* 육각형 난이도 배지 — 폭. 높이는 폭의 1.1 배, 글자는 0.3 배(네 글자부터 0.24 배) */
+  --hexagon-sm: 36px;
+  --hexagon: 44px;
+  --hexagon-lg: 52px;
+  --hexagon-xl: 58px;
+
+  /* 화면 틀 */
+  --w-sidebar: 236px;
+  --w-sidebar-folded: 66px;
+  --w-page: 1240px;
+  --pad-page-y: 26px;
+  --pad-page-x: 34px;
+
+  /* 부품 하나에서만 쓰는 치수. 이름이 쓰는 곳이다 */
+  --w-filter: 200px;
+  --w-popover: 280px;
+  --w-modal: 900px;
+  --w-finder: 760px;
+  --h-finder-input: 64px;
+  --finder-top: 11vh;
+  --h-finder-max: 68vh;
+  --h-finder-row: 50px;
+  --w-review-reference: 150px;
+  --w-hint-min: 160px;
+  --h-menu-max: 320px;
+  --w-menu-scrollbar: 12px;   /* 드롭다운 폭에 미리 더하는 스크롤바 자리 — 가장 긴 선택지가 한 줄에 든다 */
+  --w-problem-card: 306px;    /* 추천 카드의 최소 폭 — 버튼 넷이 한 줄에 든다 */
+  --w-summary-min: 170px;
+  --w-report-list: 190px;
+  --w-donut: 158px;
+  --w-share: 180px;           /* 태그 표의 비율 막대 */
+  --h-today: 146px;
+  --w-today-art: 176px;
+  --w-switch: 36px;
+  --h-switch: 20px;
+  --w-switch-knob: 14px;
+  --indent-list: 1.4em;
+  --pad-code-inline: .15em .4em;
+  --h-chart: 220px;
+  --h-code-max: 460px;
   --h-hint-max: 220px;
-  --h-textarea-sm: 56px;      /* 커스텀 예제 입력 */
-  --h-editor: 380px;          /* 코드 리뷰 탭 에디터 최소 높이 */
-  --h-editor-mobile: 320px;   /* 좁은 화면의 뷰어 에디터 */
-  --w-ledger-seq: 3.5rem;     /* 제출 원장 열: 차수 · 날짜 */
+  --h-textarea-sm: 64px;
+  --h-editor-mobile: 340px;
+  --w-ledger-seq: 3rem;
   --w-ledger-date: 6.5rem;
-  --w-ledger-seq-sm: 3rem;
-  --w-ledger-language: 10rem; /* 언어별 풀이 원장의 언어 열 */
-  --palette-top: 10vh;        /* ⌘K 팔레트 위 여백 · 최대 높이 */
-  --h-palette-max: 70vh;
-  --w-activity-cell: 11px;    /* 제출 달력 칸 최소 크기 · 칸 사이 · 요일 열 · 달 이름 줄 */
+  --w-ledger-language: 9rem;
+  --w-activity-cell: 11px;
   --activity-gap: 3px;
-  --w-activity-weekday: 20px;
+  --w-activity-weekday: 18px;
   --h-activity-month: 14px;
-  --chart-point: 3px;         /* 성장 곡선 점 · 호버 점 반지름(tier-chart.js 가 읽는다) */
+  --chart-point: 3px;         /* tier-chart.js 가 읽는다 */
   --chart-point-hover: 5px;
 
-  /* 문제 뷰어 분할 — 손잡이 폭과 패널 최소 크기. problem-modal.js 가 이 값을 읽어 끌기 범위로 넘긴다 */
-  --pm-split-w: 8px;
-  --pm-left-min: 280px;
-  --pm-right-min: 360px;
-  --pm-top-min: 260px;
-  --pm-bottom-min: 140px;
+  /* 좌우 분할 — 손잡이 폭과 칸의 최소 크기. problem-modal.js·review.js 가 끌기 범위로 읽는다 */
+  --pm-split-w: 9px;
+  --pm-left-min: 300px;
+  --pm-right-min: 380px;
+  --pm-top-min: 220px;
+  --pm-bottom-min: 120px;
 
-  /* 코드 연습장 창 — 기본 크기와 최소 크기(뷰포트보다 크면 뷰포트로 줄어든다) */
+  /* 연습장 창 — 기본 크기와 최소 크기(화면보다 크면 화면에 맞춘다) */
   --w-scratch: 520px;
   --h-scratch: 640px;
   --w-scratch-min: 320px;
-  --h-scratch-min: 360px;
+  --h-scratch-min: 380px;
   --h-scratch-code-min: 96px;
   --h-scratch-input-min: 48px;
   --h-scratch-result-min: 72px;
 
-  /* 모션 */
+  /* 움직임 */
   --dur: 120ms;
-  --dur-slow: 200ms;
-  --dur-spin: 600ms;          /* 스피너 한 바퀴 */
+  --dur-slow: 220ms;
+  --dur-spin: 600ms;
   --ease: cubic-bezier(.2, 0, .38, 1);
 
-  /* z-index — 계층 넷. 리터럴·!important 를 쓰지 않는다 */
-  --z-header: 10;
+  /* 겹침 순서 */
+  --z-sidebar: 50;
   --z-dropdown: 40;
+  --z-viewer: 45;             /* 문제 풀이 창 — 메뉴 아래, 다른 창 아래 */
   --z-overlay: 60;
   --z-hint: 80;
 
-  /* 서체 */
-  --font-ui: 'Pretendard Variable', Pretendard, -apple-system, 'Segoe UI',
-             'Malgun Gothic', sans-serif;
-  --font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+  /* 글꼴 — 화면은 SUIT 하나, 코드만 고정폭이다 */
+  --font-ui: 'SUIT Variable', SUIT, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, 'SUIT Variable', monospace;
 
-  /* 타이포 스케일 — 본문 14px(--fs-md), html 기준 16px(--fs-base). 화면 제목만 유동 */
-  --fs-label: 11px;
-  --fs-xs: 12px;
-  --fs-sm: 13px;
+  /* 글자 크기 — 본문은 --fs-md, html 기준은 --fs-base */
+  --fs-label: 12px;
+  --fs-xs: 12.5px;
+  --fs-sm: 13.5px;
   --fs-md: 14px;
-  --fs-base: 16px;
-  --fs-lg: 18px;                               /* 카드·섹션 제목 */
-  --fs-xl: clamp(20px, 1.2vw + 16px, 22px);   /* 화면 제목 */
-  --fs-code-inline: 85%;                       /* 마크다운 인라인 코드 — 둘러싼 글자 크기를 따른다 */
-
-  /* 컨테이너 폭 — 콘텐츠 성격별로 셋 */
-  --w-work: 1000px;
-  --w-list: 1180px;
-  --w-prose: 760px;
+  --fs-base: 16px;            /* 카드 제목 */
+  --fs-lg: 18px;
+  --fs-xl: 20px;
+  --fs-title: 26px;           /* 화면 제목 */
+  --fs-code-inline: 90%;
 }
 
-:root[data-theme="light"] {
-  color-scheme: light;
-
-  --bg: #F2F4F6;
-  --surface-1: #FFFFFF;
-  --surface-2: #F2F4F6;
-  --line: #E5E8EB;
-  --line-strong: #D1D6DB;
-  --line-control: #848B93;  /* --bg·--surface-2 3.12 / --surface-1 3.45 */
-  --fg: #191F28;
-  --fg-muted: #4E5968;
-  --fg-dim: #5F6975;      /* 흰 표면 5.58:1 / --surface-2 5.06:1 */
-  --scrim: rgba(25,31,40,.4);
-  --shadow-sm: 0 1px 3px rgba(0,0,0,.08);
-
-  --btn-bg: #F2F4F6;
-  --btn-hover: #E5E8EB;
-  --neutral-muted: rgba(78,89,104,.08);
-  --overlay-bg: #FFFFFF;
-  --shadow-overlay: 0 12px 24px rgba(0,27,55,.10);
-
-  --accent-text: #1B64DA;  /* 흰 표면 5.41:1 / --accent-weak 4.82:1 */
-  --accent-weak: #E8F3FF;
-}
-
-/* ══════════════════════════════════════════════════════════════════════════
-   데이터 색 — 티어·CF 등급·LeetCode 난이도·효율 판정·상태 피드백·차트
-
-   전경/배경/경계를 테마별로 짝지어 정의한다. 38쌍 전부 자기 배경 위에서 4.5:1 이상이다.
-   ══════════════════════════════════════════════════════════════════════════ */
-
+/* ══ 데이터 색 ══ 난이도·사이트·판정·상태·차트. 이름 하나가 글자·육각형·표 배지에 함께 쓰인다. */
 :root {
-  --tier-bronze-fg:#DAAD81; --tier-bronze-bg:#1C160F; --tier-bronze-line:#413325;
-  --tier-silver-fg:#A5ABB6; --tier-silver-bg:#141517; --tier-silver-line:#303236;
-  --tier-gold-fg:#E0C77B; --tier-gold-bg:#1F1A0D; --tier-gold-line:#463D20;
-  --tier-platinum-fg:#81DACE; --tier-platinum-bg:#0F1C1A; --tier-platinum-line:#25413D;
-  --tier-diamond-fg:#7BB6E0; --tier-diamond-bg:#0D171E; --tier-diamond-line:#213645;
-  --tier-ruby-fg:#E07B8F; --tier-ruby-bg:#1D0E11; --tier-ruby-line:#442229;
+  --tier-bronze: #8a4b16; --tier-silver: #4f6b82; --tier-gold: #9a6100;
+  --tier-platinum: #0e7c5b; --tier-diamond: #0b72a8; --tier-ruby: #b32650;
 
-  --cf-newbie-fg:#A7ABB4; --cf-newbie-bg:#151517; --cf-newbie-line:#313235;
-  --cf-pupil-fg:#85D692; --cf-pupil-bg:#101C12; --cf-pupil-line:#26402B;
-  --cf-specialist-fg:#81DAD7; --cf-specialist-bg:#0F1C1C; --cf-specialist-line:#254140;
-  --cf-expert-fg:#7B94E0; --cf-expert-bg:#0E121D; --cf-expert-line:#222B44;
-  --cf-candidate-master-fg:#C67CDE; --cf-candidate-master-bg:#190F1D; --cf-candidate-master-line:#3B2442;
-  --cf-master-fg:#E0AA7B; --cf-master-bg:#1F150D; --cf-master-line:#463220;
-  --cf-grandmaster-fg:#E07E7B; --cf-grandmaster-bg:#1E0E0D; --cf-grandmaster-line:#452221;
+  --cf-newbie: #5d6875; --cf-pupil: #1f7a37; --cf-specialist: #0b7285; --cf-expert: #2f4fc4;
+  --cf-candidate-master: #8a2fa0; --cf-master: #a15700; --cf-grandmaster: #c0302a;
 
-  /* LeetCode Easy/Medium/Hard — pupil·gold·grandmaster 와 같은 값이라 대비 검증이 같다. */
-  --lc-easy-fg:#85D692; --lc-easy-bg:#101C12; --lc-easy-line:#26402B;
-  --lc-medium-fg:#E0C77B; --lc-medium-bg:#1F1A0D; --lc-medium-line:#463D20;
-  --lc-hard-fg:#E07E7B; --lc-hard-bg:#1E0E0D; --lc-hard-line:#452221;
+  --lc-easy: #0e7c5b; --lc-medium: #9a6100; --lc-hard: #c0302a;
 
-  /* 판정 글자(.eff-*)는 fg 만, 판정 라벨(.eff-label)은 fg·bg·line 3종을 쓴다.
-     good/poor 의 bg·line 은 아래 --status-* 별칭도 소비한다. */
-  --eff-good-fg:#85D6A7; --eff-good-bg:#101C15; --eff-good-line:#264031;
-  --eff-ok-fg:#E0C27B; --eff-ok-bg:#1E190D; --eff-ok-line:#453A21;
-  --eff-poor-fg:#E07E7B; --eff-poor-bg:#1D0E0E; --eff-poor-line:#442422;
+  --site-boj: #0077c8; --site-codeforces: #c93a2c; --site-leetcode: #a86200;
 
-  /* 상태 피드백(성공/위험) — 효율 판정과 색은 같지만 의미가 다르다.
-     한 토큰을 공유하면 판정 팔레트 조정이 연결 상태·알림·삭제 버튼 색까지 바꾼다. */
-  --status-ok-fg: var(--eff-good-fg);
-  --status-ok-bg: var(--eff-good-bg);
-  --status-ok-line: var(--eff-good-line);
-  --status-danger-fg: var(--eff-poor-fg);
-  --status-danger-bg: var(--eff-poor-bg);
-  --status-danger-line: var(--eff-poor-line);
+  --eff-good: #12804a; --eff-ok: #96660a; --eff-poor: #c93a2c;
 
-  /* 데이터 시각화(통계 바·티어 차트) — 판정 배지와 색은 같지만 소비처가 JS 다.
-     JS 가 --eff-* 를 직접 읽으면 CSS 만 훑는 불변식 테스트가 그 사용을 보지 못한다. */
-  --bar-low: var(--eff-good-fg);
-  --bar-mid: var(--eff-ok-fg);
-  --bar-high: var(--eff-poor-fg);
-  --chart-line: var(--eff-good-fg);
-  /* 제출 달력 — 많을수록 바탕에서 멀어지는 한 색 네 단계. 0 은 빈 칸이다 */
-  --activity-0: var(--surface-2);
-  --activity-1:#33684A; --activity-2:#47906A; --activity-3:#62B98A; --activity-4:#9BE3BB;
+  /* 상태(성공·위험) — 판정과 값이 같아도 뜻이 달라 이름을 나눈다 */
+  --status-ok: var(--eff-good);
+  --status-danger: var(--eff-poor);
 
-  /* 구형 CF 문제의 수식은 투명 배경 PNG 라 다크 테마에서 반전해야 보인다. */
-  --formula-img-filter: invert(1);
+  /* 통계 도넛 — 넓은 면이라 글자용 색보다 밝다. 이웃한 등급은 색약이어도 구분되는 색이다 */
+  --chart-bronze: #b5652b; --chart-silver: #7089a3; --chart-gold: #e09b00;
+  --chart-platinum: #1ba784; --chart-diamond: #2b8fd6; --chart-ruby: #d6436c;
+  --chart-pupil: #2f8f3a; --chart-specialist: #25a6cf; --chart-expert: #3450c4;
+  --chart-candidate-master: #d176cf; --chart-grandmaster: #c93434;
+
+  --chart-line: var(--accent);
+  --activity-0: #edeff2;
+  --activity-1: color-mix(in srgb, var(--accent) 28%, #ffffff);
+  --activity-2: color-mix(in srgb, var(--accent) 52%, #ffffff);
+  --activity-3: color-mix(in srgb, var(--accent) 76%, #ffffff);
+  --activity-4: var(--accent);
+
+  /* 코드 강조 */
+  --code-keyword: #7a34c9; --code-string: #17803f; --code-number: #b4540a;
+  --code-name: #1660b8; --code-comment: #617085;
+
+  /* 옛 Codeforces 수식은 투명 배경의 검은 그림이라 어두운 화면에서 뒤집는다 */
+  --formula-image-filter: none;
 }
 
-:root[data-theme="light"] {
-  --tier-bronze-fg:#865727; --tier-bronze-bg:#F7F4F0; --tier-bronze-line:#E3DAD1;
-  --tier-silver-fg:#4E545F; --tier-silver-bg:#F3F3F4; --tier-silver-line:#D8D9DC;
-  --tier-gold-fg:#866B18; --tier-gold-bg:#F9F6EE; --tier-gold-line:#E7E0CE;
-  --tier-platinum-fg:#247B6F; --tier-platinum-bg:#F0F7F6; --tier-platinum-line:#D1E3E1;
-  --tier-diamond-fg:#1A6193; --tier-diamond-bg:#EFF4F8; --tier-diamond-line:#CEDCE6;
-  --tier-ruby-fg:#8F1E35; --tier-ruby-bg:#F8EFF1; --tier-ruby-line:#E5CFD4;
+:root[data-theme="dark"] {
+  color-scheme: dark;
 
-  --cf-newbie-fg:#50545E; --cf-newbie-bg:#F3F3F4; --cf-newbie-line:#D9DADB;
-  --cf-pupil-fg:#2A7E38; --cf-pupil-bg:#F0F7F1; --cf-pupil-line:#D2E2D4;
-  --cf-specialist-fg:#247B78; --cf-specialist-bg:#F0F7F7; --cf-specialist-line:#D1E3E3;
-  --cf-expert-fg:#1E3B8F; --cf-expert-bg:#EFF1F8; --cf-expert-line:#CFD5E5;
-  --cf-candidate-master-fg:#71238B; --cf-candidate-master-bg:#F6EFF8; --cf-candidate-master-line:#DFD0E4;
-  --cf-master-fg:#93531A; --cf-master-bg:#F9F3EE; --cf-master-line:#E7D9CE;
-  --cf-grandmaster-fg:#931E1A; --cf-grandmaster-bg:#F8EFEF; --cf-grandmaster-line:#E6CFCE;
+  --bg: #152030;
+  --surface-1: #1c2a3d;
+  --surface-2: #22334a;
+  --line: #2f425b;
+  --line-strong: #466080;
+  --line-control: #7d92ac;
+  --fg: #eaf0f7;
+  --fg-muted: #b4c2d3;
+  --fg-dim: #9fb0c4;
+  --scrim: rgba(8, 14, 24, .6);
+  --shadow-card: 0 2px 8px rgba(8, 14, 24, .2);
+  --shadow-overlay: 0 16px 48px rgba(8, 14, 24, .5);
+  --neutral-muted: rgba(180, 200, 225, .08);
+  --track: #2b3f59;
 
-  --lc-easy-fg:#2A7E38; --lc-easy-bg:#F0F7F1; --lc-easy-line:#D2E2D4;
-  --lc-medium-fg:#866B18; --lc-medium-bg:#F9F6EE; --lc-medium-line:#E7E0CE;
-  --lc-hard-fg:#931E1A; --lc-hard-bg:#F8EFEF; --lc-hard-line:#E6CFCE;
+  --accent: #1f7fdd;
+  --accent-hover: #2f8ce6;
+  --accent-deep: #0f5fae;
+  --accent-text: #8cc3f8;
+  --accent-weak: #1f3d5e;
 
-  --eff-good-fg:#2A7E4D; --eff-good-bg:#F0F7F3; --eff-good-line:#D2E2D9;
-  --eff-ok-fg:#8B6818; --eff-ok-bg:#F8F5EF; --eff-ok-line:#E6DFCE;
-  --eff-poor-fg:#8F221E; --eff-poor-bg:#F8EFEF; --eff-poor-line:#E5D0CF;
+  --badge-fill: 26%;
+  --badge-ink: initial;       /* 비우면 난이도 색 글자를 쓴다 */
+  --hexagon-fill: 24%;
 
-  --activity-1:#6FBF90; --activity-2:#46A06C; --activity-3:#2A7E4D; --activity-4:#165732;
+  --tier-bronze: #e2a878; --tier-silver: #b3c4d6; --tier-gold: #efc36a;
+  --tier-platinum: #6fd6b4; --tier-diamond: #7cc6f2; --tier-ruby: #f594ae;
 
-  --formula-img-filter: none;
+  --cf-newbie: #b9c3cf; --cf-pupil: #7fd696; --cf-specialist: #6fd2dd; --cf-expert: #a3b7ff;
+  --cf-candidate-master: #dda3ec; --cf-master: #efb877; --cf-grandmaster: #f79a92;
+
+  --lc-easy: #6fd6b4; --lc-medium: #efc36a; --lc-hard: #f79a92;
+
+  --site-boj: #7cc0f5; --site-codeforces: #f79a92; --site-leetcode: #efb877;
+
+  --eff-good: #7dd6a4; --eff-ok: #ecc36f; --eff-poor: #f79a92;
+
+  --chart-bronze: #c97b42; --chart-silver: #8ba3bd; --chart-gold: #d99a1c;
+  --chart-platinum: #27b083; --chart-diamond: #4a9ce8; --chart-ruby: #e2627f;
+  --chart-pupil: #46a653; --chart-specialist: #35aed6; --chart-expert: #5672e8;
+  --chart-candidate-master: #d27fd6; --chart-grandmaster: #dd4f4f;
+
+  --activity-0: #2a3c54;
+  --activity-1: #2b5784; --activity-2: #2d74b8; --activity-3: #4a98e2; --activity-4: #93c8fa;
+
+  --code-keyword: #cfa6ff; --code-string: #86d9a2; --code-number: #f3b27a;
+  --code-name: #8cc3f8; --code-comment: #9fb0c4;
+
+  --formula-image-filter: invert(1);
 }

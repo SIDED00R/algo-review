@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from config import Settings
 
-# cache 는 동시에 온 첫 호출을 합치지 않는다. 기동 직후 warmup 스레드와 첫 HTTP 요청이 겹치면 엔진이 두 개 생기고
+# cache 는 동시에 온 첫 호출을 합치지 않는다. 기동 직후 HTTP 요청 여러 개가 겹치면 엔진이 두 개 생기고
 # 한쪽 풀이 dispose 없이 누수된다.
 _engine_lock = threading.Lock()
 

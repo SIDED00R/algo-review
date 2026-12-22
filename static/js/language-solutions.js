@@ -31,7 +31,7 @@ function pushLanguageSolution(platform, reference, language) {
   return fetchJsonOk(
     `${buildLanguageSolutionsUrl(platform, reference)}/${encodeURIComponent(language)}/push`,
     {method: 'POST'},
-    '저장소에 올리기 실패'
+    'GitHub에 올리지 못했습니다.'
   );
 }
 
@@ -47,10 +47,10 @@ function buildLanguageSolutionRowsHtml(solutions) {
         <span>${escapeHtml(formatLocalMonthDayTime(solution.updated_at))} 저장</span>
         <span class="language-solution-actions">
           <button type="button" class="btn-ghost" data-solution-action="view" aria-expanded="false">코드 보기</button>
-          <button type="button" class="btn-secondary btn-sm" data-solution-action="continue"
+          <button type="button" class="btn-ghost" data-solution-action="continue"
             data-language="${language}">이어서 풀기</button>
-          <button type="button" class="btn-secondary btn-sm" data-solution-action="push" data-language="${language}"
-            data-label="저장소에 올리기" data-loading-label="올리는 중...">저장소에 올리기</button>
+          <button type="button" class="btn-ghost" data-solution-action="push" data-language="${language}"
+            data-label="GitHub에 올리기" data-loading-label="올리는 중...">GitHub에 올리기</button>
         </span>
       </div>
       <pre class="code-block hidden">${escapeHtml(solution.code)}</pre>`;
@@ -60,20 +60,20 @@ function buildLanguageSolutionRowsHtml(solutions) {
 
 function buildLanguageSolutionsHtml(data) {
   const originalHtml = data.original_language
-    ? `원래 풀이 ${escapeHtml(data.original_language)} · `
+    ? `원래 풀이는 ${escapeHtml(data.original_language)}입니다. `
     : '';
   const rowsHtml = data.solutions.length
     ? `<div class="ledger">${buildLanguageSolutionRowsHtml(data.solutions)}</div>`
     : '';
   return `
       <div class="field-head">
-        <span class="label">언어별 풀이</span>
-        <span class="hint">${originalHtml}같은 문제를 다른 언어로 다시 푼 기록 (언어당 최신 1개)</span>
+        <h3>언어별 풀이</h3>
+        <span class="hint">${originalHtml}언어마다 가장 최근 풀이 하나를 저장합니다.</span>
       </div>
       ${rowsHtml}
-      <div class="toolbar">
-        <select class="select filter-fixed" data-options="exec-languages" aria-label="다시 풀 언어"></select>
-        <button type="button" class="btn-primary btn-sm" data-solution-action="start">이 언어로 풀기</button>
+      <div class="action-row">
+        <select class="select" data-options="exec-languages" aria-label="다시 풀 언어"></select>
+        <button type="button" class="btn-secondary" data-solution-action="start">이 언어로 풀기</button>
         <span class="action-msg" aria-live="polite"></span>
       </div>`;
 }
@@ -126,7 +126,7 @@ async function pushSolutionFromReviewModal(container, review, button) {
       review.problem_reference,
       button.dataset.language
     );
-    messageElement.textContent = `저장소에 올렸습니다 — ${data.path}`;
+    messageElement.textContent = `GitHub에 올렸습니다: ${data.path}`;
     messageElement.classList.add('ok');
   } catch (e) {
     messageElement.textContent = e.message;
@@ -169,13 +169,12 @@ async function renderLanguageSolutionsBox(container, review, isCurrent) {
     );
   } catch (e) {
     if (!isCurrent()) return;
-    container.className = 'language-solutions';
-    container.innerHTML = `<div class="alert alert-error">언어별 풀이를 불러오지 못했습니다 — ${escapeHtml(e.message)}</div>`;
+    showError(container, `언어별 풀이를 불러오지 못했습니다: ${e.message}`);
     return;
   }
   // SQL 문제는 다른 언어로 다시 풀 수 없다.
   if (!isCurrent() || isSqlRunLanguage(data.original_run_language)) return;
-  container.className = 'language-solutions';
+  container.classList.add('language-solutions');
   container.innerHTML = buildLanguageSolutionsHtml(data);
   fillSolutionLanguageChoices(
     container.querySelector('select'),
@@ -205,7 +204,7 @@ function setSolutionStatus(text, isError = false) {
 
 function showSavedSolutionStatus(language, updatedAt) {
   setSolutionStatus(
-    `${getRunLanguageLabel(language)} 풀이 저장됨 · ${formatLocalMonthDayTime(updatedAt)}`
+    `${getRunLanguageLabel(language)} 풀이 저장됨 ${formatLocalMonthDayTime(updatedAt)}`
   );
 }
 
@@ -252,7 +251,7 @@ function renderViewerSolutionChips(mode) {
     const isCurrent = solution.language === mode.language;
     const chip = document.createElement('button');
     chip.type = 'button';
-    chip.className = isCurrent ? 'btn-toggle active' : 'btn-toggle';
+    chip.className = isCurrent ? 'chip active' : 'chip';
     chip.setAttribute('aria-pressed', String(isCurrent));
     chip.dataset.language = solution.language;
     chip.textContent = getRunLanguageLabel(solution.language);
@@ -274,7 +273,7 @@ async function loadViewerSolutions(mode) {
     if (saved) showSavedSolutionStatus(mode.language, saved.updated_at);
   } catch (e) {
     if (viewerSolutionMode !== mode) return;
-    setSolutionStatus(`저장된 풀이를 불러오지 못했습니다 — ${e.message}`, true);
+    setSolutionStatus(`저장된 풀이를 불러오지 못했습니다: ${e.message}`, true);
   }
 }
 
@@ -293,7 +292,7 @@ function startViewerSolutionMode(problem, tierName, language) {
   viewerSolutionMode = mode;
   setViewerLanguage(language, true);
   document.getElementById('pm-solution-hint').textContent =
-    `${getRunLanguageLabel(language)} 로 다시 푸는 중 (언어 고정) · 저장된 풀이:`;
+    `${getRunLanguageLabel(language)} 풀이를 쓰는 중입니다. 저장된 풀이`;
   document.getElementById('pm-solution-chips').replaceChildren();
   setSolutionStatus('');
   setViewerSolutionUiVisible(true);
@@ -368,7 +367,7 @@ async function saveViewerSolution() {
     return data;
   } catch (e) {
     if (viewerSolutionMode === mode)
-      setSolutionStatus(`풀이 저장 실패 — ${e.message}`, true);
+      setSolutionStatus(`풀이 저장 실패: ${e.message}`, true);
     return null;
   } finally {
     if (viewerSolutionMode === mode) {
@@ -394,10 +393,10 @@ async function pushViewerSolution() {
       mode.language
     );
     if (viewerSolutionMode === mode)
-      setSolutionStatus(`저장소에 올렸습니다 — ${data.path}`);
+      setSolutionStatus(`GitHub에 올렸습니다: ${data.path}`);
   } catch (e) {
     if (viewerSolutionMode === mode)
-      setSolutionStatus(`저장소에 올리기 실패 — ${e.message}`, true);
+      setSolutionStatus(`GitHub에 올리지 못했습니다: ${e.message}`, true);
   } finally {
     if (viewerSolutionMode === mode) {
       setLoading(button, false);

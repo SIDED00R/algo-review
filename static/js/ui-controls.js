@@ -1,4 +1,18 @@
-// 여러 화면이 함께 쓰는 컨트롤 동작 — 버튼 로딩 상태, 오류 안내, 페이지 버튼, 버튼처럼 쓰는 행, 입력 디바운스.
+// 여러 화면이 함께 쓰는 컨트롤 동작 — 아이콘, 버튼 로딩 상태, 오류 안내, 페이지 버튼, 버튼처럼 쓰는 행, 입력 디바운스.
+
+/** icons.svg 의 아이콘 하나. name 은 그 파일의 symbol id 에서 `i-` 를 뺀 이름이다. */
+function buildIconHtml(name) {
+  return `<svg class="icon" aria-hidden="true"><use href="#i-${name}" /></svg>`;
+}
+
+/** 탭 버튼들 가운데 고른 것 하나만 켠다. */
+function markActiveButton(buttons, activeButton) {
+  buttons.forEach(button => {
+    const isActive = button === activeButton;
+    button.classList.toggle('active', isActive);
+    button.setAttribute('aria-pressed', String(isActive));
+  });
+}
 
 function setLoading(button, isLoading) {
   button.disabled = isLoading;

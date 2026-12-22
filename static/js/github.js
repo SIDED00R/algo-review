@@ -9,10 +9,16 @@ function showGithubStatusError(iconButton, statusBadge, connectInner, message) {
 }
 
 function showDisconnectedGithubUi(iconButton, statusBadge, connectInner) {
-  iconButton.classList.remove('connected');
-  iconButton.setAttribute('aria-label', 'GitHub 연결');
+  setGithubMenuLabel(iconButton, 'GitHub 연결');
   statusBadge.classList.add('hidden');
   connectInner.classList.remove('hidden');
+}
+
+/** 접힌 메뉴에서는 글자가 안 보여 이름표와 말풍선도 같은 말로 맞춘다. */
+function setGithubMenuLabel(iconButton, label) {
+  document.getElementById('github-menu-label').textContent = label;
+  iconButton.setAttribute('aria-label', label);
+  iconButton.title = label;
 }
 
 function showConnectedGithubUi(
@@ -21,8 +27,7 @@ function showConnectedGithubUi(
   connectInner,
   username
 ) {
-  iconButton.classList.add('connected');
-  iconButton.setAttribute('aria-label', `GitHub: @${username}`);
+  setGithubMenuLabel(iconButton, 'GitHub 연결됨');
   statusBadge.classList.remove('hidden');
   connectInner.classList.add('hidden');
   document.getElementById('github-username-badge').textContent = `@${username}`;

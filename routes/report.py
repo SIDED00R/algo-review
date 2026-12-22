@@ -56,7 +56,7 @@ def create_report(platform: str = "boj") -> dict:
 
 def _find_weak_tags(platform: str) -> list[dict]:
     """추천이 고르는 순서의 약한 분야. 리포트에서 바로 그 분야를 추천받는 데 쓴다."""
-    average, _, _ = get_average_difficulty(platform)
+    average, _ = get_average_difficulty(platform)
     candidates = recommender.find_weak_core_tags(platform, average)[:_REPORT_WEAK_TAG_COUNT]
     return [{"tag": candidate["tag"], "search_tag": candidate["search_tag"]} for candidate in candidates]
 

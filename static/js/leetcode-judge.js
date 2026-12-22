@@ -4,8 +4,8 @@
 
 function formatLeetcodeCaseLabel(index, builtinCount) {
   return index < builtinCount
-    ? `테스트 ${index + 1}`
-    : `커스텀 ${index - builtinCount + 1}`;
+    ? `예제 ${index + 1}`
+    : `직접 입력 ${index - builtinCount + 1}`;
 }
 
 function renderLeetcodeRun(result, builtinCount) {
@@ -19,13 +19,14 @@ function renderLeetcodeRun(result, builtinCount) {
   }
   const cases = result.cases
     .map((testCase, i) => {
-      const detail = testCase.passed
+      const inputHtml = testCase.passed
         ? ''
-        : `
+        : `<div><b>입력</b><pre>${escapeHtml(testCase.input)}</pre></div>`;
+      const detail = `
       <div class="tc-detail">
-        <div><b>입력</b><pre>${escapeHtml(testCase.input)}</pre></div>
-        <div><b>예상 출력</b><pre>${escapeHtml(testCase.expected)}</pre></div>
-        <div><b>실제 출력</b><pre>${escapeHtml(testCase.actual || '(없음)')}</pre></div>
+        ${inputHtml}
+        <div><b>내 출력</b><pre>${escapeHtml(testCase.actual || '(없음)')}</pre></div>
+        <div><b>정답</b><pre>${escapeHtml(testCase.expected)}</pre></div>
       </div>`;
       return `
       <div class="test-case ${testCase.passed ? 'pass' : 'fail'}">
@@ -35,7 +36,7 @@ function renderLeetcodeRun(result, builtinCount) {
     })
     .join('');
   const runtime = result.runtime
-    ? `<p class="hint">LeetCode 채점기 · ${escapeHtml(result.runtime)}</p>`
+    ? `<p class="hint">LeetCode 채점기에서 ${escapeHtml(result.runtime)}</p>`
     : '';
   return cases + runtime;
 }
@@ -49,11 +50,12 @@ function startLeetcodeRequest(activeButton, activeLabel, pendingText) {
   document.getElementById('pm-submit-btn').disabled = true;
   document.getElementById('pm-test-results').innerHTML =
     `<div class="test-case pending"><span class="spinner spinner-sm"></span> ${pendingText}</div>`;
+  showRunSummary(0, 0);
   setReviewOutcome(true);
 }
 
 function buildLeetcodeErrorHtml(message) {
-  return `<div class="test-case fail"><span class="tc-badge">실패</span> 오류: ${escapeHtml(message)}</div>`;
+  return `<div class="test-case fail"><span class="tc-badge">실패</span>${escapeHtml(message)}</div>`;
 }
 
 async function runLeetcodeSamples(allCases, code, language) {
@@ -83,6 +85,11 @@ async function runLeetcodeSamples(allCases, code, language) {
     allPassed =
       result.run_success && result.cases.every(testCase => testCase.passed);
     resultsElement.innerHTML = renderLeetcodeRun(result, builtinCount);
+    if (result.run_success)
+      showRunSummary(
+        result.cases.filter(testCase => testCase.passed).length,
+        result.cases.length
+      );
   } catch (e) {
     if (runToken !== currentRunToken) return;
     resultsElement.innerHTML = buildLeetcodeErrorHtml(e.message);
@@ -101,7 +108,7 @@ function renderLeetcodeSubmit(result) {
   const performanceText = [result.runtime, result.memory]
     .filter(Boolean)
     .map(escapeHtml)
-    .join(' · ');
+    .join(', ');
   if (result.accepted) {
     return `
       <div class="test-case pass">
@@ -114,8 +121,8 @@ function renderLeetcodeSubmit(result) {
     ? `<pre>${escapeHtml(result.error)}</pre>`
     : `
     <div><b>입력</b><pre>${escapeHtml(result.last_testcase || '(없음)')}</pre></div>
-    <div><b>예상 출력</b><pre>${escapeHtml(result.expected_output || '(없음)')}</pre></div>
-    <div><b>실제 출력</b><pre>${escapeHtml(result.code_output || '(없음)')}</pre></div>`;
+    <div><b>내 출력</b><pre>${escapeHtml(result.code_output || '(없음)')}</pre></div>
+    <div><b>정답</b><pre>${escapeHtml(result.expected_output || '(없음)')}</pre></div>`;
   return `
     <div class="test-case fail">
       <span class="tc-badge">${escapeHtml(result.status_message || '실패')}</span>${score} ${link}
@@ -130,8 +137,9 @@ async function submitToLeetcode() {
   const resultsElement = document.getElementById('pm-test-results');
   // 손대지 않은 기본 코드 스텁도 막는다. 예제 실행은 막지 않는다.
   if (!code || raw === currentProblem.appliedSnippet) {
+    showRunSummary(0, 0);
     resultsElement.innerHTML =
-      '<div class="alert alert-info">코드를 먼저 작성해주세요.</div>';
+      '<div class="alert">코드를 먼저 써 주세요.</div>';
     return;
   }
   const language = document.getElementById('pm-language').value;
@@ -139,7 +147,7 @@ async function submitToLeetcode() {
   startLeetcodeRequest(
     document.getElementById('pm-submit-btn'),
     '제출 중...',
-    'LeetCode 에 제출 중...'
+    'LeetCode에 제출하는 중...'
   );
 
   const runToken = ++currentRunToken;

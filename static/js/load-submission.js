@@ -1,5 +1,5 @@
 // 지난 제출을 편집 가능한 상태로 리뷰 폼에 채운다.
-// 진입점 넷이 fillReviewForm 을 쓴다 — 메인 탭 버튼, 리뷰 기록 모달, ⌘K 팔레트, 문제 뷰어.
+// 진입점 넷이 fillReviewForm 을 쓴다 — 코드 리뷰 화면의 버튼과 지난 회차, 기록 창, 문제 풀이 창.
 
 const loadSubmissionButton = document.getElementById('load-submission-btn');
 const loadSubmissionMessage = document.getElementById('load-submission-msg');
@@ -27,18 +27,18 @@ function buildSubmissionSummary(review, attempt, attemptCount) {
   const submittedDate = formatLocalDate(review.created_at);
   const parts = [];
   if (attempt)
-    parts.push(`${attempt}회차${attempt === attemptCount ? '(최신)' : ''}`);
+    parts.push(`${attempt}차${attempt === attemptCount ? '(최신)' : ''}`);
   if (submittedDate) parts.push(submittedDate);
   parts.push(getEfficiencyLabel(review.efficiency));
-  let message = `${parts.join(' · ')} 코드를 불러왔습니다.`;
+  let message = `${parts.join(', ')} 코드를 불러왔습니다.`;
   if (attemptCount)
-    message += ` 수정 후 '분석 시작'을 누르면 ${attemptCount + 1}회차로 새로 기록됩니다.`;
+    message += ` 고친 뒤 '리뷰 받기'를 누르면 ${attemptCount + 1}차로 새로 기록됩니다.`;
   // 재리뷰는 최신 회차만 대상이라(routes/rereview.py) 대기 회차 위에 새 제출을 쌓으면
   // 그 회차는 영구히 대기로 남는다.
   if (review.efficiency === PENDING_EFFICIENCY) {
     message +=
-      ' 이 회차는 리뷰 대기 상태입니다 — 새로 제출하면 대기로 남으니' +
-      " '리뷰 기록'에서 AI 리뷰를 먼저 실행하는 것을 권합니다.";
+      ' 이 회차는 아직 리뷰를 받지 않았습니다. 새로 제출하면 리뷰 없이 남으니' +
+      ' 기록에서 AI 리뷰를 먼저 받으세요.';
   }
   return message;
 }
@@ -93,13 +93,13 @@ function showLoadedSubmissionMessage(
   languageSelect
 ) {
   if (!loadSubmissionMessage) return;
-  loadSubmissionMessage.className = 'hint';
+  loadSubmissionMessage.classList.remove('hint-bad');
   loadSubmissionMessage.textContent = attempt
     ? buildSubmissionSummary(review, attempt, attemptCount)
     : '';
   if (!languageSelect.value) {
     loadSubmissionMessage.textContent +=
-      ' 언어 정보가 없어 자동 감지로 뒀습니다 — GitHub 업로드에는 언어 선택이 필요합니다.';
+      ' 언어 정보가 없어 자동 감지로 뒀습니다. GitHub에 올리려면 언어를 골라야 합니다.';
   }
 }
 
@@ -115,17 +115,17 @@ async function fetchLatestSubmission(platform, problemReference) {
 }
 
 if (loadSubmissionButton) {
-  loadSubmissionButton.dataset.label = '지난 제출 불러오기';
+  loadSubmissionButton.dataset.label = '지난 코드 불러오기';
   loadSubmissionButton.dataset.loadingLabel = '불러오는 중...';
 
   loadSubmissionButton.addEventListener('click', async () => {
     const platform = document.getElementById('problem-platform').value || 'boj';
     const problemReference = document.getElementById('problem-id').value.trim();
-    loadSubmissionMessage.className = 'hint';
+    loadSubmissionMessage.classList.remove('hint-bad');
     loadSubmissionMessage.textContent = '';
 
     if (!problemReference) {
-      loadSubmissionMessage.className = 'hint hint-bad';
+      loadSubmissionMessage.classList.add('hint-bad');
       loadSubmissionMessage.textContent = '먼저 문제 번호를 입력하세요.';
       return;
     }
@@ -139,7 +139,7 @@ if (loadSubmissionButton) {
       );
       fillReviewForm(review, attemptCount, attemptCount); // 최신 회차 = attemptCount 회차
     } catch (e) {
-      loadSubmissionMessage.className = 'hint hint-bad';
+      loadSubmissionMessage.classList.add('hint-bad');
       loadSubmissionMessage.textContent = e.message;
     } finally {
       setLoading(loadSubmissionButton, false);

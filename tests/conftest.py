@@ -18,9 +18,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import make_url, text
 
 import db
-import problem_pool
 import server
-import warmup
 from clients import codeforces, leetcode, solved_ac
 from config import Settings, settings
 from db.connection import dispose_engine, open_session
@@ -120,7 +118,6 @@ def clean_process_caches():
     상태가 뒤 테스트의 판정을 바꾼다.
     """
     db.reset_tag_statistics_rebuild_flag()
-    problem_pool.reset_failure_backoff()
     solved_ac.clear_tag_names()
     codeforces.reset_codeforces_problemset()
     leetcode.reset_leetcode_caches()
@@ -170,14 +167,8 @@ def minimal_application():
 
 
 @pytest.fixture
-def client(monkeypatch):
-    """server.application 전체를 얹은 TestClient. manage_lifespan 의 warmup 백그라운드 태스크(외부 API)를
-    no-op 으로 막는다."""
-
-    async def _do_nothing():
-        return None
-
-    monkeypatch.setattr(warmup, "warm_theme_caches", _do_nothing)
+def client():
+    """server.application 전체를 얹은 TestClient."""
     with TestClient(server.application) as test_client:
         yield test_client
 

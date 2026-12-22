@@ -1,54 +1,62 @@
-/* ── 홈 탭 — 현황 요약, 제출 달력, 두 열 목록(home.js) ── */
+/* ── 홈 — 오늘 풀 문제, 사이트 카드, 제출 달력 ── */
 
-/* 요약 칸은 여섯(제출·연속·대기·플랫폼 셋)이라 6 → 3 → 2 열로 접어 마지막 줄에 빈칸이 남지 않게 한다 */
-.home-summary { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--s-3); margin: var(--s-4) 0 var(--s-5); }
-.summary-note { font-size: var(--fs-xs); color: var(--fg-muted); margin-top: var(--s-1); }
-/* button 은 내용을 세로 가운데에 두고 줄 높이를 물려받지 않는다 — 옆 칸(div)과 글자 줄을 맞춘다 */
-.summary-button { display: flex; flex-direction: column; align-items: flex-start; border: none; cursor: pointer;
-  font-family: inherit; line-height: inherit; color: var(--fg); transition: background var(--dur) var(--ease); }
-.summary-button:hover { background: var(--btn-hover); }
-
-/* ═══ 제출 달력 ═══
-   첫 줄은 달 이름, 첫 열은 요일이고 나머지 열이 한 주씩이다. 칸은 카드 폭에 맞춰 늘어나고,
-   최소 크기보다 좁아지면 가로로 스크롤한다. */
-.activity-scroll { overflow-x: auto; }
-.activity-grid {
-  display: grid; grid-auto-flow: column; gap: var(--activity-gap);
-  grid-template-rows: var(--h-activity-month) repeat(7, auto);
-  grid-template-columns: var(--w-activity-weekday);
-  grid-auto-columns: minmax(var(--w-activity-cell), 1fr);
+/* 오늘 풀 문제 — 홈에서 하나뿐인 강조. 파란 테두리는 여기에만 쓴다 */
+#home-today { min-height: var(--h-today); }   /* 추천이 오기 전에도 자리를 잡아 아래 칸이 밀리지 않는다 */
+.today {
+  display: flex; align-items: center; gap: var(--s-6);
+  padding: var(--s-5) 28px; min-height: var(--h-today);
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface-1));
+  border: var(--bw-2) solid var(--accent); border-radius: var(--r-xl);
 }
-.activity-cell { aspect-ratio: 1; min-width: var(--w-activity-cell); border-radius: var(--r-xs); }
-.activity-month, .activity-weekday { font-size: var(--fs-label); line-height: 1; color: var(--fg-dim); }
-/* 달 이름은 칸보다 넓다 — 칸 폭을 넓히지 않고 옆 칸 위로 넘긴다 */
-.activity-month { width: 0; white-space: nowrap; }
-.activity-weekday { align-self: center; }
-.activity-0 { background: var(--activity-0); }
+.today-art { width: var(--w-today-art); flex: none; }
+.today-edges path { fill: none; stroke: var(--accent); stroke-width: 2; opacity: .3; }
+.today-edges .is-route { stroke-width: 5; stroke-linejoin: round; opacity: 1; }
+.today-nodes circle { fill: var(--accent); stroke: var(--accent); stroke-width: 3; }
+.today-nodes .is-open { fill: var(--surface-1); }
+.today-names text { fill: var(--accent-fg); font-size: 14px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.today-names .is-open { fill: var(--accent-text); }
+.today-text { flex: 1; min-width: 0; }
+.today-text h2 { font-size: var(--fs-xl); font-weight: 700; margin-bottom: var(--s-1); }
+.today-actions { display: flex; align-items: center; gap: 28px; flex: none; }
+
+.site-card { display: flex; align-items: center; gap: var(--s-4); }
+.site-card-main { flex: 1; min-width: 0; }
+.site-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin-bottom: 6px; }
+.site-card-head .number { font-weight: 600; }
+.site-card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s-3); margin-top: var(--s-1);
+  color: var(--fg-muted); font-size: var(--fs-sm); }
+
+.home-more { padding-top: var(--s-2); text-align: center; border-top: var(--bw) solid var(--line); }
+
+.home-activity { display: flex; align-items: center; justify-content: space-between; gap: var(--s-5) var(--s-6); }
+.home-activity h2 { font-size: var(--fs-lg); margin-bottom: var(--s-1); white-space: nowrap; }
+.home-calendar { min-width: 0; }
+
+@media (max-width: 1180px) { .home-activity { flex-direction: column; align-items: stretch; } }
+@media (max-width: 860px) {
+  .today { flex-wrap: wrap; gap: var(--s-4); padding: var(--s-5); }
+  .today-art { display: none; }
+  .today-text { flex-basis: 100%; }
+  .today-actions { gap: var(--s-3); }
+}
+
+/* ═══ 제출 달력 ═══ 홈과 통계가 함께 쓴다 */
+.activity-scroll { overflow-x: auto; scrollbar-width: thin; }
+.activity-grid {
+  display: grid; grid-auto-flow: column; width: max-content; gap: var(--activity-gap);
+  grid-template-rows: var(--h-activity-month) repeat(7, var(--w-activity-cell));
+  grid-auto-columns: var(--w-activity-cell);
+  grid-template-columns: var(--w-activity-weekday);
+}
+.activity-cell { width: var(--w-activity-cell); height: var(--w-activity-cell); border-radius: var(--r-xs); background: var(--activity-0); }
 .activity-1 { background: var(--activity-1); }
 .activity-2 { background: var(--activity-2); }
 .activity-3 { background: var(--activity-3); }
 .activity-4 { background: var(--activity-4); }
-
-.activity-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-2);
-  margin-top: var(--s-3); font-size: var(--fs-xs); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.activity-month { font-size: var(--fs-label); line-height: 1; color: var(--fg-muted); white-space: nowrap; overflow: visible; width: 0; }
+.activity-weekday { font-size: var(--fs-label); line-height: var(--w-activity-cell); color: var(--fg-muted); }
+.activity-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-1) var(--s-4); margin-top: var(--s-2);
+  color: var(--fg-muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .activity-legend { display: inline-flex; align-items: center; gap: var(--activity-gap); }
-
-/* ═══ 두 열 목록 ═══ */
-.home-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 var(--s-4); align-items: start; }
-.box > .home-list > .alert { margin: 0 var(--s-5) var(--s-5); }
-.home-more { padding: var(--s-3) var(--s-5) var(--s-4); }
-
-@media (max-width: 980px) {
-  .home-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .home-columns { grid-template-columns: minmax(0, 1fr); }
-}
-/* 이 폭부터 카드 좌우 여백이 줄어든다(layout.css) */
-@media (max-width: 860px) {
-  .box > .home-list > .alert { margin-left: var(--s-4); margin-right: var(--s-4); }
-  .home-more { padding-left: var(--s-4); padding-right: var(--s-4); }
-}
-@media (max-width: 640px) {
-  .home-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+.activity-legend .activity-cell:first-of-type { margin-left: var(--s-1); }
+.activity-legend .activity-cell:last-of-type { margin-right: var(--s-1); }

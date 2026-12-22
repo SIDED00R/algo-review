@@ -16,7 +16,7 @@ let lastTickMilliseconds = null;
 
 /** 저장된 시간들 [[`platform:ref`, 초], …]. 최근에 잰 문제가 뒤에 있다. */
 function readSolveTimes() {
-  return readLocalStorage(SOLVE_TIMES_KEY, Infinity) || [];
+  return readLocalStorage(SOLVE_TIMES_KEY) || [];
 }
 
 function writeSolveTime(key, seconds) {

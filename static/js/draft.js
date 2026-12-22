@@ -103,7 +103,7 @@
   /**
    * 지금 내용을 임시 저장한다.
    * @param {string} editorId
-   * @param {boolean} manual  '임시 저장' 버튼 경로. 자동 저장이 꺼진 자리도 저장한다.
+   * @param {boolean} manual  '저장' 버튼 경로. 자동 저장이 꺼진 자리도 저장한다.
    * @param {boolean} [keepalive]  페이지를 떠나며 보내는 저장. 본문이 64KB 를 넘으면 브라우저가 거절하므로 평소에는 켜지 않는다.
    */
   async function saveDraft(editorId, manual, keepalive = false) {
@@ -140,7 +140,7 @@
       );
     } catch (e) {
       if (token !== state.token) return;
-      setDraftStatus(editorId, `임시 저장 실패 — ${e.message}`, true);
+      setDraftStatus(editorId, `임시 저장 실패: ${e.message}`, true);
     }
   }
 
@@ -210,10 +210,10 @@
     } catch (e) {
       if (token !== state.token) return;
       lockEditor(editorId, false);
-      // loaded 를 세우지 않는다 — 이 자리는 '임시 저장' 버튼으로만 저장된다.
+      // loaded 를 세우지 않는다 — 이 자리는 '저장' 버튼으로만 저장된다.
       setDraftStatus(
         editorId,
-        `임시 저장본을 불러오지 못했습니다 (자동 저장 꺼짐) — ${e.message}`,
+        `임시 저장본을 불러오지 못해 자동 저장을 껐습니다: ${e.message}`,
         true
       );
       return;

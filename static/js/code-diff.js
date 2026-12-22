@@ -59,10 +59,9 @@ const DIFF_MARKS = {same: ' ', removed: '-', added: '+'};
 /** 이전 코드에서 지금 코드로 바뀐 줄을 표시한 HTML. */
 function buildCodeDiffHtml(beforeCode, afterCode) {
   const lines = compareCodeLines(beforeCode, afterCode);
-  if (!lines)
-    return '<div class="alert alert-info">코드가 길어 비교할 수 없습니다.</div>';
+  if (!lines) return '<div class="alert">코드가 길어 비교할 수 없습니다.</div>';
   if (lines.every(line => line.kind === 'same'))
-    return '<div class="alert alert-info">이전 회차와 코드가 같습니다.</div>';
+    return '<div class="alert">이전 회차와 코드가 같습니다.</div>';
   const linesHtml = lines
     .map(
       line =>

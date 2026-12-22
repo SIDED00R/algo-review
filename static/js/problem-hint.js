@@ -1,5 +1,4 @@
 // 문제 뷰어의 단계별 힌트 — 버튼을 누를 때마다 다음 단계 하나를 받는다. 받은 힌트는 서버가 저장해 다시 열어도 그대로 보인다.
-const hintSection = document.getElementById('pm-hints');
 const hintList = document.getElementById('pm-hint-list');
 const hintButton = document.getElementById('pm-hint-btn');
 const hintMessage = document.getElementById('pm-hint-msg');
@@ -8,11 +7,10 @@ const hintMessage = document.getElementById('pm-hint-msg');
 let hintProblem = null;
 let receivedHintCount = 0;
 
-/** openProblemModal 이 문제를 열 때 부른다. 본문이 뜨기 전에는 숨긴다. */
+/** openProblemModal 이 문제를 열 때 부른다. */
 function resetProblemHints(problem) {
   hintProblem = problem;
   receivedHintCount = 0;
-  hintSection.classList.add('hidden');
   hintList.innerHTML = '';
   hintMessage.textContent = '';
 }
@@ -21,7 +19,6 @@ function resetProblemHints(problem) {
 async function showProblemHints() {
   const problem = hintProblem;
   hintButton.disabled = true;
-  hintSection.classList.remove('hidden');
   renderHintButton();
   try {
     const {hints} = await fetchJsonOk(
@@ -46,7 +43,7 @@ function renderHintButton() {
   const nextStep = APPLICATION_METADATA.hint_steps[receivedHintCount];
   hintButton.classList.toggle('hidden', !nextStep);
   if (!nextStep) return;
-  hintButton.dataset.label = `${receivedHintCount + 1}단계 힌트 보기 — ${nextStep}`;
+  hintButton.dataset.label = `${receivedHintCount + 1}단계 힌트 보기 (${nextStep})`;
   hintButton.dataset.loadingLabel = '힌트를 만드는 중...';
   hintButton.textContent = hintButton.dataset.label;
 }
@@ -56,10 +53,7 @@ function appendHint(hint, isOpen) {
   details.className = 'pm-hint';
   details.open = isOpen;
   details.innerHTML = `
-    <summary>
-      <span class="toggle-arrow"><svg aria-hidden="true"><use href="#i-chevron" /></svg></span>
-      ${hint.step}단계 — ${escapeHtml(APPLICATION_METADATA.hint_steps[hint.step - 1])}
-    </summary>
+    <summary>${hint.step}단계 ${escapeHtml(APPLICATION_METADATA.hint_steps[hint.step - 1])}</summary>
     <div class="markdown-body">${renderMarkdown(hint.content)}</div>`;
   renderTextMath(details);
   hintList.appendChild(details);

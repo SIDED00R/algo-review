@@ -1,4 +1,4 @@
-// 코드 리뷰 탭의 예제 실행 — 분석을 받기 전에 문제의 공개 예제를 돌려 본다. 판정과 그리기는 문제 뷰어와 같다
+// 코드 리뷰 탭의 예제 실행 — 리뷰를 받기 전에 문제의 공개 예제를 돌려 본다. 판정과 그리기는 문제 뷰어와 같다
 // (problem-modal.js 의 runSampleCase, LeetCode 는 leetcode-judge.js 의 renderLeetcodeRun).
 const reviewRunButton = document.getElementById('review-run-btn');
 const reviewRunResult = document.getElementById('review-run-result');
@@ -20,7 +20,7 @@ function findRunInputError(payload, problemInput) {
   const inputError = findReviewInputError(problemInput, payload);
   if (inputError) return inputError;
   if (!findRunLanguage(payload.language))
-    return `${payload.language} 는 예제를 실행할 수 없습니다. 분석은 받을 수 있습니다.`;
+    return `${payload.language} 코드는 예제를 실행할 수 없습니다. 리뷰는 받을 수 있습니다.`;
   if (
     payload.platform !== 'leetcode' &&
     isSqlRunLanguage(findRunLanguage(payload.language))
@@ -35,14 +35,9 @@ async function runReviewCases(samples, code, language, token) {
   for (const [i, sample] of samples.entries()) {
     reviewRunResult.insertAdjacentHTML(
       'beforeend',
-      `<div class="test-case pending"><span class="spinner spinner-sm"></span> 테스트 ${i + 1} 실행 중...</div>`
+      `<div class="test-case pending"><span class="spinner spinner-sm"></span> 예제 ${i + 1} 실행 중...</div>`
     );
-    const {html} = await runSampleCase(
-      sample,
-      `테스트 ${i + 1}`,
-      code,
-      language
-    );
+    const {html} = await runSampleCase(sample, `예제 ${i + 1}`, code, language);
     if (token !== reviewRunToken) return;
     reviewRunResult.lastElementChild.outerHTML = html;
   }

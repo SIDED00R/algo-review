@@ -26,27 +26,11 @@ function restoreFormulaImages(html) {
   );
 }
 
-// 인앱 뷰어를 여는 카드(.is-clickable)는 data-platform·data-ref·data-title·data-tier 를 갖는다.
-function bindProblemClicks(rootElement) {
-  rootElement.querySelectorAll('.is-clickable').forEach(card => {
-    // 마우스뿐 아니라 키보드로도 열 수 있어야 한다 — div 라 기본 동작이 없다.
-    makeRowActivatable(card, () => {
-      openProblemModal(
-        card.dataset.platform,
-        card.dataset.ref,
-        card.dataset.title,
-        card.dataset.tier
-      );
-    });
-  });
-}
-
 // 예제 실행 영역(실행 버튼·결과·커스텀 예제). samples 가 있는 응답에서만 보인다.
 function setSampleUiVisible(visible) {
   for (const selector of [
     '#pm-run-btn',
-    '#pm-test-results',
-    '#problem-modal .pm-custom-section',
+    '#pm-custom-add-btn',
     '#pm-split-h',
     '#pm-pane-results',
   ]) {
@@ -64,10 +48,10 @@ function setSampleUiVisible(visible) {
 function setReviewOutcome(allPassed) {
   const reviewButton = document.getElementById('pm-review-btn');
   if (allPassed) {
-    reviewButton.textContent = '코드 리뷰 진행';
+    reviewButton.textContent = 'AI 리뷰';
     reviewButton.title = '';
   } else {
-    reviewButton.textContent = '예제 실패 — 그래도 리뷰 진행';
+    reviewButton.textContent = '예제는 틀렸지만 AI 리뷰';
     reviewButton.title =
       '일부 예제가 통과되지 않았습니다. 다중 정답 문제라면 진행해도 됩니다.';
   }
@@ -76,12 +60,12 @@ function setReviewOutcome(allPassed) {
 // 본문이 HTML 한 덩어리로 오는 응답(LeetCode). 서버가 번역한 HTML 을 정화해 그린다.
 function renderHtmlStatement(data) {
   if (!data.content_html_ko) {
-    return '<div class="alert alert-info">유료(Premium) 문제라 본문을 가져올 수 없습니다. 문제 링크에서 확인하세요.</div>';
+    return '<div class="alert">유료(Premium) 문제라 본문을 가져올 수 없습니다. 원래 사이트에서 확인하세요.</div>';
   }
   const notice = data.translated
     ? ''
     : '<p class="hint">번역에 실패해 원문을 표시합니다.</p>';
-  return `${notice}<div class="pm-section-card pm-html">${sanitizeHtml(data.content_html_ko)}</div>`;
+  return `${notice}<div class="pm-html">${sanitizeHtml(data.content_html_ko)}</div>`;
 }
 
 let currentProblem = null;
@@ -114,7 +98,7 @@ function resetRunButton() {
   runButton.textContent = '예제 실행';
   const submitButton = document.getElementById('pm-submit-btn');
   submitButton.disabled = false;
-  submitButton.textContent = 'LeetCode 에 제출';
+  submitButton.textContent = 'LeetCode에 제출';
 }
 
 // CodeMirror 는 자기 컨테이너 크기 변화를 감지하지 않는다 — 패널 크기가 바뀌면 직접 refresh 한다.
@@ -123,23 +107,53 @@ function refreshViewerEditor() {
   setTimeout(() => window.codeMirrorEditors['pm-code']?.refresh(), 0);
 }
 
+/** 머리줄 — 난이도, 제목, 사이트와 번호, 저장 버튼, 원래 사이트 링크. 문제를 열 때 한 번, 응답이 오면 다시 그린다.
+ *  data 는 문제 응답이고, details 는 번호 뒤에 붙는 제한이나 분류다. */
+function renderProblemHeader(problem, data = {}, details = []) {
+  const record = {
+    platform: problem.platform,
+    problem_reference: problem.reference,
+    // 식별자가 slug 인 플랫폼은 응답의 번호를 쓰고, 백준은 식별자가 곧 번호다.
+    problem_id:
+      data.problem_id ??
+      (problem.platform === 'boj' ? problem.reference : undefined),
+    problem_url: data.url,
+    title: problem.title,
+    tier_name: problem.tierName || data.difficulty,
+  };
+  document.getElementById('pm-difficulty').innerHTML = buildHexagonHtml(
+    problem.platform,
+    record,
+    'hexagon-sm'
+  );
+  document.getElementById('pm-title').textContent =
+    problem.title || getProblemName(record);
+  document.getElementById('pm-meta').textContent = [
+    getProblemName(record),
+    ...details,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const saveBox = document.getElementById('pm-save');
+  saveBox.innerHTML = `<span ${buildProblemAttributes(problem.platform, record)}>${buildSaveButtonHtml(record)}</span>`;
+  bindSaveButtons(saveBox);
+  document.getElementById('pm-link').innerHTML =
+    `<a class="icon-button" href="${escapeHtml(getProblemUrl(record))}" target="_blank" rel="noopener noreferrer"
+      title="원래 사이트에서 열기" aria-label="원래 사이트에서 열기">${buildIconHtml('external')}</a>`;
+}
+
 // 응답을 받기 전의 빈 뷰어 — 앞 문제의 본문·예제 결과·커스텀 예제를 지운다.
-function resetProblemModal(specification, reference, title, tierName) {
+function resetProblemModal(problem) {
   document.getElementById('problem-modal').classList.remove('hidden');
-  document.getElementById('pm-title').textContent = `${reference}. ${title}`;
-  const difficulty = document.getElementById('pm-difficulty');
-  difficulty.className = `tier-badge ${specification.getViewerBadgeClass(tierName)}`;
-  difficulty.textContent = tierName;
-  // 제목·난이도를 함께 저장하기 전의 임시 저장본은 난이도를 모른다.
-  difficulty.classList.toggle('hidden', !tierName);
-  document.getElementById('pm-meta').textContent = '';
-  document.getElementById('pm-link').innerHTML = '';
+  syncWorkingLayout();
+  renderProblemHeader(problem);
   document.getElementById('pm-loading').classList.remove('hidden');
   document.getElementById('pm-loading').innerHTML =
     '<span class="spinner"></span> 문제 불러오는 중...';
   document.getElementById('pm-statement').classList.add('hidden');
   document.getElementById('pm-statement').innerHTML = '';
   document.getElementById('pm-test-results').innerHTML = '';
+  showRunSummary(0, 0);
   document.getElementById('pm-custom-cases').innerHTML = '';
   customCaseCount = 0;
   // 진행 중인 예제 실행을 무효화하고 버튼을 되돌린다.
@@ -191,30 +205,13 @@ function applyViewerLanguage(specification, category) {
   languageSelect.dispatchEvent(new Event('change'));
 }
 
-function renderProblemHeader(platform, reference, data) {
-  // 식별자가 slug 인 플랫폼은 응답의 번호(problem_id)를 제목에 쓴다. CF 응답에는 없어 reference 그대로다.
-  document.getElementById('pm-title').textContent =
-    `${data.problem_id ?? reference}. ${data.title}`;
-  currentProblem.title = data.title;
-  const linkUrl = getProblemUrl({
-    platform,
-    problem_reference: reference,
-    problem_url: data.url,
-  });
-  document.getElementById('pm-link').innerHTML =
-    `<a href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer">문제 링크 열기</a>`;
-  document.getElementById('pm-loading').classList.add('hidden');
-}
-
 function buildSamplesHtml(samples) {
   return samples
     .map(
       (sample, i) => `
       <div class="pm-sample">
-        <div class="pm-sample-title">예제 입력 ${i + 1}</div>
-        <pre class="pm-pre">${escapeHtml(sample.input)}</pre>
-        <div class="pm-sample-title">예제 출력 ${i + 1}</div>
-        <pre class="pm-pre">${escapeHtml(sample.output)}</pre>
+        <div><h3>예제 입력 ${i + 1}</h3><pre class="pm-pre">${escapeHtml(sample.input)}</pre></div>
+        <div><h3>예제 출력 ${i + 1}</h3><pre class="pm-pre">${escapeHtml(sample.output)}</pre></div>
       </div>`
     )
     .join('');
@@ -253,13 +250,13 @@ function buildSectionsHtml(data) {
     .map(({key, label}) => {
       if (htmlSections) {
         return `
-        <div class="pm-section-card">
+        <div>
           <h3>${label}</h3>
           <div class="pm-html">${sanitizeHtml(sections[key])}</div>
         </div>`;
       }
       return `
-        <div class="pm-section-card">
+        <div>
           <h3>${label}</h3>
           <div class="pm-text">${formatSectionText(sections[key])}</div>
         </div>`;
@@ -286,20 +283,10 @@ function renderStatementMath(statementElement, hasHtmlSections) {
 function renderProblemStatement(data) {
   const statementElement = document.getElementById('pm-statement');
   if (!data.statement_sections_ko) {
-    document.getElementById('pm-meta').textContent = [
-      data.difficulty,
-      data.category,
-    ]
-      .filter(Boolean)
-      .join(' · ');
     statementElement.innerHTML = renderHtmlStatement(data);
     statementElement.classList.remove('hidden');
-    showProblemHints();
-    showProblemAsk();
     return;
   }
-  document.getElementById('pm-meta').textContent =
-    `${data.time_limit} · ${data.memory_limit}`;
   statementElement.innerHTML =
     buildSectionsHtml(data) + buildSamplesHtml(data.samples);
   // 본문 링크는 새 탭으로 연다 — 같은 탭으로 이동하면 앱이 닫힌다.
@@ -308,8 +295,6 @@ function renderProblemStatement(data) {
     link.rel = 'noopener noreferrer';
   });
   statementElement.classList.remove('hidden');
-  showProblemHints();
-  showProblemAsk();
   renderStatementMath(statementElement, Boolean(data.statement_sections_html));
 }
 
@@ -349,7 +334,8 @@ async function openProblemModal(
   // 질문 대화는 문제마다 새로 시작한다(problem-ask.js).
   resetProblemAsk(problem);
   resetProblemHints(problem);
-  resetProblemModal(specification, reference, title, tierName);
+  resetProblemPanels(problem);
+  resetProblemModal(problem);
   const solutionLanguage = options.solutionLanguage;
   // 언어별 풀이는 이미 푼 문제를 옮겨 쓰는 것이라 풀이 시간을 재지 않는다.
   startSolveTimer(platform, reference, !solutionLanguage);
@@ -392,8 +378,16 @@ async function loadViewerProblem(problem, specification) {
 
     applyProblemData(data);
     applyViewerLanguage(specification, data.category);
-    renderProblemHeader(problem.platform, problem.reference, data);
+    problem.title = data.title;
+    renderProblemHeader(problem, data, [
+      data.time_limit,
+      data.memory_limit,
+      data.category,
+    ]);
+    document.getElementById('pm-loading').classList.add('hidden');
     renderProblemStatement(data);
+    unlockStatementPanels();
+    showProblemHints();
   } catch (e) {
     // 성공 경로와 같은 세대 가드 — 없으면 늦게 도착한 실패가 다른 모달에 그려진다.
     if (currentProblem !== problem) return;
@@ -404,6 +398,8 @@ async function loadViewerProblem(problem, specification) {
 
 function closeProblemModal() {
   document.getElementById('problem-modal').classList.add('hidden');
+  syncWorkingLayout();
+  flushProblemNote();
   stopSolveTimer();
   // unbindDraft 는 대기 중인 임시 저장을 먼저 보낸다. 홈의 '이어서 풀기'는 그 저장이 끝난 뒤에 바뀐다.
   window.unbindDraft('pm-code').then(refreshHome);
@@ -428,23 +424,22 @@ function addCustomCase() {
     ? ''
     : `
       <div>
-        <label for="pm-custom-output-${id}">기대 출력</label>
-        <textarea id="pm-custom-output-${id}" placeholder="기대 출력값을 입력하세요"></textarea>
+        <label class="label" for="pm-custom-output-${id}">정답</label>
+        <textarea id="pm-custom-output-${id}" class="code-text" placeholder="나와야 하는 출력"></textarea>
       </div>`;
   const inputHint = usesLeetcodeJudge
     ? '인자당 한 줄. 예)\n[2,7,11,15]\n9'
-    : '입력값을 입력하세요';
+    : '넣어 볼 입력';
   caseElement.innerHTML = `
     <div class="pm-custom-case-row">
       <div>
-        <label for="pm-custom-input-${id}">입력</label>
-        <textarea id="pm-custom-input-${id}" placeholder="${inputHint}"></textarea>
+        <label class="label" for="pm-custom-input-${id}">입력</label>
+        <textarea id="pm-custom-input-${id}" class="code-text" placeholder="${inputHint}"></textarea>
       </div>${outputFieldHtml}
     </div>
-    <div class="pm-custom-case-footer">
-      <button class="pm-custom-delete-btn" data-remove-case="${id}">삭제</button>
-    </div>`;
+    <button type="button" class="btn-ghost is-quiet" data-remove-case="${id}">이 입력 지우기</button>`;
   document.getElementById('pm-custom-cases').appendChild(caseElement);
+  document.getElementById(`pm-custom-input-${id}`).focus();
 }
 
 function removeCustomCase(id) {
@@ -498,7 +493,7 @@ function getSampleVerdict(result, matched) {
 }
 
 // 케이스 하나의 결과 마크업. stderr 는 stdout 유무와 무관하게 자기 블록에 보인다 — 통과했으면 접혀 있고
-// (경고·디버그 출력일 뿐이다), 아니면 열려 있다. 부분 출력은 '실제 출력' 에 그대로 남는다.
+// (경고·디버그 출력일 뿐이다), 아니면 열려 있다. 부분 출력은 '내 출력' 에 그대로 남는다.
 function renderSampleResult(sample, label, result) {
   const actual = (result.stdout || '').trimEnd();
   const expected = sample.output.trimEnd();
@@ -508,13 +503,14 @@ function renderSampleResult(sample, label, result) {
     result.exit_code !== 0
       ? `<span class="tc-exit">exit ${result.exit_code}</span>`
       : '';
-  const detailHtml = passed
+  const inputHtml = passed
     ? ''
-    : `
+    : `<div><b>입력</b><pre>${escapeHtml(sample.input)}</pre></div>`;
+  const detailHtml = `
       <div class="tc-detail">
-        <div><b>입력</b><pre>${escapeHtml(sample.input)}</pre></div>
-        <div><b>예상 출력</b><pre>${escapeHtml(expected)}</pre></div>
-        <div><b>실제 출력</b><pre>${escapeHtml(actual || '(없음)')}</pre></div>
+        ${inputHtml}
+        <div><b>내 출력</b><pre>${escapeHtml(actual || '(없음)')}</pre></div>
+        <div><b>정답</b><pre>${escapeHtml(expected)}</pre></div>
       </div>`;
   const errorOutputHtml = result.stderr
     ? `
@@ -532,7 +528,20 @@ function renderSampleResult(sample, label, result) {
   return {passed, html};
 }
 
-// 기본 예제 뒤에 커스텀 예제를 붙인 실행 목록.
+/** 버튼 줄의 한 줄 요약 — 몇 개 통과했는지. total 이 0 이면 지운다. */
+function showRunSummary(passedCount, total) {
+  const summary = document.getElementById('pm-run-summary');
+  const isAllPassed = passedCount === total;
+  summary.className = isAllPassed ? 'ok' : 'bad';
+  const text = isAllPassed
+    ? `예제 ${total}개 통과`
+    : `예제 ${total}개 중 ${passedCount}개 통과`;
+  summary.innerHTML = total
+    ? `${buildIconHtml(isAllPassed ? 'check' : 'close')}${text}`
+    : '';
+}
+
+// 기본 예제 뒤에 직접 입력을 붙인 실행 목록.
 function collectRunCases() {
   const builtinSamples = currentProblem?.samples || [];
   return [
@@ -566,7 +575,7 @@ async function runSampleCase(sample, label, code, language) {
   } catch (e) {
     return {
       passed: false,
-      html: `<div class="test-case fail"><span class="tc-badge">실패</span>${label} — 오류: ${escapeHtml(e.message)}</div>`,
+      html: `<div class="test-case fail"><span class="tc-badge">실패</span>${label}: ${escapeHtml(e.message)}</div>`,
     };
   }
 }
@@ -575,27 +584,28 @@ async function runSampleCase(sample, label, code, language) {
 async function runCasesInOrder(allCases, code, language, runToken) {
   const resultsElement = document.getElementById('pm-test-results');
   const builtinCount = allCases.filter(runCase => !runCase.isCustom).length;
-  let allPassed = true;
+  let passedCount = 0;
   for (let i = 0; i < allCases.length; i++) {
     if (runToken !== currentRunToken) return null;
     const sample = allCases[i];
     const caseElementId = `tc-${i}`;
     const label = sample.isCustom
-      ? `커스텀 ${i - builtinCount + 1}`
-      : `테스트 ${i + 1}`;
+      ? `직접 입력 ${i - builtinCount + 1}`
+      : `예제 ${i + 1}`;
     resultsElement.insertAdjacentHTML(
       'beforeend',
       `<div class="test-case pending" id="${caseElementId}"><span class="spinner spinner-sm"></span> ${label} 실행 중...</div>`
     );
     const rendered = await runSampleCase(sample, label, code, language);
-    if (!rendered.passed) allPassed = false;
+    if (rendered.passed) passedCount++;
     if (runToken !== currentRunToken) return null;
     // 노드가 사라졌을 수 있다. 확인 없이 쓰면 TypeError 가 함수를 탈출해
     // 아래 버튼 복원에 도달하지 못하고 버튼이 진행 중 상태로 고착된다.
     const caseElement = document.getElementById(caseElementId);
     if (caseElement) caseElement.outerHTML = rendered.html;
   }
-  return allPassed;
+  showRunSummary(passedCount, allCases.length);
+  return passedCount === allCases.length;
 }
 
 async function runSamples() {
@@ -603,14 +613,15 @@ async function runSamples() {
   const code = window.getEditorValue('pm-code').trim();
   const resultsElement = document.getElementById('pm-test-results');
 
+  showRunSummary(0, 0);
   if (!code) {
     resultsElement.innerHTML =
-      '<div class="alert alert-info">코드를 먼저 작성해주세요.</div>';
+      '<div class="alert">코드를 먼저 써 주세요.</div>';
     return;
   }
   if (!allCases.length) {
     resultsElement.innerHTML =
-      '<div class="alert alert-info">예제 데이터가 없습니다.</div>';
+      '<div class="alert">예제가 없습니다. 직접 입력을 눌러 넣어 볼 입력을 더하세요.</div>';
     return;
   }
 
@@ -688,15 +699,14 @@ document.getElementById('pm-custom-cases').addEventListener('click', event => {
 });
 
 // ── 분할 손잡이 ── 비율(%)은 localStorage 에 남는다.
-// 끌기 범위는 CSS clamp() 와 같은 토큰(tokens.css 의 --pm-*, 오른쪽 열 gap 은 surfaces.css 의 --pm-right-gap)에서
-// 읽는다 — 두 곳에 숫자를 따로 두지 않는다.
+// 끌기 범위는 CSS clamp() 와 같은 토큰(tokens.css 의 --pm-*)에서 읽는다 — 두 곳에 숫자를 따로 두지 않는다.
 const problemModalBody = document.querySelector('#problem-modal .pm-body');
 const readProblemModalPixels = name => readCssPixels(problemModalBody, name);
 attachPaneSplitter({
   handle: document.getElementById('pm-split-v'),
   container: problemModalBody,
   orientation: 'vertical',
-  cssVariable: '--pm-left-w',
+  cssVariable: '--split-left',
   storageKey: 'viewer:split:v1:left',
   defaultPercent: 50,
   minPixels: readProblemModalPixels('--pm-left-min'),
@@ -711,18 +721,18 @@ attachPaneSplitter({
   orientation: 'horizontal',
   cssVariable: '--pm-editor-h',
   storageKey: 'viewer:split:v1:editor',
-  defaultPercent: 55,
+  defaultPercent: 70,
   minPixels: readProblemModalPixels('--pm-top-min'),
   minRemainingPixels:
     readProblemModalPixels('--pm-bottom-min') +
     readProblemModalPixels('--pm-split-w') +
-    2 * readProblemModalPixels('--pm-right-gap'),
+    readProblemModalPixels('--h-viewer-actions'),
   handleResize: refreshViewerEditor,
 });
 // Esc·포커스 트랩·초기 포커스는 공통 모듈이 담당한다. Esc 리스너는 모달 루트에 걸려야
-// 한다 — document 레벨이면 위에 열린 ⌘K 팔레트와 함께 닫힌다.
+// 한다 — document 레벨이면 위에 열린 찾기 창과 함께 닫힌다.
 // 이 모달은 코드 에디터를 담고 있어 Esc 로 닫지 않는다 — 닫기는 ✕ 버튼이다(전체 화면이라 바깥이 없다).
 registerModal('problem-modal', closeProblemModal, {
-  initialFocus: '#pm-close-btn',
+  initialFocus: '#pm-title',
   escapeCloses: false,
 });

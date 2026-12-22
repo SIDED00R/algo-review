@@ -1,9 +1,8 @@
 from fastapi import APIRouter, HTTPException, Query
 
 import db
-import problem_pool
 import recommender
-from clients import ProblemSearchError
+from difficulty_levels import check_level_range
 from routes.api_schemas import RecommendationFeedbackRequest
 from routes.average_difficulty import get_average_difficulty
 from routes.request_validation import (
@@ -28,8 +27,8 @@ def get_recommendations(
     # 검증 진입점이 갈리면 케이스 정규화·오류 문구가 라우터마다 달라진다.
     platform = require_platform(platform or "codeforces")
     try:
-        problem_pool.check_level_range(platform, min_level, max_level)
-        average, has_average, tier_name = get_average_difficulty(platform)
+        check_level_range(platform, min_level, max_level)
+        average, average_name = get_average_difficulty(platform)
         candidates = _find_candidates(platform, average, tag)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
@@ -40,23 +39,18 @@ def get_recommendations(
         platform, exclude.split(",") + [feedback["problem_reference"] for feedback in feedbacks]
     )
 
-    # 응답에 싣는 평균. 추천 범위는 원래 평균값(BOJ 평균 티어 / CF 평균 레이팅)으로 계산한다 —
-    # 기록이 없으면 평균은 추천용 기본값이라 화면에는 0 으로 낸다. CF 는 tier_name(CF 1200)으로만 보인다.
-    display_average_tier = 0 if platform == "codeforces" or not has_average else average
     shifted_average = recommender.shift_average(platform, average, level_shift)
     band = recommender.build_bands(platform, shifted_average, min_level, max_level)
 
     # 키 집합을 분기마다 같게 유지한다 — 다르면 프론트가 방어 코드로 메꾸게 되고,
     # 나중에 키 하나를 지워도 아무 데서도 드러나지 않는다.
     # empty_reason: 추천이 빈 이유 — no_history(태그 달린 기록 없음) / no_match(범위 안에 안 푼 문제 없음).
-    # 검색 실패는 error 에 싣는다(themes 응답과 같은 계약).
+    # 문제 목록이 아직 비어 있으면 error 에 싣는다.
     response = {
-        "average_tier": display_average_tier,
-        "tier_name": tier_name,
+        "average_name": average_name,
         "tier_range": recommender.describe_range(platform, band),
         "range": {"min": band[0], "max": band[3]},
         "feedback": {"count": len(feedbacks), "level_shift": level_shift},
-        "weak_tags": [],
         "recommendations": [],
         "platform": platform,
         "error": "",
@@ -72,10 +66,10 @@ def _find_candidates(platform: str, average: float, tag: str) -> list[dict]:
 
 
 def _convert_references(platform: str, references: list[str]) -> set:
-    """문제 번호들을 문제 풀의 식별자 형식으로 맞춘 집합. 빈 값과 형식이 틀린 값은 버린다."""
+    """문제 번호들을 저장된 problem_reference 형식으로 맞춘 집합. 빈 값은 버린다."""
     values = [reference.strip() for reference in references if reference.strip()]
     if platform == "boj":
-        return {int(value) for value in values if value.isdecimal()}
+        return set(values)
     if platform == "codeforces":
         # 저장 시 normalize_codeforces_problem_reference 가 대문자화하므로 여기서도 맞춘다 —
         # `?exclude=4a` 가 저장된 `4A` 와 매칭되지 않으면 제외가 조용히 무효가 된다.
@@ -89,25 +83,22 @@ def _convert_references(platform: str, references: list[str]) -> set:
 def _fill_recommendations(
     response: dict, platform: str, band, extra_exclude: set, average: float, candidates: list[dict], is_chosen_tag: bool
 ) -> dict:
-    """후보 태그로 추천을 찾아 response 의 weak_tags·recommendations·error·empty_reason 을 채운다."""
+    """후보 태그로 추천을 찾아 response 의 recommendations·error·empty_reason 을 채운다."""
     if not candidates:
         response["empty_reason"] = "no_history"
         return response
-    try:
-        recommendations = recommender.get_recommendations(
-            candidates,
-            platform,
-            band,
-            extra_exclude,
-            average=average,
-            tag_share=recommender.WANTED_TAG_COUNT if is_chosen_tag else 1,
-        )
-    except ProblemSearchError as e:
-        response["weak_tags"] = [candidate["tag"] for candidate in candidates[: recommender.WANTED_TAG_COUNT]]
-        response["error"] = str(e)
+    recommendations = recommender.get_recommendations(
+        candidates,
+        platform,
+        band,
+        extra_exclude,
+        average=average,
+        tag_share=recommender.WANTED_TAG_COUNT if is_chosen_tag else 1,
+    )
+    if not recommendations and not db.has_problems(platform):
+        response["error"] = "문제 목록을 아직 모으지 못했습니다. 잠시 뒤에 다시 열어 주세요."
         return response
     response["recommendations"] = recommendations
-    response["weak_tags"] = [recommendation["tag"] for recommendation in recommendations]
     if not recommendations:
         response["empty_reason"] = "no_match"
     return response

@@ -9,7 +9,8 @@ from sqlalchemy import exists, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from db.connection import open_session
-from db.tables import CodeDraft, LanguageSolution, Review
+from db.tables import CodeDraft, LanguageSolution, Problem, Review
+from difficulty_levels import build_level_name
 from platforms import PLATFORMS
 from timestamps import get_utc_now_iso
 
@@ -52,11 +53,15 @@ def get_unfinished_drafts(limit: int) -> list[dict]:
     )
     with open_session() as session:
         rows = [dict(row) for row in session.execute(select_statement).mappings().all()]
-    for row in rows:
-        platform, problem_reference, *rest = row["draft_key"].split(":")
-        row["platform"] = platform
-        row["problem_reference"] = problem_reference
-        row["solution_language"] = rest[0] if rest else ""
+        for row in rows:
+            platform, problem_reference, *rest = row["draft_key"].split(":")
+            row["platform"] = platform
+            row["problem_reference"] = problem_reference
+            row["solution_language"] = rest[0] if rest else ""
+            # 제목을 함께 저장하기 전의 저장본은 제목과 난이도가 비어 있다.
+            if not row["title"] and (problem := session.get(Problem, (platform, problem_reference))):
+                row["title"] = problem.title
+                row["tier_name"] = build_level_name(platform, problem.level)
     return rows
 
 

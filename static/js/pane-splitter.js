@@ -8,7 +8,7 @@
   const PAGE_STEP_PERCENT = 10;
 
   function readSavedPercent(key) {
-    const value = readLocalStorage(key, Infinity);
+    const value = readLocalStorage(key);
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
   }
 
@@ -175,7 +175,7 @@
    * @param {HTMLElement} options.handle        role="separator", tabindex=0
    * @param {HTMLElement} options.container     비율의 기준(content-box)이자 CSS 변수를 받는 요소
    * @param {'vertical'|'horizontal'} options.orientation  vertical = 좌우 분할(손잡이가 세로 선)
-   * @param {string} options.cssVariable        예: '--pm-left-w'
+   * @param {string} options.cssVariable        예: '--pm-editor-h'
    * @param {string} options.storageKey         예: 'viewer:split:v1:left'
    * @param {number} options.defaultPercent
    * @param {number} options.minPixels          첫 패널 최소 px — CSS clamp() 의 첫 인자와 같다

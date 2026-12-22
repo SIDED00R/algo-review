@@ -10,12 +10,5 @@ class UpstreamUnavailableError(ValueError):
     """
 
 
-class ProblemSearchError(RuntimeError):
-    """문제 검색이 **실패**했다 — 빈 결과와 구분한다.
-
-    빈 목록으로 돌려주면 호출부가 "조건에 맞는 문제 없음"과 구분할 수 없다.
-    """
-
-
 class ProblemNotFoundError(LookupError):
     """형식은 맞지만 그 사이트에 없는 문제다. 라우터는 404 로 매핑한다."""

@@ -7,13 +7,20 @@
 
 import json
 
-import problem_pool
 import recommender
-import themes
-from db import PENDING_EFFICIENCY
+from db import PENDING_EFFICIENCY, SOLVED_STATUS, UNSOLVED_STATUS
 from db.paging import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
-from difficulty_levels import CODEFORCES_RANKS, LEETCODE_DIFFICULTY_NAMES, TIER_GROUPS, TIER_NAMES, TIER_STEPS
+from difficulty_levels import (
+    CODEFORCES_RANKS,
+    LEETCODE_DIFFICULTY_NAMES,
+    LEVEL_LIMITS,
+    TIER_GROUPS,
+    TIER_LABELS,
+    TIER_NAMES,
+    TIER_STEPS,
+)
 from platforms import PLATFORM_LABELS
+from problem_tags import COMMON_TAGS
 from problem_tutor import HINT_STEPS
 from programming_languages import DEFAULT_REVIEW_LANGUAGE, REVIEW_LANGUAGES, RUN_LANGUAGES
 from review_efficiency import EFFICIENCY_LABELS
@@ -49,22 +56,15 @@ IMPORT_SORTS = (
     ("tier-asc", "난이도 낮은 순"),
 )
 
-# 효율 판정(analyzer.py 가 고르는 good/ok/poor + 리뷰 없이 등록한 행) — (키, 이름, 표시 기호).
-# 이름은 README 와 같은 표(EFFICIENCY_LABELS)에서 읽고, 화면 전용인 기호와 대기 행만 여기서 붙인다.
-_EFFICIENCY_MARKS = {"good": "●", "ok": "◐", "poor": "●"}
-EFFICIENCIES = tuple((key, label, _EFFICIENCY_MARKS[key]) for key, label in EFFICIENCY_LABELS.items()) + (
-    (PENDING_EFFICIENCY, "리뷰 대기", "◌"),
+# 문제 탭의 풀이 여부 조건. 첫 항목(빈 값)은 거르지 않는다(db.problems.search_problems).
+PROBLEM_STATUSES = (
+    ("", "풀이 여부 모두"),
+    (UNSOLVED_STATUS, "안 푼 문제"),
+    (SOLVED_STATUS, "푼 문제"),
 )
 
-
-# 난이도 배지 폭(tokens.css --w-badge-*)과 그 폭에 들어가는 약칭 글자 수. 플랫폼은 가장 긴 약칭이 들어가는
-# 첫 폭을 쓴다 — 한 플랫폼의 배지는 폭이 하나라 목록의 제목 시작이 맞는다.
-_BADGE_SIZES = (("short", 2), ("medium", 4), ("long", 6))
-
-
-def _pick_badge_size(levels: list[dict]) -> str:
-    longest = max(len(level["short"]) for level in levels)
-    return next((name for name, capacity in _BADGE_SIZES if longest <= capacity), _BADGE_SIZES[-1][0])
+# 효율 판정(analyzer.py 가 고르는 good/ok/poor + 리뷰 없이 등록한 행) — (키, 이름).
+EFFICIENCIES = (*EFFICIENCY_LABELS.items(), (PENDING_EFFICIENCY, "리뷰 대기"))
 
 
 def _build_boj_levels() -> tuple[list[dict], list[dict]]:
@@ -73,13 +73,13 @@ def _build_boj_levels() -> tuple[list[dict], list[dict]]:
     for group_index, (key, name, label, letter) in enumerate(TIER_GROUPS):
         low = group_index * steps + 1
         groups.append({"key": key, "name": name, "label": label, "low": low, "high": low + steps - 1})
-        for step_index, step in enumerate(TIER_STEPS):
+        for step_index in range(steps):
             tier = low + step_index
             levels.append(
                 {
                     "value": tier,
                     "name": TIER_NAMES[tier],
-                    "label": f"{label} {step}",
+                    "label": TIER_LABELS[tier],
                     "short": f"{letter}{steps - step_index}",
                     "group": key,
                 }
@@ -88,7 +88,7 @@ def _build_boj_levels() -> tuple[list[dict], list[dict]]:
 
 
 def _build_codeforces_levels() -> tuple[list[dict], list[dict]]:
-    low_limit, high_limit = problem_pool.LEVEL_LIMITS["codeforces"]
+    low_limit, high_limit = LEVEL_LIMITS["codeforces"]
     groups = []
     for index, (key, name, low) in enumerate(CODEFORCES_RANKS):
         high = CODEFORCES_RANKS[index + 1][2] - 1 if index + 1 < len(CODEFORCES_RANKS) else None
@@ -111,12 +111,14 @@ def _build_codeforces_levels() -> tuple[list[dict], list[dict]]:
 
 
 def _build_leetcode_levels() -> tuple[list[dict], list[dict]]:
-    low_limit, high_limit = problem_pool.LEVEL_LIMITS["leetcode"]
+    low_limit, high_limit = LEVEL_LIMITS["leetcode"]
     groups, levels = [], []
     for tier in range(low_limit, high_limit + 1):
         name = LEETCODE_DIFFICULTY_NAMES[tier]
         groups.append({"key": name.lower(), "name": name, "label": name, "low": tier, "high": tier})
-        levels.append({"value": tier, "name": name, "label": name, "short": name, "group": name.lower()})
+        # 약칭은 육각형 안에 들어가는 네 글자까지다.
+        short = name if len(name) <= 4 else name[:3]
+        levels.append({"value": tier, "name": name, "label": name, "short": short, "group": name.lower()})
     return groups, levels
 
 
@@ -135,8 +137,6 @@ def build_application_metadata() -> dict:
         "default_statistics_platform": DEFAULT_STATISTICS_PLATFORM,
         "levels": levels,
         "level_groups": level_groups,
-        "badge_sizes": {platform: _pick_badge_size(levels[platform]) for platform in PLATFORM_ORDER},
-        "default_range": {platform: list(bounds) for platform, bounds in themes.DEFAULT_RANGE.items()},
         "review_languages": [{"value": value, "label": label, "mode": mode} for value, label, mode in REVIEW_LANGUAGES],
         "default_review_language": DEFAULT_REVIEW_LANGUAGE,
         "run_languages": [
@@ -150,7 +150,10 @@ def build_application_metadata() -> dict:
         "page_sizes": {"options": list(PAGE_SIZE_OPTIONS), "default": DEFAULT_PAGE_SIZE},
         "review_sorts": [{"value": value, "label": label} for value, label in REVIEW_SORTS],
         "import_sorts": [{"value": value, "label": label} for value, label in IMPORT_SORTS],
-        "efficiencies": [{"key": key, "label": label, "mark": mark} for key, label, mark in EFFICIENCIES],
+        "problem_statuses": [{"value": value, "label": label} for value, label in PROBLEM_STATUSES],
+        # 사이트를 고르지 않았을 때 문제 탭과 찾기 창이 쓰는 태그. 사이트를 고르면 recommend_tags 를 쓴다.
+        "problem_tags": [{"value": key, "label": name} for key, name, _keys in COMMON_TAGS],
+        "efficiencies": [{"key": key, "label": label} for key, label in EFFICIENCIES],
         "pending_efficiency": PENDING_EFFICIENCY,
         "recommend_tags": {
             platform: [{"value": search_tag, "label": name} for search_tag, name in recommender.CORE_TAGS[platform]]

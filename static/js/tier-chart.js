@@ -25,22 +25,13 @@ function getTierLabel(score) {
   return 'Unrated';
 }
 
-// CSS 변수는 hex 로 오므로 면적 채우기용 알파를 붙이려면 변환이 필요하다
-function convertHexToRgba(hex, alpha) {
-  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!match) return hex;
-  const color = parseInt(match[1], 16);
-  return `rgba(${(color >> 16) & 255}, ${(color >> 8) & 255}, ${color & 255}, ${alpha})`;
-}
-
-let tierChartInstance = null;
-
-/** 차트를 숨기고 안내 문구를 띄운다. */
+/** 그래프 대신 안내 문구를 보인다. 빈 문구면 그래프 자리를 되돌린다. */
 function showChartMessage(text) {
   const emptyElement = document.getElementById('tier-chart-empty');
-  document.getElementById('tier-chart').classList.add('hidden');
+  // 그래프 도구를 불러오지 못하면 canvas 가 없다 — canvas 를 거치지 않고 앞의 그래프 자리를 숨긴다.
+  emptyElement.previousElementSibling.classList.toggle('hidden', Boolean(text));
   emptyElement.textContent = text;
-  emptyElement.classList.remove('hidden');
+  emptyElement.classList.toggle('hidden', !text);
 }
 
 function insertDescending(sortedTiers, tier) {
@@ -118,65 +109,35 @@ function buildLevelTicks(platform) {
 const CHART_SPECIFICATIONS = {
   boj: {
     title: '레이팅 변화',
-    description:
-      '백준 리뷰 기준 — 상위 20% 문제 평균 난이도 기반 레이팅입니다. 풀이량이 보조 지표로 가산됩니다.',
-    seriesLabel: '내 레이팅',
+    description: '가장 어려운 20% 문제와 푼 문제 수로 계산',
     calculate: calculateRating,
     ticks: RATING_TIERS,
     minimum: 0,
     getMaximum: highest => Math.max(highest * 1.2, 50),
     formatValue: value =>
-      `레이팅: ${Math.round(value)} (${getTierLabel(value)})`,
+      `레이팅 ${Math.round(value)} (${getTierLabel(value)})`,
   },
   codeforces: {
     title: '난이도 변화',
-    description: `Codeforces 리뷰 기준 — 최근에 푼 ${TREND_WINDOW}문제의 평균 레이팅입니다.`,
-    seriesLabel: '푼 문제 평균 레이팅',
+    description: `최근에 푼 ${TREND_WINDOW}문제의 평균 레이팅`,
     calculate: calculateRecentAverage,
     ticks: buildLevelTicks('codeforces'),
     minimum: getLevels('codeforces')[0].value,
     // 가장 넓은 등급(Newbie 800~1199)만큼 띄워 다음 등급 경계가 늘 보이게 한다.
     getMaximum: highest => highest + 400,
-    formatValue: value => `평균 레이팅: ${Math.round(value)}`,
+    formatValue: value => `평균 레이팅 ${Math.round(value)}`,
   },
   leetcode: {
     title: '난이도 변화',
-    description: `LeetCode 리뷰 기준 — 최근에 푼 ${TREND_WINDOW}문제의 평균 난이도입니다 (Easy 1, Medium 2, Hard 3).`,
-    seriesLabel: '푼 문제 평균 난이도',
+    description: `최근에 푼 ${TREND_WINDOW}문제의 평균 난이도`,
     calculate: calculateRecentAverage,
     ticks: buildLevelTicks('leetcode'),
     minimum: getLevels('leetcode')[0].value,
     getMaximum: () => getLevels('leetcode').at(-1).value,
-    formatValue: value => `평균 난이도: ${value.toFixed(1)}`,
+    formatValue: value =>
+      `평균 난이도 ${value.toFixed(1)} (Easy 1, Medium 2, Hard 3)`,
   },
 };
-
-function readChartColors() {
-  const readCssVariable = name =>
-    getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return {
-    gridColor: readCssVariable('--line'),
-    textColor: readCssVariable('--fg-dim'),
-    lineColor: readCssVariable('--chart-line'),
-  };
-}
-
-function buildChartDataset(specification, points, lineColor) {
-  const root = document.documentElement;
-  return {
-    label: specification.seriesLabel,
-    data: points,
-    borderColor: lineColor,
-    // 면적도 데이터다 — 토큰 색에서 투명도만 낮춰 쓴다
-    backgroundColor: convertHexToRgba(lineColor, 0.1),
-    // 선 두께·점 크기·글자 크기도 토큰(tokens.css)에서 읽는다.
-    borderWidth: readCssPixels(root, '--bw-2'),
-    pointRadius: readCssPixels(root, '--chart-point'),
-    pointHoverRadius: readCssPixels(root, '--chart-point-hover'),
-    fill: true,
-    stepped: 'after',
-  };
-}
 
 // 등급 경계를 눈금으로 쓰되 너무 붙은 것은 버린다 —
 // 그러지 않으면 축 하단에서 Bronze/Unrated 라벨이 겹쳐 읽을 수 없다.
@@ -193,7 +154,7 @@ function keepSpacedTicks(scale, ticks) {
   scale.ticks = keptTicks.map(value => ({value}));
 }
 
-function buildScaleOptions(specification, points, colors) {
+function buildTierScales(specification, points) {
   const highest = Math.max(...points.map(point => point.y));
   const tickLabels = Object.fromEntries(
     specification.ticks.map(tick => [tick.min, tick.label])
@@ -201,72 +162,45 @@ function buildScaleOptions(specification, points, colors) {
   return {
     x: {
       type: 'time',
-      time: {unit: 'day', displayFormats: {day: 'MM/dd'}},
-      ticks: {color: colors.textColor, maxTicksLimit: 10, maxRotation: 0},
-      grid: {color: colors.gridColor},
+      time: {
+        unit: 'day',
+        tooltipFormat: 'yyyy-MM-dd',
+        displayFormats: {day: 'M/d'},
+      },
+      ticks: {maxTicksLimit: 8},
     },
     y: {
       min: specification.minimum,
       suggestedMax: specification.getMaximum(highest),
       afterBuildTicks: scale => keepSpacedTicks(scale, specification.ticks),
-      ticks: {
-        color: colors.textColor,
-        callback: value => tickLabels[value] ?? '',
-      },
-      grid: {color: colors.gridColor},
+      ticks: {callback: value => tickLabels[value] ?? ''},
     },
   };
 }
 
-function buildTierChartConfig(specification, points, colors) {
+function buildTierChartConfig(specification, points, style) {
+  const dataset = {
+    data: points,
+    borderColor: style.lineColor,
+    backgroundColor: convertHexToRgba(style.lineColor, 0.12),
+    borderWidth: style.lineWidth,
+    pointRadius: style.pointRadius,
+    pointHoverRadius: style.pointHoverRadius,
+    fill: true,
+    stepped: 'after',
+  };
   return {
     type: 'line',
-    data: {
-      datasets: [buildChartDataset(specification, points, colors.lineColor)],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: {mode: 'index', intersect: false},
-      plugins: {
-        legend: {
-          labels: {
-            color: colors.textColor,
-            font: {size: readCssPixels(document.documentElement, '--fs-xs')},
-          },
-        },
-        tooltip: {
-          callbacks: {
-            label: ctx => specification.formatValue(ctx.parsed.y),
-          },
-        },
-      },
-      scales: buildScaleOptions(specification, points, colors),
-    },
+    data: {datasets: [dataset]},
+    options: buildChartOptions(
+      style,
+      buildTierScales(specification, points),
+      context => specification.formatValue(context.parsed.y)
+    ),
   };
 }
 
-function renderTierChart(specification, history) {
-  document.getElementById('tier-chart').classList.remove('hidden');
-  document.getElementById('tier-chart-empty').classList.add('hidden');
-  const points = computeChartPoints(history, specification.calculate);
-
-  if (typeof Chart === 'undefined') {
-    showChartMessage(
-      '차트 라이브러리를 불러오지 못했습니다. 새로고침해 주세요.'
-    );
-    return;
-  }
-
-  const ctx = document.getElementById('tier-chart').getContext('2d');
-  tierChartInstance = new Chart(
-    ctx,
-    buildTierChartConfig(specification, points, readChartColors())
-  );
-}
-
-// 세대 토큰 — 없으면 연속 호출 둘이 destroy 를 건너뛴 뒤 같은 canvas 에서
-// "Canvas is already in use" 가 난다.
+// 세대 토큰 — 플랫폼을 연속으로 바꾸면 늦게 온 이전 플랫폼 응답이 새 그래프를 덮는다.
 let chartToken = 0;
 
 async function loadTierChart(platform) {
@@ -275,54 +209,27 @@ async function loadTierChart(platform) {
   document.getElementById('tier-chart-title').textContent = specification.title;
   document.getElementById('tier-chart-description').textContent =
     specification.description;
-  if (tierChartInstance) {
-    tierChartInstance.destroy();
-    tierChartInstance = null;
-  }
   try {
     // fetchJsonOk 를 쓴다 — res.ok 를 안 보면 503(온디맨드 DB 정지)이 빈 배열로 흘러
     // "기록이 없습니다"로 표시되고 사용자가 장애를 알 수 없다.
-    const data = await fetchJsonOk(
+    const {history} = await fetchJsonOk(
       `/api/tier-history?platform=${platform}`,
       undefined,
-      '성장 곡선 로딩 실패'
+      '난이도 변화를 불러오지 못했습니다.'
     );
     if (token !== chartToken) return;
-    const history = data.history || [];
-
     if (!history.length) {
-      const {label} = getPlatformSpecification(platform);
-      showChartMessage(
-        `난이도를 아는 ${label} 리뷰 기록이 없습니다. ${label} 문제를 리뷰하면 그래프가 표시됩니다.`
-      );
+      destroyChart('tier-chart');
+      showChartMessage('난이도를 아는 문제를 리뷰받으면 그래프가 보입니다.');
       return;
     }
-    renderTierChart(specification, history);
+    showChartMessage('');
+    const points = computeChartPoints(history, specification.calculate);
+    drawChart('tier-chart', style =>
+      buildTierChartConfig(specification, points, style)
+    );
   } catch (e) {
     if (token !== chartToken) return;
-    showChartMessage(e.message || '성장 곡선을 불러오지 못했습니다.');
+    showChartMessage(e.message);
   }
 }
-
-/** 테마 색만 새 토큰 값으로 바꾼다. 데이터는 그대로다. */
-function recolorTierChart() {
-  const chart = tierChartInstance;
-  if (!chart) return;
-  const {gridColor, textColor, lineColor} = readChartColors();
-
-  chart.data.datasets[0].borderColor = lineColor;
-  chart.data.datasets[0].backgroundColor = convertHexToRgba(lineColor, 0.1);
-  chart.options.plugins.legend.labels.color = textColor;
-  for (const axis of [chart.options.scales.x, chart.options.scales.y]) {
-    axis.ticks.color = textColor;
-    axis.grid.color = gridColor;
-  }
-  chart.update('none');
-}
-
-// 테마 변경을 감시해 축·그리드·범례 **색만** 갱신한다 — loadTierChart() 를 다시 부르면
-// /api/tier-history 를 재요청하고, 탭이 비활성일 때 0×0 canvas 에 차트를 재생성한다.
-new MutationObserver(recolorTierChart).observe(document.documentElement, {
-  attributes: true,
-  attributeFilter: ['data-theme'],
-});

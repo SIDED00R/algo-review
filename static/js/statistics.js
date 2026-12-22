@@ -1,106 +1,161 @@
+// 통계 탭 — 자주 막히는 태그, 난이도별 푼 문제, 제출 달력, 달·주 그래프, 반복되는 약점을 사이트마다 보인다.
+// 난이도 변화 그래프는 tier-chart.js, 푼 문제 그림은 solved-charts.js 가 그린다.
 let selectedStatisticsPlatform =
   APPLICATION_METADATA.default_statistics_platform;
-
-const statisticsButton = document.getElementById('stats-btn');
-statisticsButton.dataset.label = '통계 불러오기';
-statisticsButton.dataset.loadingLabel = '집계 중...';
+const statisticsStatus = document.getElementById('stats-status');
+const statisticsBody = document.getElementById('stats-body');
 
 // 요청 세대 토큰 — 플랫폼을 연속으로 바꾸면 늦게 도착한 이전 플랫폼 응답이
-// 새 토글 상태와 함께 렌더된다(fetch 시작 시점의 platform 으로 조회되므로).
+// 새 탭 상태와 함께 렌더된다(fetch 시작 시점의 platform 으로 조회되므로).
 let statisticsToken = 0;
 
+// 통계 달력의 주 수. 반쪽 너비의 카드에 가로 스크롤 없이 들어간다.
+const STATISTICS_CALENDAR_WEEKS = 34;
+
 async function loadStatistics() {
-  const result = document.getElementById('stats-result');
   const platform = selectedStatisticsPlatform;
   const token = ++statisticsToken;
-  setLoading(statisticsButton, true);
-  result.innerHTML =
-    '<div class="alert alert-info"><span class="spinner"></span> 불러오는 중...</div>';
-
   try {
     const data = await fetchJsonOk(
       `/api/stats?platform=${platform}`,
       undefined,
-      '실패'
+      '통계를 불러오지 못했습니다.'
     );
     if (token !== statisticsToken) return;
-    renderStatistics(result, data);
+    statisticsStatus.classList.add('hidden');
+    // 그래프와 달력은 보이는 자리에 그려야 크기를 잰다.
+    statisticsBody.classList.remove('hidden');
+    renderTagStatistics(document.getElementById('stats-tags'), data);
+    renderSolvedLevels(document.getElementById('stats-levels'), data);
+    renderSolvedPeriods(data);
+    loadActivity(token);
+    loadTierChart(platform);
     loadWeaknesses(platform, token);
   } catch (e) {
     if (token !== statisticsToken) return;
-    showError(result, e.message);
-  } finally {
-    if (token === statisticsToken) setLoading(statisticsButton, false);
+    statisticsBody.classList.add('hidden');
+    showError(statisticsStatus, e.message);
   }
 }
 
-document.querySelectorAll('.btn-toggle[data-platform]').forEach(button => {
+const statisticsPlatformButtons = [
+  ...document.querySelectorAll('#tab-stats [data-platform]'),
+];
+statisticsPlatformButtons.forEach(button => {
   button.addEventListener('click', () => {
     if (button.dataset.platform === selectedStatisticsPlatform) return;
-    document
-      .querySelectorAll('.btn-toggle[data-platform]')
-      .forEach(toggleButton => {
-        toggleButton.classList.remove('active');
-        toggleButton.setAttribute('aria-pressed', 'false');
-      });
-    button.classList.add('active');
-    button.setAttribute('aria-pressed', 'true');
     selectedStatisticsPlatform = button.dataset.platform;
-    loadTierChart(selectedStatisticsPlatform);
-    // 이미 결과가 떠 있으면 다시 받는다. loadStatistics 를 직접 부른다 — disabled 버튼은
-    // click() 이 이벤트를 디스패치하지 않는다.
-    if (document.getElementById('stats-result').innerHTML.trim())
-      loadStatistics();
+    markActiveButton(statisticsPlatformButtons, button);
+    loadStatistics();
   });
 });
 
-statisticsButton.addEventListener('click', loadStatistics);
+async function loadActivity(token) {
+  const container = document.getElementById('stats-activity');
+  try {
+    const {submission_times: submissionTimes} = await fetchJsonOk(
+      '/api/overview',
+      undefined,
+      '제출 기록을 불러오지 못했습니다.'
+    );
+    if (token !== statisticsToken) return;
+    container.innerHTML = buildActivityHtml(
+      countSubmissionsByDate(submissionTimes),
+      STATISTICS_CALENDAR_WEEKS
+    );
+    bindActivityCaption(container);
+  } catch (e) {
+    if (token !== statisticsToken) return;
+    showError(container, e.message);
+  }
+}
+
+// ── 자주 막히는 태그 ──
 
 // 이보다 적게 푼 태그는 한두 번의 판정이 비율을 뒤집는다 — 약점으로 읽히지 않게 따로 묶는다.
 const MIN_TAG_SOLVE_COUNT = 5;
-const TAG_BAR_LIMIT = 15;
+const TAG_ROW_LIMIT = 12;
 
-function buildTagBarHtml(tagStatistic) {
-  const poorRatio =
-    tagStatistic.total_count > 0
-      ? tagStatistic.poor_count / tagStatistic.total_count
-      : 0;
-  const barColor =
-    poorRatio > 0.6
-      ? 'var(--bar-high)'
-      : poorRatio > 0.3
-        ? 'var(--bar-mid)'
-        : 'var(--bar-low)';
-  return `
-      <div class="stat-bar-row stat-bar-link" data-tag="${escapeHtml(tagStatistic.tag)}"
-        title="이 태그의 리뷰 기록 보기">
-        <span class="stat-tag-name">${escapeHtml(tagStatistic.tag)}</span>
-        <div class="stat-bar-wrap">
-          <div class="stat-bar" style="width:${Math.round(poorRatio * 100)}%;background:${barColor}"></div>
-        </div>
-        <span class="stat-counts">✓${escapeHtml(String(tagStatistic.good_count))} ✗${escapeHtml(String(tagStatistic.poor_count))}</span>
-      </div>`;
+const getPoorRatio = tagStatistic =>
+  tagStatistic.total_count
+    ? tagStatistic.poor_count / tagStatistic.total_count
+    : 0;
+
+/** 그 태그로 추천받을 때의 검색 키. 추천은 핵심 태그만 다뤄 나머지는 없다. */
+function findRecommendTag(platform, tag) {
+  return APPLICATION_METADATA.recommend_tags[platform].find(
+    ({value, label}) => value === tag || label === tag
+  )?.value;
 }
 
-function buildTagBarsHtml(tagStatistics) {
-  const hasEnough = tagStatistic =>
-    tagStatistic.total_count >= MIN_TAG_SOLVE_COUNT;
-  const buildBars = list =>
-    list.slice(0, TAG_BAR_LIMIT).map(buildTagBarHtml).join('');
-  const enough = tagStatistics.filter(hasEnough);
-  const few = tagStatistics.filter(tagStatistic => !hasEnough(tagStatistic));
+function buildTagRowHtml(platform, tagStatistic) {
+  const {tag, total_count: totalCount, poor_count: poorCount} = tagStatistic;
+  const percent = Math.round(getPoorRatio(tagStatistic) * 100);
+  const recommendTag = findRecommendTag(platform, tag);
+  const recommendHtml = recommendTag
+    ? `<button type="button" class="btn-ghost" data-recommend-tag="${escapeHtml(recommendTag)}">추천</button>`
+    : '';
+  return `
+    <tr>
+      <td class="cell-title"><button type="button" class="cell-link" data-tag="${escapeHtml(tag)}" title="이 태그의 기록 보기">${escapeHtml(tag)}</button></td>
+      <td class="is-narrow is-optional">${totalCount}번</td>
+      <td class="is-narrow">${poorCount}번</td>
+      <td><span class="share"><span class="bar"><span style="width:${percent}%"></span></span>${percent}%</span></td>
+      <td class="is-narrow is-end">${recommendHtml}</td>
+    </tr>`;
+}
+
+function buildTagTableHtml(platform, tagStatistics) {
+  const rowsHtml = [...tagStatistics]
+    .sort(
+      (first, second) =>
+        getPoorRatio(second) - getPoorRatio(first) ||
+        second.total_count - first.total_count
+    )
+    .slice(0, TAG_ROW_LIMIT)
+    .map(tagStatistic => buildTagRowHtml(platform, tagStatistic))
+    .join('');
+  return `
+    <div class="table-scroll">
+      <table class="table">
+        <thead><tr>
+          <th>태그</th><th class="is-optional">리뷰</th><th>${escapeHtml(getEfficiencyLabel('poor'))}</th><th>비율</th>
+          <th><span class="visually-hidden">추천받기</span></th>
+        </tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>`;
+}
+
+function renderTagStatistics(container, {platform, tag_statistics: tags}) {
+  if (!tags.length) {
+    container.innerHTML =
+      '<p class="empty-note">리뷰를 받으면 태그마다 막힌 비율이 보입니다.</p>';
+    return;
+  }
+  const isEnough = ({total_count: count}) => count >= MIN_TAG_SOLVE_COUNT;
+  const enough = tags.filter(isEnough);
+  const few = tags.filter(tag => !isEnough(tag));
   const enoughHtml = enough.length
-    ? buildBars(enough)
-    : `<p class="hint">${MIN_TAG_SOLVE_COUNT}번 이상 푼 태그가 아직 없습니다.</p>`;
-  if (!few.length) return enoughHtml;
-  return `${enoughHtml}
-      <details class="nested-toggle"${enough.length ? '' : ' open'}>
-        <summary>
-          <span class="toggle-arrow"><svg aria-hidden="true"><use href="#i-chevron" /></svg></span>
-          <span class="hint">기록이 적은 태그 — ${MIN_TAG_SOLVE_COUNT}번보다 적게 풀어 비율이 아직 정확하지 않습니다</span>
-        </summary>
-        <div>${buildBars(few)}</div>
-      </details>`;
+    ? buildTagTableHtml(platform, enough)
+    : `<p class="empty-note">${MIN_TAG_SOLVE_COUNT}번 이상 리뷰받은 태그가 아직 없습니다.</p>`;
+  const fewHtml = few.length
+    ? `<details class="few-tags"${enough.length ? '' : ' open'}>
+        <summary>리뷰가 ${MIN_TAG_SOLVE_COUNT}번보다 적어 비율이 정확하지 않은 태그</summary>
+        ${buildTagTableHtml(platform, few)}
+      </details>`
+    : '';
+  container.innerHTML = enoughHtml + fewHtml;
+  container.querySelectorAll('[data-tag]').forEach(button => {
+    button.addEventListener('click', () =>
+      openHistoryTab({platform, tag: button.dataset.tag})
+    );
+  });
+  container.querySelectorAll('[data-recommend-tag]').forEach(button => {
+    button.addEventListener('click', () =>
+      openRecommendTab(platform, button.dataset.recommendTag)
+    );
+  });
 }
 
 // ── 반복되는 약점 ── 리뷰의 '개선할 점'을 서버가 유형으로 묶어 준다.
@@ -108,8 +163,6 @@ const WEAKNESS_ITEM_LIMIT = 20;
 
 async function loadWeaknesses(platform, token) {
   const container = document.getElementById('stats-weaknesses');
-  // 기록이 없으면 통계 자리에 안내만 있다.
-  if (!container) return;
   try {
     const data = await fetchJsonOk(
       `/api/weaknesses?platform=${platform}`,
@@ -127,8 +180,8 @@ async function loadWeaknesses(platform, token) {
 function buildWeaknessItemHtml(item) {
   return `
         <li>${escapeHtml(item.text)}
-          <button type="button" class="btn-ghost" data-platform="${escapeHtml(item.platform)}"
-            data-problem-ref="${escapeHtml(item.problem_reference)}">${escapeHtml(getProblemLabel(item))}. ${escapeHtml(item.title)}</button>
+          <button type="button" class="btn-ghost" data-weakness-platform="${escapeHtml(item.platform)}"
+            data-weakness-ref="${escapeHtml(item.problem_reference)}">${escapeHtml(item.title)}</button>
           <span class="hint">${escapeHtml(formatLocalDate(item.created_at))}</span>
         </li>`;
 }
@@ -137,21 +190,21 @@ function buildWeaknessGroupHtml(group, highestCount) {
   const percent = Math.round((group.problem_count / highestCount) * 100);
   const hiddenCount = group.items.length - WEAKNESS_ITEM_LIMIT;
   return `
-      <details class="weakness-group">
-        <summary class="stat-bar-row">
-          <span class="toggle-arrow"><svg aria-hidden="true"><use href="#i-chevron" /></svg></span>
-          <span class="stat-tag-name">${escapeHtml(group.label)}</span>
-          <span class="stat-bar-wrap"><span class="stat-bar stat-bar-count" style="width:${percent}%"></span></span>
-          <span class="stat-counts">${group.problem_count}문제</span>
+      <details class="weakness">
+        <summary>
+          <span class="weakness-name">${escapeHtml(group.label)}</span>
+          <span class="bar"><span style="width:${percent}%"></span></span>
+          <span class="number">${group.problem_count}문제</span>
         </summary>
-        <ul class="weakness-items">${group.items.slice(0, WEAKNESS_ITEM_LIMIT).map(buildWeaknessItemHtml).join('')}</ul>
-        ${hiddenCount > 0 ? `<p class="hint">최근 ${WEAKNESS_ITEM_LIMIT}개만 보입니다. 이전 지적 ${hiddenCount}개가 더 있습니다.</p>` : ''}
+        <ul class="points">${group.items.slice(0, WEAKNESS_ITEM_LIMIT).map(buildWeaknessItemHtml).join('')}</ul>
+        ${hiddenCount > 0 ? `<p class="hint">최근 ${WEAKNESS_ITEM_LIMIT}개만 보입니다. 이전 지적이 ${hiddenCount}개 더 있습니다.</p>` : ''}
       </details>`;
 }
 
 function renderWeaknesses(container, weaknesses) {
   if (!weaknesses.length) {
-    container.innerHTML = '<p class="hint">아직 지적받은 점이 없습니다.</p>';
+    container.innerHTML =
+      '<p class="empty-note">아직 지적받은 점이 없습니다.</p>';
     return;
   }
   const highestCount = Math.max(
@@ -160,82 +213,10 @@ function renderWeaknesses(container, weaknesses) {
   container.innerHTML = weaknesses
     .map(group => buildWeaknessGroupHtml(group, highestCount))
     .join('');
-  container.querySelectorAll('[data-problem-ref]').forEach(button => {
+  container.querySelectorAll('[data-weakness-ref]').forEach(button => {
+    const {weaknessPlatform, weaknessRef} = button.dataset;
     button.addEventListener('click', () =>
-      openReviewModal(button.dataset.platform, button.dataset.problemRef)
-    );
-  });
-}
-
-function buildRecentHistoryRowsHtml(platform, history) {
-  return history
-    .map(review => {
-      const tierLabel = buildTierBadgeHtml(
-        getDifficultyClass(platform, review.tier),
-        escapeHtml(review.tier_name)
-      );
-      return `<tr>
-      <td><a href="${escapeHtml(getProblemUrl(review))}" target="_blank" rel="noopener noreferrer">${escapeHtml(getProblemLabel(review))}. ${escapeHtml(review.title)}</a></td>
-      <td>${tierLabel}</td>
-      <td class="${getEfficiencyClass(review.efficiency)}">${escapeHtml(getEfficiencyLabel(review.efficiency))}</td>
-      <td class="td-dim">${escapeHtml(formatLocalDate(review.created_at))}</td>
-    </tr>`;
-    })
-    .join('');
-}
-
-function buildAverageLevelHtml(data) {
-  const specification = getPlatformSpecification(data.platform);
-  return specification.averageMonospace
-    ? `<span class="mono">${escapeHtml(data.average_tier_name)}</span>`
-    : buildTierBadgeHtml(
-        getDifficultyClass(
-          data.platform,
-          specification.roundAverageTier(data.average_tier)
-        ),
-        escapeHtml(data.average_tier_name)
-      );
-}
-
-function renderStatistics(container, data) {
-  if (!data.tag_statistics || data.tag_statistics.length === 0) {
-    container.innerHTML =
-      '<div class="alert alert-info">아직 데이터가 없습니다.</div>';
-    return;
-  }
-
-  const levelLabel = getPlatformSpecification(data.platform).averageLabel;
-  container.innerHTML = `
-    <div class="result-card">
-      <div class="summary-grid">
-        <div class="summary-item">
-          <div class="summary-label">리뷰한 문제 수</div>
-          <div class="summary-value">${escapeHtml(String(data.total_reviews))}개</div>
-        </div>
-        <div class="summary-item">
-          <div class="summary-label">${levelLabel}</div>
-          <div class="summary-value">${buildAverageLevelHtml(data)}</div>
-        </div>
-      </div>
-      <h3 class="section-title">반복되는 약점</h3>
-      <div id="stats-weaknesses">
-        <p class="hint"><span class="spinner"></span> 불러오는 중...</p>
-      </div>
-      <h3 class="section-title section-title-gap">태그별 취약도 (빨간색일수록 취약, 누르면 기록 보기)</h3>
-      ${buildTagBarsHtml(data.tag_statistics)}
-      <h3 class="section-title section-title-gap">최근 풀이 기록</h3>
-      ${
-        data.history.length === 0
-          ? '<p class="hint">최근 기록이 없습니다.</p>'
-          : `<table class="history-table">
-            <thead><tr><th>문제</th><th>난이도</th><th>평가</th><th>날짜</th></tr></thead>
-            <tbody>${buildRecentHistoryRowsHtml(data.platform, data.history)}</tbody>
-          </table>`
-      }
-    </div>`;
-  container.querySelectorAll('[data-tag]').forEach(row => {
-    makeRowActivatable(row, () =>
-      openHistoryTab({platform: data.platform, tag: row.dataset.tag})
+      openReviewModal(weaknessPlatform, weaknessRef)
     );
   });
 }

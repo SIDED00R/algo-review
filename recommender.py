@@ -2,9 +2,7 @@ import re
 from datetime import UTC, datetime
 
 import db
-import problem_pool
-from clients import ProblemSearchError
-from difficulty_levels import LEETCODE_DIFFICULTY_NAMES, TIER_NAMES
+from difficulty_levels import LEETCODE_DIFFICULTY_NAMES, LEVEL_LIMITS, TIER_LABELS
 from platforms import build_unsupported_platform_error
 from timestamps import parse_stored
 
@@ -143,7 +141,7 @@ def count_level_shift(platform: str, feedbacks: list[dict]) -> int:
 
 def shift_average(platform: str, average: float, level_shift: int) -> float:
     """난이도 반응만큼 옮긴 평균 난이도. 플랫폼의 난이도 한계 안에 둔다."""
-    low, high = problem_pool.LEVEL_LIMITS[platform]
+    low, high = LEVEL_LIMITS[platform]
     return max(low, min(high, average + level_shift * _LEVEL_SHIFT_SIZE[platform]))
 
 
@@ -190,7 +188,7 @@ def build_bands(
     범위를 주면 아래 절반이 same(쉬운 쪽), 위 절반이 hard 다. 한쪽 끝만 주면 다른 끝은 자동 범위의 끝을 쓰되,
     범위가 자동 범위의 폭보다 좁아지면 그 폭까지 넓힌다(한계에서 멈춤). 평균 10 이면 자동 범위는 9~15(폭 6)라
     최소 골드 V(11) → 11~17, 최소 다이아 V(21) → 21~27(다이아 V ~ 루비 IV)이다.
-    끝값 검증은 호출부(problem_pool.check_level_range)가 한다.
+    끝값 검증은 호출부(difficulty_levels.check_level_range)가 한다.
     """
     if platform == "boj":
         automatic = _build_boj_bands(average)
@@ -202,7 +200,7 @@ def build_bands(
         raise build_unsupported_platform_error(platform)
     if low is None and high is None:
         return automatic
-    limit_low, limit_high = problem_pool.LEVEL_LIMITS[platform]
+    limit_low, limit_high = LEVEL_LIMITS[platform]
     width = automatic[3] - automatic[0]
     if low is None:
         low = max(limit_low, min(automatic[0], high - width))
@@ -218,9 +216,9 @@ def describe_range(platform: str, band: tuple[int, int, int, int]) -> str:
     """화면의 '추천 난이도 범위' — same_min ~ hard_max."""
     low, high = band[0], band[3]
     if platform == "boj":
-        return f"{TIER_NAMES.get(low, '?')} ~ {TIER_NAMES.get(high, '?')}"
+        return f"{TIER_LABELS[low]} ~ {TIER_LABELS[high]}"
     if platform == "codeforces":
-        return f"CF {low} ~ CF {high}"
+        return f"{low} ~ {high}"
     if platform == "leetcode":
         return f"{LEETCODE_DIFFICULTY_NAMES[low]} ~ {LEETCODE_DIFFICULTY_NAMES[high]}"
     raise build_unsupported_platform_error(platform)
@@ -319,43 +317,23 @@ def find_weak_core_tags(platform: str, average: float) -> list[dict]:
 
 
 def build_reason_text(platform: str, candidate: dict, average: float) -> str:
-    """추천 이유 한 줄 — 예: 'Silver IV 이상에서 2문제 · 마지막 기록 45일 전 · 비효율 판정 50%'."""
+    """추천 이유 한 줄 — 예: '실버 IV 이상에서 2문제, 마지막 기록 45일 전, 비효율 판정 50%'."""
     floor = get_near_level_floor(platform, average)
-    where = f"{TIER_NAMES.get(floor, '?')} 이상에서 " if floor is not None else ""
+    where = f"{TIER_LABELS[floor]} 이상에서 " if floor is not None else ""
     count = candidate["solve_count"]
     parts = [f"{where}{count}문제" if count else f"{where}푼 문제 없음"]
     if candidate["last_solved_at"]:
         parts.append(f"마지막 기록 {candidate['days_since']}일 전")
     if candidate["poor_ratio"] > 0:
         parts.append(f"비효율 판정 {round(candidate['poor_ratio'] * 100)}%")
-    return " · ".join(parts)
+    return ", ".join(parts)
 
 
-def _get_solved_references(platform: str) -> set:
-    if platform == "boj":
-        return db.get_solved_problem_ids()
-    return db.get_solved_references(platform)
-
-
-def _format_for_display(platform: str, problem: dict) -> dict:
-    """풀 항목을 화면 카드 모양으로. CF 풀은 레이팅만 담아 배지 라벨(tier_name)을 붙인다."""
-    if platform == "codeforces":
-        return {**problem, "tier": 0, "tier_name": f"CF {problem['rating']}"}
-    return problem
-
-
-def _pick(pool: list[dict] | None, exclude: set, count: int) -> list[dict]:
-    """exclude 에 없는 문제를 앞에서부터 count 개 고르고, 고른 것은 exclude 에 더한다.
-
-    고르면서 바로 더한다 — 백준 풀은 인접 그룹 캐시를 이어 붙여, 경계를 넘어 티어가 바뀐 같은 문제가
-    두 번 들어 있을 수 있다(themes.merge_theme_problems 와 같은 사정)."""
-    picked = []
-    for problem in pool or []:
-        if len(picked) == count:
-            break
-        if problem["id"] not in exclude:
-            picked.append(problem)
-            exclude.add(problem["id"])
+def _pick(platform: str, search_tag: str, low: int, high: int, exclude: set[str], count: int) -> list[dict]:
+    """안 푼 문제 중 exclude 에 없는 것을 많이 푼 순서로 count 개 고르고, 고른 것은 exclude 에 더한다."""
+    problems = db.get_unsolved_problems(platform, search_tag, low, high, limit=len(exclude) + count)
+    picked = [problem for problem in problems if problem["problem_reference"] not in exclude][:count]
+    exclude.update(problem["problem_reference"] for problem in picked)
     return picked
 
 
@@ -363,7 +341,7 @@ def get_recommendations(
     candidates: list[dict],
     platform: str,
     band: tuple[int, int, int, int],
-    extra_exclude: set | None = None,
+    extra_exclude: set[str] | None = None,
     *,
     average: float,
     tag_share: int = 1,
@@ -374,33 +352,24 @@ def get_recommendations(
     시도하면 멈춘다.
     태그가 여럿인 문제가 두 태그에 같이 나오지 않게, 앞 태그에서 고른 문제는 뒤 태그에서 뺀다.
     tag_share 를 주면 태그마다 그 배수만큼 고른다 — 분야 하나만 고른 추천도 문제 수가 같게 할 때 쓴다.
-    문제 풀은 problem_pool(그룹 캐시)에서 가져온다. 시도한 태그의 풀을 하나도 못 가져왔으면 ProblemSearchError.
     """
     same_low, same_high, hard_low, hard_high = band
-    exclude = _get_solved_references(platform) | (extra_exclude or set())  # 고른 문제를 더해 간다
+    exclude = set(extra_exclude or ())  # 고른 문제를 더해 간다
     recommendations = []
-    tried = failed = 0
     for candidate in candidates[:MAX_TRIED_TAG_COUNT]:
         if len(recommendations) >= WANTED_TAG_COUNT:
             break
-        tried += 1
-        same_pool = problem_pool.get_pool(platform, candidate["search_tag"], same_low, same_high)
-        hard_pool = problem_pool.get_pool(platform, candidate["search_tag"], hard_low, hard_high)
-        if same_pool is None and hard_pool is None:
-            failed += 1
-            continue
-        same = _pick(same_pool, exclude, SAME_PER_TAG * tag_share)
-        hard = _pick(hard_pool, exclude, HARD_PER_TAG * tag_share)
+        search_tag = candidate["search_tag"]
+        same = _pick(platform, search_tag, same_low, same_high, exclude, SAME_PER_TAG * tag_share)
+        hard = _pick(platform, search_tag, hard_low, hard_high, exclude, HARD_PER_TAG * tag_share)
         if not same and not hard:
             continue
         recommendations.append(
             {
                 "tag": candidate["tag"],
-                "tag_key": candidate["search_tag"],
+                "tag_key": search_tag,
                 "reason": build_reason_text(platform, candidate, average),
-                "problems": [_format_for_display(platform, problem) for problem in same + hard],
+                "problems": same + hard,
             }
         )
-    if tried and failed == tried:
-        raise ProblemSearchError("문제 검색에 실패했습니다.")
     return recommendations

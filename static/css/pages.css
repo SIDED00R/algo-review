@@ -1,0 +1,82 @@
+/* ── 화면 하나에서만 쓰는 모양 — 추천, 기록, 통계, 리포트, 가져오기 ── */
+
+/* ═══ 추천 ═══ */
+.tag-row + .tag-row { margin-top: var(--s-5); }
+.tag-row-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--s-3); margin-bottom: var(--s-2); }
+.tag-row-head h2 { font-size: var(--fs-lg); }
+.problem-cards { display: grid; gap: var(--s-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--w-problem-card)), 1fr)); }
+.problem-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 1fr auto;
+  align-items: center; gap: var(--s-3); padding: var(--s-4); }
+.problem-card h3 { overflow-wrap: anywhere; }
+.problem-card > .icon-button { align-self: start; }
+.problem-card-actions { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-1); }
+.problem-card-actions .btn-sm { padding-inline: var(--s-2); }
+/* 반응 버튼을 풀기 버튼과 한 줄에 흘린다. 묶음이 상자를 가지면 좁은 화면에서 묶음째 다음 줄로 밀린다 */
+.problem-card-feedback { display: contents; }
+
+/* ═══ 기록 ═══ */
+.favorite-mark { display: inline-block; margin-right: var(--s-1); vertical-align: -2px; color: var(--eff-ok); }
+.favorite-mark .icon { width: var(--icon-sm); height: var(--icon-sm); }
+.cell-complexity { white-space: nowrap; }
+
+/* ═══ 통계 ═══ */
+.chart-frame { position: relative; height: var(--h-chart); }
+
+/* 숫자표가 도넛 옆에 들지 못하는 폭에서는 아래로 내려간다 */
+.level-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; }
+.donut { flex: none; width: var(--w-donut); }
+.donut circle { fill: none; stroke: var(--level-chart, var(--line-strong)); stroke-width: 26; }
+.donut text { text-anchor: middle; fill: var(--fg); }
+.donut .donut-total { font-size: 30px; font-weight: 800; }
+.donut .donut-unit { font-size: 14px; fill: var(--fg-muted); }
+.level-table { flex: 1 1 auto; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.level-table :is(th, td) { padding: 0 var(--s-1); text-align: right; font-weight: 500; }
+.level-table thead :is(th, td) { height: 30px; color: var(--fg-muted); font-size: var(--fs-sm); }
+.level-table tbody :is(th, td) { height: 44px; border-top: var(--bw) solid var(--line); }
+.level-table tbody th { padding-left: 0; text-align: left; font-weight: 600; white-space: nowrap; }
+.level-table :is(th, td):last-child { padding-right: 0; }
+.level-table .level-total { font-size: var(--fs-base); font-weight: 700; }
+.level-mark { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: var(--r-xs);
+  background: var(--level-chart, var(--line-strong)); }
+
+.share { display: flex; align-items: center; gap: var(--s-3); color: var(--fg-muted); }
+.share .bar { flex: 1; max-width: var(--w-share); min-width: var(--w-switch); }
+.few-tags { padding: var(--s-3) var(--s-5) var(--s-4); }
+.few-tags > .table-scroll { margin: var(--s-3) calc(-1 * var(--s-5)) 0; }
+
+.weakness { border-top: var(--bw) solid var(--line); }
+.weakness:first-child { border-top: none; }
+.weakness > summary { min-height: var(--h-row); }
+.weakness-name { width: 40%; font-weight: 600; }
+.weakness .bar { flex: 1; }
+.weakness .points { padding-bottom: var(--s-3); }
+
+/* ═══ 리포트 ═══ */
+.report-compare { width: auto; }
+.report-layout { display: flex; align-items: flex-start; gap: var(--s-5); }
+.report-list { display: flex; flex-direction: column; gap: var(--s-0); flex: none; width: var(--w-report-list); padding: 10px; }
+.report-list-item {
+  height: var(--h-tab); padding: 0 var(--s-3); text-align: left; white-space: nowrap; cursor: pointer;
+  background: none; border: none; border-radius: var(--r); font-size: var(--fs-md); font-variant-numeric: tabular-nums;
+}
+.report-list-item:hover { background: var(--neutral-muted); }
+.report-list-item.active { background: var(--accent-weak); color: var(--accent-text); font-weight: 600; }
+#report-result { flex: 1; min-width: 0; }
+.report-card { padding: 26px var(--s-6); }
+.report-card > .card-head h2 { font-size: var(--fs-xl); }
+.report-card > .action-row { margin-top: var(--s-5); padding-top: var(--s-4); border-top: var(--bw) solid var(--line); }
+@media (max-width: 860px) {
+  .report-layout { flex-direction: column; align-items: stretch; }
+  .report-list { flex-direction: row; width: 100%; overflow-x: auto; }
+  .report-card { padding: var(--s-5); }
+}
+
+/* ═══ 가져오기 ═══ */
+.import-card { display: flex; flex-direction: column; gap: 14px; }
+.import-head { display: flex; align-items: center; gap: 14px; }
+.import-head h2 { font-size: var(--fs-base); }
+.import-card details { font-size: var(--fs-sm); color: var(--fg-muted); }
+.import-card details > .stack-small { margin-top: var(--s-2); }
+.import-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-top: auto; }
+.import-card > div:empty { display: none; }

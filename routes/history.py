@@ -21,7 +21,7 @@ def list_reviews_grouped(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1),
 ) -> dict:
-    return db.get_problems_grouped(
+    found = db.get_problems_grouped(
         query=query,
         platform=platform,
         tier_min=tier_min,
@@ -33,6 +33,11 @@ def list_reviews_grouped(
         page=page,
         per_page=per_page,
     )
+    # 판정 탭의 개수 — 판정과 즐겨찾기를 뺀 나머지 조건으로 센다.
+    found["counts"] = db.count_problems_by_efficiency(
+        query=query, platform=platform, tier_min=tier_min, tier_max=tier_max, tag=tag
+    )
+    return found
 
 
 @router.get("/api/reviews/problem/{platform}/{problem_reference}", response_model=None)

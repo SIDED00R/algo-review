@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter
@@ -6,7 +7,7 @@ import db
 import weakness_types
 from application_metadata import PLATFORM_ORDER
 from routes.average_difficulty import get_average_difficulty
-from routes.request_validation import build_unsupported_platform_response, require_platform
+from routes.request_validation import require_platform
 
 router = APIRouter()
 
@@ -29,13 +30,12 @@ def get_overview() -> dict:
 
 
 def _build_platform_overview(platform: str) -> dict:
-    average_tier, graded, average_tier_name = get_average_difficulty(platform)
+    _, average_name = get_average_difficulty(platform)
     return {
         "platform": platform,
-        "total_reviews": db.get_total_review_count(platform),
-        # 등급 있는 기록이 없으면 평균은 추천용 기본값이라 화면에 내지 않는다.
-        "average_tier": average_tier if graded else 0,
-        "average_tier_name": average_tier_name,
+        "solved_count": len(db.get_solved_references(platform)),
+        "efficiency_counts": db.count_problems_by_efficiency(platform=platform),
+        "average_name": average_name,
     }
 
 
@@ -54,52 +54,16 @@ def list_weaknesses(platform: str = "boj") -> dict[str, list[dict]]:
 def get_statistics(platform: str | None = "boj") -> dict:
     platform = require_platform(platform)
 
-    history = db.get_review_history(20, platform=platform)
-    total_reviews = db.get_total_review_count(platform)
-
-    if platform == "codeforces":
-        return _build_codeforces_statistics(history, total_reviews)
-    if platform == "boj":
-        return _build_boj_statistics(history, total_reviews)
-    if platform == "leetcode":
-        return _build_leetcode_statistics(history, total_reviews)
-    raise build_unsupported_platform_response(platform)
-
-
-def _build_codeforces_statistics(history: list[dict], total_reviews: int) -> dict:
-    _, _, average_tier_name = get_average_difficulty("codeforces")
-    tag_statistics = db.get_platform_tag_statistics("codeforces")
+    solved = db.get_solved_levels(platform)
     return {
-        "platform": "codeforces",
-        "average_tier_name": average_tier_name,
-        "total_reviews": total_reviews,
-        "tag_statistics": tag_statistics,
-        "history": history,
-    }
-
-
-def _build_boj_statistics(history: list[dict], total_reviews: int) -> dict:
-    average_tier, graded, average_tier_name = get_average_difficulty("boj")
-    tag_statistics = db.get_tag_statistics()
-    return {
-        "platform": "boj",
-        # 등급 있는 기록이 없으면 average_tier 는 추천용 기본값(10.0)이다 — 그대로 내보내면
-        # 기록이 없는 사용자에게 "Silver I" 가 뜬다.
-        "average_tier": average_tier if graded else 0,
-        "average_tier_name": average_tier_name,
-        "total_reviews": total_reviews,
-        "tag_statistics": tag_statistics,
-        "history": history,
-    }
-
-
-def _build_leetcode_statistics(history: list[dict], total_reviews: int) -> dict:
-    average_tier, graded, average_tier_name = get_average_difficulty("leetcode")
-    return {
-        "platform": "leetcode",
-        "average_tier": average_tier if graded else 0,
-        "average_tier_name": average_tier_name,
-        "total_reviews": total_reviews,
-        "tag_statistics": db.get_platform_tag_statistics("leetcode"),
-        "history": history,
+        "platform": platform,
+        "solved_count": len(solved),
+        # 난이도를 모르는 문제는 level 0 으로 들어 있다.
+        "levels": [
+            {"level": level, "count": count}
+            for level, count in sorted(Counter(problem["level"] for problem in solved).items())
+        ],
+        # 날짜별로 묶지 않고 시각을 그대로 준다 — 월·주의 경계는 보는 사람의 시간대라 화면이 정한다.
+        "solved_times": sorted(problem["solved_at"] for problem in solved if problem["solved_at"]),
+        "tag_statistics": (db.get_tag_statistics() if platform == "boj" else db.get_platform_tag_statistics(platform)),
     }

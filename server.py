@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import os
 from collections.abc import AsyncIterator
@@ -15,7 +14,6 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as SQLTimeoutError
 
 import db
-import warmup
 from application_metadata import build_application_metadata_script_json
 from config import settings
 from db.connection import open_session
@@ -42,6 +40,7 @@ from routes import (
     problem_lookup,
     problem_marks,
     problem_samples,
+    problems,
     recommend,
     report,
     rereview,
@@ -49,7 +48,6 @@ from routes import (
     saved_problems,
     solved,
     statistics,
-    themes,
 )
 
 logger = logging.getLogger("uvicorn.error")
@@ -63,11 +61,7 @@ async def manage_lifespan(application: FastAPI) -> AsyncIterator[None]:
         # 온디맨드 DB 가 정지 상태여도 기동은 계속한다. **연결 실패만** 흘려보낸다 —
         # except Exception 으로 넓히면 DDL 오류·upgrade 경합까지 warning 한 줄로 덮인다.
         logger.warning("DB 연결 실패로 마이그레이션 건너뜀 (온디맨드 정지 상태일 수 있음): %s", e)
-    # 테마 캐시 예열은 기동을 막지 않게 백그라운드로 돌린다.
-    warm_task = asyncio.create_task(warmup.warm_theme_caches())
     yield
-    if not warm_task.done():
-        warm_task.cancel()
 
 
 application = FastAPI(title="알고리즘 코드 리뷰 & 문제 추천", lifespan=manage_lifespan)
@@ -147,7 +141,7 @@ application.include_router(import_sources.router)
 application.include_router(leetcode_judge.router)
 application.include_router(statistics.router)
 application.include_router(report.router)
-application.include_router(themes.router)
+application.include_router(problems.router)
 application.include_router(drafts.router)
 application.include_router(language_solutions.router)
 application.include_router(problem_ask.router)
@@ -173,11 +167,13 @@ def get_health() -> dict[str, str]:
 _ASSET_VERSION = os.getenv("K_REVISION") or str(
     int(max(path.stat().st_mtime for path in STATIC_DIRECTORY.rglob("*") if path.is_file()))
 )
-# 화면이 쓰는 선택지·등급표(application_metadata)도 같은 때 한 번 실어 둔다 — 화면은 이 값을 다시 적지 않는다.
+# 화면이 쓰는 선택지·등급표(application_metadata)와 아이콘 모음(icons.svg)도 같은 때 한 번 실어 둔다.
+# 아이콘은 문서 안에 있어야 `<use href="#i-이름">` 으로 부를 수 있다.
 _INDEX_HTML = (
     (STATIC_DIRECTORY / "index.html")
     .read_text(encoding="utf-8")
     .replace("__V__", _ASSET_VERSION)
+    .replace("__ICONS__", (STATIC_DIRECTORY / "icons.svg").read_text(encoding="utf-8"))
     .replace("__APPLICATION_METADATA__", build_application_metadata_script_json())
 )
 

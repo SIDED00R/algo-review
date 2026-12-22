@@ -1,52 +1,99 @@
+// 추천 탭 — 사이트마다 고른 문제를 카드로 보이고, 쉬움·어려움 같은 반응을 받아 다음 추천에 쓴다.
+// 저장한 문제(나중에 풀기)도 여기서 본다.
 const recommendButton = document.getElementById('recommend-btn');
-recommendButton.dataset.label = '추천받기';
-recommendButton.dataset.loadingLabel = '추천 계산 중...';
+recommendButton.dataset.label = '다시 추천받기';
+recommendButton.dataset.loadingLabel = '고르는 중...';
+const recommendResult = document.getElementById('recommend-result');
 
 // 이번 세션에서 이미 본 문제 ID. `&exclude=` 쿼리스트링에 통째로 실리므로 상한을 둔다.
 // Set 은 삽입 순서를 유지하므로 앞(오래된 것)부터 버린다.
 const SHOWN_ID_LIMIT = 300;
 const shownIds = new Set();
 
-// 세대 토큰 — 플랫폼을 바꿔 연속 요청하면 늦게 온 이전 플랫폼 응답이 새 결과를 덮는다.
+const SAVED_VIEW = 'saved';
+// 보고 있는 탭 — 플랫폼이거나 SAVED_VIEW 다. 추천 조건은 recommendPlatform 의 것이다.
+let recommendPlatform = APPLICATION_METADATA.default_statistics_platform;
+let recommendView = recommendPlatform;
+// 화면에 그려 둔 추천의 플랫폼. 탭을 다시 열 때 그대로 보인다.
+let shownRecommendPlatform = null;
+
+// 세대 토큰 — 탭이나 조건을 바꿔 연속 요청하면 늦게 온 응답이 새 결과를 덮는다.
 let recommendToken = 0;
 
-function getRecommendPlatform() {
-  return (
-    document.getElementById('recommend-platform')?.value ||
-    APPLICATION_METADATA.default_platform
+function renderRecommendViews(savedCount = 0) {
+  const views = APPLICATION_METADATA.platforms.map(platform => ({
+    key: platform.id,
+    label: getPlatformLabel(platform.id),
+  }));
+  views.push({
+    key: SAVED_VIEW,
+    label: `저장한 문제${savedCount ? ` ${savedCount}` : ''}`,
+  });
+  const container = document.getElementById('recommend-views');
+  const hadFocus = container.contains(document.activeElement);
+  const buttons = views.map(view => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tab';
+    button.dataset.view = view.key;
+    button.textContent = view.label;
+    button.addEventListener('click', () => showRecommendView(view.key));
+    return button;
+  });
+  container.replaceChildren(...buttons);
+  markRecommendView();
+  if (hadFocus) container.querySelector('.tab.active').focus();
+}
+
+function markRecommendView() {
+  const buttons = [...document.querySelectorAll('#recommend-views .tab')];
+  markActiveButton(
+    buttons,
+    buttons.find(button => button.dataset.view === recommendView)
   );
+  const isSavedView = recommendView === SAVED_VIEW;
+  recommendButton.classList.toggle('hidden', isSavedView);
+  document
+    .getElementById('recommend-conditions')
+    .classList.toggle('hidden', isSavedView);
 }
 
-// 조건(플랫폼·분야·범위)을 바꾸면 이전 결과를 지운다 — 고른 조건과 화면이 다른 걸 가리키면 안 된다.
-// 자동 재요청은 하지 않는다(추천은 외부 검색 API 를 여러 번 친다). notice 는 무엇이 바뀌었는지 알리는 문장이다.
-function invalidateRecommend(notice) {
-  const result = document.getElementById('recommend-result');
-  if (!result.innerHTML.trim()) return;
-  // 진행 중인 이전 요청을 무효화한다. 그 요청의 finally 는 토큰이 갈려
-  // 버튼을 되돌리지 않으므로, 무효화한 쪽에서 버튼 상태도 함께 되돌린다.
-  recommendToken++;
-  setLoading(recommendButton, false);
-  result.innerHTML = `<div class="alert alert-info">${notice} '추천받기'를 눌러주세요.</div>`;
+function showRecommendView(view) {
+  recommendView = view;
+  markRecommendView();
+  if (view !== SAVED_VIEW && view !== recommendPlatform)
+    setRecommendPlatform(view);
+  shownRecommendPlatform = null;
+  loadRecommendations();
 }
 
-// 분야 선택지 — 첫 선택지 '자동'(빈 값)은 서버가 약한 순서로 고른다.
-function renderRecommendTags() {
+/** 추천 탭을 열 때 부른다. 그려 둔 추천은 그대로 두고, 저장한 문제 개수만 다시 읽는다. */
+function loadRecommendations() {
+  loadSavedProblems();
+  if (recommendView !== SAVED_VIEW && shownRecommendPlatform !== recommendView)
+    fetchRecommendations();
+}
+
+// ── 추천 조건 ──
+
+function setRecommendPlatform(platform) {
+  recommendPlatform = platform;
+  shownIds.clear(); // 본 문제도 플랫폼별이다 — CF id 가 BOJ 요청의 exclude 로 나간다
+  // 첫 선택지(빈 값)는 서버가 약한 순서와 평균 난이도로 정한다.
   fillSelect(
     document.getElementById('recommend-tag'),
-    [{value: '', label: '자동 (약한 분야부터)'}].concat(
-      APPLICATION_METADATA.recommend_tags[getRecommendPlatform()]
+    [{value: '', label: '약한 태그 자동'}].concat(
+      APPLICATION_METADATA.recommend_tags[platform]
     )
   );
-}
-
-// 범위 드롭다운 — 첫 선택지 '자동'(빈 값)은 평균 난이도로 서버가 정한다.
-function renderRecommendRange() {
-  const items = [{value: '', label: '자동'}].concat(
-    getLevelItems(getRecommendPlatform())
-  );
-  for (const id of ['recommend-min', 'recommend-max']) {
-    fillSelect(document.getElementById(id), items);
-  }
+  for (const [id, label] of [
+    ['recommend-min', '최소 난이도 자동'],
+    ['recommend-max', '최대 난이도 자동'],
+  ])
+    fillSelect(
+      document.getElementById(id),
+      [{value: '', label}].concat(getLevelItems(platform))
+    );
 }
 
 // 최소 > 최대가 되면 반대쪽을 끌어 맞춘다 — 서버는 그런 요청을 400 으로 돌려준다.
@@ -61,37 +108,32 @@ function changeRecommendRange(end) {
     if (end === 'min') maxSelect.value = minSelect.value;
     else minSelect.value = maxSelect.value;
   }
-  invalidateRecommend('난이도 범위를 바꿨습니다.');
+  fetchRecommendations();
 }
-
-document
-  .getElementById('recommend-platform')
-  ?.addEventListener('change', () => {
-    shownIds.clear(); // 세션 캐시도 플랫폼별이다 — CF id 가 BOJ 요청의 exclude 로 나간다
-    renderRecommendTags();
-    renderRecommendRange();
-    invalidateRecommend('플랫폼을 바꿨습니다.');
-  });
-document
-  .getElementById('recommend-tag')
-  .addEventListener('change', () => invalidateRecommend('분야를 바꿨습니다.'));
-document
-  .getElementById('recommend-min')
-  .addEventListener('change', () => changeRecommendRange('min'));
-document
-  .getElementById('recommend-max')
-  .addEventListener('change', () => changeRecommendRange('max'));
-renderRecommendTags();
-renderRecommendRange();
 
 /** 추천 탭을 열고 그 분야로 바로 추천받는다. searchTag 는 recommend_tags 의 값이다. */
 function openRecommendTab(platform, searchTag) {
-  const platformSelect = document.getElementById('recommend-platform');
-  platformSelect.value = platform;
-  platformSelect.dispatchEvent(new Event('change'));
+  recommendView = platform;
+  setRecommendPlatform(platform);
   document.getElementById('recommend-tag').value = searchTag;
+  shownRecommendPlatform = null;
+  markRecommendView();
   activateTab('recommend');
-  fetchRecommendations();
+}
+
+/** 추천 탭의 추천을 연다. 저장한 문제를 보고 있었으면 추천으로 되돌린다. */
+function openRecommendations() {
+  recommendView = recommendPlatform;
+  markRecommendView();
+  activateTab('recommend');
+}
+
+/** 추천 탭의 저장한 문제를 연다. */
+function openSavedProblems() {
+  recommendView = SAVED_VIEW;
+  shownRecommendPlatform = null;
+  markRecommendView();
+  activateTab('recommend');
 }
 
 function rememberShownId(id) {
@@ -102,113 +144,160 @@ function rememberShownId(id) {
 }
 
 async function fetchRecommendations(excludeIds = new Set()) {
-  const result = document.getElementById('recommend-result');
   const token = ++recommendToken;
+  // 저장한 문제로 옮긴 뒤에 온 추천은 그 목록을 덮으므로 버린다.
+  const isStale = () =>
+    token !== recommendToken || recommendView === SAVED_VIEW;
   setLoading(recommendButton, true);
-  result.innerHTML =
-    '<div class="alert alert-info"><span class="spinner"></span> 추천 문제를 검색 중입니다...</div>';
+  recommendResult.innerHTML =
+    '<div class="empty-note"><span class="spinner"></span> 문제를 고르는 중...</div>';
 
   try {
-    const parameters = new URLSearchParams({platform: getRecommendPlatform()});
-    if (excludeIds.size > 0)
-      parameters.set('exclude', [...excludeIds].join(','));
-    for (const name of ['tag', 'min', 'max']) {
-      const value = document.getElementById(`recommend-${name}`).value;
-      if (value) parameters.set(name, value);
-    }
+    const parameters = {
+      platform: recommendPlatform,
+      exclude: [...excludeIds].join(','),
+    };
+    for (const name of ['tag', 'min', 'max'])
+      parameters[name] = document.getElementById(`recommend-${name}`).value;
     const data = await fetchJsonOk(
-      `/api/recommend?${parameters}`,
+      `/api/recommend?${buildListQuery(parameters)}`,
       undefined,
-      '추천 실패'
+      '추천을 불러오지 못했습니다.'
     );
-    if (token !== recommendToken) return;
-    renderRecommendations(result, data);
+    if (isStale()) return;
+    shownRecommendPlatform = data.platform;
+    renderRecommendations(data);
   } catch (e) {
-    if (token !== recommendToken) return;
-    showError(result, e.message);
+    if (isStale()) return;
+    showError(recommendResult, e.message);
   } finally {
     if (token === recommendToken) setLoading(recommendButton, false);
   }
 }
 
-recommendButton.addEventListener('click', () => fetchRecommendations());
+// ── 추천 결과 ──
 
-// 검색 실패 / 범위 안에 안 푼 문제 없음 / 기록 없음을 구분한다. 서버가 error 를 주면
-// 그 이유를 그대로 보인다.
+// 문제 목록이 아직 없음 / 범위 안에 안 푼 문제 없음 / 기록 없음을 구분한다.
 function buildEmptyRecommendationHtml(data) {
   if (data.error) {
-    return `<div class="alert alert-error">${escapeHtml(data.error)} 잠시 후 다시 시도해주세요.</div>`;
+    return `<div class="alert alert-error">${escapeHtml(data.error)}</div>`;
   }
   if (data.empty_reason === 'no_match') {
-    return `<div class="alert alert-info">
-        ${escapeHtml(data.tier_range)} 범위에서 추천할 문제를 찾지 못했습니다. 범위를 넓혀 보세요.
-      </div>`;
+    return `<p class="empty-note">${escapeHtml(data.tier_range)} 범위에서 추천할 문제를 찾지 못했습니다. 범위를 넓혀 보세요.</p>`;
   }
-  return `<div class="alert alert-info">
-        아직 추천 데이터가 없습니다. 먼저 코드 리뷰를 몇 개 진행해보세요.
-      </div>`;
+  return '<p class="empty-note">아직 추천할 근거가 없습니다. 코드 리뷰를 몇 개 받거나 풀이 기록을 가져와 주세요.</p>';
 }
 
+/** 무엇을 보고 골랐는지와, 지금까지 남긴 반응이 어떻게 쓰이는지. */
 function buildRecommendationSummaryHtml(data) {
-  const specification = getPlatformSpecification(data.platform);
-  const badgeClass = getDifficultyClass(
-    data.platform,
-    specification.roundAverageTier(data.average_tier)
-  );
-  return `
-      <div class="box-header box-summary">
-        <div class="summary-item">
-          <div class="summary-label">현재 평균 레벨 (최근 30개)</div>
-          <div class="summary-value">${buildTierBadgeHtml(badgeClass, escapeHtml(data.tier_name))}</div>
-        </div>
-        <div class="summary-item">
-          <div class="summary-label">추천 난이도 범위</div>
-          <div class="summary-value summary-value-sm">${escapeHtml(data.tier_range || '-')}</div>
-        </div>
-        <div class="summary-item">
-          <div class="summary-label">${document.getElementById('recommend-tag').value ? '고른 분야' : '취약 태그'}</div>
-          <div class="summary-value summary-value-sm">${escapeHtml((data.weak_tags || []).join(', '))}</div>
-        </div>
-      </div>${buildFeedbackStatusHtml(data.feedback)}`;
-}
-
-/** 지금까지 남긴 반응이 추천에 어떻게 쓰이는지. 남긴 반응이 없으면 비운다. */
-function buildFeedbackStatusHtml({count, level_shift: levelShift}) {
-  if (!count) return '';
-  const direction = levelShift > 0 ? '높게' : '낮게';
+  const {count, level_shift: levelShift} = data.feedback;
   const shiftText = levelShift
-    ? ` · 난이도 '자동'은 ${Math.abs(levelShift)}단계 ${direction} 잡습니다`
+    ? ` 난이도는 ${Math.abs(levelShift)}단계 ${levelShift > 0 ? '높게' : '낮게'} 잡습니다.`
+    : '';
+  const feedbackHtml = count
+    ? `<span>반응 ${count}개를 반영했습니다.${shiftText}</span>
+       <button type="button" id="recommend-feedback-clear" class="btn-ghost">반응 모두 지우기</button>`
+    : '';
+  const averageText = data.average_name
+    ? `최근 30문제 평균은 ${data.average_name}이고, `
     : '';
   return `
-      <div class="box-body feedback-status">
-        <span class="hint">내 반응 ${count}개를 반영했습니다${shiftText}</span>
-        <button type="button" id="recommend-feedback-clear" class="btn-ghost">반응 초기화</button>
-      </div>`;
+    <p class="hint notice-row">
+      <span>${escapeHtml(averageText)}${escapeHtml(data.tier_range)}에서 골랐습니다.</span>
+      ${feedbackHtml}
+    </p>`;
 }
-
-// ── 추천받은 문제에 남기는 반응 ── 반응을 남긴 문제는 다음 추천부터 빠진다.
 
 function buildFeedbackButtonsHtml() {
   return APPLICATION_METADATA.recommend_feedbacks
     .map(
       feedback =>
-        `<button type="button" class="btn-ghost" data-feedback="${escapeHtml(feedback.key)}">${escapeHtml(feedback.label)}</button>`
+        `<button type="button" class="btn-secondary btn-sm" data-feedback="${escapeHtml(feedback.key)}">${escapeHtml(feedback.label)}</button>`
     )
     .join('');
 }
+
+/** 문제 카드 하나. note 는 문제 번호 뒤에 잇는 말이고, actionsHtml 은 풀기 옆에 놓는 버튼이다. */
+function buildProblemCardHtml(problem, {note = '', actionsHtml = ''}) {
+  return `
+    <div class="card problem-card" ${buildProblemAttributes(problem.platform, problem)}>
+      ${buildHexagonHtml(problem.platform, problem, 'hexagon-lg')}
+      <div>
+        <h3>${escapeHtml(problem.title)}</h3>
+        <p class="desc">${escapeHtml(getProblemName(problem) + note)}</p>
+      </div>
+      ${buildSaveButtonHtml(problem)}
+      <div class="problem-card-actions">
+        <button type="button" class="btn-primary btn-sm" data-open-problem>풀기</button>
+        <span class="problem-card-feedback">${actionsHtml}</span>
+      </div>
+    </div>`;
+}
+
+function bindProblemCards(container) {
+  container.querySelectorAll('.problem-card').forEach(card => {
+    const {platform, ref, title, tier} = card.dataset;
+    card
+      .querySelector('[data-open-problem]')
+      .addEventListener('click', () =>
+        openProblemModal(platform, ref, title, tier)
+      );
+  });
+  bindSaveButtons(container);
+}
+
+/** 태그 하나의 줄 — 태그 이름과 고른 이유, 그 아래 추천한 문제들. */
+function buildRecommendedTagHtml({tag, reason, problems}) {
+  const actionsHtml = buildFeedbackButtonsHtml();
+  return `
+    <section class="tag-row">
+      <div class="tag-row-head">
+        <h2>${escapeHtml(tag)}</h2>
+        <span class="desc">${escapeHtml(reason)}</span>
+      </div>
+      <div class="problem-cards">${problems
+        .map(problem => buildProblemCardHtml(problem, {actionsHtml}))
+        .join('')}</div>
+    </section>`;
+}
+
+function renderRecommendations(data) {
+  if (!data.recommendations?.length) {
+    recommendResult.innerHTML = buildEmptyRecommendationHtml(data);
+    return;
+  }
+  for (const {problems} of data.recommendations)
+    problems.forEach(problem => rememberShownId(problem.problem_reference));
+  recommendResult.innerHTML =
+    buildRecommendationSummaryHtml(data) +
+    data.recommendations.map(buildRecommendedTagHtml).join('');
+
+  bindProblemCards(recommendResult);
+  recommendResult.querySelectorAll('.problem-card-feedback').forEach(box => {
+    box.addEventListener('click', event => {
+      const button = event.target.closest('[data-feedback]');
+      if (button) changeFeedback(button);
+    });
+  });
+  document
+    .getElementById('recommend-feedback-clear')
+    ?.addEventListener('click', () => clearFeedback(data.platform));
+}
+
+// ── 추천받은 문제에 남기는 반응 ── 반응을 남긴 문제는 다음 추천부터 빠진다.
 
 function buildChosenFeedbackHtml(key) {
   const label = APPLICATION_METADATA.recommend_feedbacks.find(
     feedback => feedback.key === key
   ).label;
-  return `<span>${escapeHtml(label)} · 다음 추천에 반영</span>
+  return `<span class="hint">${escapeHtml(label)}, 다음 추천에 반영합니다</span>
     <button type="button" class="btn-ghost" data-feedback="">되돌리기</button>`;
 }
 
 /** 반응 버튼을 눌렀을 때. 빈 값은 남긴 반응을 되돌리는 버튼이다. */
 async function changeFeedback(button) {
-  const box = button.closest('.problem-row-feedback');
-  const {platform, ref} = button.closest('.problem-row').dataset;
+  const box = button.closest('.problem-card-feedback');
+  const {platform, ref} = button.closest('.problem-card').dataset;
   const key = button.dataset.feedback;
   button.disabled = true;
   try {
@@ -243,60 +332,63 @@ async function clearFeedback(platform) {
       {method: 'DELETE'},
       '반응을 지우지 못했습니다.'
     );
-    invalidateRecommend('반응을 모두 지웠습니다.');
+    if (recommendView === platform) fetchRecommendations();
   } catch (e) {
     alert(e.message);
   }
 }
 
-function buildRecommendationGroupsHtml(data) {
-  let html = '';
-  for (const recommendation of data.recommendations) {
-    html += `<h3 class="group-strip"><span class="group-strip-name">${escapeHtml(recommendation.tag)}</span>
-      ${recommendation.reason ? `<span class="group-strip-note">${escapeHtml(recommendation.reason)}</span>` : ''}</h3>`;
-    for (const problem of recommendation.problems)
-      html += buildProblemRowHtml(data.platform, problem, {
-        sideHtml: `<span class="problem-row-feedback">${buildFeedbackButtonsHtml()}</span>${buildSaveButtonHtml(problem)}`,
-      });
+// ── 저장한 문제 ──
+
+async function loadSavedProblems() {
+  try {
+    const {problems} = await fetchJsonOk(
+      '/api/saved-problems',
+      undefined,
+      '저장한 문제를 불러오지 못했습니다.'
+    );
+    rememberSavedProblems(problems);
+    renderRecommendViews(problems.length);
+    if (recommendView === SAVED_VIEW) renderSavedProblems(problems);
+  } catch (e) {
+    if (recommendView === SAVED_VIEW) showError(recommendResult, e.message);
   }
-  return html;
 }
 
-function renderRecommendations(container, data) {
-  if (!data.recommendations || data.recommendations.length === 0) {
-    container.innerHTML = buildEmptyRecommendationHtml(data);
+function renderSavedProblems(problems) {
+  if (!problems.length) {
+    recommendResult.innerHTML =
+      '<p class="empty-note">저장한 문제가 없습니다. 추천이나 문제 목록에서 책갈피를 누르면 여기에 모입니다.</p>';
     return;
   }
-
-  // 상자 머리줄 = 요약(평균 레벨·범위·취약 태그), 본문 = 태그마다 회색 띠 + 문제 행.
-  // 플랫폼 판정은 응답의 platform 필드 하나로 한다 — URL 부분문자열로 따로 판정하면
-  // 같은 질의가 두 술어에서 다른 결과를 준다.
-  container.innerHTML = `
-    <div class="result-card box">${buildRecommendationSummaryHtml(data)}
-      <div class="problem-list">${buildRecommendationGroupsHtml(data)}</div></div>
-    <div class="action-row action-row-center">
-      <button id="recommend-reset-btn" class="btn-secondary">다른 목록 추천받기</button>
-    </div>`;
-
-  for (const recommendation of data.recommendations) {
-    for (const problem of recommendation.problems) {
-      rememberShownId(problem.id);
-    }
-  }
-
-  bindProblemClicks(container);
-  bindSaveButtons(container);
-  container.querySelectorAll('.problem-row-feedback').forEach(box => {
-    box.addEventListener('click', event => {
-      const button = event.target.closest('[data-feedback]');
-      if (button) changeFeedback(button);
-    });
-  });
-  document
-    .getElementById('recommend-feedback-clear')
-    ?.addEventListener('click', () => clearFeedback(data.platform));
-
-  document
-    .getElementById('recommend-reset-btn')
-    .addEventListener('click', () => fetchRecommendations(new Set(shownIds)));
+  recommendResult.innerHTML = `
+    <h2 class="visually-hidden">저장한 문제</h2>
+    <div class="problem-cards">${problems
+      .map(problem =>
+        buildProblemCardHtml(problem, {
+          note: `, ${formatLocalDate(problem.created_at)}에 저장`,
+        })
+      )
+      .join('')}</div>`;
+  bindProblemCards(recommendResult);
 }
+
+document.addEventListener('saved-problems-changed', () => {
+  if (document.getElementById('tab-recommend').classList.contains('active'))
+    loadSavedProblems();
+});
+
+recommendButton.addEventListener('click', () =>
+  fetchRecommendations(new Set(shownIds))
+);
+document
+  .getElementById('recommend-tag')
+  .addEventListener('change', () => fetchRecommendations());
+document
+  .getElementById('recommend-min')
+  .addEventListener('change', () => changeRecommendRange('min'));
+document
+  .getElementById('recommend-max')
+  .addEventListener('change', () => changeRecommendRange('max'));
+setRecommendPlatform(recommendPlatform);
+renderRecommendViews();
