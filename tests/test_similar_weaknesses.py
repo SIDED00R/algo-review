@@ -22,7 +22,10 @@ _SIMILARITY_BY_TEXT = {
 def _embed(*, input, **_):
     similarities = [_SIMILARITY_BY_TEXT[text.removeprefix("task: sentence similarity | query: ")] for text in input]
     return SimpleNamespace(
-        data=[SimpleNamespace(embedding=[s, math.sqrt(1 - s * s), *[0.0] * 766]) for s in similarities]
+        data=[
+            SimpleNamespace(embedding=[similarity, math.sqrt(1 - similarity**2), *[0.0] * 766])
+            for similarity in similarities
+        ]
     )
 
 
@@ -65,6 +68,25 @@ def test_find_similar_weaknesses_same_problem_and_later_reviews_excluded(embeddi
     _save_review(3000, "큐를 리스트로 구현")
 
     assert similar_weaknesses.find_similar_weaknesses(review_id) == []
+
+
+def test_find_similar_weaknesses_other_model_vector_ignored_until_replaced(at_time):
+    at_time("2026-08-21T00:00:00")
+    past_id = _save_review(1000, "맨 앞 원소를 직접 삭제")
+    at_time("2026-09-03T00:00:00")
+    review_id = _save_review(2000, "큐를 리스트로 구현")
+    vector = [1.0] * 768
+    db.save_weakness_embeddings("old-model", [(past_id, 0, vector), (review_id, 0, vector)])
+
+    assert db.find_similar_weaknesses(review_id, "new-model", 0.1) == []
+
+    db.save_weakness_embeddings("new-model", [(review_id, 0, vector)])
+
+    assert db.find_similar_weaknesses(review_id, "new-model", 0.1) == []
+
+    db.save_weakness_embeddings("new-model", [(past_id, 0, vector)])
+
+    assert [match["review_id"] for match in db.find_similar_weaknesses(review_id, "new-model", 0.1)] == [past_id]
 
 
 def test_find_similar_weaknesses_api_failure_uses_stored_vectors(embedding_api, at_time):

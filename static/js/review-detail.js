@@ -51,7 +51,8 @@ function buildSimilarWeaknessHtml(group) {
     item => `
       <li>${escapeHtml(item.text)}
         <button type="button" class="btn-ghost" data-similar-platform="${escapeHtml(item.platform)}"
-          data-similar-ref="${escapeHtml(item.problem_reference)}">${escapeHtml(item.title)}</button>
+          data-similar-reference="${escapeHtml(item.problem_reference)}"
+          data-similar-review-id="${item.review_id}">${escapeHtml(item.title)}</button>
         <span class="hint">${escapeHtml(formatLocalDate(item.created_at))}</span>
       </li>`
   );
@@ -76,10 +77,15 @@ async function showSimilarWeaknesses(container, review) {
   if (!groups.length) return;
   box.innerHTML = `<h3>전에도 받은 지적</h3>${groups.map(buildSimilarWeaknessHtml).join('')}`;
   box.classList.remove('hidden');
-  box.querySelectorAll('[data-similar-ref]').forEach(button => {
-    const {similarPlatform, similarRef} = button.dataset;
+  box.querySelectorAll('[data-similar-reference]').forEach(button => {
+    const {similarPlatform, similarReference, similarReviewId} = button.dataset;
     button.addEventListener('click', () =>
-      openReviewModal(similarPlatform, similarRef)
+      openReviewModal(
+        similarPlatform,
+        similarReference,
+        0,
+        Number(similarReviewId)
+      )
     );
   });
 }

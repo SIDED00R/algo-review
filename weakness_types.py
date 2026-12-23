@@ -43,7 +43,10 @@ def _classify(text: str) -> tuple[str, str]:
 
 
 def is_mistake(text: object) -> bool:
-    """풀이의 실수를 적은 문장인지. 가독성 지적은 거의 모든 회차에 있어 뺀다."""
+    """풀이의 실수를 적은 문장인지. 가독성 지적은 거의 모든 회차에 있어 뺀다.
+
+    기준(위 낱말 패턴)을 바꾸면 weakness_embeddings 를 비워야 이미 임베딩한 회차에도 반영된다.
+    """
     return _is_weakness(text) and _classify(text)[0] != "readability"
 
 

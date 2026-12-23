@@ -12,11 +12,11 @@ from weakness_types import is_mistake
 
 logger = logging.getLogger("uvicorn.error")
 
-# gemini-embedding-2 는 용도를 글 앞에 적는다. 저장한 문장과 찾는 문장에 같은 문구를 붙여야 한다.
+# gemini-embedding-2 는 용도를 글 앞에 적는다. 문구가 다른 벡터끼리는 비교할 수 없어, 바꾸면 weakness_embeddings 를 비운다.
 _TASK_PREFIX = "task: sentence similarity | query: "
 # 이 거리 아래면 같은 지적으로 본다. gemini-embedding-2 에 맞춘 값이라 모델이나 _TASK_PREFIX 를 바꾸면 다시 정한다.
 _MAX_DISTANCE = 0.10
-# 한 요청에 임베딩할 문장 수. Gemini 무료 등급은 문장 하나를 요청 1건으로 세고 분당 100건을 받는다.
+# 한 요청에 임베딩할 문장 수. Gemini 무료 등급은 문장 하나를 요청 1건으로 세고 분당 100건, 하루 1,000건을 받는다(실측).
 _BATCH_SIZE = 25
 _SHOWN_PROBLEMS = 3
 
@@ -68,7 +68,7 @@ def find_similar_weaknesses(review_id: int) -> list[dict]:
     try:
         embed_missing_weaknesses(review_id)
     except (OpenAIError, ValueError) as e:
-        logger.warning("약점 임베딩 실패, 저장된 것만으로 찾는다: %s", type(e).__name__)
+        logger.warning("약점 임베딩 실패, 저장된 것만으로 찾는다: %s: %s", type(e).__name__, e)
 
     groups: dict[str, dict[tuple[str, str], dict]] = {}
     for match in db.find_similar_weaknesses(review_id, model, _MAX_DISTANCE):
