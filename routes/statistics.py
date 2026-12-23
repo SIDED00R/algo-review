@@ -4,8 +4,9 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter
 
 import db
-import weakness_types
 from application_metadata import PLATFORM_ORDER
+from definitions import weakness_types
+from definitions.review_efficiency import PENDING_EFFICIENCY
 from routes.average_difficulty import get_average_difficulty
 from routes.request_validation import require_platform
 
@@ -22,7 +23,7 @@ def get_overview() -> dict:
     since = datetime.now(UTC) - timedelta(weeks=_ACTIVITY_WEEKS, days=1)
     return {
         "platforms": [_build_platform_overview(platform) for platform in PLATFORM_ORDER],
-        "pending_count": db.get_problems_grouped(efficiency=db.PENDING_EFFICIENCY, per_page=1)["total"],
+        "pending_count": db.get_problems_grouped(efficiency=PENDING_EFFICIENCY, per_page=1)["total"],
         "activity_weeks": _ACTIVITY_WEEKS,
         # 날짜별로 묶지 않고 시각을 그대로 준다 — 날짜 경계는 보는 사람의 시간대라 화면이 정한다.
         "submission_times": db.get_submission_times(since.isoformat()),

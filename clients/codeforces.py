@@ -1,34 +1,27 @@
+"""Codeforces API 클라이언트 — 문제 메타와 목록, 유저 정보와 제출을 읽는다. 문제 페이지 수집은 codeforces_problem 이다."""
+
 import base64
 import hashlib
-import logging
 import random
 import re
 import time
 from dataclasses import dataclass
-from itertools import zip_longest
-from urllib.parse import urlencode, urljoin
+from urllib.parse import urlencode
 
 import requests
-from bs4 import BeautifulSoup
-from lxml import etree
 
 from clients.errors import UpstreamUnavailableError
 from clients.http_headers import BROWSER_USER_AGENT
 from clients.problem_snapshot import ProblemSnapshot
-from difficulty_levels import get_codeforces_rating_label
+from definitions.difficulty_levels import get_codeforces_rating_label
 from timestamps import convert_epoch_to_iso
 
-logger = logging.getLogger("uvicorn.error")
-
-CODEFORCES_API_BASE = "https://codeforces.com/api"
+_CODEFORCES_API_BASE = "https://codeforces.com/api"
 
 CODEFORCES_HEADERS = {
     "User-Agent": BROWSER_USER_AGENT,
     "Accept-Language": "en-US,en;q=0.9",
 }
-
-# CF 문제 페이지 본문 컨테이너 xpath — 섹션(div[2~4])과 예제(div[5]) 추출이 공용
-_CODEFORCES_PROBLEM_BASE_XPATH = '//*[@id="pageContent"]/div[3]/div[2]/div'
 
 
 def normalize_codeforces_problem_reference(problem_reference: str) -> tuple[int, str]:
@@ -68,230 +61,6 @@ def get_codeforces_problem_information(problem_reference: str) -> dict:
     }
 
 
-def get_codeforces_problem_statement(problem_reference: str) -> str:
-    contest_id, index = normalize_codeforces_problem_reference(problem_reference)
-    urls = [
-        f"https://codeforces.com/problemset/problem/{contest_id}/{index}",
-        f"https://codeforces.com/contest/{contest_id}/problem/{index}",
-    ]
-
-    for url in urls:
-        try:
-            response = requests.get(url, headers=CODEFORCES_HEADERS, timeout=15)
-            response.raise_for_status()
-            soup = BeautifulSoup(response.text, "html.parser")
-            statement = soup.select_one(".problem-statement")
-            if statement:
-                return statement.get_text(separator="\n", strip=True)
-        except Exception as e:  # noqa: BLE001 재시도 루프
-            logger.warning("CF 문제 본문 수집 실패 (%s): %s", problem_reference, e)
-            continue
-
-    return "문제 설명 자동 수집에 실패했습니다. 제목, 난이도, 태그 기준으로 제한적으로 분석합니다."
-
-
-def normalize_codeforces_math(text: str) -> str:
-    """CF 의 수식 구분자($$$…$$$ / $$$$$$…$$$$$$)를 프론트(KaTeX)가 쓰는 $…$ / $$…$$ 로 바꾼다.
-
-    번역 실패 시 원문이 그대로 프론트로 나가므로 번역 단계가 아니라 스크래핑 단계에서 통일한다.
-    디스플레이(6달러)를 먼저 처리해야 인라인 규칙이 앞의 3달러만 먹고 짝을 어긋내지 않는다.
-    """
-    text = re.sub(r"\$\$\$\$\$\$(.+?)\$\$\$\$\$\$", r"$$\1$$", text, flags=re.DOTALL)
-    return re.sub(r"\$\$\$(.+?)\$\$\$", r"$\1$", text, flags=re.DOTALL)
-
-
-# 수식 이미지 마커의 유일한 정의. 소비처: statement_translator, convert_tex_markers_to_markdown,
-# static/js/problem-modal.js 의 restoreFormulaImages.
-TEX_IMAGE_MARKER_RE = re.compile(r"⟦img:(https?://[^⟧\s]+)⟧")
-
-
-def convert_tex_markers_to_markdown(text: str) -> str:
-    """수식 이미지 마커를 마크다운 이미지로 바꾼다 — GitHub README push 경로용."""
-    return TEX_IMAGE_MARKER_RE.sub(r"![수식](\1)", text)
-
-
-def _drop_element_keeping_tail(element, replacement: str = "") -> None:
-    """element 를 트리에서 빼되 뒤따르는 텍스트(tail)는 살린다.
-
-    lxml 의 remove() 는 element.tail 까지 함께 버리기 때문에, 그냥 지우면
-    "<script>…</script>본문" 의 "본문" 같은 뒤 텍스트가 조용히 사라진다.
-    """
-    parent = element.getparent()
-    if parent is None:
-        return
-    text = replacement + (element.tail or "")
-    previous = element.getprevious()
-    if previous is not None:
-        previous.tail = (previous.tail or "") + text
-    else:
-        parent.text = (parent.text or "") + text
-    parent.remove(element)
-
-
-# KaTeX 0.16 이 유니코드로 인식하지 못하는 기호만 LaTeX 명령으로 바꾼다.
-_KATEX_UNSUPPORTED = {
-    "×": r"\times",
-    "÷": r"\div",
-    "±": r"\pm",
-    "°": r"^\circ",
-    "″": r"\prime\prime",
-    "¬": r"\lnot",
-}
-
-
-def _convert_to_katex_math(text: str) -> str:
-    for symbol, command in _KATEX_UNSUPPORTED.items():
-        text = text.replace(symbol, command)
-    return text
-
-
-def _replace_tex_spans_with_latex(element) -> None:
-    """구형 문제의 <span class="tex-span"> 수식을 $…$ LaTeX 로 바꾼다.
-
-    구형 문제는 $$$ 대신 이 마크업을 쓰는데, itertext() 로 평탄화하면
-    "10<sup> - 6</sup>" 이 "10  - 6" 즉 "10 빼기 6" 으로 읽혀 의미가 뒤바뀐다.
-    첨자를 ^{}/_{} 로 옮기고 전체를 $…$ 로 감싸 KaTeX 가 렌더하게 한다.
-    """
-    for span in element.xpath('.//span[contains(@class,"tex-span")]'):
-        # 첨자를 먼저 텍스트로 접어 넣어야 아래 itertext() 에 반영된다.
-        for node in span.xpath(".//sup | .//sub"):
-            inner = " ".join("".join(node.itertext()).split())
-            operator = "^" if node.tag == "sup" else "_"
-            _drop_element_keeping_tail(node, f"{operator}{{{inner}}}" if inner else "")
-        # split() 은 CF 가 즐겨 쓰는 얇은 공백(U+2009)까지 일반 공백으로 정규화한다.
-        body = " ".join("".join(span.itertext()).split())
-        if not body:
-            _drop_element_keeping_tail(span)
-        elif "$" in body:
-            _drop_element_keeping_tail(span, body)  # 짝이 어긋나므로 감싸지 않는다
-        else:
-            _drop_element_keeping_tail(span, f"${_convert_to_katex_math(body)}$")
-
-
-def _replace_tex_images_with_markers(element) -> None:
-    """수식 이미지 <img class="tex-formula"> 를 ⟦img:URL⟧ 마커 텍스트로 치환한다.
-
-    구형 문제의 수식은 alt 없는 PNG 라 itertext() 평탄화에서 통째로 사라진다.
-    프론트가 이 마커를 <img> 로 되살린다.
-    """
-    for image in element.xpath('.//img[contains(@class,"tex-formula")]'):
-        source = image.get("src", "")
-        if source:
-            # 소비처 정규식이 https?:// 만 매칭한다 — 프로토콜 상대 경로를 절대 URL 로 승격한다.
-            if not re.match(r"^https?://", source):
-                source = urljoin("https://codeforces.com", source)
-            _drop_element_keeping_tail(image, f"⟦img:{source}⟧")
-
-
-def extract_codeforces_xpath_text(tree: etree._Element, expression: str) -> str:
-    """선택한 요소의 텍스트를 뽑는다.
-
-    조회 전용이 아니라 tree 를 in-place 로 변경한다 — 선택된 서브트리에서
-    script/style/section-title 과 수식 <img> 를 실제로 제거한다. 같은 tree 를 다른
-    xpath 로 다시 읽으면 이미 제거된 상태를 본다.
-    """
-    nodes = tree.xpath(expression)
-    if not nodes:
-        return ""
-    element = nodes[0]
-    # script/noscript/style 은 MathJax 마크업이라 itertext() 에서 수식이 중복된다.
-    # section-title 은 "Input"/"Output" 제목이 본문에 섞이는 것을 막으려고 제거한다.
-    for unwanted in element.xpath(
-        './/*[self::script or self::noscript or self::style or contains(@class,"section-title")]'
-    ):
-        _drop_element_keeping_tail(unwanted)
-    _replace_tex_spans_with_latex(element)
-    _replace_tex_images_with_markers(element)
-    return normalize_codeforces_math(" ".join(element.itertext()).strip())
-
-
-def _extract_samples(container) -> list[dict]:
-    """예제 입출력 쌍 목록.
-
-    CF는 sample-test 가 문제당 하나이고 그 안에 input/output <pre> 쌍이 여러 개 들어간다.
-    zip 대신 zip_longest 를 쓴다. 인터랙티브 문제처럼 output 이 없는 쪽이 섞이면
-    zip 은 짧은 쪽에서 잘라 예제를 날린다. 없는 쪽은 빈 문자열로 보존한다.
-    """
-    samples = []
-    for test in container.xpath('.//div[contains(@class,"sample-test")]'):
-        input_blocks = test.xpath('.//div[contains(@class,"input")]//pre')
-        output_blocks = test.xpath('.//div[contains(@class,"output")]//pre')
-        for input_block, output_block in zip_longest(input_blocks, output_blocks):
-            samples.append(
-                {
-                    "input": "\n".join(input_block.itertext()).strip() if input_block is not None else "",
-                    "output": "\n".join(output_block.itertext()).strip() if output_block is not None else "",
-                }
-            )
-    return samples
-
-
-def _extract_codeforces_sections(tree) -> dict:
-    return {
-        "description": extract_codeforces_xpath_text(tree, f"{_CODEFORCES_PROBLEM_BASE_XPATH}/div[2]"),
-        "input": extract_codeforces_xpath_text(tree, f"{_CODEFORCES_PROBLEM_BASE_XPATH}/div[3]"),
-        "output": extract_codeforces_xpath_text(tree, f"{_CODEFORCES_PROBLEM_BASE_XPATH}/div[4]"),
-    }
-
-
-def _fetch_codeforces_tree(problem_reference: str):
-    """CF 문제 페이지 → (lxml 트리, url, contest_id, index). 실패는 예외 전파.
-
-    호출마다 새 트리를 만든다 — extract_codeforces_xpath_text 가 트리를 in-place 로 바꾸므로 공유할 수 없다.
-    """
-    contest_id, index = normalize_codeforces_problem_reference(problem_reference)
-    url = f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
-    response = requests.get(url, headers=CODEFORCES_HEADERS, timeout=15)
-    response.raise_for_status()
-    return etree.fromstring(response.content, etree.HTMLParser()), url, contest_id, index
-
-
-def get_codeforces_problem_sections(problem_reference: str) -> dict | None:
-    """실패 시 None — 호출부가 빈 섹션으로 착각해 기존 README 본문을 지우지 않도록 구분한다."""
-    try:
-        tree, _url, _contest_id, _index = _fetch_codeforces_tree(problem_reference)
-        return _extract_codeforces_sections(tree)
-    except (ValueError, requests.RequestException, AttributeError, etree.LxmlError) as e:
-        logger.warning("CF 문제 섹션 수집 실패 (%s): %s", problem_reference, e)
-        return None
-
-
-def scrape_codeforces_problem(problem_reference: str) -> dict:
-    """CF 문제 페이지에서 제목/제한/본문/예제/노트를 raw(미번역)로 추출. 형식 오류 시 ValueError."""
-    tree, url, contest_id, index = _fetch_codeforces_tree(problem_reference)
-
-    def _extract_limit_value(expression: str) -> str:
-        nodes = tree.xpath(expression)
-        if not nodes:
-            return ""
-        element = nodes[0]
-        property_nodes = element.xpath('.//*[contains(@class,"property-title")]')
-        property_text = " ".join(property_nodes[0].itertext()).strip() if property_nodes else ""
-        full_text = " ".join(element.itertext()).strip()
-        return full_text.replace(property_text, "", 1).strip()
-
-    note_text = extract_codeforces_xpath_text(tree, '//*[contains(@class,"note")]')
-
-    sample_container = tree.xpath(f"{_CODEFORCES_PROBLEM_BASE_XPATH}/div[5]")
-    samples = _extract_samples(sample_container[0]) if sample_container else []
-
-    sections = _extract_codeforces_sections(tree)
-
-    return {
-        "title": extract_codeforces_xpath_text(tree, '//div[@class="title"]') or f"CF {problem_reference}",
-        "time_limit": _extract_limit_value('//div[contains(@class,"time-limit")]'),
-        "memory_limit": _extract_limit_value('//div[contains(@class,"memory-limit")]'),
-        "statement": sections["description"],
-        "input": sections["input"],
-        "output": sections["output"],
-        "note": note_text,
-        "samples": samples,
-        "url": url,
-        "contest_id": str(contest_id),
-        "index": index,
-    }
-
-
 def _request_codeforces_api(
     method_name: str, parameters: dict | None = None, api_key: str | None = None, api_secret: str | None = None
 ) -> dict:
@@ -305,7 +74,7 @@ def _request_codeforces_api(
     # 포함한다 — 이 함수를 나가는 예외는 전부 원문 없는 ValueError 로 치환한다.
     try:
         response = requests.get(
-            f"{CODEFORCES_API_BASE}/{method_name}",
+            f"{_CODEFORCES_API_BASE}/{method_name}",
             params=parameters,
             headers=CODEFORCES_HEADERS,
             timeout=30,

@@ -6,7 +6,7 @@ Gemini 호환 엔드포인트는 `response_format={"type":"json_object"}` 를 �
 finish_reason 은 `stop` 이라 토큰 초과 가드에도 걸리지 않는다.
 """
 
-from analyzer import parse_review_json
+from llm.code_review import parse_review_json
 
 
 def test_parse_review_json_stray_backslash_is_escaped_and_valid_escapes_kept():

@@ -1,3 +1,8 @@
+"""외부 API 파생 페이로드의 DB 캐시 — Cloud Run 콜드 스타트에도 살아남는다.
+
+TTL은 컬럼이 아니라 읽기 시점에 판정한다.
+"""
+
 import json
 import logging
 from datetime import UTC, datetime
@@ -8,9 +13,6 @@ from db.connection import open_session
 from db.tables import ApiCache
 
 logger = logging.getLogger("uvicorn.error")
-
-# 외부 API 파생 페이로드의 DB 캐시 — Cloud Run 콜드 스타트에도 살아남는다.
-# TTL은 컬럼이 아니라 읽기 시점에 판정한다.
 
 
 def _fetch(key: str):

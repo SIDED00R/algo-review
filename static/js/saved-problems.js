@@ -1,7 +1,7 @@
 // 저장한 문제(나중에 풀기) — 추천 카드·문제 목록·문제 풀이 창의 저장 버튼. 저장한 목록은 추천 탭이 그리고,
 // 리뷰한 문제는 서버가 목록에서 뺀다.
 
-// 저장된 문제의 `platform:ref`. 목록을 읽기 전에는 비어 있다.
+// 저장된 문제의 `platform:reference`. 목록을 읽기 전에는 비어 있다.
 const savedProblemKeys = new Set();
 // 조회 세대 — 목록을 읽는 사이에 담거나 뺀 것을 늦은 응답이 되돌리지 않게 한다.
 let savedProblemsToken = 0;
@@ -26,11 +26,11 @@ function buildSaveButtonHtml(problem) {
 }
 
 const findSaveButtonProblem = button =>
-  button.closest('[data-platform][data-ref]').dataset;
+  button.closest('[data-platform][data-reference]').dataset;
 
 const getSaveButtonKey = button => {
-  const {platform, ref} = findSaveButtonProblem(button);
-  return `${platform}:${ref}`;
+  const {platform, reference} = findSaveButtonProblem(button);
+  return `${platform}:${reference}`;
 };
 
 function syncSaveButton(button) {
@@ -43,18 +43,18 @@ function syncSaveButton(button) {
 }
 
 async function toggleSavedProblem(button) {
-  const {platform, ref, title, tier} = findSaveButtonProblem(button);
+  const {platform, reference, title, tier} = findSaveButtonProblem(button);
   const key = getSaveButtonKey(button);
   const isSaved = savedProblemKeys.has(key);
   button.disabled = true;
   try {
-    if (isSaved) await removeSavedProblem(platform, ref);
+    if (isSaved) await removeSavedProblem(platform, reference);
     else
       await postJson(
         '/api/saved-problems',
         {
           platform,
-          problem_reference: ref,
+          problem_reference: reference,
           problem_id: Number(button.dataset.saveProblem),
           title,
           tier_name: tier,

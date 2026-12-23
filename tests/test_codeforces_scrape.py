@@ -2,8 +2,8 @@
 
 from lxml import etree
 
-from clients import codeforces
-from clients.codeforces import extract_codeforces_xpath_text, normalize_codeforces_math
+from clients import codeforces_problem
+from clients.codeforces_problem import extract_codeforces_xpath_text, normalize_codeforces_math
 
 
 def _parse(html: str):
@@ -108,9 +108,11 @@ def test_scrape_codeforces_problem_problem_page_returns_limits_sections_and_samp
     samples = (
         '<div class="sample-test"><div class="input"><pre>8</pre></div><div class="output"><pre>YES</pre></div></div>'
     )
-    monkeypatch.setattr(codeforces.requests, "get", lambda *args, **kwargs: _PageResponse(_build_problem_page(samples)))
+    monkeypatch.setattr(
+        codeforces_problem.requests, "get", lambda *args, **kwargs: _PageResponse(_build_problem_page(samples))
+    )
 
-    assert codeforces.scrape_codeforces_problem("4A") == {
+    assert codeforces_problem.scrape_codeforces_problem("4A") == {
         "title": "A. Watermelon",
         "time_limit": "1 second",
         "memory_limit": "256 MB",
@@ -131,9 +133,11 @@ def test_scrape_codeforces_problem_sample_without_output_returns_empty_output(mo
         '<div class="sample-test"><div class="input"><pre>1</pre></div><div class="input"><pre>2</pre></div>'
         '<div class="output"><pre>ok</pre></div></div>'
     )
-    monkeypatch.setattr(codeforces.requests, "get", lambda *args, **kwargs: _PageResponse(_build_problem_page(samples)))
+    monkeypatch.setattr(
+        codeforces_problem.requests, "get", lambda *args, **kwargs: _PageResponse(_build_problem_page(samples))
+    )
 
-    assert codeforces.scrape_codeforces_problem("4A")["samples"] == [
+    assert codeforces_problem.scrape_codeforces_problem("4A")["samples"] == [
         {"input": "1", "output": "ok"},
         {"input": "2", "output": ""},
     ]

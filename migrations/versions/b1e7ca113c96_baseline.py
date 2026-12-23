@@ -6,7 +6,7 @@ Create Date: 2026-07-21 21:29:42.682690
 
 기존 DB(운영 PostgreSQL 전체 / 로컬 SQLite 는 api_cache 누락 / 신규 빈 DB)가 전부
 `upgrade head` 한 번으로 수렴하도록 모든 생성을 if_not_exists 로 방어한다.
-alembic_version 이 없던 기존 DB 는 이 리비전 실행으로 stamp 된다.
+alembic_version 이 없던 기존 DB 는 이 리비전부터 전부 실행하므로, 뒤 리비전도 이미 있는 표·컬럼을 건너뛴다.
 """
 
 from collections.abc import Sequence

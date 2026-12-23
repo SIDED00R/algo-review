@@ -7,8 +7,8 @@ import pytest
 import requests
 
 import db
-import problem_catalog
-from problem_query import ProblemQuery, parse_problem_query
+from services import problem_catalog
+from services.problem_query import ProblemQuery, parse_problem_query
 
 
 def _build_problem(problem_id, title="제목", level=5, tag_keys=("math",), solved_count=0):

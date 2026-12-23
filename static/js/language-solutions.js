@@ -1,6 +1,11 @@
 // 언어별 풀이 — 리뷰한 문제를 다른 언어로 직접 다시 푼 풀이를 언어마다 하나씩 저장한다(`/api/language-solutions`).
 // 리뷰 기록 창의 '언어별 풀이' 칸과, 문제 뷰어를 한 언어로 고정해 여는 언어별 풀이 모드를 맡는다.
 
+// 문제 뷰어의 언어별 풀이 모드. 일반 모드면 null 이다. data 는 조회한 언어별 풀이 응답이고, 조회 전이거나 실패했으면 null 이다.
+let viewerSolutionMode = null;
+// 모드에 들어오기 직전의 언어 선택 — 일반 모드로 돌아갈 때 되돌린다.
+let languageBeforeSolutionMode = '';
+
 function getRunLanguageLabel(value) {
   return (
     APPLICATION_METADATA.run_languages.find(
@@ -187,10 +192,6 @@ async function renderLanguageSolutionsBox(container, review, isCurrent) {
 
 // ── 문제 뷰어의 언어별 풀이 모드 ──
 // 언어 선택을 그 언어로 고정하고 임시 저장 자리를 언어마다 나눈다(키는 problem-modal.js 가 만든다).
-// 일반 모드면 null 이다. data 는 조회한 언어별 풀이 응답이고, 조회 전이거나 실패했으면 null 이다.
-let viewerSolutionMode = null;
-// 모드에 들어오기 직전의 언어 선택 — 일반 모드로 돌아갈 때 되돌린다.
-let languageBeforeSolutionMode = '';
 
 function getViewerSolutionLanguage() {
   return viewerSolutionMode?.language || null;

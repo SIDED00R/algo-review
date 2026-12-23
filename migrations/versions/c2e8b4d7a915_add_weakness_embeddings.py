@@ -5,9 +5,7 @@ Revises: f1a7c4e2b896
 Create Date: 2026-12-23 10:00:00.000000
 
 리뷰의 '개선할 점' 문장을 임베딩한 벡터를 담는 표를 더한다. PostgreSQL 은 pgvector 확장을 먼저 켠다.
-
-alembic_version 이 없던 기존 DB 는 baseline 부터 다시 실행되고 인스턴스 둘이 동시에 올릴 수도 있다 —
-이미 있는지 확인하고 만든다.
+표가 이미 있으면 건너뛴다(이유는 baseline).
 """
 
 from collections.abc import Sequence

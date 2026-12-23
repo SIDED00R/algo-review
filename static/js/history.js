@@ -12,7 +12,7 @@ const HISTORY_COLUMN_COUNT = 8;
 let historyView = '';
 // 통계의 태그 표에서 넘어온 태그 조건. 선택칸이 아니라 칩으로 보인다.
 let historyTag = '';
-// 펼쳐 둔 문제의 `platform:ref`. 메모를 저장해 목록을 다시 그려도 펼친 채로 둔다.
+// 펼쳐 둔 문제의 `platform:reference`. 메모를 저장해 목록을 다시 그려도 펼친 채로 둔다.
 const expandedProblems = new Set();
 
 const historyRows = document.getElementById('h-rows');

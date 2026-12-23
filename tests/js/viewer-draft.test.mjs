@@ -1,4 +1,4 @@
-// 문제 풀이 창의 임시 저장(static/js/draft.js, problem-modal.js)이 서버의 저장본을 빈 코드나 옛 코드로 덮지 않는지.
+// 문제 풀이 창의 임시 저장(static/js/viewer-draft.js, problem-modal.js)이 서버의 저장본을 빈 코드나 옛 코드로 덮지 않는지.
 import assert from 'node:assert/strict';
 import {beforeEach, mock, test} from 'node:test';
 import {setImmediate as waitTick} from 'node:timers/promises';
@@ -6,7 +6,7 @@ import {setImmediate as waitTick} from 'node:timers/promises';
 import {loadPage, stubFunctions} from './browser-page.mjs';
 
 const EDITOR_ID = 'pm-code';
-// draft.js 의 디바운스(1.5초)보다 길게 흘려보내는 시간.
+// viewer-draft.js 의 디바운스(1.5초)보다 길게 흘려보내는 시간.
 const AUTOSAVE_WAIT_MILLISECONDS = 2000;
 
 let server;
@@ -45,14 +45,19 @@ function createDraftServer() {
 }
 
 function loadDraftPage() {
-  return loadPage(['time-format.js', 'draft.js'], EDITOR_ID, {
+  return loadPage(['time-format.js', 'viewer-draft.js'], EDITOR_ID, {
     fetchJsonOk: server.fetchJsonOk,
   });
 }
 
 function loadProblemPage() {
   return loadPage(
-    ['time-format.js', 'draft.js', 'problem-modal.js'],
+    [
+      'time-format.js',
+      'viewer-draft.js',
+      'viewer-samples.js',
+      'problem-modal.js',
+    ],
     EDITOR_ID,
     {
       ...stubFunctions([

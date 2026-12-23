@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 import pytest
 
-import repeat_schedule
+from services import repeat_schedule
 
 
 @pytest.mark.parametrize(

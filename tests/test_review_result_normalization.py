@@ -3,7 +3,7 @@
 리스트 필드의 None 은 `json.dumps(None)` 이 문자열 `"null"` 을 만들어 NOT NULL 을 조용히 통과한다.
 """
 
-import analyzer
+from llm import code_review
 
 _NULLED = {
     "efficiency": None,
@@ -17,7 +17,7 @@ _NULLED = {
 
 
 def test_normalize_review_result_null_fields_become_storable_defaults():
-    assert analyzer.normalize_review_result(dict(_NULLED)) == {
+    assert code_review.normalize_review_result(dict(_NULLED)) == {
         "efficiency": "ok",
         "complexity": "",
         "space_complexity": "",
@@ -29,5 +29,5 @@ def test_normalize_review_result_null_fields_become_storable_defaults():
 
 
 def test_normalize_review_result_string_in_list_field_becomes_empty_list():
-    normalized = analyzer.normalize_review_result({"strengths": "not a list", "weaknesses": "not a list"})
+    normalized = code_review.normalize_review_result({"strengths": "not a list", "weaknesses": "not a list"})
     assert (normalized["strengths"], normalized["weaknesses"]) == ([], [])

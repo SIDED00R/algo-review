@@ -143,10 +143,10 @@ function renderProblemsTable(problems, hasCondition) {
       </table>
     </div>`;
   problemsResult.querySelectorAll('tbody tr').forEach(row => {
-    const {platform, ref, title, tier} = row.dataset;
+    const {platform, reference, title, tier} = row.dataset;
     row.addEventListener('click', event => {
       if (event.target.closest('[data-save-problem]')) return;
-      openProblemModal(platform, ref, title, tier);
+      openProblemModal(platform, reference, title, tier);
     });
   });
   bindSaveButtons(problemsResult);

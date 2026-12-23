@@ -3,7 +3,7 @@
 import asyncio
 import logging
 
-from statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
+from llm.statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
 
 logger = logging.getLogger("uvicorn.error")
 

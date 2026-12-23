@@ -1,8 +1,8 @@
 """홈·추천·리포트가 쓰는 플랫폼별 평균 난이도."""
 
 import db
-from difficulty_levels import LEETCODE_DIFFICULTY_NAMES, TIER_LABELS
-from platforms import build_unsupported_platform_error
+from definitions.difficulty_levels import LEETCODE_DIFFICULTY_NAMES, TIER_LABELS
+from definitions.platforms import build_unsupported_platform_error
 
 
 def get_average_difficulty(platform: str) -> tuple[float, str]:

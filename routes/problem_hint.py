@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException
 
 import db
-import problem_tutor
+from llm import problem_tutor
 from routes.api_schemas import ProblemHintRequest
 from routes.request_validation import require_openai_key, require_platform, require_problem_reference
 from routes.upstream_failures import run_llm

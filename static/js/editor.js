@@ -161,6 +161,12 @@
     'text/x-c++src': CPP_WORDS,
     'text/x-csrc': CPP_WORDS,
   };
+  // 언어 → CodeMirror 모드는 서버 언어 목록(APPLICATION_METADATA)에 함께 온다. 없는 값('자동 감지')은 기본 언어의 모드다.
+  const DEFAULT_MODE = getLanguageMode(
+    APPLICATION_METADATA.review_languages,
+    APPLICATION_METADATA.default_review_language
+  );
+  const INDENT_WIDTH = 4;
 
   function createHintFunction(keywords) {
     return function (editor) {
@@ -192,11 +198,6 @@
     };
   }
 
-  // 언어 → CodeMirror 모드는 서버 언어 목록(APPLICATION_METADATA)에 함께 온다. 없는 값('자동 감지')은 기본 언어의 모드다.
-  const DEFAULT_MODE = getLanguageMode(
-    APPLICATION_METADATA.review_languages,
-    APPLICATION_METADATA.default_review_language
-  );
   const getReviewMode = value =>
     getLanguageMode(APPLICATION_METADATA.review_languages, value) ||
     DEFAULT_MODE;
@@ -205,21 +206,21 @@
 
   window.codeMirrorEditors = {};
 
-  const INDENT_WIDTH = 4;
+  /** 선행 공백이 차지하는 칸 수. 탭은 다음 INDENT_WIDTH 배수 칸까지 채운다. */
+  function getColumn(whitespace) {
+    let column = 0;
+    for (const character of whitespace)
+      column =
+        character === '\t'
+          ? column + INDENT_WIDTH - (column % INDENT_WIDTH)
+          : column + 1;
+    return column;
+  }
 
   // 들여쓰기 단위는 탭 1칸이다. 선행 공백이 전부 INDENT_WIDTH 의 배수가 아니면 변환하지
   // 않는다 — 어중간한 폭을 탭/스페이스로 섞으면 파이썬이 TabError 로 거부한다.
   function tabifyIndent(code) {
     const indents = code.match(/^[ \t]+/gm) || [];
-    const getColumn = whitespace => {
-      let column = 0;
-      for (const character of whitespace)
-        column =
-          character === '\t'
-            ? column + INDENT_WIDTH - (column % INDENT_WIDTH)
-            : column + 1;
-      return column;
-    };
     if (
       !indents.every(whitespace => getColumn(whitespace) % INDENT_WIDTH === 0)
     )

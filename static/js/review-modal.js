@@ -9,7 +9,7 @@ function buildLedgerHtml(reviews, activeIndex) {
   return reviews
     .map(
       (review, i) => `
-      <button type="button" class="ledger-row ${i === activeIndex ? 'active' : ''}" ${i === activeIndex ? 'aria-current="true"' : ''} data-idx="${i}">
+      <button type="button" class="ledger-row ${i === activeIndex ? 'active' : ''}" ${i === activeIndex ? 'aria-current="true"' : ''} data-index="${i}">
         <span class="ledger-seq">${reviews.length - i}차</span>
         <span>${escapeHtml(formatLocalDate(review.created_at))}</span>
         <span class="ledger-meta">${escapeHtml([review.complexity, review.language].filter(Boolean).join(', '))}</span>
@@ -41,7 +41,7 @@ function buildReviewModalHtml(reviews, mark, activeIndex) {
 }
 
 function bindLedgerRows(content, reviews) {
-  const rows = [...content.querySelectorAll('.ledger-row[data-idx]')];
+  const rows = [...content.querySelectorAll('.ledger-row[data-index]')];
   rows.forEach(ledgerButton => {
     ledgerButton.addEventListener('click', () => {
       rows.forEach(rowButton => {
@@ -50,7 +50,7 @@ function bindLedgerRows(content, reviews) {
       });
       ledgerButton.classList.add('active');
       ledgerButton.setAttribute('aria-current', 'true');
-      renderReviewDetail(reviews, Number(ledgerButton.dataset.idx));
+      renderReviewDetail(reviews, Number(ledgerButton.dataset.index));
       // 포커스는 누른 회차 버튼에 머문다 — 바뀐 상세로 옮겨야 결과 위치가 전달된다.
       document.getElementById('submission-detail-area').focus();
     });
@@ -181,7 +181,7 @@ function buildRereviewActionHtml(review, isPending, isLatest) {
   return `${notice}
     <div class="action-row">
       <button type="button" id="rereview-btn" class="${isPending ? 'btn-primary' : 'btn-secondary'} btn-sm"
-        data-platform="${escapeHtml(review.platform)}" data-problem-ref="${escapeHtml(review.problem_reference)}"
+        data-platform="${escapeHtml(review.platform)}" data-problem-reference="${escapeHtml(review.problem_reference)}"
         data-label="${escapeHtml(label)}" data-loading-label="처리 중... (리뷰는 10~20초)">${label}</button>
       <span id="rereview-msg" class="action-msg" aria-live="polite"></span>
     </div>`;
@@ -191,7 +191,7 @@ async function runRereview(event) {
   const button = event.currentTarget;
   const messageElement = document.getElementById('rereview-msg');
   const platform = button.dataset.platform;
-  const problemReference = button.dataset.problemRef;
+  const problemReference = button.dataset.problemReference;
   const modalToken = reviewModalToken; // 이 재리뷰를 시작한 창의 세대
   setLoading(button, true);
   messageElement.textContent = '';

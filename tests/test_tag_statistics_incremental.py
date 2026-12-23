@@ -9,6 +9,7 @@ from sqlalchemy import select
 import db
 from db.connection import open_session
 from db.tables import TagStatistic
+from definitions.review_efficiency import PENDING_EFFICIENCY
 
 
 def read_raw_tag_statistics() -> dict:
@@ -42,7 +43,7 @@ def test_save_review_ok_verdict_counted_as_poor():
     add_review(tags=["dp"], efficiency="ok")
     assert read_raw_tag_statistics()["dp"] == {"good": 0, "poor": 1, "total": 1}
 
-    db.reset_tag_statistics_rebuild_flag()
+    db.reset_tag_statistics_cooldown()
     assert db.get_tag_statistics() == [{"tag": "dp", "good_count": 0, "poor_count": 1, "total_count": 1}]
 
 
@@ -64,7 +65,7 @@ def test_save_review_codeforces_does_not_increment():
 def test_save_review_after_pending_round_increments_once(at_time):
     """대기 등록 뒤 리뷰 탭에서 다시 리뷰하면 대기 행이 있어도 그 리뷰가 첫 집계다."""
     at_time("2026-01-01T00:00:00")
-    add_review(tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
+    add_review(tags=["dp"], efficiency=PENDING_EFFICIENCY)
     at_time("2026-01-02T00:00:00")
     add_review(tags=["dp"], efficiency="good")
     assert read_raw_tag_statistics()["dp"] == {"good": 1, "poor": 0, "total": 1}
@@ -73,7 +74,7 @@ def test_save_review_after_pending_round_increments_once(at_time):
 def test_update_pending_review_first_review_increments_once(at_time):
     """대기로 올린 뒤 나중에 리뷰를 채우면, 미뤘던 첫 집계가 그때 수행된다."""
     at_time("2026-01-01T00:00:00")
-    add_review(tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
+    add_review(tags=["dp"], efficiency=PENDING_EFFICIENCY)
     target = db.get_reviews_by_problem("boj", "1")[0]["id"]
     assert read_raw_tag_statistics() == {}
 
@@ -86,7 +87,7 @@ def test_update_pending_review_already_reviewed_problem_does_not_increment(at_ti
     at_time("2026-01-01T00:00:00")
     add_review(tags=["dp"], efficiency="good")
     at_time("2026-01-02T00:00:00")
-    add_review(tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
+    add_review(tags=["dp"], efficiency=PENDING_EFFICIENCY)
     target = db.get_reviews_by_problem("boj", "1")[0]["id"]
 
     db.update_pending_review("boj", "1", {"efficiency": "poor"}, review_id=target)

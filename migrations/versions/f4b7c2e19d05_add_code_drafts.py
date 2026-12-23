@@ -4,8 +4,7 @@ Revision ID: f4b7c2e19d05
 Revises: e3a5c9d21f48
 Create Date: 2026-09-02 10:00:00.000000
 
-에디터 임시 저장본을 담는 표. 키 하나가 에디터 자리 하나다(메인 리뷰 탭 `main`,
-문제 뷰어 `codeforces:{ref}`).
+에디터 임시 저장본을 담는 표. 키 하나가 에디터 자리 하나다(키 형식은 db/tables.py 의 CodeDraft).
 """
 
 from collections.abc import Sequence

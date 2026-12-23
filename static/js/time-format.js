@@ -8,11 +8,15 @@ function parseStoredTime(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** 시·분·월·일을 두 자리로. 한 자리면 앞에 0 을 붙인다. */
+function padTwoDigits(number) {
+  return String(number).padStart(2, '0');
+}
+
 /** 보는 사람의 시간대 기준 `YYYY-MM-DD`. 저장값은 UTC 라 문자열을 자르면 안 된다. */
 function formatLocalDate(value) {
   const date = parseStoredTime(value);
   if (!date) return '';
-  const padTwoDigits = number => String(number).padStart(2, '0');
   return `${date.getFullYear()}-${padTwoDigits(date.getMonth() + 1)}-${padTwoDigits(date.getDate())}`;
 }
 
@@ -20,7 +24,6 @@ function formatLocalDate(value) {
 function formatLocalDateTime(value) {
   const date = parseStoredTime(value);
   if (!date) return '';
-  const padTwoDigits = number => String(number).padStart(2, '0');
   return `${formatLocalDate(value)} ${padTwoDigits(date.getHours())}:${padTwoDigits(date.getMinutes())}`;
 }
 

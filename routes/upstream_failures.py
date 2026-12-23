@@ -19,7 +19,7 @@ def build_upstream_failure(action: str, error: Exception) -> HTTPException:
 
 
 def run_llm[T](action: str, call: Callable[..., T], *args: Any, **kwargs: Any) -> T:
-    """LLM 호출의 예외 매핑. analyzer 가 만든 사용자용 안내(ValueError)는 본문을 그대로
+    """LLM 호출의 예외 매핑. llm 모듈이 만든 사용자용 안내(ValueError)는 본문을 그대로
     502 로 보내고, 그 밖의 예외는 build_upstream_failure 가 타입명만 노출한다.
 
     HTTPException 을 먼저 통과시킨다 — 삼키면 호출부가 만든 400 이 502 로 바뀐다.

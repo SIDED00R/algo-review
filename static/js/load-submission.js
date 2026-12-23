@@ -43,7 +43,7 @@ function buildSubmissionSummary(review, attempt, attemptCount) {
   return message;
 }
 
-// review = /api/reviews/problem/{platform}/{ref} 의 한 원소.
+// review = /api/reviews/problem/{platform}/{problem_reference} 의 한 원소.
 // attempt/attemptCount 를 주면 몇 회차를 불러왔는지 안내한다.
 function fillReviewForm(review, attempt, attemptCount) {
   const problemPlatformSelect = document.getElementById('problem-platform');

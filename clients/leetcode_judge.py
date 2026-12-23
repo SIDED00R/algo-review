@@ -19,7 +19,7 @@ import db
 from clients.errors import UpstreamUnavailableError
 from clients.http_headers import BROWSER_USER_AGENT
 from config import settings
-from programming_languages import RUN_LANGUAGES
+from definitions.programming_languages import RUN_LANGUAGES
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -41,7 +41,7 @@ class LeetCodeRateLimitedError(UpstreamUnavailableError):
     """LeetCode 가 429 를 줬다(연속 실행 몇 번이면 걸린다) — 라우터가 429 로 그대로 넘긴다."""
 
 
-class LeetCodeChallengedError(UpstreamUnavailableError):
+class _LeetCodeChallengedError(UpstreamUnavailableError):
     """Cloudflare 봇 확인(403 + `cf-mitigated: challenge`, HTML 본문). 세션 문제가 아니라 자격증명 폴백을 하지 않는다."""
 
 
@@ -116,7 +116,7 @@ def _parse_json_or_raise(response: requests.Response, what: str) -> dict:
     content_type = response.headers.get("Content-Type", "")
     if response.headers.get("cf-mitigated") == "challenge":
         # 실측: 짧은 시간에 여러 번 부르면 인증된 요청도 이 페이지("Just a moment...")를 받는다.
-        raise LeetCodeChallengedError("LeetCode 의 Cloudflare 봇 확인에 막혔습니다. 잠시 후 다시 시도해주세요.")
+        raise _LeetCodeChallengedError("LeetCode 의 Cloudflare 봇 확인에 막혔습니다. 잠시 후 다시 시도해주세요.")
     if response.status_code in (401, 403):
         raise LeetCodeSessionError("LeetCode 세션이 만료됐거나 잘못됐습니다. 브라우저 쿠키를 다시 넣어주세요.")
     if response.status_code == 429:

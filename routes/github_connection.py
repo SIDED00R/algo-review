@@ -19,9 +19,29 @@ router = APIRouter()
 
 _STATE_TTL_SECONDS = 300
 _HMAC_KEY = settings.github_client_secret.encode() or secrets.token_bytes(32)
-# 사용된 nonce → 만료 시각. 만료된 것만 정리한다.
-# 프로세스 로컬이라 인스턴스가 둘 이상이면 재사용 차단도 인스턴스별로만 성립한다.
-_USED_NONCES: dict[str, float] = {}
+
+
+class _UsedNonces:
+    """이미 쓴 nonce. 프로세스 로컬이라 인스턴스가 둘 이상이면 재사용 차단도 인스턴스별로만 성립한다."""
+
+    def __init__(self) -> None:
+        # nonce → 만료 시각
+        self._expires_at_by_nonce: dict[str, float] = {}
+
+    def is_used(self, nonce: str) -> bool:
+        return nonce in self._expires_at_by_nonce and self._expires_at_by_nonce[nonce] > time.time()
+
+    def consume(self, nonce: str) -> None:
+        """트랜잭션 성공 후에만 호출. 만료된 항목만 정리해 유효 기간 내 nonce는 항상 차단."""
+        now = time.time()
+        self._expires_at_by_nonce[nonce] = now + _STATE_TTL_SECONDS
+        # 스냅샷을 뜬다 — 동시 콜백이 겹치면 순회 중 크기가 바뀌어 RuntimeError 가 난다.
+        expired = [key for key, expires_at in list(self._expires_at_by_nonce.items()) if expires_at <= now]
+        for key in expired:
+            del self._expires_at_by_nonce[key]
+
+
+_used_nonces = _UsedNonces()
 
 
 def _create_state() -> tuple[str, str]:
@@ -46,20 +66,9 @@ def _validate_state(state: str) -> tuple[bool, str]:
         return False, ""
     if (time.time() - int(timestamp)) >= _STATE_TTL_SECONDS:
         return False, ""
-    if nonce in _USED_NONCES and _USED_NONCES[nonce] > time.time():
+    if _used_nonces.is_used(nonce):
         return False, ""
     return True, nonce
-
-
-def _consume_nonce(nonce: str) -> None:
-    """트랜잭션 성공 후에만 호출. 만료된 항목만 정리해 유효 기간 내 nonce는 항상 차단."""
-    now = time.time()
-    _USED_NONCES[nonce] = now + _STATE_TTL_SECONDS
-    # 만료된 항목만 제거한다.
-    # 스냅샷을 뜬다 — 동시 콜백이 겹치면 순회 중 크기가 바뀌어 RuntimeError 가 난다.
-    expired = [key for key, expires_at in list(_USED_NONCES.items()) if expires_at <= now]
-    for key in expired:
-        del _USED_NONCES[key]
 
 
 def _get_github_oauth_settings():
@@ -130,7 +139,7 @@ def handle_github_oauth_callback(
         # nonce를 소비하지 않아 재시도 가능
         return RedirectResponse(f"{application_url}/?github=error")
     # 트랜잭션 성공 후 nonce 소비 — 이후 같은 state로 재진입 불가
-    _consume_nonce(nonce)
+    _used_nonces.consume(nonce)
     redirect = RedirectResponse(f"{application_url}/?github=connected&user={username}")
     redirect.delete_cookie("oauth_nonce", path="/")
     return redirect

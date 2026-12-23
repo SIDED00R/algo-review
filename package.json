@@ -1,10 +1,10 @@
 {
   "name": "algo-review-frontend-tools",
   "private": true,
-  "description": "화면 코드(static/js, tests/js)의 포맷, 검사, 테스트 도구. 서버와 이미지에는 들어가지 않는다.",
+  "description": "화면 코드(static, tests/js)의 포맷, 검사, 테스트 도구. 서버와 이미지에는 들어가지 않는다.",
   "scripts": {
-    "format": "prettier --write static/js tests/js",
-    "lint": "prettier --check static/js tests/js && eslint static/js tests/js",
+    "format": "prettier --write static/js static/css static/index.html tests/js",
+    "lint": "prettier --check static/js static/css static/index.html tests/js && eslint static/js tests/js",
     "test": "node --test \"tests/js/*.test.mjs\""
   },
   "devDependencies": {

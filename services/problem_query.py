@@ -3,7 +3,13 @@
 import re
 from dataclasses import dataclass
 
-from difficulty_levels import CODEFORCES_RANKS, LEETCODE_DIFFICULTY_NAMES, LEVEL_LIMITS, TIER_GROUPS, TIER_STEPS
+from definitions.difficulty_levels import (
+    CODEFORCES_RANKS,
+    LEETCODE_DIFFICULTY_NAMES,
+    LEVEL_LIMITS,
+    TIER_GROUPS,
+    TIER_STEPS,
+)
 
 _PLATFORM_WORDS = {
     "백준": "boj",
@@ -21,9 +27,11 @@ _PLATFORM_WORDS = {
 _STEP_COUNT = len(TIER_STEPS)
 # 백준 등급을 부르는 말 → 등급 순서. 영어 이름과 약칭은 제목에도 흔해 단계 숫자가 붙었을 때(g3, gold3)만 등급이다.
 _BOJ_LABELS = {label: index for index, (_key, _name, label, _letter) in enumerate(TIER_GROUPS)} | {"다이아": 4}
-_BOJ_STEPPED_NAMES = _BOJ_LABELS | {
-    name: index for index, (key, _name, _label, letter) in enumerate(TIER_GROUPS) for name in (key, letter.lower())
-}
+_BOJ_STEPPED_NAMES = (
+    _BOJ_LABELS
+    | {key: index for index, (key, _name, _label, _letter) in enumerate(TIER_GROUPS)}
+    | {letter.lower(): index for index, (_key, _name, _label, letter) in enumerate(TIER_GROUPS)}
+)
 _STEPPED_WORD = re.compile(rf"(\D+)([1-{_STEP_COUNT}])")
 
 

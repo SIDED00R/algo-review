@@ -1,5 +1,4 @@
-// 모달 접근성 — Esc 닫기 · 포커스 트랩 · 초기 포커스 · 복원을 한 곳에 둔다.
-// 모달마다 복제하면 새 모달을 추가할 때 일부가 빠진다.
+// 모달 접근성 — Esc 닫기, 포커스 트랩, 초기 포커스, 복원. 새 모달은 registerModal 로 등록한다.
 (function () {
   const FOCUSABLE_SELECTOR = [
     'a[href]',
@@ -91,7 +90,6 @@
    * @param {function} close       닫기 함수(각 모달이 자기 정리를 한다)
    * @param {object} [options]
    * @param {string} [options.initialFocus]  열릴 때 포커스할 셀렉터
-   * @param {boolean} [options.ownsEscape]  모달이 이미 Esc 를 처리하면 true (중복 방지)
    * @param {boolean} [options.escapeCloses]  false 면 Esc 로 닫지 않는다 (기본 true, 에디터가 든 모달용)
    */
   function registerModal(id, close, options = {}) {
@@ -103,11 +101,7 @@
     closeByModal.set(root, close);
 
     root.addEventListener('keydown', event => {
-      if (
-        event.key === 'Escape' &&
-        options.escapeCloses !== false &&
-        !options.ownsEscape
-      ) {
+      if (event.key === 'Escape' && options.escapeCloses !== false) {
         event.preventDefault();
         event.stopPropagation(); // 겹쳐 열린 상위 모달까지 함께 닫히지 않게 한다
         close();
@@ -116,10 +110,8 @@
       if (event.key === 'Tab') trapTabFocus(root, event);
     });
 
-    // 포커스가 아무 데도 가지 않은 경우에만 모달 안으로 되돌린다. Esc·Tab 트랩 리스너가
-    // root 에 걸려 있어 포커스가 <body> 에 있으면 이 모달에 도달하지 않는다.
-    // 노드가 DOM 에서 제거되는 경우는 focusout 이 없어 잡지 못한다 — 목록을 innerHTML 로
-    // 교체하는 쪽이 재렌더 직후 recoverFocus 를 부른다.
+    // 포커스가 <body> 에 있으면 root 에 건 Esc·Tab 리스너에 닿지 않는다. 갈 곳 없이 빠진 포커스만 모달 안으로 되돌린다.
+    // 노드가 DOM 에서 제거되는 경우는 focusout 이 없어 잡지 못한다 — 제거하는 쪽이 recoverModalFocus 를 부른다.
     root.addEventListener('focusout', event => {
       if (root.classList.contains('hidden')) return;
       if (event.relatedTarget) return; // 갈 곳이 있는 이동이다

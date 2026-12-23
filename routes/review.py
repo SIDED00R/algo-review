@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException
 
-import analyzer
+from llm import code_review
 from routes.api_schemas import ReviewRequest, ReviewResponse
 from routes.problem_resolve import resolve_problem_information, resolve_statement
 from routes.request_validation import require_language, require_openai_key
@@ -21,7 +21,7 @@ def review_code(request: ReviewRequest) -> ReviewResponse:
     statement = resolve_statement(request.platform, problem_information, request.problem_statement)
 
     result = run_llm(
-        "코드 분석 실패", analyzer.analyze_code, problem_information, statement, request.code, language=language
+        "코드 분석 실패", code_review.analyze_code, problem_information, statement, request.code, language=language
     )
 
     # 저장하는 것은 사용자가 붙여 넣은 원문(request.problem_statement)이다 — 위 statement 는

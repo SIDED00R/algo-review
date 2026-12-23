@@ -12,11 +12,11 @@ from fastapi import APIRouter, HTTPException
 
 import clients as api_client
 from clients.boj_problem import convert_section_html_to_text
-from routes import problem_cache
+from llm.statement_translator import has_prose, is_foreign_statement
+from routes.problem_cache import viewer_cache
 from routes.request_validation import require_problem_reference
 from routes.statement_translation import translate_or_keep_original
 from routes.upstream_failures import build_upstream_failure
-from statement_translator import has_prose, is_foreign_statement
 
 router = APIRouter()
 
@@ -25,7 +25,7 @@ router = APIRouter()
 async def get_boj_problem(problem_id: str) -> dict:
     number = int(require_problem_reference("boj", problem_id))
     cache_key = f"boj:{number}"
-    return await problem_cache.run_deduplicated(cache_key, lambda: _scrape_and_translate(cache_key, number))
+    return await viewer_cache.run_deduplicated(cache_key, lambda: _scrape_and_translate(cache_key, number))
 
 
 async def _scrape_and_translate(cache_key: str, problem_id: int) -> dict:
@@ -47,7 +47,7 @@ async def _scrape_and_translate(cache_key: str, problem_id: int) -> dict:
         "samples": raw["samples"],
         "url": raw["url"],
     }
-    await problem_cache.save_result(cache_key, result, translation_ok)
+    await viewer_cache.save_result(cache_key, result, translation_ok)
     return result
 
 

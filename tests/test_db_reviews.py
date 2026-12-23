@@ -1,8 +1,9 @@
-"""db.reviews 의 덮어쓰기(대기 회차 채우기)와 집계(평균 난이도, 태그 통계 재계산, 취약 태그 데이터)."""
+"""리뷰의 덮어쓰기(대기 회차 채우기)와 집계(평균 난이도, 태그 통계 재계산, 취약 태그 데이터)."""
 
 import db
 import db.tables
 from db.connection import open_session
+from definitions.review_efficiency import PENDING_EFFICIENCY
 
 
 def _get_latest_id(problem_reference, platform="boj"):
@@ -61,7 +62,7 @@ def test_update_pending_review_pending_round_filled_in_place():
         problem_id=1,
         problem_reference="1",
         tags=["dp"],
-        efficiency=db.PENDING_EFFICIENCY,
+        efficiency=PENDING_EFFICIENCY,
         feedback="",
         language="Python 3",
     )
@@ -108,7 +109,7 @@ def test_get_tag_weakness_data_codeforces_pending_round_counted_as_solved_only()
         platform="codeforces",
         problem_reference="2B",
         tags=["math"],
-        efficiency=db.PENDING_EFFICIENCY,
+        efficiency=PENDING_EFFICIENCY,
         tier_name="Codeforces 900",
     )
     row = db.get_tag_weakness_data("codeforces")[0]
@@ -136,7 +137,7 @@ def test_get_tag_statistics_rebuild_codeforces_and_pending_rows_skipped():
         efficiency="poor",
         tier_name="Codeforces 800",
     )
-    add_review(problem_id=3, problem_reference="3", tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
+    add_review(problem_id=3, problem_reference="3", tags=["dp"], efficiency=PENDING_EFFICIENCY)
     with open_session(commit=True) as session:
         session.query(db.tables.TagStatistic).delete()
 
@@ -149,7 +150,7 @@ def test_get_tag_statistics_rebuild_pending_first_round_counts_next_judged_round
     "created_at 최소 행" 을 첫 제출로 보면 그 행이 대기 행이라 문제 전체가 집계에서 빠진다.
     """
     at_time("2024-01-02T00:00:00")
-    add_review(problem_id=2, problem_reference="2", tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
+    add_review(problem_id=2, problem_reference="2", tags=["dp"], efficiency=PENDING_EFFICIENCY)
     at_time("2024-01-03T00:00:00")
     add_review(problem_id=2, problem_reference="2", tags=["dp"], efficiency="poor")
     with open_session(commit=True) as session:
@@ -219,14 +220,14 @@ def test_get_tag_statistics_rebuild_tag_missing_from_reviews_deleted(at_time):
 
     with open_session(commit=True) as session:
         session.query(db.tables.Review).delete()
-    db.reset_tag_statistics_rebuild_flag()
+    db.reset_tag_statistics_cooldown()
     assert db.get_tag_statistics() == []
 
 
 def test_get_tag_weakness_data_boj_counts_first_judged_round_only(at_time):
     """BOJ 는 통계 화면처럼 문제당 첫 판정 회차만 센다. 대기 회차는 판정이 없어 건너뛴다."""
     at_time("2024-01-01T00:00:00")
-    add_review(problem_id=6000, problem_reference="6000", tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
+    add_review(problem_id=6000, problem_reference="6000", tags=["dp"], efficiency=PENDING_EFFICIENCY)
     at_time("2024-01-02T00:00:00")
     add_review(problem_id=6000, problem_reference="6000", tags=["dp"], efficiency="poor")
     at_time("2024-01-03T00:00:00")

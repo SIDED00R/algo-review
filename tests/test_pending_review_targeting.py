@@ -1,6 +1,7 @@
 """'리뷰 대기' 채우기는 이미 채워진 회차를 덮어쓰지 않는다."""
 
 import db
+from definitions.review_efficiency import PENDING_EFFICIENCY
 
 _RESULT_FOR_A = {
     "efficiency": "poor",
@@ -21,7 +22,7 @@ def _save_pending(code, at_time, when):
         tags=["dp"],
         code=code,
         feedback="",
-        efficiency=db.PENDING_EFFICIENCY,
+        efficiency=PENDING_EFFICIENCY,
         platform="boj",
         problem_reference="1000",
         tier_name="",

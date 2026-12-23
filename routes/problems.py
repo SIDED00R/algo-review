@@ -5,11 +5,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 import db
-import problem_catalog
-from difficulty_levels import check_level_range
-from problem_query import parse_problem_query
-from problem_tags import resolve_tag_keys
+from definitions.difficulty_levels import check_level_range
+from definitions.problem_tags import resolve_tag_keys
 from routes.request_validation import require_platform
+from services import problem_catalog
+from services.problem_query import parse_problem_query
 
 router = APIRouter()
 

@@ -1,4 +1,4 @@
-"""풀이 저장소 업로드 — GitHub push(README 조립, 저장 폴더·커밋 메시지, 저장소 타깃 병합, 번들 push).
+"""풀이 저장소 업로드 — GitHub push(저장 폴더·커밋 메시지, 저장소 타깃 병합, 번들 push).
 
 push_solution 은 파일별 PUT 이다(가져오기처럼 수백 건을 훑는 경로에서 한 문제가 실패해도
 나머지가 진행된다). push_review_bundle 은 README+코드를 한 커밋으로 묶는다(단건 등록은
@@ -6,22 +6,21 @@ push_solution 은 파일별 PUT 이다(가져오기처럼 수백 건을 훑는 �
 """
 
 import logging
-import re
-from datetime import UTC, datetime, timedelta, timezone
 
 import requests
 from fastapi import HTTPException
 
 import clients as api_client
 import db
-from markdown_escape import escape_single_tildes
-from platforms import build_unsupported_platform_error
-from review_efficiency import EFFICIENCY_LABELS
+from definitions.platforms import build_unsupported_platform_error
 from routes.request_validation import require_problem_reference
+from services.solution_readme import build_readme
 
 logger = logging.getLogger("uvicorn.error")
 
-KST = timezone(timedelta(hours=9))
+# 경로 세그먼트 구분자만 바꾼다. `/` 가 제목에 있으면 폴더가 깊어져 재가져오기 파서의
+# 4세그먼트 규약에서 빠진다. 나머지 특수문자는 clients.github._encode_url_path 가 인코딩한다.
+_PATH_SEPARATORS = str.maketrans({"/": "-", "\\": "-"})
 
 
 def push_solution(
@@ -42,22 +41,17 @@ def push_solution(
     return code_ok and readme_ok
 
 
-# 경로 세그먼트 구분자만 바꾼다. `/` 가 제목에 있으면 폴더가 깊어져 재가져오기 파서의
-# 4세그먼트 규약에서 빠진다. 나머지 특수문자는 clients.github._encode_url_path 가 인코딩한다.
-_PATH_SEPARATORS = str.maketrans({"/": "-", "\\": "-"})
-
-
-def make_safe_path_segment(text: str) -> str:
+def _make_safe_path_segment(text: str) -> str:
     """문제 제목을 폴더명 한 세그먼트로 쓸 수 있게 만든다."""
     return " ".join(text.translate(_PATH_SEPARATORS).split()).strip(". ") or "제목 없음"
 
 
 def build_solution_target(platform: str, problem_reference: str, title: str, tier_name: str = "") -> tuple[str, str]:
     """플랫폼별 저장소 폴더명과 커밋 메시지를 조립해 (folder, message) 반환."""
-    name = make_safe_path_segment(str(title))
+    name = _make_safe_path_segment(str(title))
     if platform == "boj":
         # `" "` 는 truthy 지만 split() 이 [] 라 그대로 인덱싱하면 IndexError 다.
-        tier_category = make_safe_path_segment((tier_name.split() or ["Unrated"])[0])
+        tier_category = _make_safe_path_segment((tier_name.split() or ["Unrated"])[0])
         folder = f"백준/{tier_category}/{problem_reference}번. {name}"
         message = f"[BOJ] {problem_reference}번. {name}"
     elif platform == "codeforces":
@@ -65,7 +59,7 @@ def build_solution_target(platform: str, problem_reference: str, title: str, tie
         message = f"[Codeforces] {problem_reference}. {name}"
     elif platform == "leetcode":
         # tier_name 은 "LeetCode Easy" — 마지막 단어가 난이도 폴더가 된다.
-        difficulty = make_safe_path_segment((tier_name.split() or ["Unrated"])[-1])
+        difficulty = _make_safe_path_segment((tier_name.split() or ["Unrated"])[-1])
         folder = f"LeetCode/{difficulty}/{problem_reference}. {name}"
         message = f"[LeetCode] {problem_reference}. {name}"
     else:
@@ -94,29 +88,6 @@ def merge_github_target(repository_override: str = "", token_override: str = "")
     if not github_settings:
         return "", ""
     return github_settings["target_repository"], github_settings["access_token"]
-
-
-def _build_review_section_lines(review: dict) -> list[str]:
-    """README 의 '## 코드 리뷰' 섹션 줄 목록. 리뷰 대기 행이면 안내 한 줄만 넣는다."""
-    lines = ["", "## 코드 리뷰", ""]
-    if review.get("efficiency") == db.PENDING_EFFICIENCY:
-        return lines + ["⏳ AI 리뷰 대기 중 — 앱에서 리뷰를 실행하면 이 문서가 갱신됩니다."]
-
-    # 리뷰 텍스트는 GitHub 가 GFM 으로 그린다 — `1~2, 3~4` 가 취소선이 되지 않게 이스케이프한다.
-    lines.append(f"- 효율성: {EFFICIENCY_LABELS.get(review.get('efficiency'), '-')}")
-    if review.get("complexity"):
-        lines.append(f"- 시간복잡도: {escape_single_tildes(review['complexity'])}")
-    if review.get("space_complexity"):
-        lines.append(f"- 공간복잡도: {escape_single_tildes(review['space_complexity'])}")
-    if review.get("better_algorithm"):
-        lines.append(f"- 더 나은 알고리즘: {escape_single_tildes(review['better_algorithm'])}")
-    for label, key in (("잘한 점", "strengths"), ("개선할 점", "weaknesses")):
-        items = review.get(key) or []
-        if items:
-            lines += ["", f"### {label}", ""] + [f"- {escape_single_tildes(str(item))}" for item in items]
-    if review.get("feedback"):
-        lines += ["", "### 상세 피드백", "", escape_single_tildes(review["feedback"])]
-    return lines
 
 
 def _has_readme(repository: str, token: str, folder: str) -> bool:
@@ -232,94 +203,3 @@ def require_github_target() -> tuple[str, str]:
     if not github_repository:
         raise HTTPException(status_code=400, detail="GitHub 저장소를 선택해주세요.")
     return github_repository, github_token
-
-
-def _format_submitted_at(submitted_at: str) -> str:
-    """'제출 일자' 표기. 재업로드는 원래 제출 시각을 그대로 써야 앱 기록과 어긋나지 않는다."""
-    if submitted_at:
-        try:
-            return _format_kst(datetime.fromisoformat(submitted_at))
-        except ValueError:
-            logger.warning("제출 시각을 읽지 못해 지금 시각을 적는다: %r", submitted_at)
-    return _format_kst(datetime.now(KST))
-
-
-def _format_kst(moment: datetime) -> str:
-    """KST 로 변환해 표기한다. tz 가 없는 값은 UTC 로 간주한다(timestamps.parse_stored 와
-    같은 규칙) — 오프셋 없이 저장된 옛 행은 전부 Cloud Run(UTC)이 쓴 것이다."""
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=UTC)
-    moment = moment.astimezone(KST)
-    return f"{moment.year}년 {moment.month}월 {moment.day}일 {moment.strftime('%H:%M:%S')}"
-
-
-# 저장된 백준 본문에는 세 섹션을 이 마커로 묶은 한 덩어리가 있다(백필로 채운 본문).
-# 나머지는 사용자가 붙여 넣은 원문이다.
-_STATEMENT_MARKERS = re.compile(r"【(문제|입력|출력)】\s*")
-
-
-def split_statement_markers(description: str) -> tuple[str, str, str]:
-    """`【문제】…【입력】…【출력】` 한 덩어리를 (문제, 입력, 출력) 으로 되쪼갠다.
-
-    마커가 없으면 전체를 문제 설명으로 본다. 재푸시 경로는 저장된 problem_statement
-    하나만 갖고 있어서, 쪼개지 않으면 README 의 `## 입력`·`## 출력` 섹션이 사라진다.
-    """
-    if not description or "【" not in description:
-        return description, "", ""
-    parts = _STATEMENT_MARKERS.split(description)
-    # parts = [머리말, 라벨1, 본문1, 라벨2, 본문2, ...]
-    found = {}
-    for i in range(1, len(parts) - 1, 2):
-        found[parts[i]] = parts[i + 1].strip()
-    if not found:
-        return description, "", ""
-    return found.get("문제", parts[0].strip()), found.get("입력", ""), found.get("출력", "")
-
-
-def build_readme(
-    problem_reference: str,
-    title: str,
-    tier_name: str,
-    tags: list,
-    language: str,
-    url: str,
-    description: str = "",
-    input_description: str = "",
-    output_description: str = "",
-    review: dict | None = None,
-    submitted_at: str = "",
-) -> str:
-    # 호출자가 입력/출력을 따로 주지 않았고 본문에 마커가 있으면 되쪼갠다.
-    if description and not (input_description or output_description):
-        description, input_description, output_description = split_statement_markers(description)
-    submitted_date = _format_submitted_at(submitted_at)
-    tags_text = ", ".join(f"`{tag}`" for tag in tags) if tags else "없음"
-
-    lines = [
-        f"# [{tier_name}] {title} - {problem_reference}",
-        "",
-        f"[문제 링크]({url})",
-        "",
-        "## 성능 요약",
-        "",
-        "메모리: - KB, 시간: - ms",
-        "",
-        "## 분류",
-        "",
-        tags_text,
-        "",
-        "## 제출 일자",
-        "",
-        submitted_date,
-    ]
-    # CF 본문에는 수식 이미지 마커가 섞여 있다 — 저장소에 그대로 커밋되지 않도록
-    # 마크다운 이미지로 바꾼다. 마커가 없는 BOJ 본문에는 아무 영향이 없다.
-    if description:
-        lines += ["", "## 문제 설명", "", api_client.convert_tex_markers_to_markdown(description)]
-    if input_description:
-        lines += ["", "## 입력", "", api_client.convert_tex_markers_to_markdown(input_description)]
-    if output_description:
-        lines += ["", "## 출력", "", api_client.convert_tex_markers_to_markdown(output_description)]
-    if review is not None:
-        lines += _build_review_section_lines(review)
-    return "\n".join(lines) + "\n"

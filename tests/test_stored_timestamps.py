@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 import pytest
 
 import db
-import recommender
+from services import recommender
 from timestamps import parse_stored
 
 

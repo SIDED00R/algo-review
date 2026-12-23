@@ -5,10 +5,10 @@ LLM 은 Claude 호출을, 본문 수집은 clients 의 수집 함수를 대역�
 
 import pytest
 
-import claude_client
 import clients as api_client
-import statement_translator
-from routes import problem_boj, problem_cache
+from llm import claude_client, statement_translator
+from routes import problem_boj
+from routes.problem_cache import viewer_cache
 
 _KOREAN = {"statement": "<p>두 정수를 더하는 프로그램을 작성하시오.</p>", "limit": "<p>min ≤ max</p>"}
 _FOREIGN = {"statement": "<p>Print 2<sup>31</sup> for each $N$.</p>", "input": "<p>$N$ $M$</p>", "hint": ""}
@@ -63,7 +63,7 @@ def test_get_boj_problem_foreign_statement_translates_prose_only(open_problem):
 
 def test_get_boj_problem_translation_survives_restart(open_problem):
     first, _ = open_problem(_FOREIGN)
-    problem_cache.reset_problem_cache()
+    viewer_cache.clear()
     second, sent_count = open_problem(_FOREIGN)
 
     assert (second, sent_count) == (first, 0)
@@ -81,7 +81,7 @@ def test_get_boj_problem_incomplete_translation_is_not_stored(open_problem, monk
     with monkeypatch.context() as patch:
         patch.setattr(statement_translator, "ask_claude", lambda system_prompt, user_prompt: answer)
         first, _ = open_problem(_FOREIGN)
-    problem_cache.reset_problem_cache()
+    viewer_cache.clear()
     second, sent_count = open_problem(_FOREIGN)
 
     assert first["translation_failed"] is translation_failed

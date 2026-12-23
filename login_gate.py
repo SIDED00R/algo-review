@@ -1,14 +1,7 @@
 """로그인 게이트 — 운영 앱은 허용한 구글 계정으로 로그인한 요청만 받는다.
 
-세션은 서명한 쿠키 하나(`base64url(이메일, 패딩 없음).만료시각.서명`)다. 서버에 저장하지 않으므로 인스턴스가
-여럿이어도 통한다. 서명 키는 GOOGLE_CLIENT_SECRET 에서 파생한다 — 그 비밀을 바꾸면 모든 세션이
-끊긴다. 허용 이메일은 검증할 때마다 다시 본다 — 목록에서 빼면 기존 세션도 바로 막힌다.
-
-로그인 없이 통과하는 경로: /health(배포 스모크), /api/execute(배포 워크플로가 무인증으로 예제
-실행을 확인한다), 로그인 흐름(/auth/google, /auth/google/callback), 정적 자산(/static/).
-
-Cloud Run(K_SERVICE) 위에서는 로그인에 필요한 설정이 빠지거나 APPLICATION_URL 이 https 주소가 아니면
-열리는 대신 503 으로 막는다(APPLICATION_URL 은 콜백 주소와 쿠키 Secure 판정의 기준).
+세션은 서명한 쿠키 하나(`base64url(이메일, 패딩 없음).만료시각.서명`)이고 서버에 저장하지 않는다.
+서명 키는 GOOGLE_CLIENT_SECRET 에서 파생한다 — 그 비밀을 바꾸면 모든 세션이 끊긴다.
 """
 
 import base64
@@ -27,6 +20,7 @@ from config import settings
 SESSION_COOKIE = "session"
 SESSION_TTL_SECONDS = 30 * 24 * 3600
 
+# /health 와 /api/execute 는 배포 워크플로가 로그인 없이 확인한다. 나머지는 로그인 흐름이다.
 _PUBLIC_PATHS = ("/health", "/api/execute", "/auth/google", "/auth/google/callback")
 _PUBLIC_PREFIXES = ("/static/",)
 
@@ -35,7 +29,7 @@ def get_allowed_emails() -> set[str]:
     return {email.strip().lower() for email in settings.login_allowed_emails.split(",") if email.strip()}
 
 
-def is_login_configured() -> bool:
+def _is_login_configured() -> bool:
     return bool(settings.google_client_id and settings.google_client_secret and get_allowed_emails())
 
 
@@ -57,12 +51,12 @@ def list_missing_login_settings() -> list[str]:
     return missing
 
 
-def is_login_required() -> bool:
+def _is_login_required() -> bool:
     """로그인이 설정됐거나 Cloud Run(K_SERVICE) 위라면 로그인을 요구한다.
 
     Cloud Run 에서 설정이 빠지면 앱이 열리는 대신 막힌다. 로컬·테스트는 설정이 없으면 열려 있다.
     """
-    return is_login_configured() or bool(os.getenv("K_SERVICE"))
+    return _is_login_configured() or bool(os.getenv("K_SERVICE"))
 
 
 def _sign(payload: str) -> str:
@@ -78,7 +72,7 @@ def make_session(email: str) -> str:
 
 
 def get_session_email(value: str) -> str | None:
-    """서명·만료·허용 목록을 모두 통과한 세션의 이메일. 아니면 None."""
+    """서명·만료·허용 목록을 모두 통과한 세션의 이메일. 아니면 None. 목록에서 빼면 기존 세션도 바로 막힌다."""
     parts = value.split(".")
     if len(parts) != 3 or not value.isascii():
         return None
@@ -106,7 +100,7 @@ class LoginGateMiddleware:
         self.application = application
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or not is_login_required() or _is_public(scope["path"]):
+        if scope["type"] != "http" or not _is_login_required() or _is_public(scope["path"]):
             await self.application(scope, receive, send)
             return
         missing = list_missing_login_settings()

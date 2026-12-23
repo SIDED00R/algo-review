@@ -5,10 +5,7 @@ Revises: b5d8e3f1a724
 Create Date: 2026-12-22 15:00:00.000000
 
 임시 저장 목록(홈의 '이어서 풀기')이 문제 제목과 난이도를 보이게 저장본에 함께 담는다. 이 컬럼 전에
-저장된 행은 빈 문자열이고, 화면은 문제 번호만 보인다.
-
-alembic_version 이 없던 기존 DB 는 baseline 부터 다시 실행되므로 컬럼이 이미 있을 수 있다 — 있는지
-확인하고 만든다(SQLite 는 ADD COLUMN IF NOT EXISTS 를 지원하지 않는다).
+저장된 행은 빈 문자열이고, 화면은 문제 번호만 보인다. 컬럼이 이미 있으면 건너뛴다(이유는 baseline).
 """
 
 from collections.abc import Sequence

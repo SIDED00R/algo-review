@@ -1,13 +1,15 @@
 from clients.boj_problem import scrape_boj_problem
 from clients.codeforces import (
-    convert_tex_markers_to_markdown,
     get_codeforces_problem_information,
-    get_codeforces_problem_sections,
-    get_codeforces_problem_statement,
     get_codeforces_user_information,
     get_codeforces_user_submissions,
     list_codeforces_problems,
     normalize_codeforces_problem_reference,
+)
+from clients.codeforces_problem import (
+    convert_tex_markers_to_markdown,
+    get_codeforces_problem_sections,
+    get_codeforces_problem_statement,
     scrape_codeforces_problem,
 )
 from clients.errors import (

@@ -2,19 +2,29 @@ import re
 
 from pydantic import BaseModel, Field, field_validator
 
-from platforms import build_unsupported_platform_error, is_supported_platform, normalize_platform
-from problem_tutor import HINT_STEPS
+from definitions.platforms import build_unsupported_platform_error, is_supported_platform, normalize_platform
+from llm.problem_tutor import HINT_STEPS
 
 MAX_CODE_LENGTH = 50_000
-MAX_STATEMENT_LENGTH = 100_000
+_MAX_STATEMENT_LENGTH = 100_000
 # 저장소 경로 세그먼트·커밋 메시지·README 헤더로 나가는 값들. GitHub 경로 상한(255바이트/
 # 세그먼트)과 사람이 읽을 수 있는 길이를 함께 고려한 값이다.
-MAX_TITLE_LENGTH = 200
-MAX_TAGS = 30
-MAX_TAG_LENGTH = 100
-MAX_URL_LENGTH = 500
-MAX_SOLVE_SECONDS = 24 * 3600
+_MAX_TITLE_LENGTH = 200
+_MAX_TAG_COUNT = 30
+_MAX_TAG_LENGTH = 100
+_MAX_URL_LENGTH = 500
+_MAX_SOLVE_SECONDS = 24 * 3600
 MAX_NOTE_LENGTH = 5_000
+_MAX_QUESTION_LENGTH = 2_000
+_MAX_ANSWER_LENGTH = 20_000
+_MAX_ASK_TURN_COUNT = 5
+
+# 가져올 제출 수 선택지 — 화면의 선택지와 서버 상한이 이 값 하나를 쓴다.
+CODEFORCES_IMPORT_COUNTS = (100, 200, 500, 1000)
+CODEFORCES_IMPORT_DEFAULT = 200
+# LeetCode 는 제출마다 코드 조회 1회라 상한을 낮게 둔다.
+LEETCODE_IMPORT_COUNTS = (20, 50, 100)
+LEETCODE_IMPORT_DEFAULT = 20
 
 
 def validate_code_length(value: str) -> str:
@@ -26,8 +36,8 @@ def validate_code_length(value: str) -> str:
 
 def validate_statement_length(value: str | None) -> str | None:
     """문제 본문 길이 상한. 프롬프트와 저장소 README 양쪽으로 흘러간다."""
-    if value is not None and len(value) > MAX_STATEMENT_LENGTH:
-        raise ValueError(f"문제 설명은 {MAX_STATEMENT_LENGTH:,}자를 초과할 수 없습니다.")
+    if value is not None and len(value) > _MAX_STATEMENT_LENGTH:
+        raise ValueError(f"문제 설명은 {_MAX_STATEMENT_LENGTH:,}자를 초과할 수 없습니다.")
     return value
 
 
@@ -68,7 +78,7 @@ class ReviewRequest(BaseModel):
     @classmethod
     def clamp_solve_seconds(cls, value: int) -> int:
         # 부가 정보라 벗어난 값으로 리뷰를 막지 않고 하루 안으로 자른다.
-        return max(0, min(value, MAX_SOLVE_SECONDS))
+        return max(0, min(value, _MAX_SOLVE_SECONDS))
 
     @field_validator("platform")
     @classmethod
@@ -104,14 +114,6 @@ class GithubImportRequest(BaseModel):
         if not repository or "/" not in repository:
             raise ValueError("저장소를 owner/repo 형식으로 입력해주세요.")
         return repository
-
-
-# 가져올 제출 수 선택지 — 화면의 선택지와 서버 상한이 이 값 하나를 쓴다.
-CODEFORCES_IMPORT_COUNTS = (100, 200, 500, 1000)
-CODEFORCES_IMPORT_DEFAULT = 200
-# LeetCode 는 제출마다 코드 조회 1회라 상한을 낮게 둔다.
-LEETCODE_IMPORT_COUNTS = (20, 50, 100)
-LEETCODE_IMPORT_DEFAULT = 20
 
 
 class CodeforcesImportRequest(BaseModel):
@@ -210,8 +212,8 @@ class PushReviewRequest(BaseModel):
     @field_validator("title", "tier_name", "language")
     @classmethod
     def limit_short_text_fields(cls, value: str) -> str:
-        if len(value or "") > MAX_TITLE_LENGTH:
-            raise ValueError(f"{MAX_TITLE_LENGTH}자를 초과할 수 없습니다.")
+        if len(value or "") > _MAX_TITLE_LENGTH:
+            raise ValueError(f"{_MAX_TITLE_LENGTH}자를 초과할 수 없습니다.")
         return value
 
     @field_validator("url")
@@ -220,9 +222,9 @@ class PushReviewRequest(BaseModel):
         url = (value or "").strip()
         if not url:
             return url
-        if len(url) > MAX_URL_LENGTH:
-            raise ValueError(f"URL 은 {MAX_URL_LENGTH}자를 초과할 수 없습니다.")
-        # README 의 링크가 되는 값이다 — 프론트 problemUrl 과 같은 허용목록을 쓴다.
+        if len(url) > _MAX_URL_LENGTH:
+            raise ValueError(f"URL 은 {_MAX_URL_LENGTH}자를 초과할 수 없습니다.")
+        # README 의 링크가 되는 값이다 — 프론트 getProblemUrl 과 같은 허용목록을 쓴다.
         if not re.match(r"^https?://", url, re.I):
             raise ValueError("문제 링크는 http(s) 주소여야 합니다.")
         return url
@@ -231,11 +233,11 @@ class PushReviewRequest(BaseModel):
     @classmethod
     def validate_tags(cls, value: list[str]) -> list[str]:
         tags = value or []
-        if len(tags) > MAX_TAGS:
-            raise ValueError(f"태그는 {MAX_TAGS}개를 초과할 수 없습니다.")
+        if len(tags) > _MAX_TAG_COUNT:
+            raise ValueError(f"태그는 {_MAX_TAG_COUNT}개를 초과할 수 없습니다.")
         for tag in tags:
-            if len(tag) > MAX_TAG_LENGTH:
-                raise ValueError(f"태그는 {MAX_TAG_LENGTH}자를 초과할 수 없습니다.")
+            if len(tag) > _MAX_TAG_LENGTH:
+                raise ValueError(f"태그는 {_MAX_TAG_LENGTH}자를 초과할 수 없습니다.")
         return tags
 
     @field_validator("description", "input_description", "output_description")
@@ -314,10 +316,10 @@ class DraftSaveRequest(BaseModel):
     # 복원할 때 되돌릴 언어 선택 값이다 — select 의 option value 라 짧다.
     language: str = Field(default="", max_length=50)
     # 임시 저장 목록에 보일 문제 제목과 난이도 이름이다.
-    title: str = Field(default="", max_length=MAX_TITLE_LENGTH)
+    title: str = Field(default="", max_length=_MAX_TITLE_LENGTH)
     tier_name: str = Field(default="", max_length=50)
     # 코드 리뷰 탭의 플랫폼과 문제 번호 칸 '{platform}:{입력값}'. 입력값은 문제 주소일 수 있다.
-    problem_input: str = Field(default="", max_length=MAX_URL_LENGTH)
+    problem_input: str = Field(default="", max_length=_MAX_URL_LENGTH)
 
     @field_validator("code")
     @classmethod
@@ -331,7 +333,7 @@ class SavedProblemRequest(BaseModel):
     platform: str
     problem_reference: str = Field(min_length=1, max_length=100)
     problem_id: int = 0
-    title: str = Field(min_length=1, max_length=MAX_TITLE_LENGTH)
+    title: str = Field(min_length=1, max_length=_MAX_TITLE_LENGTH)
     tier_name: str = Field(default="", max_length=50)
 
     @field_validator("platform")
@@ -373,16 +375,11 @@ class LanguageSolutionSaveRequest(BaseModel):
         return validate_code_length(value)
 
 
-MAX_QUESTION_LENGTH = 2_000
-MAX_ANSWER_LENGTH = 20_000
-MAX_ASK_TURNS = 5
-
-
 class ProblemAskTurn(BaseModel):
     """앞선 질문 한 번과 그 답. 서버는 대화를 저장하지 않아 뷰어가 매번 보낸다."""
 
-    question: str = Field(max_length=MAX_QUESTION_LENGTH)
-    answer: str = Field(max_length=MAX_ANSWER_LENGTH)
+    question: str = Field(max_length=_MAX_QUESTION_LENGTH)
+    answer: str = Field(max_length=_MAX_ANSWER_LENGTH)
 
 
 class ProblemAskRequest(BaseModel):
@@ -390,11 +387,11 @@ class ProblemAskRequest(BaseModel):
 
     platform: str
     problem_reference: str = Field(min_length=1, max_length=100)
-    title: str = Field(default="", max_length=MAX_TITLE_LENGTH)
+    title: str = Field(default="", max_length=_MAX_TITLE_LENGTH)
     statement: str = ""
-    question: str = Field(max_length=MAX_QUESTION_LENGTH)
+    question: str = Field(max_length=_MAX_QUESTION_LENGTH)
     code: str = ""
-    history: list[ProblemAskTurn] = Field(default_factory=list, max_length=MAX_ASK_TURNS)
+    history: list[ProblemAskTurn] = Field(default_factory=list, max_length=_MAX_ASK_TURN_COUNT)
 
     @field_validator("platform")
     @classmethod
@@ -424,7 +421,7 @@ class ProblemHintRequest(BaseModel):
 
     platform: str
     problem_reference: str = Field(min_length=1, max_length=100)
-    title: str = Field(default="", max_length=MAX_TITLE_LENGTH)
+    title: str = Field(default="", max_length=_MAX_TITLE_LENGTH)
     statement: str = ""
     step: int = Field(ge=1, le=len(HINT_STEPS))
 

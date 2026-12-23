@@ -13,7 +13,7 @@
   let isPlaced = false;
   let dragOffset = null;
 
-  // 판정은 예제 실행과 같다(problem-modal.js). 비교할 기대 출력이 없어 exit 0 은 '통과'가 아니라 '정상 종료'다.
+  // 판정은 예제 실행과 같다(viewer-samples.js). 비교할 기대 출력이 없어 exit 0 은 '통과'가 아니라 '정상 종료'다.
   const VERDICT_LABELS = {...SAMPLE_VERDICT_LABELS, pass: '정상 종료'};
 
   // 창 전체가 뷰포트 안에 남도록 자리를 누른다. 창이 뷰포트보다 크면(max-width/height 가 막는다) 0 이다.

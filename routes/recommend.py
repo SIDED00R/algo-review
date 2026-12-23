@@ -1,8 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 
 import db
-import recommender
-from difficulty_levels import check_level_range
+from definitions.difficulty_levels import check_level_range
 from routes.api_schemas import RecommendationFeedbackRequest
 from routes.average_difficulty import get_average_difficulty
 from routes.request_validation import (
@@ -10,6 +9,7 @@ from routes.request_validation import (
     require_platform,
     require_problem_reference,
 )
+from services import recommender
 
 router = APIRouter()
 
@@ -42,8 +42,6 @@ def get_recommendations(
     shifted_average = recommender.shift_average(platform, average, level_shift)
     band = recommender.build_bands(platform, shifted_average, min_level, max_level)
 
-    # 키 집합을 분기마다 같게 유지한다 — 다르면 프론트가 방어 코드로 메꾸게 되고,
-    # 나중에 키 하나를 지워도 아무 데서도 드러나지 않는다.
     # empty_reason: 추천이 빈 이유 — no_history(태그 달린 기록 없음) / no_match(범위 안에 안 푼 문제 없음).
     # 문제 목록이 아직 비어 있으면 error 에 싣는다.
     response = {

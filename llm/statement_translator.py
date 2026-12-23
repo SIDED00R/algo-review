@@ -3,10 +3,10 @@ from collections.abc import Iterable
 
 from bs4 import BeautifulSoup
 
-from claude_gate import ask_claude
-from clients.codeforces import TEX_IMAGE_MARKER_RE
+from clients.codeforces_problem import TEX_IMAGE_MARKER_RE
 from config import settings
-from llm_client import get_choice_text, get_client, require_choice
+from llm.claude_gate import ask_claude
+from llm.llm_client import get_choice_text, get_client, require_choice
 
 _MAX_TOKENS = settings.openai_max_tokens or 2000
 _TEMPERATURE = settings.openai_temperature
@@ -21,7 +21,7 @@ TRUNCATION_NOTICE = "_(⚠️ 문제가 너무 길어 번역이 일부 생략되
 _INDEX_MARKER_RE = re.compile(r"⟦img:(\d+)⟧")
 
 # HTML 에 적힌 LaTeX 구간. 문단 같은 블록 태그는 넘지 않는다. 글자 꾸밈 태그는 수식의 일부로 본다 —
-# 빼면 `$ <code>a</code>$. 글 $G$` 에서 `$` 짝이 밀려 사이의 글이 수식으로 묶인다(29000).
+# 빼면 `$ <code>a</code>$. 글 $G$` 에서 `$` 짝이 밀려 사이의 글이 수식으로 묶인다.
 _MATH_BODY = r"(?:\\.|[^$<\\]|</?(?:code|em|strong|b|i|u|span|sub|sup)\b[^>]*>)+"
 _MATH_PATTERN = rf"(?<!\\)\$\${_MATH_BODY}\$\$|(?<!\\)\${_MATH_BODY}\$|\\\([^<]*?\\\)|\\\[[^<]*?\\\]"
 _MATH_RE = re.compile(_MATH_PATTERN, re.DOTALL)
@@ -156,16 +156,12 @@ def _build_system_prompt(source: str, html: bool) -> str:
 
 
 def translate_statement(text: str, title: str, *, source: str, html: bool = False, latex: bool = False) -> str:
-    """번역문을 돌려준다. 응답이 비어 있으면 ValueError 를 던지고, API 예외는 전파한다.
+    """본문을 한국어로 번역한다. 잘린 번역은 끝에 TRUNCATION_NOTICE 가 붙는다.
 
-    source 는 프롬프트에 적는 출처("Codeforces" 등). html=True 면 태그를 보존하는 규칙을 더한다.
-    latex=True 는 화면이 KaTeX 로 그리는 HTML(백준)이다. 수식과 그림을 원문대로 되돌리고, 하나라도 사라졌으면
-    ValueError 를 던진다. LeetCode 에는 쓰지 않는다 — 본문의 `$5 … $10` 이 금액이라 그 사이 글이 번역되지 않는다.
+    응답이 비면 ValueError 를 던지고 API 예외는 그대로 올린다.
 
-    응답이 max_tokens 에 걸려 잘린 경우도 성공으로 간주해 잘린 번역문 + TRUNCATION_NOTICE 를 반환한다
-    (latex=True 에서 잘린 뒤쪽에만 있던 수식이나 그림이 있으면 위의 ValueError 다).
-
-    CF 입력은 이미 clients.codeforces.normalize_codeforces_math 를 거친 $…$ 형식이다.
+    latex 는 화면이 KaTeX 로 그리는 HTML(백준)용이다 — 수식과 그림을 원문대로 되돌리고, 하나라도 사라지면
+    ValueError 다. LeetCode 에는 쓰지 않는다. 본문의 `$5 … $10` 이 금액이라 그 사이 글이 번역되지 않는다.
     """
     text, image_urls = _mask_image_markers(text)
     if latex:

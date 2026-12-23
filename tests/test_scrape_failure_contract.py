@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 import requests
 
 import clients as api_client
-from clients import codeforces, solved_ac
+from clients import codeforces_problem, solved_ac
 from routes.problem_resolve import is_scrape_failure
 
 
@@ -39,7 +39,7 @@ def test_is_scrape_failure_boj_page_without_sections_returns_true():
 
 
 def test_is_scrape_failure_codeforces_request_failure_returns_true():
-    with patch.object(codeforces.requests, "get", side_effect=RuntimeError("blocked")):
+    with patch.object(codeforces_problem.requests, "get", side_effect=RuntimeError("blocked")):
         result = api_client.get_codeforces_problem_statement("4A")
 
     assert is_scrape_failure(result), f"판별자가 놓친 실패 문자열: {result!r}"

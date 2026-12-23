@@ -1,18 +1,22 @@
-const leetcodeImportButton = document.getElementById('lc-import-btn');
+const leetcodeImportButton = document.getElementById('leetcode-import-btn');
 leetcodeImportButton.dataset.label = '가져오기';
 leetcodeImportButton.dataset.loadingLabel = '가져오는 중...';
 
 // 입력 칸을 요청 본문으로 읽는다. 빈 칸은 null 로 보낸다.
 function readLeetcodeImportRequest() {
-  const githubRepository = document.getElementById('lc-gh-repo').value.trim();
-  const githubToken = document.getElementById('lc-gh-token').value.trim();
+  const githubRepository = document
+    .getElementById('leetcode-github-repository')
+    .value.trim();
+  const githubToken = document
+    .getElementById('leetcode-github-token')
+    .value.trim();
   return {
-    username: document.getElementById('lc-username').value.trim(),
-    count: Number(document.getElementById('lc-count').value),
-    session: document.getElementById('lc-session').value.trim() || null,
+    username: document.getElementById('leetcode-username').value.trim(),
+    count: Number(document.getElementById('leetcode-count').value),
+    session: document.getElementById('leetcode-session').value.trim() || null,
     github_repository: githubRepository || null,
     github_token: githubToken || null,
-    is_automatic: document.getElementById('lc-automatic').checked,
+    is_automatic: document.getElementById('leetcode-automatic').checked,
   };
 }
 
@@ -28,7 +32,7 @@ function buildLeetcodeImportResultHtml(data) {
 
 async function importFromLeetcode() {
   const request = readLeetcodeImportRequest();
-  const result = document.getElementById('lc-import-result');
+  const result = document.getElementById('leetcode-import-result');
 
   if (!request.username) {
     showError(result, 'LeetCode 사용자 이름을 먼저 적어 주세요.');

@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-import problem_tutor
+from llm import problem_tutor
 from routes.api_schemas import ProblemAskRequest
 from routes.request_validation import require_openai_key
 from routes.upstream_failures import run_llm

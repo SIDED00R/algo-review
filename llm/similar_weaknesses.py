@@ -7,8 +7,8 @@ from openai import OpenAIError
 import db
 from config import settings
 from db.tables import EMBEDDING_DIMENSIONS
-from llm_client import get_client
-from weakness_types import is_mistake
+from definitions.weakness_types import is_mistake
+from llm.llm_client import get_client
 
 logger = logging.getLogger("uvicorn.error")
 

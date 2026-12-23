@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException
 
 import clients as api_client
 import db
-from programming_languages import RUN_LANGUAGES
+from definitions.programming_languages import RUN_LANGUAGES
 from routes.api_schemas import LanguageSolutionSaveRequest
 from routes.repository_upload import build_solution_target, require_github_target
 from routes.request_validation import require_platform, require_problem_reference

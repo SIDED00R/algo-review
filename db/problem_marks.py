@@ -47,11 +47,11 @@ def save_problem_mark(platform: str, problem_reference: str, note: str | None, i
 
 def add_problem_repeat(platform: str, problem_reference: str) -> None:
     """지금 복습했다고 남긴다."""
+    _update_mark(platform, problem_reference, _append_repeat)
 
-    def apply(mark: ProblemMark) -> None:
-        mark.repeated_at = json.dumps([*json.loads(mark.repeated_at), get_utc_now_iso()])
 
-    _update_mark(platform, problem_reference, apply)
+def _append_repeat(mark: ProblemMark) -> None:
+    mark.repeated_at = json.dumps([*json.loads(mark.repeated_at), get_utc_now_iso()])
 
 
 def get_problem_mark(platform: str, problem_reference: str) -> dict:

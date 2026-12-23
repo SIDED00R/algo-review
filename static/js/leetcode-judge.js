@@ -1,5 +1,5 @@
 // LeetCode 채점기 경로 — 뷰어의 예제 실행(/api/leetcode/run)과 제출(/api/leetcode/submit).
-// problem-modal.js 의 currentProblem·currentRunToken·resetRunButton·setReviewOutcome 을 공유한다.
+// problem-modal.js 의 currentProblem·setReviewOutcome, viewer-samples.js 의 currentRunToken·resetRunButton 을 쓴다.
 // 예제는 CF 처럼 케이스마다 요청하지 않고 한 번에 보낸다 — 채점기가 케이스별 결과를 준다.
 
 function formatLeetcodeCaseLabel(index, builtinCount) {

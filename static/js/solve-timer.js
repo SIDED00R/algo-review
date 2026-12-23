@@ -8,13 +8,13 @@ const solveTimer = document.getElementById('pm-timer');
 const solveTimerValue = document.getElementById('pm-timer-value');
 const solveTimerToggle = document.getElementById('pm-timer-toggle');
 
-// 재고 있는 문제의 `platform:ref`. 뷰어가 닫혔거나 시간을 재지 않는 모드면 null 이다.
+// 재고 있는 문제의 `platform:reference`. 뷰어가 닫혔거나 시간을 재지 않는 모드면 null 이다.
 let timedProblemKey = null;
 let solveSeconds = 0;
 // 마지막으로 더한 시각(밀리초). 멈춰 있으면 null 이다.
 let lastTickMilliseconds = null;
 
-/** 저장된 시간들 [[`platform:ref`, 초], …]. 최근에 잰 문제가 뒤에 있다. */
+/** 저장된 시간들 [[`platform:reference`, 초], …]. 최근에 잰 문제가 뒤에 있다. */
 function readSolveTimes() {
   return readLocalStorage(SOLVE_TIMES_KEY) || [];
 }

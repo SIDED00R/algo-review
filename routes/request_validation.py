@@ -4,7 +4,7 @@ from fastapi import HTTPException
 
 import clients as api_client
 from config import settings
-from platforms import build_unsupported_platform_error
+from definitions.platforms import build_unsupported_platform_error
 from routes.api_schemas import MAX_CODE_LENGTH, validate_platform
 
 
@@ -35,7 +35,7 @@ def require_reviewable_code(code: str) -> str:
 
     `ReviewRequest` 는 pydantic 이 요청 본문에서 막지만, 가져오기로 들어온 코드는 그
     검증을 거치지 않는다(`/api/import*` 는 크롤링·API 결과를 그대로 저장한다).
-    `analyzer.analyze_code` 는 문제 본문만 자르고 코드는 자르지 않는다.
+    `code_review.analyze_code` 는 문제 본문만 자르고 코드는 자르지 않는다.
     """
     if len(code or "") > MAX_CODE_LENGTH:
         raise HTTPException(
@@ -46,14 +46,9 @@ def require_reviewable_code(code: str) -> str:
 
 
 def require_language(language: str) -> str:
-    """제출 언어를 강제한다. 사용자가 폼에서 언어를 고르는 세 엔드포인트
-    (/api/review, /api/review/pending, /api/push-review)가 이 규칙을 공유한다.
+    """제출 언어를 강제한다. 언어를 모르면 저장소 파일 확장자를 정할 수 없다.
 
-    언어를 모르면 확장자가 `.txt` 가 된다. rereview 는 파일명을 재현하지 못해
-    재업로드를 거부한다.
-
-    `/api/review-imported` 는 부르지 않는다 — 그 경로의 language 는 가져오기 원본에서
-    오므로 요청자가 고칠 수단이 없다.
+    `/api/review-imported` 는 부르지 않는다 — 언어를 가져오기 원본이 정해 요청자가 고칠 수 없다.
     """
     value = (language or "").strip()
     if not value:

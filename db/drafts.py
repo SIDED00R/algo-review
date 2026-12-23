@@ -1,7 +1,7 @@
 """code_drafts 테이블 CRUD — 에디터 임시 저장본.
 
-키 하나가 에디터 자리 하나다(문제 뷰어 `{platform}:{ref}`, 언어별 풀이 모드 `{platform}:{ref}:{language}`,
-코드 리뷰 탭 `review`).
+키 하나가 에디터 자리 하나다(문제 뷰어 `{platform}:{reference}`, 언어별 풀이 모드
+`{platform}:{reference}:{language}`, 코드 리뷰 탭 `review`).
 빈 코드는 저장하지 않고 행을 지운다.
 """
 
@@ -10,8 +10,8 @@ from sqlalchemy.exc import IntegrityError
 
 from db.connection import open_session
 from db.tables import CodeDraft, LanguageSolution, Problem, Review
-from difficulty_levels import build_level_name
-from platforms import PLATFORMS
+from definitions.difficulty_levels import build_level_name
+from definitions.platforms import PLATFORMS
 from timestamps import get_utc_now_iso
 
 
@@ -75,7 +75,7 @@ def save_draft(
 ) -> str | None:
     """임시 저장본을 upsert 하고 저장 시각을 돌려준다. 코드가 비면 지우고 None 을 돌려준다."""
     if not code.strip():
-        delete_draft(draft_key)
+        _delete_draft(draft_key)
         return None
     now = get_utc_now_iso()
     draft = {
@@ -95,7 +95,7 @@ def save_draft(
     return now
 
 
-def delete_draft(draft_key: str) -> None:
+def _delete_draft(draft_key: str) -> None:
     with open_session(commit=True) as session:
         draft = session.get(CodeDraft, draft_key)
         if draft is not None:

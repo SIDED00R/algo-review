@@ -13,21 +13,21 @@ from fastapi import APIRouter, HTTPException
 import clients as api_client
 from clients.leetcode import convert_leetcode_html_to_text, normalize_leetcode_problem_reference
 from clients.leetcode_judge import JUDGE_LANGUAGES, split_example_cases
-from routes import problem_cache
+from routes.problem_cache import viewer_cache
 from routes.statement_translation import translate_or_keep_original
 from routes.upstream_failures import build_upstream_failure
 
 router = APIRouter()
 
 
-@router.get("/api/problem/lc/{problem_reference}", response_model=None)
+@router.get("/api/problem/leetcode/{problem_reference}", response_model=None)
 async def get_leetcode_problem(problem_reference: str) -> dict:
     try:
         slug = normalize_leetcode_problem_reference(problem_reference)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
     cache_key = f"lc:{slug}"
-    return await problem_cache.run_deduplicated(cache_key, lambda: _fetch_and_translate(cache_key, slug))
+    return await viewer_cache.run_deduplicated(cache_key, lambda: _fetch_and_translate(cache_key, slug))
 
 
 async def _fetch_and_translate(cache_key: str, slug: str) -> dict:
@@ -60,7 +60,7 @@ async def _fetch_and_translate(cache_key: str, slug: str) -> dict:
             language: code for language, code in (raw.get("code_snippets") or {}).items() if language in JUDGE_LANGUAGES
         },
     }
-    await problem_cache.save_result(cache_key, result, translated)
+    await viewer_cache.save_result(cache_key, result, translated)
     return result
 
 

@@ -3,7 +3,7 @@
 앱을 열 때 `/api/problems/update` 가 부른다. 백준은 요청 하나에 50문제라 처음 모으는 데 십 분 넘게 걸린다.
 처음 한 번은 직접 실행한다.
 
-    python problem_catalog.py
+    python -m services.problem_catalog
 """
 
 import logging
@@ -15,11 +15,11 @@ import requests
 
 import clients as api_client
 import db
-from platforms import PLATFORM_LABELS, PLATFORMS, build_unsupported_platform_error
+from definitions.platforms import PLATFORM_LABELS, PLATFORMS, build_unsupported_platform_error
 
 logger = logging.getLogger("uvicorn.error")
 
-UPDATE_INTERVAL = timedelta(days=7)
+_UPDATE_INTERVAL = timedelta(days=7)
 # 확인하는 중이거나 확인에 실패한 목록을 다시 확인하기까지의 시간.
 _RETRY_INTERVAL = timedelta(minutes=10)
 
@@ -47,7 +47,7 @@ def update_due_catalogs() -> dict[str, int]:
             continue
         added_by_platform[platform] = added
         if is_complete:
-            db.schedule_problem_catalog(platform, (now + UPDATE_INTERVAL).isoformat())
+            db.schedule_problem_catalog(platform, (now + _UPDATE_INTERVAL).isoformat())
     return added_by_platform
 
 
@@ -105,7 +105,7 @@ def main() -> int:
             logger.warning("%s 문제 목록 수집 실패: %s", platform, e)
             exit_code = 1
             continue
-        db.schedule_problem_catalog(platform, (datetime.now(UTC) + UPDATE_INTERVAL).isoformat())
+        db.schedule_problem_catalog(platform, (datetime.now(UTC) + _UPDATE_INTERVAL).isoformat())
         print(f"{PLATFORM_LABELS[platform]}: 새 문제 {added}개, {time.monotonic() - started_at:.0f}초", flush=True)
     return exit_code
 

@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, HTTPException
 
 import db
-from platforms import build_unsupported_platform_error
+from definitions.platforms import build_unsupported_platform_error
 from routes.api_schemas import CodeforcesImportRequest, GithubImportRequest, LeetcodeImportRequest
 from routes.import_codeforces import import_codeforces_history
 from routes.import_github import import_from_github

@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-import similar_weaknesses
+from llm import similar_weaknesses
 
 router = APIRouter()
 

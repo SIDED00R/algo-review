@@ -9,6 +9,8 @@ from clients.file_extensions import convert_extension_to_language
 
 logger = logging.getLogger("uvicorn.error")
 
+_BOJ_ROOT_NAMES = {"백준", "boj", "BOJ", "baekjoon", "Baekjoon"}
+
 
 def exchange_github_code(code: str, client_id: str, client_secret: str) -> str:
     response = requests.post(
@@ -57,11 +59,8 @@ def get_github_user_repositories(token: str) -> list[dict]:
 def _encode_url_path(path: str) -> str:
     """저장소 경로를 URL 경로로 인코딩한다. `/` 는 구분자로 남긴다.
 
-    폴더명에 문제 제목이 그대로 들어가므로(routes.repository_upload.build_solution_target) `?` `#`
-    같은 URL 구조 문자가 경로에 섞인다. 인코딩하지 않으면 `?` 뒤는 쿼리스트링, `#` 뒤는
-    프래그먼트로 해석되어 요청이 **잘린 경로**로 나간다. push_solution 은 README 와 코드를
-    각각 PUT 하므로 둘이 같은 잘린 경로를 가리키고, 뒤에 올라간 것이 앞을 덮어쓴다.
-    GitHub 는 양쪽 모두 2xx 를 주기 때문에 호출부는 성공으로 집계한다.
+    폴더명에 문제 제목이 들어가 `?`·`#` 이 섞인다. 인코딩하지 않으면 요청이 잘린 경로로 나가, 한 폴더의
+    README 와 코드가 서로를 덮어쓰는데도 GitHub 는 둘 다 2xx 를 준다.
     """
     return quote(path, safe="/")
 
@@ -168,9 +167,6 @@ def push_files_to_github(repository: str, token: str, files: list[dict], commit_
         return False
 
 
-BOJ_ROOT_NAMES = {"백준", "boj", "BOJ", "baekjoon", "Baekjoon"}
-
-
 def fetch_repository_tree(repository: str, token: str | None = None) -> list[dict]:
     """저장소 트리를 한 번에 받는다(재귀).
 
@@ -214,7 +210,7 @@ def get_baekjoonhub_problems(repository: str, token: str | None = None) -> list[
 
         if len(parts) != 4:
             continue
-        if parts[0] not in BOJ_ROOT_NAMES:
+        if parts[0] not in _BOJ_ROOT_NAMES:
             continue
 
         filename = parts[3]

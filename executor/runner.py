@@ -15,41 +15,40 @@ import time
 MAX_CODE_LENGTH = 50_000
 # stdin 은 파이프 버퍼(리눅스 기본 64KB)보다 클 수 있어 별도 스레드로 쓴다. 상한은 그와
 # 무관하게 메모리를 묶기 위한 것이다.
-MAX_STDIN_BYTES = 64 * 1024
+_MAX_STDIN_BYTES = 64 * 1024
 # 스트림당 상한. 넘는 바이트는 읽어서 버린다 — 파이프를 계속 비워야 자식이 write 에서
 # 막히지 않으면서도 버퍼가 이 크기를 넘지 않는다.
-MAX_OUTPUT_BYTES = 64 * 1024
+_MAX_OUTPUT_BYTES = 64 * 1024
 MAX_TIMEOUT_SECONDS = 10
-COMPILE_TIMEOUT_SECONDS = int(os.getenv("COMPILE_TIMEOUT_SECONDS", "30"))
+_COMPILE_TIMEOUT_SECONDS = int(os.getenv("COMPILE_TIMEOUT_SECONDS", "30"))
 
 # 툴체인 경로는 실행기 이미지(executor/Dockerfile)가 정한다. Go 는 `go` 명령을 거치지 않는다 — `go` 는
 # 상위 디렉터리의 go.mod·go.work 와 $HOME 의 환경 파일을 읽는데, 둘 다 앞선 요청의 제출 코드가 남길 수 있다.
-GO_COMPILE_PATH = "/opt/go/pkg/tool/linux_amd64/compile"
-GO_LINK_PATH = "/opt/go/pkg/tool/linux_amd64/link"
-GO_IMPORT_CONFIG_PATH = "/opt/go-std/importcfg"
+_GO_COMPILE_PATH = "/opt/go/pkg/tool/linux_amd64/compile"
+_GO_LINK_PATH = "/opt/go/pkg/tool/linux_amd64/link"
+_GO_IMPORT_CONFIG_PATH = "/opt/go-std/importcfg"
 # rustup 래퍼가 아닌 rustc 바이너리다 — 래퍼는 상위 디렉터리(/tmp)의 rust-toolchain.toml 을 따른다.
-RUSTC_PATH = "/opt/rust/bin/rustc"
+_RUSTC_PATH = "/opt/rust/bin/rustc"
 
 # 자식에게 넘길 환경변수 화이트리스트. 이 필터가 있어야 어떤 호스트에서 돌든 부모 프로세스의
 # 환경이 제출 코드로 새지 않는다.
 _SAFE_ENVIRONMENT_KEYS = {"PATH", "HOME", "TEMP", "TMP", "TMPDIR", "SYSTEMROOT", "SYSTEMDRIVE", "LANG", "LC_ALL"}
 
-_TRUNCATED_NOTICE = f"\n[출력이 {MAX_OUTPUT_BYTES // 1024}KB 에서 잘렸습니다]"
+_TRUNCATED_NOTICE = f"\n[출력이 {_MAX_OUTPUT_BYTES // 1024}KB 에서 잘렸습니다]"
 
 
 class UnsupportedLanguageError(ValueError):
     """호출부가 400 으로 바꿀 수 있도록 언어 오류만 따로 구분한다."""
 
 
-def build_safe_environment() -> dict:
+def _build_safe_environment() -> dict:
     """subprocess 에 넘길 환경변수. 허용 목록에 있는 것만 남긴다."""
     return {key: value for key, value in os.environ.items() if key in _SAFE_ENVIRONMENT_KEYS}
 
 
 def _spawn(command: list[str], cwd: str) -> subprocess.Popen:
-    # 새 세션으로 띄워 프로세스 그룹째 죽일 수 있게 한다 — 제출 코드가 자식을 남기면
-    # 직접 자식만 kill 해서는 손자가 인스턴스 수명 동안 CPU 를 계속 쓴다.
-    # preexec_fn 은 쓰지 않는다(멀티스레드에서 fork 후 exec 전 deadlock 위험).
+    # 새 세션으로 띄워 프로세스 그룹째 죽일 수 있게 한다 — 제출 코드가 남긴 자식까지 죽여야 한다.
+    # preexec_fn 은 멀티스레드에서 fork 후 exec 전 deadlock 위험이 있어 쓰지 않는다.
     extra = {"start_new_session": True} if os.name == "posix" else {}
     return subprocess.Popen(
         command,
@@ -57,7 +56,7 @@ def _spawn(command: list[str], cwd: str) -> subprocess.Popen:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         cwd=cwd,
-        env=build_safe_environment(),
+        env=_build_safe_environment(),
         **extra,
     )
 
@@ -91,7 +90,7 @@ def _pump(stream, sink: bytearray, truncated: list) -> None:
             chunk = stream.read1(8192)
             if not chunk:
                 break
-            room = MAX_OUTPUT_BYTES - len(sink)
+            room = _MAX_OUTPUT_BYTES - len(sink)
             if room > 0:
                 if len(chunk) > room:
                     truncated[0] = True
@@ -204,12 +203,12 @@ def _run_go(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_secon
         deadline = time.monotonic() + compile_timeout_seconds
         failure = _compile(
             [
-                GO_COMPILE_PATH,
+                _GO_COMPILE_PATH,
                 "-p",
                 "main",
                 "-complete",
                 "-importcfg",
-                GO_IMPORT_CONFIG_PATH,
+                _GO_IMPORT_CONFIG_PATH,
                 "-pack",
                 "-o",
                 "main.a",
@@ -222,7 +221,7 @@ def _run_go(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_secon
         if failure:
             return failure
         failure = _compile(
-            [GO_LINK_PATH, "-importcfg", GO_IMPORT_CONFIG_PATH, "-o", "sol", "main.a"],
+            [_GO_LINK_PATH, "-importcfg", _GO_IMPORT_CONFIG_PATH, "-o", "sol", "main.a"],
             temporary_directory,
             max(1, int(deadline - time.monotonic())),
             missing_message,
@@ -239,7 +238,7 @@ def _run_rust(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_sec
         # --crate-type bin 은 소스의 #![crate_type = "lib"] 를 무시하게 한다 — 없으면 실행할 수 없는
         # 라이브러리가 sol 로 나와 실행 단계에서 예외(500)가 난다.
         failure = _compile(
-            [RUSTC_PATH, "--crate-type", "bin", "--edition", "2021", "-O", "-o", "sol", "main.rs"],
+            [_RUSTC_PATH, "--crate-type", "bin", "--edition", "2021", "-O", "-o", "sol", "main.rs"],
             temporary_directory,
             compile_timeout_seconds,
             "[rustc 컴파일러를 찾을 수 없습니다]",
@@ -294,18 +293,18 @@ def _compile(command: list[str], directory: str, compile_timeout_seconds: int, m
 def run_code(language: str, code: str, stdin: str = "", timeout_seconds: int = 5) -> dict:
     """언어별 실행. 상한(타임아웃·stdin 크기)은 여기서 강제한다 — 호출부를 믿지 않는다."""
     bounded_timeout_seconds = max(1, min(int(timeout_seconds), MAX_TIMEOUT_SECONDS))
-    payload = stdin.encode("utf-8")[:MAX_STDIN_BYTES]
+    payload = stdin.encode("utf-8")[:_MAX_STDIN_BYTES]
     normalized_language = language.lower()
     start = time.time()
     if "python" in normalized_language or "pypy" in normalized_language:
         result = _run_python(code, payload, bounded_timeout_seconds)
     elif "c++" in normalized_language or "cpp" in normalized_language or "gnu" in normalized_language:
-        result = _run_cpp(code, payload, bounded_timeout_seconds, COMPILE_TIMEOUT_SECONDS)
+        result = _run_cpp(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
     # 둘은 정확히 맞는 이름만 받는다 — 부분 문자열로 보면 "go" 가 django·mongo 같은 이름에도 걸린다.
     elif normalized_language in ("golang", "go"):
-        result = _run_go(code, payload, bounded_timeout_seconds, COMPILE_TIMEOUT_SECONDS)
+        result = _run_go(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
     elif normalized_language == "rust":
-        result = _run_rust(code, payload, bounded_timeout_seconds, COMPILE_TIMEOUT_SECONDS)
+        result = _run_rust(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
     else:
         raise UnsupportedLanguageError(f"지원하지 않는 언어: {language}")
     result["elapsed_milliseconds"] = int((time.time() - start) * 1000)

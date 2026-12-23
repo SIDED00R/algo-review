@@ -1,6 +1,6 @@
 // 에디터 임시 저장 — 작성 중인 코드를 서버(`/api/drafts/{key}`)에 자동 저장하고 다시 열 때 복원한다.
-// 문제 뷰어 에디터만 저장한다. 키는 문제마다 `{platform}:{ref}` 고, 언어별 풀이 모드는 언어마다
-// `{platform}:{ref}:{language}` 다. 코드 리뷰 탭 에디터는 `review-draft.js` 가 저장한다.
+// 문제 뷰어 에디터만 저장한다. 키는 문제마다 `{platform}:{reference}` 고, 언어별 풀이 모드는 언어마다
+// `{platform}:{reference}:{language}` 다. 코드 리뷰 탭 에디터는 `review-draft.js` 가 저장한다.
 (function () {
   // 입력이 멎고 이만큼 뒤에 저장한다.
   const DEBOUNCE_MILLISECONDS = 1500;
@@ -12,27 +12,21 @@
     'pm-code': 'pm-language',
   };
 
-  // editorId → 바인딩 상태. key 가 null 이면 저장하지 않는다(바인딩 전·해제 후).
-  //   savedCode : 서버에 있다고 아는 코드. 같으면 저장하지 않는다.
-  //   loaded    : 저장본을 읽었는지. 읽었을 때만 자동 저장한다.
-  //   token     : 자리 세대. 늦게 온 응답을 버리는 데 쓴다.
-  //   blankCode : 빈 코드로 취급하는 내용(프로그램이 채운 문제 스텁). 저장 때 '' 로 바꾼다.
-  //   problem   : 저장본과 함께 보낼 제목(title)과 난이도(tierName)를 든 객체. 제목은 문제를 읽은 뒤 바뀔 수 있어 저장할 때 읽는다.
-  //   pendingSave : 자리를 떠나며 보낸 저장. 같은 문제를 바로 다시 열면 이 저장이 끝난 뒤에 읽는다.
+  // editorId → 바인딩 상태.
   const drafts = {};
 
   function getDraftState(editorId) {
     if (!drafts[editorId]) {
       drafts[editorId] = {
-        key: null,
-        token: 0,
-        savedCode: '',
-        loaded: false,
+        key: null, // null 이면 저장하지 않는다(바인딩 전·해제 후)
+        token: 0, // 자리 세대. 늦게 온 응답을 버리는 데 쓴다
+        savedCode: '', // 서버에 있다고 아는 코드. 같으면 자동 저장하지 않는다
+        loaded: false, // 저장본을 읽었거나 버튼으로 저장했는지. 그때만 자동 저장한다
         timer: null,
         dirtySinceMilliseconds: 0,
-        blankCode: '',
-        problem: null,
-        pendingSave: null,
+        blankCode: '', // 빈 코드로 취급하는 내용(프로그램이 채운 문제 스텁)
+        problem: null, // 저장본에 담을 title·tierName 을 든 객체. 제목이 나중에 바뀌어 저장할 때 읽는다
+        pendingSave: null, // 자리를 떠나며 보낸 저장. 이것이 끝난 뒤에 저장본을 읽는다
       };
     }
     return drafts[editorId];
@@ -66,7 +60,6 @@
   function formatDraftTime(updatedAt) {
     const date = parseStoredTime(updatedAt);
     if (!date) return '';
-    const padTwoDigits = number => String(number).padStart(2, '0');
     return `${padTwoDigits(date.getHours())}:${padTwoDigits(date.getMinutes())}`;
   }
 

@@ -1,12 +1,15 @@
 // 통계의 푼 문제 그림 — 난이도별 도넛과 숫자표, 달마다·주마다 푼 문제 수.
 
-// ── 난이도별 푼 문제 ──
-
 // 도넛의 반지름과 둘레. 선 굵기는 pages.css 가 정하고, 칸 사이는 SEGMENT_GAP 만큼 띄운다.
 const DONUT_RADIUS = 70;
 const DONUT_LENGTH = 2 * Math.PI * DONUT_RADIUS;
 const SEGMENT_GAP = 2.5;
 const UNKNOWN_LEVEL_NAME = '난이도 없음';
+
+const MONTH_COUNT = 12;
+const WEEK_COUNT = 12;
+
+// ── 난이도별 푼 문제 ──
 
 /** 등급마다 이름, 푼 문제 수, 단계별 개수. 푼 문제가 없는 등급은 뺀다. levels 는 [{level, count}] 다. */
 function countSolvedByGroup(platform, levels) {
@@ -105,8 +108,6 @@ function renderSolvedLevels(
 }
 
 // ── 달마다·주마다 푼 문제 ──
-const MONTH_COUNT = 12;
-const WEEK_COUNT = 12;
 
 /** 이번 달까지 MONTH_COUNT 개의 달마다 푼 문제 수. [{label, title, count}] */
 function countSolvedByMonth(countByDate) {

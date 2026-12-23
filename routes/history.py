@@ -10,8 +10,8 @@ router = APIRouter()
 def list_reviews_grouped(
     query: str = Query(""),
     platform: str = Query(""),
-    # 난이도 그룹(bronze/silver/…)의 경계는 프론트가 풀어서 보낸다 — 서버가 같은 표를
-    # 또 가지면 두 벌이 갈린다. 그룹은 BOJ 티어 체계라 호출부가 platform=boj 도 함께 준다.
+    # 난이도 그룹(bronze/silver/…)은 화면이 티어 범위로 풀어서 보낸다. BOJ 티어 체계라
+    # 호출부가 platform=boj 도 함께 준다.
     tier_min: int | None = Query(None),
     tier_max: int | None = Query(None),
     efficiency: str = Query(""),
