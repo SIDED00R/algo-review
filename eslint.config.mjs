@@ -225,6 +225,7 @@ for (const [file, names] of Object.entries(SHARED_NAMES_BY_FILE)) {
 
 export default [
   js.configs.recommended,
+  {rules: {eqeqeq: 'error', 'no-var': 'error', 'prefer-const': 'error'}},
   {
     files: ['static/js/**/*.js'],
     languageOptions: {
@@ -235,10 +236,11 @@ export default [
     rules: {
       // 다른 파일이 쓰는 최상위 함수가 이 파일 안에서는 안 쓰는 것으로 보인다.
       'no-unused-vars': 'off',
-      eqeqeq: 'error',
-      'no-var': 'error',
-      'prefer-const': 'error',
     },
+  },
+  {
+    files: ['tests/js/**/*.mjs'],
+    languageOptions: {globals: globals.node},
   },
   ...Object.entries(SHARED_NAMES_BY_FILE).map(([file, names]) => ({
     files: ['static/js/**/*.js'],

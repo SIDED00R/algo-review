@@ -253,8 +253,8 @@ def _format_kst(moment: datetime) -> str:
     return f"{moment.year}년 {moment.month}월 {moment.day}일 {moment.strftime('%H:%M:%S')}"
 
 
-# 백필이 만든 본문은 세 섹션을 이 마커로 묶은 한 덩어리다
-# (backfill_statements.parse_readme_sections 참조).
+# 저장된 백준 본문에는 세 섹션을 이 마커로 묶은 한 덩어리가 있다(백필로 채운 본문).
+# 나머지는 사용자가 붙여 넣은 원문이다.
 _STATEMENT_MARKERS = re.compile(r"【(문제|입력|출력)】\s*")
 
 

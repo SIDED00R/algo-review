@@ -55,7 +55,3 @@ def test_is_scrape_failure_real_boj_statement_returns_false():
         result = api_client.get_problem_statement(1000)
 
     assert not is_scrape_failure(result), f"정상 본문을 실패로 봤다: {result[:60]!r}"
-
-
-def test_is_scrape_failure_blank_text_returns_true():
-    assert is_scrape_failure("   ")

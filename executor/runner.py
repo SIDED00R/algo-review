@@ -42,11 +42,7 @@ class UnsupportedLanguageError(ValueError):
 
 
 def build_safe_environment() -> dict:
-    """subprocess 에 넘길 환경변수. **호출 시점에** os.environ 을 필터한다.
-
-    import 시점 상수로 두면 테스트가 센티넬 키를 심어도 이미 만들어진 dict 에 반영되지
-    않아 이 필터를 실효 검증할 수 없다.
-    """
+    """subprocess 에 넘길 환경변수. 허용 목록에 있는 것만 남긴다."""
     return {key: value for key, value in os.environ.items() if key in _SAFE_ENVIRONMENT_KEYS}
 
 

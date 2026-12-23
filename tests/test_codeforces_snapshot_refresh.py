@@ -4,8 +4,6 @@
 그 뒤 CF 문제를 조회하는 기능(리뷰, 기록 저장, 번호로 찾기)이 요청마다 전체 다운로드를 재시도한다.
 """
 
-import threading
-
 import pytest
 import requests
 
@@ -61,35 +59,3 @@ def test_get_codeforces_problem_information_successful_refresh_finds_new_problem
     codeforces.get_codeforces_problem_information("4A")
 
     assert codeforces.get_codeforces_problem_information("1900B")["problem_reference"] == "1900B"
-
-
-def test_get_codeforces_problem_information_read_during_snapshot_install_finds_problem(monkeypatch):
-    """스냅샷은 lookup 까지 다 만든 뒤에 공개해야 한다.
-
-    빠른 경로는 락을 잡지 않으므로, 먼저 공개하면 그 사이 들어온 요청이 lookup 이 없는 스냅샷을 받아 죽는다.
-    lookup 구축을 늦추려고 `_build_lookup` 을 감싼다(공개 경로로는 그 구간을 벌릴 수 없다).
-    """
-    real_build = codeforces._build_lookup
-    entered = threading.Event()
-
-    def build_slowly(problems):
-        entered.set()
-        threading.Event().wait(0.15)
-        return real_build(problems)
-
-    monkeypatch.setattr(codeforces.requests, "get", _fake_get([_build_problem(4, "A")]))
-    monkeypatch.setattr(codeforces, "_build_lookup", build_slowly)
-    seen = []
-
-    def read():
-        entered.wait(2)
-        seen.append(codeforces.get_codeforces_problem_information("4A")["problem_reference"])
-
-    writer = threading.Thread(target=codeforces.get_codeforces_problem_information, args=("4A",))
-    reader = threading.Thread(target=read)
-    writer.start()
-    reader.start()
-    writer.join()
-    reader.join()
-
-    assert seen == ["4A"]

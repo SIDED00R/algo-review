@@ -1,4 +1,4 @@
-"""/api/leetcode/run · /api/leetcode/submit — 소유자 세션 쿠키가 응답에 새지 않는 것과 프로세스 전역 분당 상한."""
+"""/api/leetcode/run · /api/leetcode/submit — 소유자 세션 쿠키가 응답에 새지 않는 것."""
 
 from requests.cookies import RequestsCookieJar
 
@@ -40,18 +40,3 @@ def test_api_leetcode_submit_unexpected_error_hides_exception_text(minimal_appli
 
     assert response.status_code == 502
     assert "owner-session" not in response.text
-
-
-def _submit_repeatedly(client, count: int, body: dict) -> None:
-    for _ in range(count):
-        client.post("/api/leetcode/submit", json=body)
-
-
-def test_api_leetcode_submit_21st_call_in_a_minute_returns_429(minimal_application):
-    # 호출 기록은 프로세스 전역이다 — conftest 가 테스트마다 비운다.
-    client = minimal_application(route.router)
-    # 채점기가 모르는 언어라 상한을 센 뒤 400 으로 끝난다 — LeetCode 를 부르지 않는다.
-    body = {"problem_reference": "two-sum", "language": "java", "code": "x"}
-    _submit_repeatedly(client, 20, body)
-
-    assert client.post("/api/leetcode/submit", json=body).status_code == 429

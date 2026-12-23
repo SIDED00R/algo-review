@@ -68,7 +68,6 @@ from db.reviews import (
     get_average_tier,
     get_platform_tag_statistics,
     get_problems_grouped,
-    get_problems_missing_statement,
     get_review_history,
     get_reviews_by_problem,
     get_stored_problem_statement,
@@ -82,7 +81,6 @@ from db.reviews import (
     refresh_unresolved_problem_metadata,
     reset_tag_statistics_rebuild_flag,
     save_review,
-    set_problem_statement,
     update_pending_review,
 )
 from db.saved_problems import (
@@ -134,10 +132,8 @@ __all__ = [
     "has_graded_tier",
     "has_codeforces_rating",
     "get_problems_grouped",
-    "get_problems_missing_statement",
     "get_reviews_by_problem",
     "get_tier_history",
-    "set_problem_statement",
     "get_review_history",
     "get_submission_times",
     "get_average_codeforces_rating",

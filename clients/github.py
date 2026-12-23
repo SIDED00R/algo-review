@@ -172,10 +172,10 @@ BOJ_ROOT_NAMES = {"백준", "boj", "BOJ", "baekjoon", "Baekjoon"}
 
 
 def fetch_repository_tree(repository: str, token: str | None = None) -> list[dict]:
-    """저장소 트리를 한 번에 받는다(재귀). BaekjoonHub import 와 백필이 공유한다.
+    """저장소 트리를 한 번에 받는다(재귀).
 
     GitHub 는 항목 10 만 개 / 7MB 를 넘기면 truncated=true 와 함께 트리를 자른다. 부분 결과를
-    성공으로 취급하면 가져오기·백필이 조용히 일부 문제를 누락하므로 예외로 드러낸다."""
+    성공으로 취급하면 가져오기가 조용히 일부 문제를 누락하므로 예외로 드러낸다."""
     headers = {"Accept": "application/vnd.github.v3+json"}
     if token:
         headers["Authorization"] = f"token {token}"
@@ -200,29 +200,6 @@ def _parse_leading_problem_number(folder: str) -> int | None:
     """
     match = re.match(r"(\d+)(번)?\s*\.", folder.strip())
     return int(match.group(1)) if match else None
-
-
-def get_boj_readme_paths(repository: str, token: str | None = None) -> dict[int, list[str]]:
-    """BOJ 문제 번호 → README.md 경로 후보 목록.
-
-    BaekjoonHub 경로는 공백을 U+2005 로, 특수문자를 전각으로 바꾸고 `번` 을 붙이지 않으며,
-    티어 폴더도 저장 당시 값이라 DB 와 다를 수 있다. 번호로 트리를 뒤진다.
-
-    같은 문제에 폴더가 둘 있을 수 있다(BaekjoonHub 것 + 이 앱이 올린 것). 둘 다 돌려주고
-    호출자가 본문이 나오는 것을 고르게 한다.
-    """
-    paths: dict[int, list[str]] = {}
-    for item in fetch_repository_tree(repository, token):
-        if item.get("type") != "blob":
-            continue
-        parts = item["path"].split("/")
-        if len(parts) != 4 or parts[0] not in BOJ_ROOT_NAMES or parts[3] != "README.md":
-            continue
-        problem_id = _parse_leading_problem_number(parts[2])
-        if problem_id is None:
-            continue
-        paths.setdefault(problem_id, []).append(item["path"])
-    return paths
 
 
 def get_baekjoonhub_problems(repository: str, token: str | None = None) -> list[dict]:

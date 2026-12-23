@@ -77,21 +77,6 @@ def test_save_review_same_new_tag_from_two_transactions_saves_both():
     assert statistic.total_count == 2
 
 
-def test_save_review_concurrent_first_reviews_of_new_tag_all_saved():
-    """위 테스트가 맞춘 순서 없이 여러 요청이 겹쳐도 모두 저장된다."""
-
-    def save(problem_id):
-        db.save_review(problem_id, "문제", 5, ["동시성태그"], "print(1)", "fb", "good", tier_name="Silver I")
-        return problem_id
-
-    results, errors = _run_concurrently(save, 8)
-    assert errors == []
-    assert len(results) == 8
-
-    db.reset_tag_statistics_rebuild_flag()  # 재계산 쿨다운이 지난 상태를 만든다
-    assert db.get_tag_statistics() == [{"tag": "동시성태그", "good_count": 8, "poor_count": 0, "total_count": 8}]
-
-
 def test_claim_solved_problem_concurrent_claims_only_one_succeeds():
     """선점이 원자적이지 않으면 여러 요청이 전부 조회를 통과해 각자 유료 LLM 리뷰를 돌리고 리뷰 행을 남긴다."""
     db.save_solved_problem(

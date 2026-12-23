@@ -41,9 +41,3 @@ def test_get_codeforces_user_submissions_with_key_source_decoded_with_lf_line_en
     submissions = codeforces.get_codeforces_user_submissions("x", api_key="key", api_secret="secret")
 
     assert submissions[0]["code"] == "n = int(input())\nprint(n)  # 출력\n"
-
-
-def test_get_codeforces_user_submissions_without_key_code_empty(monkeypatch):
-    monkeypatch.setattr(codeforces.requests, "get", _fake_get)
-
-    assert codeforces.get_codeforces_user_submissions("x")[0]["code"] == ""

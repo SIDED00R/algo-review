@@ -667,53 +667,6 @@ def get_reviews_by_problem(platform: str, problem_reference: str) -> list:
     return result
 
 
-def get_problems_missing_statement(platform: str | None = None) -> list:
-    """problem_statement 가 빈 행이 있는 문제를 (platform, problem_reference) 단위로 모은다.
-
-    `empty_rows` 는 채울 행 수다. 최근 회차 순을 유지한다.
-    """
-    with open_session() as session:
-        select_statement = (
-            select(Review.platform, Review.problem_reference)
-            .where(Review.problem_statement == "")
-            .order_by(Review.created_at.desc())
-        )
-        if platform:
-            select_statement = select_statement.where(Review.platform == platform)
-        rows = session.execute(select_statement).mappings().all()
-
-    grouped: dict[tuple[str, str], dict] = {}
-    for row in rows:
-        key = (row["platform"], row["problem_reference"])
-        group = grouped.setdefault(
-            key,
-            {
-                "platform": row["platform"],
-                "problem_reference": row["problem_reference"],
-                "empty_rows": 0,
-            },
-        )
-        group["empty_rows"] += 1
-    return list(grouped.values())
-
-
-def set_problem_statement(platform: str, problem_reference: str, statement: str) -> int:
-    """해당 문제의 problem_statement 가 빈 행만 채우고 갱신 행 수를 반환한다."""
-    if not statement:
-        return 0
-    with open_session(commit=True) as session:
-        result = session.execute(
-            update(Review)
-            .where(
-                Review.platform == platform,
-                Review.problem_reference == problem_reference,
-                Review.problem_statement == "",
-            )
-            .values(problem_statement=statement)
-        )
-        return result.rowcount or 0
-
-
 def get_tier_history(platform: str) -> list:
     """성장 곡선용 — 난이도 있는 문제의 첫 등장 한 점씩, created_at 오름차순.
 

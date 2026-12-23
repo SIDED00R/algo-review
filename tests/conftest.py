@@ -79,13 +79,13 @@ def no_login_gate(monkeypatch):
 def assert_disposable_target(url):
     """이 DB 를 마이그레이션하고 지워도 되는지 확인한다.
 
-    스위트는 DROP TABLE·전 테이블 DELETE 를 수행한다. 격리가 어긋나면 실DB 가 대상이
+    스위트는 마이그레이션과 전 테이블 DELETE 를 수행한다. 격리가 어긋나면 실DB 가 대상이
     되므로, 조용히 진행하지 않고 즉시 멈춘다.
 
     sqlite 는 **리포 밖**이면서 파일명이 정확히 `test.db` 이거나 경로에 `pytest` 세그먼트가
     있는 것만 허용한다. `"test" in name` 같은 부분일치는 `latest.db`·`contest.db`·
     `protest.db` 를 통과시킨다 — 개발자가 `.env` 에
-    `DATABASE_URL=sqlite:///.../contest.db` 를 두면 그 파일이 DROP 대상이 된다.
+    `DATABASE_URL=sqlite:///.../contest.db` 를 두면 그 파일이 마이그레이션과 테스트 쓰기의 대상이 된다.
     """
     backend = url.get_backend_name()
     if backend.startswith("sqlite"):
@@ -105,7 +105,7 @@ def assert_disposable_target(url):
             return
         raise RuntimeError(
             f"테스트가 로컬 CI 용이 아닌 postgres 를 가리킵니다: {url.render_as_string(hide_password=True)} — "
-            "스위트는 DROP TABLE 을 수행합니다 — 중단합니다."
+            "스위트는 전 테이블 DELETE 를 수행합니다 — 중단합니다."
         )
     raise RuntimeError(f"지원하지 않는 테스트 대상 방언입니다: {backend}")
 

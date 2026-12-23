@@ -18,7 +18,6 @@ from clients.file_extensions import get_file_extension
 from clients.github import (
     exchange_github_code,
     get_baekjoonhub_problems,
-    get_boj_readme_paths,
     get_github_file_sha,
     get_github_user,
     get_github_user_repositories,
@@ -74,7 +73,6 @@ __all__ = [
     "push_file_to_github",
     "push_files_to_github",
     "get_baekjoonhub_problems",
-    "get_boj_readme_paths",
     "get_raw_github_content",
     "ProblemNotFoundError",
     "UpstreamUnavailableError",

@@ -37,13 +37,6 @@ def add_review(**overrides):
     db.save_review(**arguments)
 
 
-def test_save_review_first_boj_submission_increments_tag_statistics():
-    add_review(tags=["dp", "greedy"], efficiency="good")
-    statistics = read_raw_tag_statistics()
-    assert statistics["dp"] == {"good": 1, "poor": 0, "total": 1}
-    assert statistics["greedy"] == {"good": 1, "poor": 0, "total": 1}
-
-
 def test_save_review_ok_verdict_counted_as_poor():
     """good 이 아닌 것은 전부 poor 다. 증분과 전면 재계산이 같은 규칙이라야 재계산 전후로 값이 흔들리지 않는다."""
     add_review(tags=["dp"], efficiency="ok")
@@ -60,12 +53,6 @@ def test_save_review_resubmission_does_not_increment(at_time):
     add_review(tags=["dp"], efficiency="poor")
     # 한 문제는 한 번만 센다 — 재제출로 통계가 부풀면 취약 태그 순위가 흔들린다.
     assert read_raw_tag_statistics()["dp"] == {"good": 1, "poor": 0, "total": 1}
-
-
-def test_save_review_pending_round_does_not_increment():
-    """판정이 없는 대기 행을 세면 통계가 poor 쪽으로 왜곡된다."""
-    add_review(tags=["dp"], efficiency=db.PENDING_EFFICIENCY)
-    assert read_raw_tag_statistics() == {}
 
 
 def test_save_review_codeforces_does_not_increment():

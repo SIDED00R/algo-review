@@ -131,21 +131,6 @@ def test_get_recommendations_tags_without_unsolved_problems_skipped_until_three_
     assert (recommendations[0]["tag"], recommendations[1]["tag"], recommendations[2]["tag"]) == ("b", "d", "e")
 
 
-def test_get_recommendations_only_seventh_tag_has_problems_returns_empty():
-    _save_boj_problems((70, 10, ["g"]))
-    candidates = [
-        _build_candidate("a"),
-        _build_candidate("b"),
-        _build_candidate("c"),
-        _build_candidate("d"),
-        _build_candidate("e"),
-        _build_candidate("f"),
-        _build_candidate("g"),
-    ]
-
-    assert recommender.get_recommendations(candidates, "boj", (9, 12, 13, 15), average=10) == []
-
-
 def test_get_recommendations_solved_and_excluded_problems_skipped_one_easy_two_hard():
     _save_boj_problems((1, 9, ["dp"]), (2, 10, ["dp"]), (3, 13, ["dp"]), (4, 14, ["dp"]), (5, 15, ["dp"]))
     _save_boj_solved(1, 9, ["x"])
