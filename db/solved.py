@@ -9,10 +9,6 @@ from db.paging import DEFAULT_PAGE_SIZE, build_search_filter, clamp_paging_bound
 from db.tables import Review, SolvedHistory
 from timestamps import get_utc_now_iso
 
-_SOLVED_HISTORY_ATTRIBUTES = tuple(
-    getattr(SolvedHistory, attribute.key) for attribute in inspect(SolvedHistory).column_attrs
-)
-
 
 def _read_column_values(solved: SolvedHistory) -> dict:
     return {attribute.key: getattr(solved, attribute.key) for attribute in inspect(SolvedHistory).column_attrs}
@@ -94,7 +90,7 @@ def claim_solved_problem(platform: str, problem_reference: str) -> dict | None:
             session.execute(
                 delete(SolvedHistory)
                 .where(SolvedHistory.platform == platform, SolvedHistory.problem_reference == problem_reference)
-                .returning(*_SOLVED_HISTORY_ATTRIBUTES)
+                .returning(*SolvedHistory.__table__.columns)
             )
             .mappings()
             .first()

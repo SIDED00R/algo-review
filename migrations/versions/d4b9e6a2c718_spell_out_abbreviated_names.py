@@ -6,7 +6,7 @@ Create Date: 2026-12-23 15:00:00.000000
 
 줄여 쓴 표, 열, 인덱스, api_cache 키를 온전한 이름으로 바꾼다. 저장된 번역과 LeetCode 로그인 값은 새 키로 옮긴다.
 LeetCode 문제 목록은 안의 필드 이름도 바뀌어 옮기지 않고 지운다(하루짜리 캐시라 다음 요청이 다시 받는다).
-이미 바뀐 이름은 건너뛴다(이유는 baseline).
+인스턴스 둘이 동시에 올릴 수 있어 이미 바뀐 이름은 건너뛴다.
 """
 
 from collections.abc import Sequence
@@ -19,7 +19,6 @@ down_revision: str | None = "c2e8b4d7a915"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-_TABLE_RENAMES = [("tag_stats", "tag_statistics")]
 # (표, 옛 열, 새 열)
 _COLUMN_RENAMES = [
     ("reviews", "problem_ref", "problem_reference"),
@@ -44,25 +43,24 @@ _CACHE_KEY_PREFIX_RENAMES = [
 ]
 
 
+# 앱은 reviews 를 잡은 채 태그 통계 표를 고친다. 떠 있는 옛 앱과 교착하지 않게 같은 순서로 잠근다.
 def upgrade() -> None:
-    for old, new in _TABLE_RENAMES:
-        _rename_table(old, new)
     for table, old, new in _COLUMN_RENAMES:
         _rename_column(table, old, new)
     for table, old, new in _INDEX_RENAMES:
         _replace_index(table, old, new, "problem_reference")
+    _rename_table("tag_stats", "tag_statistics")
     for old, new in _CACHE_KEY_PREFIX_RENAMES:
         _move_cache_keys(old, new)
     op.execute("DELETE FROM api_cache WHERE cache_key = 'lc:problemset:v1'")
 
 
 def downgrade() -> None:
-    for old, new in _TABLE_RENAMES:
-        _rename_table(new, old)
     for table, old, new in _COLUMN_RENAMES:
         _rename_column(table, new, old)
     for table, old, new in _INDEX_RENAMES:
         _replace_index(table, new, old, "problem_ref")
+    _rename_table("tag_statistics", "tag_stats")
     for old, new in _CACHE_KEY_PREFIX_RENAMES:
         _move_cache_keys(new, old)
     op.execute("DELETE FROM api_cache WHERE cache_key = 'leetcode:problemset:v2'")
@@ -71,6 +69,9 @@ def downgrade() -> None:
 def _rename_table(old: str, new: str) -> None:
     if sa.inspect(op.get_bind()).has_table(old):
         op.rename_table(old, new)
+    # PostgreSQL 은 표 이름을 바꿔도 기본키 이름을 그대로 둔다. SQLite 의 기본키에는 이름이 없다.
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute(f"ALTER INDEX IF EXISTS {old}_pkey RENAME TO {new}_pkey")
 
 
 def _rename_column(table: str, old: str, new: str) -> None:
@@ -85,7 +86,10 @@ def _replace_index(table: str, old: str, new: str, reference_column: str) -> Non
 
 
 def _move_cache_keys(old_prefix: str, new_prefix: str) -> None:
-    """키의 앞부분만 바꾼다. DB 가 꺼진 채 새 앱이 먼저 떠 새 키로 저장해 둔 것이 있으면 그쪽이 최신이라 옛 행을 지운다."""
+    """키의 앞부분만 바꾼다. 바꿀 이름의 행이 이미 있으면 그 행을 남긴다.
+
+    올릴 때는 DB 가 꺼진 채 먼저 뜬 새 앱이 저장해 둔 최신 값이다.
+    """
     parameters = {"old": f"{old_prefix}%", "new": new_prefix, "start": len(old_prefix) + 1}
     connection = op.get_bind()
     connection.execute(
