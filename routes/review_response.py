@@ -40,7 +40,7 @@ def save_and_build_response(
         weaknesses=result.get("weaknesses", []),
     )
 
-    db.save_review(
+    response.id = db.save_review(
         problem_id=information["id"],
         title=information["title"],
         tier=information["tier"],

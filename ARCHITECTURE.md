@@ -29,6 +29,7 @@
 │  import_leetcode · leetcode_judge · problem_ask · google_login  │
 │  problem_boj · language_solutions · saved_problems              │
 │  problem_marks · problem_hint · problem_samples · import_sources│
+│  similar_weaknesses                                             │
 └────────┬───────────────────────────────┬───────────────────────┘
          │                               │
 ┌────────▼────────┐             ┌────────▼─────────────────────────┐
@@ -44,6 +45,8 @@
 │  claude_gate.py │                            │
 │ claude_client.py│                            │
 │ problem_tutor.py│                            │
+│ similar_        │                            │
+│   weaknesses.py │                            │
 └────────┬────────┘                            │
          │                                     │ HTTP
 ┌────────▼────────────────────┐       ┌────────▼─────────────────────────┐
@@ -84,7 +87,7 @@
 | `application_metadata.py` | 화면이 쓰는 선택지·등급표를 서버 원본에서 만든다(`build_application_metadata`) — 플랫폼 목록·난이도 선택지와 그룹(백준 티어·CF 등급·LeetCode 난이도)·공통 태그·추천 분야·리뷰/실행 언어와 에디터 모드·가져오기 개수·페이지 크기·정렬·풀이 여부·효율 판정. 화면(HTML·JS)은 이 목록을 다시 적지 않는다 |
 | `config.py` | 모든 환경변수를 읽는 중앙 설정(pydantic-settings) — DB URL + OpenAI/GitHub/CF/LeetCode 세션/CORS 등 |
 | `platforms.py` · `difficulty_levels.py` · `programming_languages.py` · `review_efficiency.py` | 플랫폼 화이트리스트·플랫폼 이름(`PLATFORM_LABELS`, 화면·LLM 프롬프트 공용)·`normalize_platform()`·`build_unsupported_platform_error()`(`platforms`) / 티어 그룹(`TIER_GROUPS`, 저장·대조에 쓰는 이름 `TIER_NAMES`("Gold IV")와 화면 이름 `TIER_LABELS`("골드 IV")를 여기서 만든다)·CF 등급(`CODEFORCES_RANKS`)·LeetCode 난이도 라벨(`get_leetcode_difficulty_label`)·고를 수 있는 난이도 끝값(`LEVEL_LIMITS`)과 범위 검증(`check_level_range`)(`difficulty_levels`) / 리뷰/실행 언어(`REVIEW_LANGUAGES`·`RUN_LANGUAGES`)(`programming_languages`) / 효율 판정 이름(`EFFICIENCY_LABELS`, 화면·README 공용)(`review_efficiency`) — 레이어 어디서나 참조하는 순수 값. `clients` 에 두면 `import db` 만 해도 `requests`·`bs4` 가 함께 로드되는 레이어 역의존이 생긴다 |
-| `llm_client.py` | OpenAI 호환 클라이언트 싱글턴 + 응답 가드 — LLM 을 부르는 모듈(`analyzer`·`statement_translator`·`problem_tutor`)이 공유한다. 호출마다 클라이언트를 만들면 httpx 커넥션 풀과 TLS 핸드셰이크를 매번 버리고, `max_retries` 를 안 박으면 실효 상한이 3×timeout + 백오프가 된다 |
+| `llm_client.py` | OpenAI 호환 클라이언트 싱글턴 + 응답 가드 — LLM 과 임베딩을 부르는 모듈(`analyzer`·`statement_translator`·`problem_tutor`·`similar_weaknesses`)이 공유한다. 호출마다 클라이언트를 만들면 httpx 커넥션 풀과 TLS 핸드셰이크를 매번 버리고, `max_retries` 를 안 박으면 실효 상한이 3×timeout + 백오프가 된다 |
 | `claude_client.py` | Claude 구독 원샷 호출 — Claude Agent SDK 가 CLI 를 띄워 답 한 덩어리를 받는다. 도구 0개(빈 `--tools`)·프롬프트 글자 그대로(`verbatim_prompts` — `@<경로>` 파일 펼치기 끔)·설정 파일/MCP 미사용·1턴·세션 미저장. 호출마다 CLI 프로세스(약 230MB)가 떠서 동시 호출을 2개로 묶고, 30초 안에 자리가 안 나거나 120초 안에 답이 없으면 `ClaudeUnavailableError` |
 | `login_gate.py` | 로그인 게이트 — `LoginGateMiddleware` 가 운영 요청의 세션 쿠키(서명·만료·허용 이메일)를 확인해 미로그인이면 `/` 는 `APPLICATION_URL` 의 로그인 주소로 보내고(Cloud Run 주소가 둘이라 state 쿠키 호스트를 콜백 호스트에 맞춘다) 나머지는 401. 세션 쿠키 발급(`make_session`)·검증(`get_session_email`)·빠진 로그인 설정 목록(`list_missing_login_settings` — 로그인 흐름 라우트도 같은 기준으로 503). 예외 경로·설정 누락은 보안 경계 16번 |
 | `problem_catalog.py` | 세 사이트의 문제 목록을 DB(`problems`)에 모은다. 처음 한 번은 CLI(`python problem_catalog.py`)로 전부 읽고, 그 뒤에는 앱을 열 때 `update_due_catalogs` 가 확인한 지 일주일이 지난 사이트만 읽는다. 백준은 저장된 가장 큰 번호에서 250번 앞부터 50문제씩 번호순으로 읽어(앱에서는 한 번에 40쪽) 뒤늦게 붙은 난이도·태그를 채우고 새 문제를 더한다. Codeforces·LeetCode 는 목록 전체를 읽는다. 읽는 중이거나 실패한 사이트는 10분 뒤에 다시 확인한다 |
@@ -99,7 +102,8 @@
 | `claude_gate.py` | LLM 제공자 선택 — 토큰이 있으면 요청자를 가리지 않고 `claude_client` 로 답을 받고, 아니거나 어떤 이유로든 실패하면 None(호출부가 `llm_client` 로 진행). 실패 사유는 warning 로그로만 남긴다 |
 | `problem_tutor.py` | 문제 질문 답변과 단계별 힌트(`write_hint`, 단계와 단계마다 허락한 범위는 `HINT_STEPS`) — 뷰어가 보낸 본문·질문·(선택) 코드·앞선 문답으로 프롬프트를 조립하고, `claude_gate` 답을 먼저 쓰고 없으면 `llm_client`. 질문은 (답, 답한 모델 표시 이름)을 돌려준다 |
 | `repeat_schedule.py` | 복습할 문제 고르기 — 리뷰에 낸 날부터 1일·7일·30일 뒤(`REPEAT_DAYS`). 다시 볼 날 전에 또 푼 것은 복습으로 치지 않고 그날부터 다시 센다. 30일 넘게 밀린 문제는 알리지 않는다. 날짜는 보는 사람의 시간대로 센다 |
-| `weakness_types.py` | 리뷰의 '개선할 점' 문장을 낱말로 유형(정확성·경계 조건·시간 복잡도 등)에 나눠 반복되는 약점을 문제 수로 센다. AI 를 부르지 않는다. 약점이 없다고 적은 문장은 빼고, 어디에도 안 맞으면 '기타' |
+| `weakness_types.py` | 리뷰의 '개선할 점' 문장을 낱말로 유형(정확성·경계 조건·시간 복잡도 등)에 나눠 반복되는 약점을 문제 수로 센다. AI 를 부르지 않는다. 약점이 없다고 적은 문장은 빼고, 어디에도 안 맞으면 '기타'. `is_mistake` 는 그중 가독성 지적이 아닌 문장을 가른다 |
+| `similar_weaknesses.py` | 다른 문제에서 받은 비슷한 지적 찾기 — '개선할 점' 문장을 임베딩해 DB 에 두고 코사인 거리로 가른다(가독성 지적은 뺀다). 회차를 볼 때 벡터가 없는 회차를 한 요청 분량(25문장)씩 함께 채우므로, 한도에 걸려 빠진 것도 다음에 채워진다. 실패해도 저장된 벡터만으로 찾는다. `OPENAI_EMBEDDING_MODEL` 이 비면 찾지 않는다 |
 | `recommender.py` | 취약 태그 기반 문제 추천 알고리즘. 후보는 플랫폼별 핵심 태그(`CORE_TAGS`)뿐이고 안 푼 핵심 태그도 넣는다. 점수는 수준 근처 풀이 수(백준은 평균 티어 −3 이상, `near_count`)·비효율 비율·경과일. 문제는 DB 의 문제 목록에서 안 푼 것을 많이 푼 순으로 읽어 고르며, 안 푼 문제가 없는 태그는 건너뛰어 3개 태그를 채운다(최대 6개 시도). 범위는 자동(BOJ 평균 −1~+5 / CF −100~+500 / LC 같은 난이도~Hard)이거나 사용자 범위를 절반으로 나눈 것(아래 절반 1문제·위 절반 2문제). 분야를 직접 고르면(`build_chosen_tag_candidate`) 그 태그 하나에서 같은 수의 문제를 고른다. 추천에 남긴 반응(`FEEDBACKS`)은 그 문제를 다시 추천하지 않게 하고, 최근 난이도 반응 10개의 '쉬움 − 어려움' 만큼(최대 3단계, LeetCode 는 둘에 한 단계) 자동 범위를 옮긴다(`count_level_shift`·`shift_average`). 태그마다 추천 이유 한 줄(`reason`) |
 | `problem_query.py` | 찾기 창과 문제 화면의 검색어를 사이트·난이도 범위·낱말로 나눈다(`parse_problem_query` — '골드 dp', 'g3 최단', 'codeforces 1400') |
 | `problem_tags.py` | 사이트마다 태그 키가 다른 같은 분야를 묶은 공통 태그(`COMMON_TAGS`)와, 고른 태그를 사이트별 키로 바꾸는 `resolve_tag_keys`. 사이트를 고르면 그 사이트의 추천 핵심 태그도 받는다 |
@@ -118,14 +122,16 @@
 ### DB 레이어 (`db/`)
 SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 URL 만 다르고
 쿼리 코드는 단일 경로다(수동 방언 분기 없음). 스키마는 Alembic 으로 버전 관리한다.
+벡터 거리는 PostgreSQL 의 pgvector 가 주는 `cosine_distance` 를 쓰고, SQLite 에는 같은 이름의 함수를 연결할 때 등록한다.
 
 | 파일 | 단일 책임 |
 |------|----------|
-| `db/tables.py` | ORM 모델 15개(Review·TagStatistic·SolvedHistory·GithubSetting·ApiCache·CodeDraft·LanguageSolution·Report·SavedProblem·RecommendationFeedback·ProblemMark·ProblemHint·ImportSource·Problem·ProblemCatalog) + 인덱스. `reviews.problem_statement` 는 불러오기로 폼을 복원할 때 쓰는, 사용자가 붙여 넣은 원문이다. `solved_at` 은 원래 사이트에서 푼 시각이고 모르면 빈 문자열이다(백준은 가져온 저장소에 날짜가 없어 늘 비어 있다) |
-| `db/connection.py` | 지연 엔진 싱글턴(`get_engine`)·세션 컨텍스트(`open_session`)·`dispose_engine` |
+| `db/tables.py` | ORM 모델 16개(Review·WeaknessEmbedding·TagStatistic·SolvedHistory·GithubSetting·ApiCache·CodeDraft·LanguageSolution·Report·SavedProblem·RecommendationFeedback·ProblemMark·ProblemHint·ImportSource·Problem·ProblemCatalog) + 인덱스. `reviews.problem_statement` 는 불러오기로 폼을 복원할 때 쓰는, 사용자가 붙여 넣은 원문이다. `solved_at` 은 원래 사이트에서 푼 시각이고 모르면 빈 문자열이다(백준은 가져온 저장소에 날짜가 없어 늘 비어 있다) |
+| `db/connection.py` | 지연 엔진 싱글턴(`get_engine`)·세션 컨텍스트(`open_session`)·`dispose_engine`. SQLite 연결마다 `cosine_distance` 함수를 등록한다 |
 | `db/migrate.py` | 프로그래매틱 Alembic `upgrade head` 실행(`run_migrations`) |
 | `db/normalize.py` | reviews/solved 행 정규화 공용 헬퍼 (platform·problem_reference·tags·tier_name 폴백) |
 | `db/reviews.py` | reviews 테이블 CRUD + 티어/태그 집계 쿼리 + 리뷰 대기 마커(`PENDING_EFFICIENCY`) 처리. `save_review` 는 그 문제를 '나중에 풀기' 목록에서도 뺀다 |
+| `db/weakness_embeddings.py` | weakness_embeddings 테이블 — '개선할 점' 문장의 벡터 저장과 가까운 지난 문장 찾기(같은 문제의 다른 회차와 나중 회차는 뺀다). 문장은 reviews 에만 두고 배열 순번으로 가리킨다 |
 | `db/solved.py` | solved_history 테이블 CRUD. `fill_missing_solved_values` 는 이미 가져온 행의 빈 푼 시각과 빈 코드만 채우고 있는 값은 덮지 않는다 |
 | `db/problems.py` | problems·problem_catalogs 테이블 — 문제 목록 저장(없는 문제는 더하고 있는 문제는 바뀐 값만 고친다), 조건 검색(`search_problems` — 많이 푼 순이되 사이트를 번갈아 놓는다)·무작위 뽑기·번호 조회·추천 후보, 사이트마다 다음 확인 시각을 한 UPDATE 로 선점하는 `claim_problem_catalog` |
 | `db/solve_statistics.py` | 푼 문제 집계 — reviews 와 solved_history 를 합쳐 문제마다 난이도와 처음 푼 시각 하나(`get_solved_levels`) |
@@ -179,6 +185,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/drafts.py` | `GET /api/drafts`, `GET /api/drafts/{key}`, `POST /api/drafts/{key}` | 끝내지 않은 임시 저장본 목록(코드 제외), 에디터 임시 저장본 조회/저장. 없는 저장본은 404 가 아니라 빈 값이다 — 프론트가 '아직 없음' 과 '조회 실패' 를 구분해야 한다 |
 | `routes/language_solutions.py` | `GET`·`POST /api/language-solutions/{platform}/{ref}`, `POST /api/language-solutions/{platform}/{ref}/{language}/push` | 언어별 풀이 조회(원래 풀이 언어 포함)·저장(언어당 하나, 덮어쓰기)·저장소에 올리기. 언어는 SQL 전용이 아닌 실행 언어 값만 받고(아니면 400), 빈 코드 저장은 400 이다. 올리기는 리뷰 업로드와 같은 규칙으로 정한 문제 폴더(리뷰를 올린 적 없으면 새로 생긴다)에 그 언어 확장자의 코드 파일 하나만 커밋하고 README 는 건드리지 않는다. 어느 회차든 리뷰와 확장자가 같으면 리뷰한 코드 파일을 덮으므로 409, 저장한 풀이나 리뷰 기록이 없으면 404 |
 | `routes/history.py` | `GET /api/reviews/grouped`, `GET /api/reviews/problem/{platform}/{ref}` | 리뷰 기록 조회. 목록은 플랫폼·판정·난이도·태그·즐겨찾기로 거르고, 문제 하나의 응답에는 메모와 즐겨찾기(`mark`)를 함께 싣는다 |
+| `routes/similar_weaknesses.py` | `GET /api/reviews/{id}/similar-weaknesses` | 그 회차의 지적 가운데 지난 다른 문제에서도 받은 것(지적마다 문제 수와 가까운 문제 3개). 임베딩에 실패해도 200 이다 |
 | `routes/problem_marks.py` | `POST /api/problem-marks/{platform}/{ref}`, `GET /api/repeats?utc_offset_minutes=`, `POST /api/repeats/{platform}/{ref}` | 메모·즐겨찾기 저장(보낸 값만 바꾼다), 오늘까지 복습할 문제, 복습했다고 남기기 |
 | `routes/saved_problems.py` | `GET`·`POST /api/saved-problems`, `DELETE /api/saved-problems/{platform}/{ref}` | '나중에 풀기' 목록 |
 | `routes/problem_hint.py` | `GET /api/problem/hints/{platform}/{ref}`, `POST /api/problem/hints` | 단계별 힌트. 받은 단계는 저장된 것을 그대로 주고, 앞 단계를 건너뛰면 400 |
@@ -234,7 +241,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `modal-accessibility.js` | 모달 접근성 공통 — Esc 닫기·포커스 트랩·초기 포커스·복원을 `registerModal()` 한 곳에서 등록한다. 모달마다 복제하면 새 모달에서 또 빠진다. `escapeCloses: false` 는 Esc 닫기만 끈다(에디터가 든 모달용). `closeOpenModals()` 는 열린 모달을 각자의 닫기 함수로 닫는다(코드 연습장 제외) |
 | `draft.js` | 에디터 임시 저장 — 디바운스 자동 저장·복원·'임시 저장' 버튼. 문제 뷰어만 열 때 `{platform}:{ref}`(언어별 풀이 모드는 `{platform}:{ref}:{language}`) 에 붙는다. 코드 리뷰 탭 에디터는 `review-draft.js` 가 맡는다. `setDraftBlank` 로 등록한 내용(문제 스텁)은 빈 코드로 취급한다. 홈 목록에 보일 문제 제목과 난이도도 함께 보낸다. 앱을 떠날 때(`pagehide`)는 대기 중인 변경을 바로 보낸다 |
 | `review.js` | 코드 리뷰 제출 및 결과 표시. 입력한 번호의 문제 이름을 보이고, 뷰어에서 넘어온 풀이 시간을 리뷰와 함께 보낸다 |
-| `review-detail.js` | 리뷰 한 회차의 내용(판정·복잡도·더 나은 방법·고칠 점·잘한 점·설명)을 그린다. 코드 리뷰 화면과 기록 창이 함께 쓴다 |
+| `review-detail.js` | 리뷰 한 회차의 내용(판정·복잡도·더 나은 방법·고칠 점·잘한 점·설명)을 그리고, 다른 문제에서 받은 비슷한 지적을 따로 불러 채운다. 코드 리뷰 화면과 기록 창이 함께 쓴다 |
 | `review-rounds.js` | 코드 리뷰 화면의 오른쪽 — 고른 문제의 지난 리뷰를 회차 탭으로 보이고 새 리뷰를 맨 앞에 더한다 |
 | `review-draft.js` | 코드 리뷰 탭의 쓰다 만 코드(저장 자리 `review` 하나) — 저장본이 있으면 알리기만 하고 '불러오기'를 눌러야 채운다. 불러오거나 지우기 전에는 새 코드로 덮지 않는다. 리뷰를 마치면 지운다 |
 | `review-samples.js` | 코드 리뷰 탭의 예제 실행 — `/api/problem/samples` 로 예제를 받아 백준·CF 는 `/api/execute`, LeetCode 는 `/api/leetcode/run` 으로 돌린다. 판정과 그리기는 뷰어의 함수를 쓴다 |
@@ -298,6 +305,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/execute.py` | 실행 전용 서비스 POST /run | ID 토큰을 붙여 코드 실행을 위임(EXECUTOR_URL) |
 | `routes/statistics.py`·`routes/recommend.py`·`routes/report.py` | `average_difficulty.get_average_difficulty` | 평균 난이도 조회 + 화면 이름(내부에서 `db.get_average_tier`/`get_average_codeforces_rating`) |
 | `routes/report.py` | `analyzer.get_cumulative_analysis` · `recommender.find_weak_core_tags` · `weakness_types.group_weaknesses` | LLM 종합 리포트 생성(반복되는 약점을 함께 넣는다), 추천으로 이을 약한 분야 |
+| `routes/similar_weaknesses.py` | `similar_weaknesses.find_similar_weaknesses` | 비슷한 지난 지적(내부에서 `llm_client` 의 임베딩 호출과 `db.find_similar_weaknesses`) |
 | `routes/problem_hint.py` | `problem_tutor.write_hint` | 단계별 힌트 생성(받은 적 없는 단계만) |
 | `routes/problem_marks.py` | `repeat_schedule.list_due_repeats` | 오늘까지 복습할 문제 |
 | `routes/import_sources.py` | `import_from_github` · `import_codeforces_history` · `import_leetcode_history` | 자동 가져오기 — 직접 가져오기 라우트의 함수를 그대로 부른다 |
@@ -329,6 +337,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `review.js` | `POST /api/review/pending` | 리뷰 실패 시 리뷰 없이 GitHub 등록 |
 | `history.js` | `GET /api/reviews/grouped` | 기록 표 |
 | `history.js` · `review-modal.js` · `review-rounds.js` · `problem-panels.js` | `GET /api/reviews/problem/{platform}/{ref}` | 문제 하나의 모든 회차 |
+| `review-detail.js` | `GET /api/reviews/{id}/similar-weaknesses` | 다른 문제에서 받은 비슷한 지적 |
 | `review-modal.js` | `POST /api/rereview/{platform}/{ref}` | 대기 기록의 AI 리뷰 실행 + README 갱신 |
 | `recommend.js` | `GET /api/recommend` | 문제 추천 요청 |
 | `import-history.js` | `GET /api/solved-history` | 가져온 기록 목록 조회 |

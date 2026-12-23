@@ -34,6 +34,7 @@ python -m uvicorn server:application --reload --port 8080
   - BOJ, Codeforces, LeetCode 문제 번호와 코드를 입력하면 AI가 시간복잡도, 공간복잡도, 효율성, 개선점, 강점/약점을 분석합니다.
   - LeetCode 는 번호(`175`), slug(`two-sum`), 문제 URL 중 아무거나 입력합니다. 언어를 `MySQL` 로 두면(SQL 은 자동 감지됨) 결과 집합 정확성, 조인/서브쿼리 선택, 스캔 비용 관점의 SQL 쿼리 리뷰로 분석합니다.
   - 왼쪽에 코드, 오른쪽에 리뷰가 보입니다. 문제 번호를 넣으면 문제 이름과 난이도, 그 문제의 지난 리뷰가 회차별로 보입니다. `예제 실행`으로 분석 전에 공개 예제를 돌려 볼 수 있습니다(실행할 수 있는 언어는 문제 뷰어와 같습니다).
+  - 다른 문제에서 받은 비슷한 지적이 있으면 고칠 점 아래 `전에도 받은 지적`에 문제와 날짜를 보여 줍니다. 뜻이 비슷한 문장을 임베딩으로 찾으며, 가독성 지적은 뺍니다. `OPENAI_EMBEDDING_MODEL` 을 설정해야 나옵니다.
   - 문제 뷰어에서 리뷰로 넘어오면 그 문제를 푼 시간이 리뷰 기록에 함께 남습니다. 보내기 전에 뺄 수 있습니다.
   - 리뷰 결과는 GitHub 저장소에 코드 + README(리뷰 섹션 포함)로 push 할 수 있습니다.
 - **리뷰 없이 먼저 등록하고 나중에 AI 리뷰**
@@ -210,6 +211,8 @@ gcloud run deploy algo-review \
   --add-cloudsql-instances PROJECT:REGION:INSTANCE
 ```
 
+첫 기동 때 마이그레이션이 pgvector 확장을 켠다. `DB_USER` 는 확장을 만들 수 있어야 한다(Cloud SQL 에서 `gcloud` 로 만든 사용자는 된다).
+
 필수 환경변수:
 
 ```env
@@ -295,6 +298,7 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 ├── problem_query.py        # 찾기 검색어를 사이트, 난이도, 낱말로 나누기
 ├── problem_tags.py         # 사이트마다 다른 태그를 묶은 공통 태그
 ├── statement_translator.py # LLM 문제 본문 한국어 번역 (뷰어)
+├── similar_weaknesses.py   # 뜻이 비슷한 지난 지적 찾기 (임베딩)
 ├── platforms.py            # 플랫폼 목록과 이름
 ├── difficulty_levels.py    # 티어, CF 등급, LeetCode 난이도 표
 ├── programming_languages.py # 리뷰 언어와 실행 언어 목록
@@ -353,7 +357,7 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 - **BOJ 데이터**: solved.ac API
 - **Codeforces 데이터**: Codeforces API + 크롤링
 - **LeetCode 데이터**: LeetCode GraphQL(공개), 내 제출은 세션 쿠키
-- **DB**: SQLAlchemy 2.0 ORM + Alembic 마이그레이션, SQLite (로컬) / PostgreSQL (배포)
+- **DB**: SQLAlchemy 2.0 ORM + Alembic 마이그레이션, SQLite (로컬) / PostgreSQL + pgvector (배포)
 - **배포**: GCP Cloud Run
 
 ## 환경변수 전체 목록
@@ -375,7 +379,8 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 | `OPENAI_MAX_TOKENS` | 선택 | 리뷰와 번역 응답 최대 토큰 (기본값: 리뷰 `2048`, 번역 `2000`) |
 | `OPENAI_REPORT_MAX_TOKENS` | 선택 | 종합 리포트 응답 최대 토큰 (기본값: `1024`) |
 | `OPENAI_TEMPERATURE` | 선택 | 문제 번역 temperature (기본값: `0.3`) |
-| `OPENAI_TIMEOUT_SECONDS` | 선택 | LLM 호출(리뷰, 리포트, 번역) 공통 타임아웃(초) (기본값: `15`) |
+| `OPENAI_EMBEDDING_MODEL` | 선택 | 비슷한 지난 지적을 찾는 임베딩 모델. 설정하지 않으면 찾지 않는다. 같은 지적으로 볼 거리는 `gemini-embedding-2` 에 맞췄다 |
+| `OPENAI_TIMEOUT_SECONDS` | 선택 | LLM 호출(리뷰, 리포트, 번역, 임베딩) 공통 타임아웃(초) (기본값: `15`) |
 | `OPENAI_MAX_RETRIES` | 선택 | LLM 호출 재시도 횟수 (기본값: `1`) |
 | `GOOGLE_CLIENT_ID` | 운영 필수 | 구글 로그인 OAuth 클라이언트 ID(웹 애플리케이션, 리디렉션 URI `<APPLICATION_URL>/auth/google/callback`) |
 | `GOOGLE_CLIENT_SECRET` | 운영 필수 | 구글 로그인 OAuth 클라이언트 보안 비밀. 세션 쿠키 서명 키도 여기서 파생한다. 바꾸면 모든 로그인이 풀린다 |

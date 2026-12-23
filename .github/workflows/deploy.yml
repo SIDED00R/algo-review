@@ -62,9 +62,9 @@ jobs:
         dialect: [sqlite, postgres]
     services:
       # 두 매트릭스 다리에서 항상 뜨지만 sqlite 다리에선 놀고 있을 뿐(무해).
-      # 이미지 major 는 운영 Cloud SQL(POSTGRES_15)과 일치시킨다.
+      # PostgreSQL major 와 pgvector 버전은 운영 Cloud SQL(POSTGRES_15)과 일치시킨다.
       postgres:
-        image: postgres:15
+        image: pgvector/pgvector:0.8.7-pg15
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: test

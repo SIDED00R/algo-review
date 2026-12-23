@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     openai_max_tokens: int | None = None
     openai_report_max_tokens: int = 1024
     openai_temperature: float = 0.3
+    # 비슷한 지난 지적을 찾는 임베딩 모델. 비우면 찾지 않는다. 바꾸면 모든 지적을 다시 임베딩한다.
+    openai_embedding_model: str = ""
     # 재시도는 타임아웃과 곱해져 실효 상한을 만든다 — 둘을 함께 조절할 수 있어야 한다.
     openai_max_retries: int = 1
     openai_timeout_seconds: int = 15

@@ -5,12 +5,14 @@
 - pool_pre_ping 으로 Cloud SQL 온디맨드 재시작 후의 stale 커넥션을 자동 복구한다.
 """
 
+import json
+import math
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache
 
-from sqlalchemy import Engine, create_engine, make_url
+from sqlalchemy import Engine, create_engine, event, make_url
 from sqlalchemy.orm import Session
 
 from config import Settings
@@ -33,7 +35,20 @@ def _create_engine() -> Engine:
     if make_url(url).get_backend_name() == "sqlite":
         # FastAPI 동기 라우트는 스레드풀에서 돌고 커넥션이 스레드를 넘나든다.
         kwargs["connect_args"] = {"check_same_thread": False}
+        engine = create_engine(url, **kwargs)
+        event.listen(engine, "connect", _add_cosine_distance)
+        return engine
     return create_engine(url, **kwargs)
+
+
+def _add_cosine_distance(connection, _record) -> None:
+    """운영 PostgreSQL 의 pgvector 가 주는 cosine_distance 를 SQLite 에도 만든다."""
+    connection.create_function("cosine_distance", 2, _compute_cosine_distance, deterministic=True)
+
+
+def _compute_cosine_distance(left: str, right: str) -> float:
+    left_values, right_values = json.loads(left), json.loads(right)
+    return 1 - math.sumprod(left_values, right_values) / (math.hypot(*left_values) * math.hypot(*right_values))
 
 
 def dispose_engine() -> None:

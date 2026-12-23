@@ -9,12 +9,12 @@ import threading
 
 import pytest
 from conftest import IS_POSTGRES
-from sqlalchemy import event
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 import db
 from db.connection import open_session
-from db.tables import TagStatistic
+from db.tables import TagStatistic, WeaknessEmbedding
 
 pytestmark = pytest.mark.skipif(
     not IS_POSTGRES, reason="SQLite 는 쓰기를 직렬화해 이 경합이 재현되지 않는다 (CI postgres 다리 전용)"
@@ -148,3 +148,38 @@ def test_update_pending_review_concurrent_fills_only_one_succeeds():
     assert errors == []
     assert sorted(results) == [False, False, False, False, False, False, False, True]
     assert db.get_reviews_by_problem("boj", "1")[0]["efficiency"] == "good"
+
+
+@pytest.mark.parametrize(
+    ("meeting_point", "review_ids_by_worker", "expected_ids"),
+    [
+        # 각자 다른 회차를 넣어 잠근 뒤 만난다. 한 트랜잭션이면 서로의 회차를 기다려 교착이 된다.
+        pytest.param("after_flush", [(1, 2), (2, 1)], [1, 2], id="opposite_order"),
+        # 둘 다 회차 1이 없다고 본 뒤 넣는다. 진 쪽이 자기 나머지 회차까지 버리면 안 된다.
+        pytest.param("before_flush", [(1, 2), (1, 3)], [1, 2, 3], id="same_first"),
+    ],
+)
+def test_save_weakness_embeddings_overlapping_batches_saves_every_review(
+    meeting_point, review_ids_by_worker, expected_ids
+):
+    """벡터가 밀렸을 때 두 회차를 함께 열면 배치가 겹친다. 교착이면 503, 유실이면 빈 목록이 된다."""
+    gate, thread_state = threading.Barrier(2), threading.local()
+
+    def wait_for_other_insert(*_):
+        if not getattr(thread_state, "has_waited", False):
+            thread_state.has_waited = True
+            gate.wait(timeout=30)
+
+    def save(i):
+        embeddings = [(review_id, 0, [1.0] * 768) for review_id in review_ids_by_worker[i]]
+        db.save_weakness_embeddings("model", embeddings)
+
+    event.listen(Session, meeting_point, wait_for_other_insert)
+    try:
+        _, errors = _run_concurrently(save, 2)
+    finally:
+        event.remove(Session, meeting_point, wait_for_other_insert)
+    assert errors == []
+
+    with open_session() as session:
+        assert sorted(session.scalars(select(WeaknessEmbedding.review_id))) == expected_ids

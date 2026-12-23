@@ -42,7 +42,52 @@ function buildReviewFeedbackHtml(review) {
   const feedbackHtml = review.feedback
     ? `<div class="points"><h3>설명</h3><div class="markdown-body">${renderMarkdown(review.feedback)}</div></div>`
     : '';
-  return `${betterHtml}${buildPointsHtml('고칠 점', review.weaknesses)}${buildPointsHtml('잘한 점', review.strengths)}${feedbackHtml}`;
+  // 비슷한 지난 지적은 showSimilarWeaknesses 가 나중에 채운다.
+  return `${betterHtml}${buildPointsHtml('고칠 점', review.weaknesses)}<div class="points hidden" data-similar-weaknesses></div>${buildPointsHtml('잘한 점', review.strengths)}${feedbackHtml}`;
+}
+
+function buildSimilarWeaknessHtml(group) {
+  const itemsHtml = group.items.map(
+    item => `
+      <li>${escapeHtml(item.text)}
+        <button type="button" class="btn-ghost" data-similar-platform="${escapeHtml(item.platform)}"
+          data-similar-reference="${escapeHtml(item.problem_reference)}"
+          data-similar-review-id="${item.review_id}">${escapeHtml(item.title)}</button>
+        <span class="hint">${escapeHtml(formatLocalDate(item.created_at))}</span>
+      </li>`
+  );
+  return `
+    <p>${escapeHtml(group.weakness)} <span class="hint">지난 ${group.problem_count}문제</span></p>
+    <ul>${itemsHtml.join('')}</ul>`;
+}
+
+/** 다른 문제에서 받은 비슷한 지적을 고칠 점 아래에 채운다. 없거나 불러오지 못하면 자리를 숨겨 둔다. */
+async function showSimilarWeaknesses(container, review) {
+  if (!review.weaknesses?.length) return;
+  const box = container.querySelector('[data-similar-weaknesses]');
+  let groups;
+  try {
+    const data = await fetchJsonOk(
+      `/api/reviews/${review.id}/similar-weaknesses`
+    );
+    groups = data.weaknesses;
+  } catch {
+    return;
+  }
+  if (!groups.length) return;
+  box.innerHTML = `<h3>전에도 받은 지적</h3>${groups.map(buildSimilarWeaknessHtml).join('')}`;
+  box.classList.remove('hidden');
+  box.querySelectorAll('[data-similar-reference]').forEach(button => {
+    const {similarPlatform, similarReference, similarReviewId} = button.dataset;
+    button.addEventListener('click', () =>
+      openReviewModal(
+        similarPlatform,
+        similarReference,
+        0,
+        Number(similarReviewId)
+      )
+    );
+  });
 }
 
 /** 어느 문제의 리뷰인지 — 원래 사이트로 가는 제목과 태그. */

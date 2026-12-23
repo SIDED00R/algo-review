@@ -9,8 +9,11 @@
   컬럼 이름을 명시한다. 운영 스키마의 컬럼 이름은 그대로다.
 """
 
+from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import Index, Integer, Text, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+EMBEDDING_DIMENSIONS = 768
 
 
 class Base(DeclarativeBase):
@@ -54,6 +57,18 @@ class Review(Base):
         # 없으면 platform 인덱스로 고른 행을 전부 임시 B-트리에 넣어 정렬한다.
         Index("idx_reviews_platform_created", "platform", "created_at"),
     )
+
+
+class WeaknessEmbedding(Base):
+    __tablename__ = "weakness_embeddings"
+
+    # reviews.weaknesses 배열의 position 번째 문장(0부터)이다. 문장은 reviews 에만 둔다.
+    review_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    # 모델이 다르면 벡터를 비교할 수 없다.
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    # SQLite 에는 '[0.1,0.2,…]' 글자로 들어간다.
+    embedding: Mapped[list[float]] = mapped_column(VECTOR(EMBEDDING_DIMENSIONS), nullable=False)
 
 
 class TagStatistic(Base):

@@ -57,8 +57,13 @@ function bindLedgerRows(content, reviews) {
   });
 }
 
-/** 기록 창을 연다. index 는 먼저 보일 회차다(0 이 최신). */
-async function openReviewModal(platform, problemReference, index = 0) {
+/** 기록 창을 연다. index 는 먼저 보일 회차다(0 이 최신). 회차 id 만 알면 reviewId 로 넘긴다. */
+async function openReviewModal(
+  platform,
+  problemReference,
+  index = 0,
+  reviewId = null
+) {
   const modal = document.getElementById('review-modal');
   const content = document.getElementById('modal-content');
   const token = ++reviewModalToken;
@@ -78,7 +83,9 @@ async function openReviewModal(platform, problemReference, index = 0) {
     if (token !== reviewModalToken) return;
     const reviews = data.reviews;
     if (!reviews.length) throw new Error('기록이 없습니다.');
-    const shownIndex = Math.min(index, reviews.length - 1);
+    const foundIndex = reviews.findIndex(review => review.id === reviewId);
+    const shownIndex =
+      foundIndex >= 0 ? foundIndex : Math.min(index, reviews.length - 1);
     content.innerHTML = buildReviewModalHtml(reviews, data.mark, shownIndex);
     bindProblemMark(content, platform, problemReference, data.mark);
     bindLedgerRows(content, reviews);
@@ -132,8 +139,14 @@ function renderReviewDetail(reviews, index) {
   // index 0 이 최신 회차 — 서버의 재리뷰/재푸시는 문제의 최신 회차를 대상으로 동작한다.
   const actionHtml = buildRereviewActionHtml(review, isPending, index === 0);
   const previous = reviews[index + 1];
-  document.getElementById('submission-detail-area').innerHTML =
-    buildReviewDetailHtml(review, isPending, actionHtml, Boolean(previous));
+  const detailArea = document.getElementById('submission-detail-area');
+  detailArea.innerHTML = buildReviewDetailHtml(
+    review,
+    isPending,
+    actionHtml,
+    Boolean(previous)
+  );
+  if (!isPending) showSimilarWeaknesses(detailArea, review);
 
   document
     .getElementById('code-diff-btn')
