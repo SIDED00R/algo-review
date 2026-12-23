@@ -4,25 +4,39 @@
 """
 
 import threading
+import time
+
+from fastapi import HTTPException
 
 
-class ClientRateLimit:
+class RateLimiter:
     """최근 60초 호출을 요청자 키별로 센다.
 
     키별 상한과 키에 관계없는 전체 상한을 함께 건다. 기록한 키 수가 상한을 넘으면 가장 오래 조용한 키부터
     버려, 키가 끝없이 바뀌어도 기록이 자라지 않는다.
     """
 
-    def __init__(self, per_client_limit: int, total_limit: int, max_clients: int) -> None:
+    def __init__(self, per_client_limit: int, total_limit: int, max_clients: int, message: str) -> None:
         self._per_client_limit = per_client_limit
         self._total_limit = total_limit
         self._max_clients = max_clients
+        self._message = message
         self._lock = threading.Lock()
         self._calls_by_client: dict[str, list[float]] = {}
         self._calls: list[float] = []
 
-    def try_acquire(self, client: str, now: float) -> bool:
-        """상한 안이면 호출을 기록하고 True, 넘으면 기록하지 않고 False."""
+    def enforce(self, client: str) -> None:
+        """상한 안이면 호출을 기록하고, 넘으면 기록하지 않고 429 를 낸다."""
+        if not self._try_acquire(client, time.time()):
+            raise HTTPException(status_code=429, detail=self._message)
+
+    def clear(self) -> None:
+        """기록을 모두 비운다."""
+        with self._lock:
+            self._calls_by_client.clear()
+            self._calls.clear()
+
+    def _try_acquire(self, client: str, now: float) -> bool:
         cutoff = now - 60
         with self._lock:
             # 조용해진 키는 지운다 — 지우지 않으면 요청한 키 수만큼 계속 자란다.
@@ -42,9 +56,3 @@ class ClientRateLimit:
                 for key in oldest_first[: len(self._calls_by_client) - self._max_clients]:
                     del self._calls_by_client[key]
             return True
-
-    def clear(self) -> None:
-        """기록을 모두 비운다."""
-        with self._lock:
-            self._calls_by_client.clear()
-            self._calls.clear()

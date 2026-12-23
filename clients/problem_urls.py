@@ -2,7 +2,7 @@
 
 from clients.codeforces import build_codeforces_problem_url
 from clients.leetcode import build_leetcode_problem_url
-from platforms import build_unsupported_platform_error
+from definitions.platforms import build_unsupported_platform_error
 
 
 def get_problem_url(platform: str, problem_reference: str | int) -> str:

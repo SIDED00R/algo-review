@@ -36,8 +36,7 @@ const LANGUAGE_PATTERNS = [
     'Python 3',
     /\bdef\s+\w+\s*\(|\bprint\s*\(|\binput\s*\(|\brange\s*\(|\bimport\s+\w/,
   ],
-  // 6) SQL 은 마지막 — 다른 언어의 문자열 안에 든 SELECT 가 먼저 잡히지 않게. 대소문자를 패턴에
-  //    적는다(테스트 파서가 플래그를 옮기지 않는다).
+  // 6) SQL 은 마지막 — 다른 언어의 문자열 안에 든 SELECT 가 먼저 잡히지 않게.
   ['MySQL', /\b(?:SELECT|select)\b[\s\S]*?\b(?:FROM|from)\b/],
 ];
 

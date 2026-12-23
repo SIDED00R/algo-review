@@ -3,8 +3,8 @@
 import pytest
 
 import db
-import recommender
 from clients import solved_ac
+from services import recommender
 
 
 def _save_boj_solved(problem_id, tier, tags):

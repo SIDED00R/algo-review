@@ -1,21 +1,18 @@
+"""제출 코드 한 건의 리뷰 — 프롬프트를 만들어 LLM 에 묻고 답을 저장 가능한 형태로 읽는다."""
+
 import json
 import logging
 import re
 
-from claude_gate import ask_claude
 from config import settings
-from llm_client import get_choice_text, get_client, require_choice
-from platforms import PLATFORM_LABELS, build_unsupported_platform_error
+from definitions.platforms import PLATFORM_LABELS, build_unsupported_platform_error
+from llm.claude_gate import ask_claude
+from llm.llm_client import GPT_MODEL, get_choice_text, get_client, require_choice
 
 logger = logging.getLogger("uvicorn.error")
 
-GPT_MODEL = settings.openai_model or "gpt-4o"
-_MAX_TOKENS_REVIEW = settings.openai_max_tokens or 2048
-_MAX_TOKENS_REPORT = settings.openai_report_max_tokens
+_MAX_TOKENS = settings.openai_max_tokens or 2048
 _MAX_STATEMENT_CHARACTERS = 2000
-# 리포트에 싣는 개선할 점 — 유형마다 최근 것 몇 개를, 문장마다 이만큼만.
-_REPORT_EXAMPLES_PER_TYPE = 3
-_REPORT_EXAMPLE_CHARACTERS = 200
 # clients.solved_ac.get_problem_statement 가 붙이는 예제 머리. 라벨이 바뀌면 글자 단위로 자른다.
 _SAMPLE_HEAD = "\n\n【예제 입력 "
 
@@ -32,16 +29,6 @@ _FENCE_HINTS = (
     ("rust", "rust"),
     ("go", "go"),
 )
-
-
-def is_sql_language(language: str) -> bool:
-    return bool(_SQL_LANGUAGE_RE.search(language or ""))
-
-
-def _get_fence_hint(language: str) -> str:
-    lowered = (language or "").lower()
-    return next((hint for marker, hint in _FENCE_HINTS if marker in lowered), "")
-
 
 _SYSTEM_PROMPT_ALGORITHM = """당신은 알고리즘 코드 리뷰 전문가입니다.
 주어진 경쟁 프로그래밍 문제와 사용자의 풀이 코드를 분석하여 구체적이고 교육적인 피드백을 제공합니다.
@@ -101,12 +88,23 @@ efficiency 기준:
 - ok: 통과는 하지만 더 나은 작성법이 있는 쿼리
 - poor: 결과가 틀리거나 비용이 큰 방식으로 작성된 쿼리"""
 
-
 # JSON 의 유효한 이스케이프 하나, 또는 그 밖의 백슬래시 하나.
 _ESCAPE_OR_STRAY_BACKSLASH = re.compile(r'\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})|\\')
 # 본문 전체를 감싼 코드 펜스. Claude 경로(claude_client)는 JSON 모드 없이 부르므로 답을
 # ```json … ``` 로 감싸 줄 때가 있다.
 _WHOLE_CODE_FENCE = re.compile(r"^```[A-Za-z]*[ \t]*\n(.*)\n```$", re.S)
+
+_STRING_FIELDS = ("complexity", "space_complexity", "better_algorithm", "feedback")
+_LIST_FIELDS = ("strengths", "weaknesses")
+
+
+def _is_sql_language(language: str) -> bool:
+    return bool(_SQL_LANGUAGE_RE.search(language or ""))
+
+
+def _get_fence_hint(language: str) -> str:
+    lowered = (language or "").lower()
+    return next((hint for marker, hint in _FENCE_HINTS if marker in lowered), "")
 
 
 def _escape_stray_backslashes(raw: str) -> str:
@@ -134,10 +132,6 @@ def parse_review_json(raw: str) -> dict:
         # JSONDecodeError 는 ValueError 의 서브클래스다. 라우터의 '사용자용 안내'
         # 분기는 ValueError 메시지를 그대로 노출한다.
         raise ValueError("AI 응답을 JSON 으로 해석하지 못했습니다. 모델 설정(OPENAI_MODEL)을 확인해주세요.") from e
-
-
-_STRING_FIELDS = ("complexity", "space_complexity", "better_algorithm", "feedback")
-_LIST_FIELDS = ("strengths", "weaknesses")
 
 
 def normalize_review_result(result: dict) -> dict:
@@ -171,7 +165,7 @@ def _shorten_statement(statement: str) -> str:
     return statement[:cut] + "\n…(본문이 길어 이하 생략)"
 
 
-def build_review_prompts(
+def _build_review_prompts(
     problem_information: dict, problem_statement: str, code: str, language: str = ""
 ) -> tuple[str, str]:
     """(system, user) 프롬프트. SQL 언어면 쿼리 리뷰 판을, 아니면 알고리즘 판을 쓴다 — JSON 키는 같다."""
@@ -181,7 +175,7 @@ def build_review_prompts(
         raise build_unsupported_platform_error(platform)
     platform_label = PLATFORM_LABELS[platform]
     problem_label = problem_information.get("problem_reference") or problem_information.get("id")
-    sql = is_sql_language(language)
+    sql = _is_sql_language(language)
     kind = "SQL 문제와 쿼리" if sql else "문제와 풀이 코드"
 
     user_prompt = f"""다음 {platform_label} {kind}를 분석해주세요.
@@ -207,7 +201,7 @@ def build_review_prompts(
 
 
 def analyze_code(problem_information: dict, problem_statement: str, code: str, language: str = "") -> dict:
-    system_prompt, user_prompt = build_review_prompts(problem_information, problem_statement, code, language)
+    system_prompt, user_prompt = _build_review_prompts(problem_information, problem_statement, code, language)
 
     claude_raw = ask_claude(system_prompt, user_prompt)
     if claude_raw is not None:
@@ -228,99 +222,15 @@ def analyze_code(problem_information: dict, problem_statement: str, code: str, l
             {"role": "user", "content": user_prompt},
         ],
         response_format={"type": "json_object"},
-        max_tokens=_MAX_TOKENS_REVIEW,
+        max_tokens=_MAX_TOKENS,
     )
 
     require_choice(response)
     if response.choices[0].finish_reason == "length":
         # max_tokens 에 걸려 JSON 이 중간에 잘렸다. 사람이 읽을 수 있는 에러로 분기한다.
-        raise ValueError(f"AI 응답이 최대 토큰({_MAX_TOKENS_REVIEW})을 초과해 잘렸습니다. 코드가 너무 길 수 있습니다.")
+        raise ValueError(f"AI 응답이 최대 토큰({_MAX_TOKENS})을 초과해 잘렸습니다. 코드가 너무 길 수 있습니다.")
 
     raw = get_choice_text(response)
     if not raw:
         raise ValueError("AI 가 빈 응답을 돌려줬습니다. 잠시 후 다시 시도해주세요.")
     return normalize_review_result(parse_review_json(raw))
-
-
-def get_cumulative_analysis(tag_statistics: list[dict], review_history: list[dict], weaknesses: list[dict]) -> str:
-    # 빈 입력 안내는 라우터(routes/report.py)가 400 으로 낸다.
-
-    prompt = _build_cumulative_prompt(tag_statistics, review_history, weaknesses)
-    claude_text = ask_claude("", prompt)
-    if claude_text is not None:
-        return claude_text
-    return _ask_cumulative_report(prompt)
-
-
-def _build_weakness_text(weaknesses: list[dict]) -> str:
-    """유형마다 문제 수와 최근 지적 _REPORT_EXAMPLES_PER_TYPE 개. weaknesses 는 group_weaknesses 의 결과다."""
-    lines = []
-    for group in weaknesses:
-        lines.append(f"- {group['label']}: 문제 {group['problem_count']}개")
-        lines += [
-            f"  - {item['title']}: {item['text'][:_REPORT_EXAMPLE_CHARACTERS]}"
-            for item in group["items"][:_REPORT_EXAMPLES_PER_TYPE]
-        ]
-    return "\n".join(lines) or "(없음)"
-
-
-def _build_cumulative_prompt(tag_statistics: list[dict], review_history: list[dict], weaknesses: list[dict]) -> str:
-    """태그 통계 상위 20개, 최근 풀이 10개, 유형별로 묶은 개선할 점으로 누적 분석 프롬프트를 만든다."""
-    statistics_text = "\n".join(
-        f"- {statistic['tag']}: 총 {statistic['total_count']}회 "
-        f"(잘함 {statistic['good_count']}회, 부족 {statistic['poor_count']}회)"
-        for statistic in tag_statistics[:20]
-    )
-
-    recent_problems = "\n".join(
-        # tier_name 을 쓴다. CF 행은 tier 가 항상 0 이다.
-        # tier_name 은 BOJ 가 "Gold V", CF 가 "Codeforces 1400" 으로 양쪽 다 의미를 갖는다.
-        f"- [{review['tier_name'] or '난이도 미상'}] {review['title']} ({', '.join(review['tags'][:3])})"
-        f" → {review['efficiency']}"
-        for review in review_history[:10]
-    )
-
-    prompt = f"""다음은 알고리즘 문제 풀이 누적 데이터입니다. 모든 분석은 반드시 한국어로 작성하세요.
-
-## 태그별 통계
-{statistics_text}
-
-## 최근 풀이 기록
-{recent_problems}
-
-## 리뷰에서 받은 개선할 점 (유형별)
-{_build_weakness_text(weaknesses)}
-
-이 데이터를 분석하여:
-1. 강점 알고리즘 영역 (2-3가지)
-2. 취약 알고리즘 영역 (2-3가지)
-3. 되풀이되는 지적과 고치는 방법 (2-3가지)
-4. 학습 우선순위 추천
-5. 전반적인 성장 방향
-
-을 300자 이상으로 설명해주세요."""
-    return prompt
-
-
-def _ask_cumulative_report(prompt: str) -> str:
-    """OpenAI 호환 엔드포인트에 누적 분석을 묻는다. 잘리거나 비면 ValueError."""
-    client = get_client()
-    response = client.chat.completions.create(
-        model=GPT_MODEL,
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=_MAX_TOKENS_REPORT,
-    )
-
-    # 인덱싱보다 먼저 확인한다. 순서가 바뀌면 빈 응답에서 IndexError 가 난다.
-    require_choice(response)
-    if response.choices[0].finish_reason == "length":
-        # max_tokens 에 걸려 리포트가 중간에서 잘렸다. 사람이 읽을 수 있는 에러로 분기한다.
-        raise ValueError(
-            f"AI 응답이 최대 토큰({_MAX_TOKENS_REPORT})을 초과해 잘렸습니다. 데이터가 너무 많을 수 있습니다."
-        )
-
-    text = get_choice_text(response)
-    if not text.strip():
-        # 빈 문자열을 그대로 반환하면 프론트가 오류 안내 없이 빈 카드를 그린다.
-        raise ValueError("AI 가 빈 응답을 돌려줬습니다. 잠시 후 다시 시도해주세요.")
-    return text

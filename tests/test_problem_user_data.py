@@ -3,8 +3,8 @@
 import pytest
 
 import db
-import problem_tutor
 from config import settings
+from llm import problem_tutor
 from routes import problem_hint
 
 

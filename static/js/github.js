@@ -58,7 +58,7 @@ async function loadGithubRepositories(repositorySelect, targetRepository) {
 }
 
 async function saveGithubRepository(repository) {
-  const messageElement = document.getElementById('github-repo-msg');
+  const messageElement = document.getElementById('github-repository-msg');
   try {
     await fetchJsonOk(
       '/auth/github/repo',
@@ -96,7 +96,9 @@ async function loadGithubStatus() {
       return;
     }
     showConnectedGithubUi(iconButton, statusBadge, connectInner, data.username);
-    const repositorySelect = document.getElementById('github-repo-select');
+    const repositorySelect = document.getElementById(
+      'github-repository-select'
+    );
     await loadGithubRepositories(repositorySelect, data.target_repository);
     if (!repositorySelect.dataset.bound) {
       // 데이터 로딩 함수 안에서 리스너를 걸면 재호출 시 누적된다.
@@ -142,7 +144,7 @@ document
     try {
       await fetchJsonOk('/auth/github', {method: 'DELETE'}, '연결 해제 실패');
     } catch (e) {
-      const messageElement = document.getElementById('github-repo-msg');
+      const messageElement = document.getElementById('github-repository-msg');
       if (messageElement) {
         messageElement.textContent = e.message;
         messageElement.className = 'action-msg bad';

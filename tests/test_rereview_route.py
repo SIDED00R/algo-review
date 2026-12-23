@@ -7,10 +7,11 @@ import json
 
 import pytest
 
-import claude_client
 import clients
 import db
 from config import settings
+from definitions.review_efficiency import PENDING_EFFICIENCY
+from llm import claude_client
 from routes import rereview
 
 _LLM_ANSWER = json.dumps(
@@ -60,7 +61,7 @@ def _capture_github_push(monkeypatch):
 
 
 def _install_fake_llm(monkeypatch, complete):
-    """Claude 호출 대역. 돌려준 JSON 은 analyzer 가 실제로 해석한다."""
+    """Claude 호출 대역. 돌려준 JSON 은 code_review 가 실제로 해석한다."""
     monkeypatch.setattr(settings, "openai_api_key", "test-key")
     monkeypatch.setattr(claude_client, "is_configured", lambda: True)
     monkeypatch.setattr(claude_client, "complete", complete)
@@ -87,12 +88,12 @@ def test_rereview_new_pending_round_during_llm_call_result_and_push_use_reviewed
     """LLM 이 도는 사이 같은 문제의 대기 회차가 하나 더 쌓여도 결과와 README 는 리뷰한 회차의 것이어야 한다.
     최신 대기 행에 쓰면 리뷰한 적 없는 코드가 리뷰 결과를 갖고 그대로 GitHub 에 올라간다."""
     at_time("2026-01-01T00:00:00")
-    _save(db.PENDING_EFFICIENCY, code="코드 A", problem_statement="문제 본문")
+    _save(PENDING_EFFICIENCY, code="코드 A", problem_statement="문제 본문")
     pushed = _capture_github_push(monkeypatch)
 
     def _answer_while_user_resubmits(system_prompt, user_prompt):
         at_time("2026-01-02T00:00:00")
-        _save(db.PENDING_EFFICIENCY, code="코드 B")
+        _save(PENDING_EFFICIENCY, code="코드 B")
         return _LLM_ANSWER
 
     _install_fake_llm(monkeypatch, _answer_while_user_resubmits)
@@ -102,5 +103,5 @@ def test_rereview_new_pending_round_during_llm_call_result_and_push_use_reviewed
     rounds = db.get_reviews_by_problem("boj", "1000")
     assert len(rounds) == 2
     assert (rounds[1]["code"], rounds[1]["efficiency"]) == ("코드 A", "poor")
-    assert (rounds[0]["code"], rounds[0]["efficiency"]) == ("코드 B", db.PENDING_EFFICIENCY)
+    assert (rounds[0]["code"], rounds[0]["efficiency"]) == ("코드 B", PENDING_EFFICIENCY)
     assert pushed["files"][1]["content"] == "코드 A"

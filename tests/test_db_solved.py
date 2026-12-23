@@ -33,7 +33,8 @@ def test_fill_missing_solved_values_fills_only_empty_columns():
     save_solved(platform="codeforces", problem_reference="2A", solved_at="2026-01-01T00:00:00+00:00")
     fetched = {"code": "새 코드", "language": "C++", "solved_at": "2026-05-05T00:00:00+00:00"}
 
-    db.fill_missing_solved_values("codeforces", [{"problem_reference": ref, **fetched} for ref in ("1A", "2A")])
+    submissions = [{"problem_reference": reference, **fetched} for reference in ("1A", "2A")]
+    db.fill_missing_solved_values("codeforces", submissions)
 
     first, second = (db.claim_solved_problem("codeforces", reference) for reference in ("1A", "2A"))
     assert (first["code"], first["language"], first["solved_at"]) == ("원래 코드", "Python 3", fetched["solved_at"])

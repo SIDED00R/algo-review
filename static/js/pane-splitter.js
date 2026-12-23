@@ -1,8 +1,6 @@
-// 분할 손잡이 — 두 패널 사이의 role="separator" 요소를 끌거나(포인터 캡처) 화살표 키로 움직여 첫 패널의
-// 비율을 컨테이너의 CSS 변수(`NN%`)에 쓴다. 비율을 % 로 두므로 창 크기가 바뀌어도 레이아웃이 따라오고,
-// 저장값도 화면 크기에 묶이지 않는다. 저장은 local-storage.js 의 readLocalStorage/writeLocalStorage 를 쓴다.
-// 최소 크기는 CSS 가 실제로 지키고(clamp() 의 양 끝 — 상하 분할의 아래 패널은 낮은 창에서 min-height 가 지킨다),
-// 여기서는 같은 수치로 aria-valuenow·저장값을 맞춘다(컨테이너가 첫 패널 최소보다 작으면 100 으로 막는다).
+// 분할 손잡이 — 두 패널 사이의 role="separator" 요소를 끌거나 화살표 키로 움직여 첫 패널의 비율을 컨테이너의 CSS 변수(`NN%`)에
+// 쓴다. % 라 창 크기가 바뀌어도 레이아웃이 따라오고 저장값도 화면 크기에 묶이지 않는다. 최소 크기는 CSS 가 지키고(clamp() 의
+// 양 끝, 상하 분할의 아래 패널은 낮은 창에서 min-height), 여기서는 같은 수치로 aria-valuenow·저장값을 맞춘다.
 (function () {
   const KEY_STEP_PERCENT = 2;
   const PAGE_STEP_PERCENT = 10;

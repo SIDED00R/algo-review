@@ -6,7 +6,7 @@ None 을 받은 호출부는 OpenAI 호환 엔드포인트(llm_client)로 진행
 
 import logging
 
-import claude_client
+from llm import claude_client
 
 logger = logging.getLogger("uvicorn.error")
 

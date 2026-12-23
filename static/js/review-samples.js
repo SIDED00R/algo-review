@@ -1,5 +1,5 @@
 // 코드 리뷰 탭의 예제 실행 — 리뷰를 받기 전에 문제의 공개 예제를 돌려 본다. 판정과 그리기는 문제 뷰어와 같다
-// (problem-modal.js 의 runSampleCase, LeetCode 는 leetcode-judge.js 의 renderLeetcodeRun).
+// (viewer-samples.js 의 runSampleCase, LeetCode 는 leetcode-judge.js 의 renderLeetcodeRun).
 const reviewRunButton = document.getElementById('review-run-btn');
 const reviewRunResult = document.getElementById('review-run-result');
 reviewRunButton.dataset.label = '예제 실행';
@@ -58,6 +58,20 @@ async function runReviewLeetcodeCases(samples, payload, reference, token) {
   reviewRunResult.innerHTML = renderLeetcodeRun(result, samples.length);
 }
 
+/** 번호 칸에 적은 문제의 공개 예제와 식별자. 칸에는 문제 주소나 LeetCode 번호도 들어가 서버가 푼 식별자로 찾는다. */
+async function fetchReviewSamples(platform) {
+  const {problem_reference: reference} = await lookupProblem(
+    platform,
+    problemIdInput.value.trim()
+  );
+  const {samples} = await fetchJsonOk(
+    `/api/problem/samples?${buildListQuery({platform, reference})}`,
+    undefined,
+    '예제를 가져오지 못했습니다.'
+  );
+  return {samples, reference};
+}
+
 async function runReviewSamples() {
   const payload = readReviewPayload();
   const inputError = findRunInputError(payload, problemIdInput.value.trim());
@@ -70,29 +84,11 @@ async function runReviewSamples() {
   reviewRunResult.innerHTML =
     '<div class="test-case pending"><span class="spinner spinner-sm"></span> 예제를 가져오는 중...</div>';
   try {
-    // 번호 칸에는 문제 주소나 LeetCode 번호도 들어간다 — 서버가 푼 식별자로 예제를 찾는다.
-    const problem = await lookupProblem(
-      payload.platform,
-      problemIdInput.value.trim()
-    );
-    const query = buildListQuery({
-      platform: payload.platform,
-      reference: problem.problem_reference,
-    });
-    const {samples} = await fetchJsonOk(
-      `/api/problem/samples?${query}`,
-      undefined,
-      '예제를 가져오지 못했습니다.'
-    );
+    const {samples, reference} = await fetchReviewSamples(payload.platform);
     if (token !== reviewRunToken) return;
     if (!samples.length) throw new Error('이 문제는 공개 예제가 없습니다.');
     if (payload.platform === 'leetcode')
-      await runReviewLeetcodeCases(
-        samples,
-        payload,
-        problem.problem_reference,
-        token
-      );
+      await runReviewLeetcodeCases(samples, payload, reference, token);
     else
       await runReviewCases(
         samples,

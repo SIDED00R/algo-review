@@ -3,6 +3,8 @@
 // 비교표 칸 수 상한. 넘으면 브라우저가 멈출 만큼 느려져 비교하지 않는다.
 const MAX_DIFF_CELLS = 4_000_000;
 
+const DIFF_MARKS = {same: ' ', removed: '-', added: '+'};
+
 /** 두 줄 목록의 최장 공통 부분 수열 길이 표. lengths[i][j] 는 before[i:] 와 after[j:] 의 길이다. */
 function buildCommonLengths(before, after) {
   const lengths = Array.from(
@@ -53,8 +55,6 @@ function splitCodeLines(code) {
     .split('\n')
     .map(line => line.trimEnd());
 }
-
-const DIFF_MARKS = {same: ' ', removed: '-', added: '+'};
 
 /** 이전 코드에서 지금 코드로 바뀐 줄을 표시한 HTML. */
 function buildCodeDiffHtml(beforeCode, afterCode) {

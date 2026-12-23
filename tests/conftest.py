@@ -1,12 +1,7 @@
-"""테스트 픽스처.
+"""테스트 픽스처. 한 실행은 한 방언만 쓴다.
 
-방언은 프로세스 단위로 고정된다 — 한 테스트 실행 안에서 sqlite/postgres 를 섞지 않는다.
-CI 는 dialect 매트릭스로 같은 스위트를 두 방언에 각각 돌린다(.github/workflows/deploy.yml).
-
-- sqlite(기본): 테스트마다 tmp 파일 DB 를 새로 만들고 엔진을 리셋한다.
-- postgres(CI, DB_TYPE=postgres): 세션 전체가 한 DB 를 공유하고 테스트마다 테이블을 비운다.
-
-in-memory sqlite 는 쓰지 않는다 — alembic 이 별도 커넥션으로 붙으면 스키마가 사라진다.
+sqlite(기본)는 테스트마다 임시 파일 DB 를 새로 만든다 — in-memory 는 alembic 이 별도 커넥션으로 붙으면
+스키마가 사라진다. postgres(CI, DB_TYPE=postgres)는 한 DB 를 공유하고 테스트마다 테이블을 비운다.
 """
 
 import pathlib
@@ -25,7 +20,7 @@ from db.connection import dispose_engine, open_session
 from db.tables import Base
 from routes import execute as execute_route
 from routes import leetcode_judge as leetcode_judge_route
-from routes import problem_cache
+from routes.problem_cache import viewer_cache
 
 # 모델에서 유도한다 — 손으로 적으면 새 테이블을 목록에 넣지 않아도 아무것도 실패하지 않고,
 # postgres 다리에서 그 테이블만 비워지지 않아 테스트 간 조용한 오염이 생긴다.
@@ -77,15 +72,10 @@ def no_login_gate(monkeypatch):
 
 
 def assert_disposable_target(url):
-    """이 DB 를 마이그레이션하고 지워도 되는지 확인한다.
+    """스위트가 마이그레이션하고 전 테이블을 비워도 되는 DB 가 아니면 멈춘다.
 
-    스위트는 마이그레이션과 전 테이블 DELETE 를 수행한다. 격리가 어긋나면 실DB 가 대상이
-    되므로, 조용히 진행하지 않고 즉시 멈춘다.
-
-    sqlite 는 **리포 밖**이면서 파일명이 정확히 `test.db` 이거나 경로에 `pytest` 세그먼트가
-    있는 것만 허용한다. `"test" in name` 같은 부분일치는 `latest.db`·`contest.db`·
-    `protest.db` 를 통과시킨다 — 개발자가 `.env` 에
-    `DATABASE_URL=sqlite:///.../contest.db` 를 두면 그 파일이 마이그레이션과 테스트 쓰기의 대상이 된다.
+    sqlite 는 리포 밖이면서 파일명이 정확히 `test.db` 이거나 경로에 `pytest` 세그먼트가 있는 것만 허용한다 —
+    부분일치로 보면 개발자 `.env` 의 `contest.db` 같은 실제 DB 가 통과한다.
     """
     backend = url.get_backend_name()
     if backend.startswith("sqlite"):
@@ -117,11 +107,11 @@ def clean_process_caches():
     DB 는 테스트마다 갈아끼우는데 이 값들은 모듈 전역이라 남는다 — 앞 테스트가 심은
     상태가 뒤 테스트의 판정을 바꾼다.
     """
-    db.reset_tag_statistics_rebuild_flag()
+    db.reset_tag_statistics_cooldown()
     solved_ac.clear_tag_names()
     codeforces.reset_codeforces_problemset()
     leetcode.reset_leetcode_caches()
-    problem_cache.reset_problem_cache()
+    viewer_cache.clear()
     yield
 
 

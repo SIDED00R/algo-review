@@ -1,12 +1,13 @@
 from fastapi import APIRouter, HTTPException
 
-import analyzer
 import db
-import recommender
-import weakness_types
+from definitions import weakness_types
+from definitions.review_efficiency import PENDING_EFFICIENCY
+from llm import cumulative_report
 from routes.average_difficulty import get_average_difficulty
 from routes.request_validation import build_unsupported_platform_response, require_openai_key, require_platform
 from routes.upstream_failures import run_llm
+from services import recommender
 
 router = APIRouter()
 
@@ -29,8 +30,8 @@ def create_report(platform: str = "boj") -> dict:
     platform = require_platform(platform)
     require_openai_key()
 
-    # tag_statistics 와 history 는 같은 플랫폼이어야 짝이 맞는다 — analyzer.get_cumulative_analysis
-    # 가 태그 통계와 최근 풀이 기록을 함께 프롬프트에 넣는다.
+    # tag_statistics 와 history 는 같은 플랫폼이어야 짝이 맞는다 — get_cumulative_analysis 가
+    # 태그 통계와 최근 풀이 기록을 함께 프롬프트에 넣는다.
     if platform == "boj":
         tag_statistics = db.get_tag_statistics()
     elif platform in ("codeforces", "leetcode"):
@@ -43,14 +44,14 @@ def create_report(platform: str = "boj") -> dict:
 
     # 대기 행은 판정이 없어 프롬프트에 '→ pending' 으로 새어 나간다 — 리포트에서는 제외한다.
     history = [
-        review
-        for review in db.get_review_history(20, platform=platform)
-        if review["efficiency"] != db.PENDING_EFFICIENCY
+        review for review in db.get_review_history(20, platform=platform) if review["efficiency"] != PENDING_EFFICIENCY
     ][:10]
     weaknesses = weakness_types.group_weaknesses(db.get_weaknesses(platform))
     weak_tags = _find_weak_tags(platform)
 
-    content = run_llm("리포트 생성 실패", analyzer.get_cumulative_analysis, tag_statistics, history, weaknesses)
+    content = run_llm(
+        "리포트 생성 실패", cumulative_report.get_cumulative_analysis, tag_statistics, history, weaknesses
+    )
     return db.save_report(platform, content, weak_tags)
 
 

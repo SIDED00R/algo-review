@@ -1,12 +1,7 @@
 """SQLAlchemy 2.0 ORM 모델 — 운영 스키마와 컬럼·기본값·인덱스명이 일치한다.
 
-주의:
-- 날짜 컬럼(created_at/imported_at/updated_at)은 Text 로 유지한다. 기존 데이터가 ISO 문자열이고
-  ISO 는 사전순=시간순이라 정렬이 유효하다. DateTime 으로 바꾸면 기존 행 파싱이 깨진다.
-- tags/strengths/weaknesses 는 Text + json 문자열로 유지한다(운영 컬럼이 TEXT).
-- 인덱스명은 기존과 정확히 일치시켜야 향후 autogenerate 가 drop/create 노이즈를 내지 않는다.
-- 속성 이름과 DB 컬럼 이름이 다른 것(problem_reference ← problem_ref, target_repository ← target_repo)은
-  컬럼 이름을 명시한다. 운영 스키마의 컬럼 이름은 그대로다.
+날짜 컬럼(created_at 등)은 ISO 문자열을 담는 Text 다 — 사전순이 곧 시간순이라 그대로 정렬한다.
+속성 이름이 컬럼 이름과 다른 것(problem_reference ← problem_ref 등)은 컬럼 이름을 명시한다.
 """
 
 from pgvector.sqlalchemy import VECTOR
@@ -40,8 +35,8 @@ class Review(Base):
     strengths: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'[]'"))
     weaknesses: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'[]'"))
     language: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
-    # 불러오기로 폼을 복원할 때 쓴다. 사용자가 붙여 넣은 원문만 담는다 —
-    # 서버가 스크래핑한 본문은 재제출 시 어차피 다시 해석된다(routes/problem_resolve.py).
+    # 불러오기로 폼을 복원할 때 쓴다. 리뷰를 저장할 때 사용자가 붙여 넣은 원문을 담는다 —
+    # 서버가 스크래핑한 본문은 재제출 시 다시 해석된다(routes/problem_resolve.py).
     problem_statement: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     # 문제 뷰어에서 잰 풀이 시간(초). 재지 않은 회차는 0 이다.
     solve_seconds: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
@@ -122,8 +117,8 @@ class ApiCache(Base):
 class CodeDraft(Base):
     __tablename__ = "code_drafts"
 
-    # 키 하나가 에디터 자리 하나다 — 문제 뷰어는 '{platform}:{ref}', 언어별 풀이 모드는 '{platform}:{ref}:{language}',
-    # 코드 리뷰 탭은 'review'.
+    # 키 하나가 에디터 자리 하나다 — 문제 뷰어는 '{platform}:{reference}', 언어별 풀이 모드는
+    # '{platform}:{reference}:{language}', 코드 리뷰 탭은 'review'.
     draft_key: Mapped[str] = mapped_column(Text, primary_key=True)
     code: Mapped[str] = mapped_column(Text, nullable=False)
     # 복원할 때 되돌릴 언어 선택 값이다.
@@ -166,7 +161,7 @@ class RecommendationFeedback(Base):
 
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
     problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
-    # recommender.FEEDBACKS 의 키.
+    # services.recommender.FEEDBACKS 의 키.
     feedback: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[str] = mapped_column(Text, nullable=False)
 
@@ -187,7 +182,7 @@ class ProblemHint(Base):
 
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
     problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
-    # 1 부터 센다(problem_tutor.HINT_STEPS).
+    # 1 부터 센다(llm.problem_tutor.HINT_STEPS).
     step: Mapped[int] = mapped_column(Integer, primary_key=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[str] = mapped_column(Text, nullable=False)
@@ -210,7 +205,7 @@ class LanguageSolution(Base):
     # 리뷰한 문제를 다른 언어로 다시 푼 풀이다. 문제·언어마다 최신 하나만 둔다.
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
     problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
-    # 인앱 실행 언어 값(programming_languages.RUN_LANGUAGES 각 항목의 첫 값)이다.
+    # 인앱 실행 언어 값(definitions.programming_languages.RUN_LANGUAGES 각 항목의 첫 값)이다.
     language: Mapped[str] = mapped_column(Text, primary_key=True)
     code: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[str] = mapped_column(Text, nullable=False)
@@ -242,5 +237,5 @@ class ProblemCatalog(Base):
     __tablename__ = "problem_catalogs"
 
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
-    # 이 시각이 지나면 문제 목록을 다시 확인한다(problem_catalog.update_due_catalogs).
+    # 이 시각이 지나면 문제 목록을 다시 확인한다(services.problem_catalog.update_due_catalogs).
     next_check_at: Mapped[str] = mapped_column(Text, nullable=False)

@@ -6,9 +6,7 @@ Create Date: 2026-12-22 23:00:00.000000
 
 세 사이트의 문제 목록과, 사이트마다 목록을 다시 확인할 시각을 담는 표를 더한다.
 추천이 이 목록을 읽으므로 외부 검색 결과를 담던 캐시(`pool:v1:`)는 지운다.
-
-alembic_version 이 없던 기존 DB 는 baseline 부터 다시 실행되고 인스턴스 둘이 동시에 올릴 수도 있다 —
-표가 이미 있는지 확인하고 만든다.
+표가 이미 있으면 건너뛴다(이유는 baseline).
 """
 
 from collections.abc import Sequence

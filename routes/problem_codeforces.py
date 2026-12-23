@@ -5,14 +5,14 @@ from fastapi import APIRouter, HTTPException
 
 import clients as api_client
 from clients.codeforces import normalize_codeforces_problem_reference
-from routes import problem_cache
+from routes.problem_cache import viewer_cache
 from routes.statement_translation import translate_or_keep_original
 from routes.upstream_failures import build_upstream_failure
 
 router = APIRouter()
 
 
-@router.get("/api/problem/cf/{problem_reference}", response_model=None)
+@router.get("/api/problem/codeforces/{problem_reference}", response_model=None)
 async def get_codeforces_problem(problem_reference: str) -> dict:
     # 정규화한 형태를 캐시 키로 쓴다 — `4A`·`4/A`·`4-A` 는 같은 문제인데 대문자화만
     # 하면 항목이 셋으로 갈리고, 404 메시지도 입력에 따라 흔들린다.
@@ -21,7 +21,7 @@ async def get_codeforces_problem(problem_reference: str) -> dict:
     except ValueError:
         raise HTTPException(status_code=400, detail="잘못된 문제 번호 형식 (예: 4A, 1234B)") from None
     cache_key = f"cf:{reference_key}"
-    return await problem_cache.run_deduplicated(
+    return await viewer_cache.run_deduplicated(
         cache_key, lambda: _scrape_and_translate(cache_key, reference_key, problem_reference)
     )
 
@@ -58,7 +58,7 @@ async def _scrape_and_translate(cache_key: str, reference_key: str, problem_refe
     }
     # 본문이 없는 200 페이지(구조 변경, 점검)를 오래 저장하면 그 문제는 계속 빈 화면이다.
     all_ok = bool(statement_ko) and statement_ok and input_ok and output_ok and note_ok
-    await problem_cache.save_result(cache_key, result, all_ok)
+    await viewer_cache.save_result(cache_key, result, all_ok)
     return result
 
 

@@ -2,26 +2,27 @@ import re
 from datetime import UTC, datetime
 
 import db
-from difficulty_levels import LEETCODE_DIFFICULTY_NAMES, LEVEL_LIMITS, TIER_LABELS
-from platforms import build_unsupported_platform_error
+from definitions.difficulty_levels import LEETCODE_DIFFICULTY_NAMES, LEVEL_LIMITS, TIER_LABELS
+from definitions.platforms import build_unsupported_platform_error
+from definitions.problem_tags import CORE_TAGS
 from timestamps import parse_stored
 
-TIER_RANGE_LOW = 1
-TIER_RANGE_SAME_HIGH = 2
-TIER_RANGE_HARD_LOW = 3
-TIER_RANGE_HARD_HIGH = 5
-SAME_PER_TAG = 1
-HARD_PER_TAG = 2
+_TIER_RANGE_LOW = 1
+_TIER_RANGE_SAME_HIGH = 2
+_TIER_RANGE_HARD_LOW = 3
+_TIER_RANGE_HARD_HIGH = 5
+_SAME_PER_TAG = 1
+_HARD_PER_TAG = 2
 
-CODEFORCES_RANGE_LOW = 100
-CODEFORCES_RANGE_SAME_HIGH = 100
-CODEFORCES_RANGE_HARD_HIGH = 500
+_CODEFORCES_RANGE_LOW = 100
+_CODEFORCES_RANGE_SAME_HIGH = 100
+_CODEFORCES_RANGE_HARD_HIGH = 500
 
-LEETCODE_TIER_MIN, LEETCODE_TIER_MAX = 1, 3  # Easy ~ Hard
+_LEETCODE_TIER_MIN, _LEETCODE_TIER_MAX = 1, 3  # Easy ~ Hard
 
 WANTED_TAG_COUNT = 3  # 추천을 채울 태그 수
-MAX_TRIED_TAG_COUNT = 6  # 문제가 없는 태그를 건너뛰며 시도하는 최대 태그 수
-NEAR_LEVEL_BELOW = 3  # 백준: 평균 티어 - 3 이상에서 푼 문제만 '지금 수준의 풀이'로 센다
+_MAX_TRIED_TAG_COUNT = 6  # 문제가 없는 태그를 건너뛰며 시도하는 최대 태그 수
+_NEAR_LEVEL_BELOW = 3  # 백준: 평균 티어 - 3 이상에서 푼 문제만 '지금 수준의 풀이'로 센다
 
 # 추천받은 문제에 남기는 반응 — (키, 이름). 셋 다 그 문제를 다시 추천하지 않는다.
 # '너무 쉬움'과 '너무 어려움'은 다음 추천의 난이도를 옮긴다.
@@ -32,102 +33,6 @@ _MAX_LEVEL_SHIFT = 3
 _LEVEL_SHIFT_SIZE = {"boj": 1, "codeforces": 100, "leetcode": 1}
 # 한 단계를 옮기는 데 필요한 반응 수. LeetCode 는 난이도가 셋뿐이라 두 번 모여야 옮긴다.
 _FEEDBACKS_PER_SHIFT = {"boj": 1, "codeforces": 1, "leetcode": 2}
-
-# 추천 후보가 되는 핵심 태그(코딩 테스트 단골 분야) — (검색 키, 표시 이름).
-# 희귀 태그(런타임 전의 전처리·3차원 기하학 등)는 인기 문제가 거의 없어, 취약 1~3위가 되면 추천이 통째로 빈다.
-# 순서는 대략 문제 수 순이다 — 한 번도 안 푼 태그끼리는 점수가 같아 이 순서로 시도한다.
-# 백준 키는 solved.ac v4 /tags, CF 는 problemset 태그, LC 는 topicTag slug·이름과 2026-12 에 대조했다.
-# 백준 표시 이름은 그 key 의 v4 names.ko 와 같아야 한다 — 저장된 태그 이름(v4 names.ko)을 이 이름과 직접 대조한다.
-CORE_TAGS = {
-    "boj": [
-        ("impl", "구현"),
-        ("math", "수학"),
-        ("ds", "자료 구조"),
-        ("graph", "그래프"),
-        ("dp", "다이나믹 프로그래밍"),
-        ("greedy", "그리디"),
-        ("string", "문자열"),
-        ("brute", "브루트포싱"),
-        ("graph_traversal", "그래프 탐색"),
-        ("sort", "정렬"),
-        ("tree", "트리"),
-        ("number_theory", "정수론"),
-        ("segtree", "세그먼트 트리"),
-        ("binary_search", "이분 탐색"),
-        ("prefix_sum", "누적 합"),
-        ("sim", "시뮬레이션"),
-        ("bfs", "너비 우선 탐색"),
-        ("bitmask", "비트마스킹"),
-        ("shortest_path", "최단 경로"),
-        ("dfs", "깊이 우선 탐색"),
-        ("dsu", "분리 집합"),
-        ("backtrack", "백트래킹"),
-        ("pq", "우선순위 큐"),
-        ("parametric_search", "매개 변수 탐색"),
-        ("dnc", "분할 정복"),
-        ("stack", "스택"),
-        ("two_pointer", "두 포인터"),
-        ("toposort", "위상 정렬"),
-        ("mst", "최소 스패닝 트리"),
-        ("combinatorics", "조합론"),
-    ],
-    "codeforces": [
-        (tag, tag)
-        for tag in (
-            "greedy",
-            "math",
-            "implementation",
-            "dp",
-            "constructive algorithms",
-            "data structures",
-            "brute force",
-            "binary search",
-            "sortings",
-            "graphs",
-            "dfs and similar",
-            "trees",
-            "number theory",
-            "combinatorics",
-            "strings",
-            "bitmasks",
-            "two pointers",
-            "dsu",
-            "divide and conquer",
-            "shortest paths",
-            "hashing",
-        )
-    ],
-    "leetcode": [
-        ("array", "Array"),
-        ("string", "String"),
-        ("hash-table", "Hash Table"),
-        ("math", "Math"),
-        ("dynamic-programming", "Dynamic Programming"),
-        ("sorting", "Sorting"),
-        ("greedy", "Greedy"),
-        ("binary-search", "Binary Search"),
-        ("depth-first-search", "Depth-First Search"),
-        ("bit-manipulation", "Bit Manipulation"),
-        ("prefix-sum", "Prefix Sum"),
-        ("tree", "Tree"),
-        ("two-pointers", "Two Pointers"),
-        ("breadth-first-search", "Breadth-First Search"),
-        ("heap-priority-queue", "Heap (Priority Queue)"),
-        ("simulation", "Simulation"),
-        ("graph", "Graph Theory"),
-        ("stack", "Stack"),
-        ("binary-tree", "Binary Tree"),
-        ("sliding-window", "Sliding Window"),
-        ("backtracking", "Backtracking"),
-        ("union-find", "Union-Find"),
-        ("linked-list", "Linked List"),
-        ("divide-and-conquer", "Divide and Conquer"),
-        ("trie", "Trie"),
-        ("shortest-path", "Shortest Path"),
-        ("topological-sort", "Topological Sort"),
-        ("database", "Database"),
-    ],
-}
 
 
 def count_level_shift(platform: str, feedbacks: list[dict]) -> int:
@@ -149,10 +54,10 @@ def _build_boj_bands(average_tier: float) -> tuple[int, int, int, int]:
     """(same_min, same_max, hard_min, hard_max) — 검색 밴드와 표시 문구가 같은 값을 쓴다."""
     tier = int(average_tier)
     return (
-        max(1, tier - TIER_RANGE_LOW),
-        min(30, tier + TIER_RANGE_SAME_HIGH),
-        min(30, tier + TIER_RANGE_HARD_LOW),
-        min(30, tier + TIER_RANGE_HARD_HIGH),
+        max(1, tier - _TIER_RANGE_LOW),
+        min(30, tier + _TIER_RANGE_SAME_HIGH),
+        min(30, tier + _TIER_RANGE_HARD_LOW),
+        min(30, tier + _TIER_RANGE_HARD_HIGH),
     )
 
 
@@ -165,10 +70,10 @@ def _build_codeforces_bands(average_rating: float) -> tuple[int, int, int, int]:
     """
     rating = int(average_rating)
     return (
-        max(800, rating - CODEFORCES_RANGE_LOW),
-        min(3500, rating + CODEFORCES_RANGE_SAME_HIGH),
-        min(3500, rating + CODEFORCES_RANGE_SAME_HIGH + 1),
-        min(3500, rating + CODEFORCES_RANGE_HARD_HIGH),
+        max(800, rating - _CODEFORCES_RANGE_LOW),
+        min(3500, rating + _CODEFORCES_RANGE_SAME_HIGH),
+        min(3500, rating + _CODEFORCES_RANGE_SAME_HIGH + 1),
+        min(3500, rating + _CODEFORCES_RANGE_HARD_HIGH),
     )
 
 
@@ -176,8 +81,8 @@ def _build_leetcode_bands(average_tier: float) -> tuple[int, int, int, int]:
     """(same_min, same_max, hard_min, hard_max) — 난이도가 3단계라 same 은 평균 난이도 하나,
     hard 는 한 단계 위부터 Hard 까지다. Hard 평균이면 둘이 같은 밴드가 된다(id 로 중복 제거).
     반올림은 half-up — routes.average_difficulty 의 라벨·프런트 배지와 같은 규칙이다."""
-    level = min(LEETCODE_TIER_MAX, max(LEETCODE_TIER_MIN, int(average_tier + 0.5)))
-    return level, level, min(LEETCODE_TIER_MAX, level + 1), LEETCODE_TIER_MAX
+    level = min(_LEETCODE_TIER_MAX, max(_LEETCODE_TIER_MIN, int(average_tier + 0.5)))
+    return level, level, min(_LEETCODE_TIER_MAX, level + 1), _LEETCODE_TIER_MAX
 
 
 def build_bands(
@@ -188,7 +93,7 @@ def build_bands(
     범위를 주면 아래 절반이 same(쉬운 쪽), 위 절반이 hard 다. 한쪽 끝만 주면 다른 끝은 자동 범위의 끝을 쓰되,
     범위가 자동 범위의 폭보다 좁아지면 그 폭까지 넓힌다(한계에서 멈춤). 평균 10 이면 자동 범위는 9~15(폭 6)라
     최소 골드 V(11) → 11~17, 최소 다이아 V(21) → 21~27(다이아 V ~ 루비 IV)이다.
-    끝값 검증은 호출부(difficulty_levels.check_level_range)가 한다.
+    끝값 검증은 호출부(definitions.difficulty_levels.check_level_range)가 한다.
     """
     if platform == "boj":
         automatic = _build_boj_bands(average)
@@ -268,9 +173,9 @@ def _find_core_search_tag(platform: str, stored_tag: str) -> str | None:
     return next((search for search, name in CORE_TAGS[platform] if lowered == name.lower() or slug == search), None)
 
 
-def get_near_level_floor(platform: str, average: float) -> int | None:
+def _get_near_level_floor(platform: str, average: float) -> int | None:
     """'지금 수준의 풀이'로 셀 최저 티어. 백준만 — CF 기록은 tier 가 0 이고, LC 는 난이도가 셋뿐이다."""
-    return max(1, int(average) - NEAR_LEVEL_BELOW) if platform == "boj" else None
+    return max(1, int(average) - _NEAR_LEVEL_BELOW) if platform == "boj" else None
 
 
 def build_chosen_tag_candidate(platform: str, average: float, search_tag: str) -> dict:
@@ -295,7 +200,7 @@ def find_weak_core_tags(platform: str, average: float) -> list[dict]:
     # 핵심 태그는 검색 키로 묶어 센다 — 옛 이름과 새 이름이 같은 핵심 태그면 한 태그다. 나머지는 이름 그대로.
     tag_data = db.get_tag_weakness_data(
         platform=platform,
-        min_tier=get_near_level_floor(platform, average),
+        min_tier=_get_near_level_floor(platform, average),
         tag_key=lambda name: _find_core_search_tag(platform, name) or name,
     )
     if not tag_data:
@@ -316,9 +221,9 @@ def find_weak_core_tags(platform: str, average: float) -> list[dict]:
     return _score_tags(candidates)
 
 
-def build_reason_text(platform: str, candidate: dict, average: float) -> str:
+def _build_reason_text(platform: str, candidate: dict, average: float) -> str:
     """추천 이유 한 줄 — 예: '실버 IV 이상에서 2문제, 마지막 기록 45일 전, 비효율 판정 50%'."""
-    floor = get_near_level_floor(platform, average)
+    floor = _get_near_level_floor(platform, average)
     where = f"{TIER_LABELS[floor]} 이상에서 " if floor is not None else ""
     count = candidate["solve_count"]
     parts = [f"{where}{count}문제" if count else f"{where}푼 문제 없음"]
@@ -346,9 +251,9 @@ def get_recommendations(
     average: float,
     tag_share: int = 1,
 ) -> list[dict]:
-    """취약한 후보부터 태그마다 쉬운 쪽(same) SAME_PER_TAG 개, 어려운 쪽(hard) HARD_PER_TAG 개를 고른다.
+    """취약한 후보부터 태그마다 쉬운 쪽(same) _SAME_PER_TAG 개, 어려운 쪽(hard) _HARD_PER_TAG 개를 고른다.
 
-    안 푼 문제가 없는 태그는 건너뛰고 다음 후보로 넘어간다 — WANTED_TAG_COUNT 개를 채우거나 MAX_TRIED_TAG_COUNT 개를
+    안 푼 문제가 없는 태그는 건너뛰고 다음 후보로 넘어간다 — WANTED_TAG_COUNT 개를 채우거나 _MAX_TRIED_TAG_COUNT 개를
     시도하면 멈춘다.
     태그가 여럿인 문제가 두 태그에 같이 나오지 않게, 앞 태그에서 고른 문제는 뒤 태그에서 뺀다.
     tag_share 를 주면 태그마다 그 배수만큼 고른다 — 분야 하나만 고른 추천도 문제 수가 같게 할 때 쓴다.
@@ -356,19 +261,19 @@ def get_recommendations(
     same_low, same_high, hard_low, hard_high = band
     exclude = set(extra_exclude or ())  # 고른 문제를 더해 간다
     recommendations = []
-    for candidate in candidates[:MAX_TRIED_TAG_COUNT]:
+    for candidate in candidates[:_MAX_TRIED_TAG_COUNT]:
         if len(recommendations) >= WANTED_TAG_COUNT:
             break
         search_tag = candidate["search_tag"]
-        same = _pick(platform, search_tag, same_low, same_high, exclude, SAME_PER_TAG * tag_share)
-        hard = _pick(platform, search_tag, hard_low, hard_high, exclude, HARD_PER_TAG * tag_share)
+        same = _pick(platform, search_tag, same_low, same_high, exclude, _SAME_PER_TAG * tag_share)
+        hard = _pick(platform, search_tag, hard_low, hard_high, exclude, _HARD_PER_TAG * tag_share)
         if not same and not hard:
             continue
         recommendations.append(
             {
                 "tag": candidate["tag"],
                 "tag_key": search_tag,
-                "reason": build_reason_text(platform, candidate, average),
+                "reason": _build_reason_text(platform, candidate, average),
                 "problems": same + hard,
             }
         )

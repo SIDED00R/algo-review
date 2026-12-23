@@ -1,6 +1,6 @@
 """LeetCode 추천 난이도 밴드 — (same_min, same_max, hard_min, hard_max)."""
 
-import recommender
+from services import recommender
 
 
 def test_build_bands_leetcode_half_average_rounds_up_to_hard():

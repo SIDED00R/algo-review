@@ -14,9 +14,9 @@ import tempfile
 from pathlib import Path
 
 # 줄 맨 앞의 최상위 선언만 본다. 키워드 바로 뒤의 이름 하나만 잡는다(`let a, b` 의 b 는 node 합본 파싱이 잡는다).
-LEXICAL_DECLARATION = re.compile(r"(?:const|let|class)\s+([A-Za-z_$][A-Za-z0-9_$]*)", re.ASCII)
-HOISTED_DECLARATION = re.compile(r"(?:(?:async\s+)?function|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)", re.ASCII)
-ERROR_LINE_NUMBER = re.compile(r":([0-9]+)$")
+_LEXICAL_DECLARATION = re.compile(r"(?:const|let|class)\s+([A-Za-z_$][A-Za-z0-9_$]*)", re.ASCII)
+_HOISTED_DECLARATION = re.compile(r"(?:(?:async\s+)?function|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)", re.ASCII)
+_ERROR_LINE_NUMBER = re.compile(r":([0-9]+)$")
 
 
 def _check_syntax(files: list[Path]) -> bool:
@@ -61,7 +61,7 @@ def _check_combined_scope(files: list[Path]) -> bool:
 def _locate_combined_error(files: list[Path], error_output: str) -> str:
     """합본 줄번호를 원래 파일로 되돌린다. 매핑에 실패해도 그렇다고 말한다 — 어느 파일인지 모른 채 1 로 끝나지 않게."""
     first_line = (error_output.splitlines() or [""])[0]
-    match = ERROR_LINE_NUMBER.search(first_line)
+    match = _ERROR_LINE_NUMBER.search(first_line)
     if match:
         bad_line = int(match.group(1))
         offset = 0
@@ -75,18 +75,15 @@ def _locate_combined_error(files: list[Path], error_output: str) -> str:
 
 def _check_top_level_declarations(files: list[Path]) -> bool:
     print("== 최상위 선언 충돌 검사 ==")
-    # ECMA-262 GlobalDeclarationInstantiation 기준 SyntaxError 조합:
-    #   let/const/class 끼리 중복        → SyntaxError
-    #   let/const/class × function/var   → SyntaxError
-    #   function 끼리 / var 끼리         → 합법
-    # node 없이도 동작한다.
+    # ECMA-262 GlobalDeclarationInstantiation: 같은 이름이 let/const/class 끼리, 또는 let/const/class 와
+    # function/var 에 함께 있으면 SyntaxError 다. function·var 끼리는 합법이다.
     lexical: list[str] = []
     hoisted: set[str] = set()
     for file in files:
         for line in file.read_text(encoding="utf-8").split("\n"):
-            if match := LEXICAL_DECLARATION.match(line):
+            if match := _LEXICAL_DECLARATION.match(line):
                 lexical.append(match.group(1))
-            elif match := HOISTED_DECLARATION.match(line):
+            elif match := _HOISTED_DECLARATION.match(line):
                 hoisted.add(match.group(1))
     lexical_duplicates = sorted({name for name in lexical if lexical.count(name) > 1})
     cross_conflicts = sorted(set(lexical) & hoisted)

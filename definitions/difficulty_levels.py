@@ -1,36 +1,17 @@
 """플랫폼별 난이도 등급 상수 — 백준 티어, Codeforces 레이팅 등급, LeetCode 난이도.
 
-레이어 어디서나 참조하는 순수 값만 둔다(platforms.py 와 같은 이유).
+여러 층이 함께 쓰는 순수 값만 둔다.
 """
 
 import itertools
 
-from platforms import build_unsupported_platform_error
+from definitions.platforms import build_unsupported_platform_error
 
 # 요청으로 고를 수 있는 난이도 끝값(백준 티어 1~30 / CF 레이팅 / LC Easy~Hard).
 LEVEL_LIMITS = {"boj": (1, 30), "codeforces": (800, 3500), "leetcode": (1, 3)}
 
-
-def check_level_range(platform: str, low: int | None, high: int | None) -> None:
-    """주어진 끝값이 플랫폼 한계 안인지, 둘 다 주어졌으면 최소 ≤ 최대인지. 아니면 ValueError(사용자 문구)."""
-    if platform not in LEVEL_LIMITS:
-        raise build_unsupported_platform_error(platform)
-    limit_low, limit_high = LEVEL_LIMITS[platform]
-    for level in (low, high):
-        if level is not None and not limit_low <= level <= limit_high:
-            raise ValueError(f"난이도는 {limit_low}~{limit_high} 사이여야 합니다.")
-    if low is not None and high is not None and low > high:
-        raise ValueError("최소 난이도가 최대 난이도보다 큽니다.")
-
-
-# LeetCode 난이도. reviews.tier 에 1~3 으로 저장하고 tier_name 은 아래 라벨을 쓴다.
+# LeetCode 난이도. reviews.tier 에 1~3 으로 저장하고 tier_name 은 get_leetcode_difficulty_label 을 쓴다.
 LEETCODE_DIFFICULTY_NAMES = {1: "Easy", 2: "Medium", 3: "Hard"}
-
-
-def get_leetcode_difficulty_label(tier: int) -> str:
-    """저장·파싱되는 LeetCode 난이도 표준 라벨: 'LeetCode Easy'. 범위 밖은 'LeetCode Unrated'."""
-    return f"LeetCode {LEETCODE_DIFFICULTY_NAMES.get(tier, 'Unrated')}"
-
 
 # 백준(solved.ac) 티어 그룹 — 그룹마다 5단계, 1(Bronze V)부터 30(Ruby I)까지.
 # (key, 영문 이름, 한글 이름, 약칭 글자). key 는 화면의 배지 색 클래스(tier-<key>)이기도 하다.
@@ -65,6 +46,23 @@ CODEFORCES_RANKS = (
     ("master", "Master", 2100),
     ("grandmaster", "Grandmaster", 2400),
 )
+
+
+def check_level_range(platform: str, low: int | None, high: int | None) -> None:
+    """주어진 끝값이 플랫폼 한계 안인지, 둘 다 주어졌으면 최소 ≤ 최대인지. 아니면 ValueError(사용자 문구)."""
+    if platform not in LEVEL_LIMITS:
+        raise build_unsupported_platform_error(platform)
+    limit_low, limit_high = LEVEL_LIMITS[platform]
+    for level in (low, high):
+        if level is not None and not limit_low <= level <= limit_high:
+            raise ValueError(f"난이도는 {limit_low}~{limit_high} 사이여야 합니다.")
+    if low is not None and high is not None and low > high:
+        raise ValueError("최소 난이도가 최대 난이도보다 큽니다.")
+
+
+def get_leetcode_difficulty_label(tier: int) -> str:
+    """저장·파싱되는 LeetCode 난이도 표준 라벨: 'LeetCode Easy'. 범위 밖은 'LeetCode Unrated'."""
+    return f"LeetCode {LEETCODE_DIFFICULTY_NAMES.get(tier, 'Unrated')}"
 
 
 def get_codeforces_rating_label(rating: int | None) -> str:

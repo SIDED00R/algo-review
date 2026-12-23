@@ -7,8 +7,8 @@ from routes.api_schemas import DraftSaveRequest
 
 router = APIRouter()
 
-# 키 하나가 에디터 자리 하나다 — 문제 뷰어는 `{platform}:{ref}` (예: `codeforces:4A`, `leetcode:two-sum`),
-# 언어별 풀이 모드는 `{platform}:{ref}:{language}` (예: `boj:1260:cpp`), 코드 리뷰 탭은 `review`.
+# 키 하나가 에디터 자리 하나다 — 문제 뷰어는 `{platform}:{reference}` (예: `codeforces:4A`, `leetcode:two-sum`),
+# 언어별 풀이 모드는 `{platform}:{reference}:{language}` (예: `boj:1260:cpp`), 코드 리뷰 탭은 `review`.
 # 이 값이 그대로 PK 가 된다. LeetCode slug 는 길어질 수 있어 상한을 넉넉히 둔다.
 _KEY_PATTERN = re.compile(r"^[A-Za-z0-9:_-]{1,120}$")
 

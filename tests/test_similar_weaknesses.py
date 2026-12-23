@@ -7,8 +7,8 @@ import pytest
 from openai import APIConnectionError
 
 import db
-import similar_weaknesses
 from config import settings
+from llm import similar_weaknesses
 
 # 문장 → '큐를 리스트로 구현' 벡터와의 코사인 유사도. 거리는 1 에서 이 값을 뺀 것이다.
 _SIMILARITY_BY_TEXT = {

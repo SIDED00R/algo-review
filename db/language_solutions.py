@@ -8,7 +8,7 @@ from db.tables import LanguageSolution
 from timestamps import get_utc_now_iso
 
 
-def _to_dict(solution: LanguageSolution) -> dict:
+def _build_solution_dict(solution: LanguageSolution) -> dict:
     return {
         "language": solution.language,
         "code": solution.code,
@@ -25,13 +25,13 @@ def get_language_solutions(platform: str, problem_reference: str) -> list[dict]:
             .where(LanguageSolution.platform == platform, LanguageSolution.problem_reference == problem_reference)
             .order_by(LanguageSolution.updated_at.desc())
         ).all()
-        return [_to_dict(solution) for solution in solutions]
+        return [_build_solution_dict(solution) for solution in solutions]
 
 
 def get_language_solution(platform: str, problem_reference: str, language: str) -> dict | None:
     with open_session() as session:
         solution = session.get(LanguageSolution, (platform, problem_reference, language))
-        return None if solution is None else _to_dict(solution)
+        return None if solution is None else _build_solution_dict(solution)
 
 
 def _upsert_language_solution(platform: str, problem_reference: str, language: str, code: str, now: str) -> None:

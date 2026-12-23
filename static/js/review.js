@@ -3,6 +3,21 @@ const platformSelect = document.getElementById('problem-platform');
 const problemIdInput = document.getElementById('problem-id');
 const problemIdHelp = document.getElementById('problem-id-help');
 
+const CODE_CHANGED_CONFIRM =
+  '리뷰를 받은 뒤 코드나 언어가 바뀌었습니다.\n' +
+  'README 에는 리뷰받은 코드에 대한 내용이 들어갑니다. 지금 코드로 그대로 올릴까요?\n\n' +
+  "취소하고 '리뷰 받기'를 다시 누르면 둘이 맞습니다.";
+// '자동 감지' 는 실패할 수 있다 — 어느 패턴에도 맞지 않는 코드와 PyPy3 는 '' 가 된다.
+// 서버가 빈 언어를 400 으로 막으므로 왕복 전에 정확한 이유로 안내한다.
+const LANGUAGE_UNKNOWN_MESSAGE =
+  '코드에서 언어를 알아내지 못했습니다. 언어를 직접 골라 주세요.';
+
+// 조회 세대 — 번호를 고쳐 쓰는 동안 앞 번호의 늦은 응답을 버린다.
+let problemNameToken = 0;
+
+// 문제 풀이 창에서 잰 풀이 시간 {platform, reference, seconds}. 재지 않았으면 null.
+let reviewSolveTime = null;
+
 function syncProblemInputUi() {
   const specification = getPlatformSpecification(platformSelect.value);
   problemIdInput.placeholder = specification.placeholder;
@@ -14,8 +29,6 @@ syncProblemInputUi();
 // ── 입력한 번호의 제목·난이도 ──
 const problemNameElement = document.getElementById('problem-id-name');
 const reviewLevelElement = document.getElementById('review-level');
-// 조회 세대 — 번호를 고쳐 쓰는 동안 앞 번호의 늦은 응답을 버린다.
-let problemNameToken = 0;
 
 const lookUpReviewProblem = debounce(async () => {
   const token = problemNameToken;
@@ -61,8 +74,7 @@ platformSelect.addEventListener('change', () => {
 });
 problemIdInput.addEventListener('input', changeReviewProblem);
 
-// ── 문제 풀이 창에서 잰 풀이 시간 ── {platform, reference, seconds} 를 리뷰와 함께 기록한다. 재지 않았으면 null.
-let reviewSolveTime = null;
+// ── 문제 풀이 창에서 잰 풀이 시간 ── 리뷰와 함께 기록한다.
 
 function setReviewSolveTime(solveTime) {
   reviewSolveTime = solveTime;
@@ -90,15 +102,6 @@ function finishReviewedProblem(code, solveTime) {
 const reviewButton = document.getElementById('review-btn');
 reviewButton.dataset.label = '리뷰 받기';
 reviewButton.dataset.loadingLabel = '리뷰하는 중...';
-
-const CODE_CHANGED_CONFIRM =
-  '리뷰를 받은 뒤 코드나 언어가 바뀌었습니다.\n' +
-  'README 에는 리뷰받은 코드에 대한 내용이 들어갑니다. 지금 코드로 그대로 올릴까요?\n\n' +
-  "취소하고 '리뷰 받기'를 다시 누르면 둘이 맞습니다.";
-// '자동 감지' 는 실패할 수 있다 — 어느 패턴에도 맞지 않는 코드와 PyPy3 는 '' 가 된다.
-// 서버가 빈 언어를 400 으로 막으므로 왕복 전에 정확한 이유로 안내한다.
-const LANGUAGE_UNKNOWN_MESSAGE =
-  '코드에서 언어를 알아내지 못했습니다. 언어를 직접 골라 주세요.';
 
 // 코드 에디터 + 언어 선택 값 — 리뷰 요청과 GitHub push 가 함께 쓴다.
 function readCodeAndLanguage() {

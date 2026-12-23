@@ -1,16 +1,14 @@
 """화면이 쓰는 선택지·등급표·난이도 범위 — 서버의 원본에서 만들어 페이지에 실어 보낸다.
 
-화면(HTML·JS)은 이 목록을 다시 적지 않는다. 두 벌로 두면 서버의 범위·이름·상한을 바꿀 때
-화면만 옛 값으로 남는다. 서버가 검증하는 값(가져오기 개수 상한·페이지 크기·난이도 범위)은
+화면(HTML·JS)은 이 목록을 다시 적지 않는다. 서버가 검증하는 값(가져오기 개수 상한·페이지 크기·난이도 범위)은
 검증하는 쪽의 상수를 그대로 읽는다.
 """
 
 import json
 
-import recommender
-from db import PENDING_EFFICIENCY, SOLVED_STATUS, UNSOLVED_STATUS
+from db import SOLVED_STATUS, UNSOLVED_STATUS
 from db.paging import DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS
-from difficulty_levels import (
+from definitions.difficulty_levels import (
     CODEFORCES_RANKS,
     LEETCODE_DIFFICULTY_NAMES,
     LEVEL_LIMITS,
@@ -19,11 +17,11 @@ from difficulty_levels import (
     TIER_NAMES,
     TIER_STEPS,
 )
-from platforms import PLATFORM_LABELS
-from problem_tags import COMMON_TAGS
-from problem_tutor import HINT_STEPS
-from programming_languages import DEFAULT_REVIEW_LANGUAGE, REVIEW_LANGUAGES, RUN_LANGUAGES
-from review_efficiency import EFFICIENCY_LABELS
+from definitions.platforms import PLATFORM_LABELS
+from definitions.problem_tags import COMMON_TAGS, CORE_TAGS
+from definitions.programming_languages import DEFAULT_REVIEW_LANGUAGE, REVIEW_LANGUAGES, RUN_LANGUAGES
+from definitions.review_efficiency import EFFICIENCIES, PENDING_EFFICIENCY
+from llm.problem_tutor import HINT_STEPS
 from routes.api_schemas import (
     CODEFORCES_IMPORT_COUNTS,
     CODEFORCES_IMPORT_DEFAULT,
@@ -31,24 +29,25 @@ from routes.api_schemas import (
     LEETCODE_IMPORT_DEFAULT,
     MAX_NOTE_LENGTH,
 )
+from services.recommender import FEEDBACKS
 
 # 화면에 놓는 플랫폼 순서.
 PLATFORM_ORDER = ("boj", "codeforces", "leetcode")
-DEFAULT_PLATFORM = "codeforces"
-DEFAULT_STATISTICS_PLATFORM = "boj"
+_DEFAULT_PLATFORM = "codeforces"
+_DEFAULT_STATISTICS_PLATFORM = "boj"
 
 # Codeforces 난이도 눈금 — 문제 레이팅은 100 단위다.
-CODEFORCES_RATING_STEP = 100
+_CODEFORCES_RATING_STEP = 100
 
-# 서버가 받는 정렬 키와 그 이름. 첫 항목이 기본 정렬이다(db.reviews.get_problems_grouped·db.solved.get_solved_history).
-REVIEW_SORTS = (
+# 서버가 받는 정렬 키와 그 이름. 첫 항목이 기본 정렬이다(db.get_problems_grouped·db.get_solved_history).
+_REVIEW_SORTS = (
     ("recent", "최근순"),
     ("oldest", "오래된순"),
     ("tier_desc", "난이도 높은순"),
     ("tier_asc", "난이도 낮은순"),
-    ("pid_asc", "문제 번호순"),
+    ("problem_id_asc", "문제 번호순"),
 )
-IMPORT_SORTS = (
+_IMPORT_SORTS = (
     ("date-desc", "최근 가져온 순"),
     ("id-asc", "번호 오름차순"),
     ("id-desc", "번호 내림차순"),
@@ -57,14 +56,11 @@ IMPORT_SORTS = (
 )
 
 # 문제 탭의 풀이 여부 조건. 첫 항목(빈 값)은 거르지 않는다(db.problems.search_problems).
-PROBLEM_STATUSES = (
+_PROBLEM_STATUSES = (
     ("", "풀이 여부 모두"),
     (UNSOLVED_STATUS, "안 푼 문제"),
     (SOLVED_STATUS, "푼 문제"),
 )
-
-# 효율 판정(analyzer.py 가 고르는 good/ok/poor + 리뷰 없이 등록한 행) — (키, 이름).
-EFFICIENCIES = (*EFFICIENCY_LABELS.items(), (PENDING_EFFICIENCY, "리뷰 대기"))
 
 
 def _build_boj_levels() -> tuple[list[dict], list[dict]]:
@@ -105,7 +101,7 @@ def _build_codeforces_levels() -> tuple[list[dict], list[dict]]:
             "short": str(rating),
             "group": find_group_key(rating),
         }
-        for rating in range(low_limit, high_limit + 1, CODEFORCES_RATING_STEP)
+        for rating in range(low_limit, high_limit + 1, _CODEFORCES_RATING_STEP)
     ]
     return groups, levels
 
@@ -122,8 +118,9 @@ def _build_leetcode_levels() -> tuple[list[dict], list[dict]]:
     return groups, levels
 
 
-def build_application_metadata() -> dict:
-    levels, level_groups = {}, {}
+def _build_platform_levels() -> tuple[dict, dict]:
+    """플랫폼별 (등급 묶음, 난이도 목록)."""
+    level_groups, levels = {}, {}
     level_builders = (
         ("boj", _build_boj_levels),
         ("codeforces", _build_codeforces_levels),
@@ -131,10 +128,15 @@ def build_application_metadata() -> dict:
     )
     for platform, build in level_builders:
         level_groups[platform], levels[platform] = build()
+    return level_groups, levels
+
+
+def _build_application_metadata() -> dict:
+    level_groups, levels = _build_platform_levels()
     return {
         "platforms": [{"id": platform, "label": PLATFORM_LABELS[platform]} for platform in PLATFORM_ORDER],
-        "default_platform": DEFAULT_PLATFORM,
-        "default_statistics_platform": DEFAULT_STATISTICS_PLATFORM,
+        "default_platform": _DEFAULT_PLATFORM,
+        "default_statistics_platform": _DEFAULT_STATISTICS_PLATFORM,
         "levels": levels,
         "level_groups": level_groups,
         "review_languages": [{"value": value, "label": label, "mode": mode} for value, label, mode in REVIEW_LANGUAGES],
@@ -148,18 +150,18 @@ def build_application_metadata() -> dict:
             "leetcode": {"options": list(LEETCODE_IMPORT_COUNTS), "default": LEETCODE_IMPORT_DEFAULT},
         },
         "page_sizes": {"options": list(PAGE_SIZE_OPTIONS), "default": DEFAULT_PAGE_SIZE},
-        "review_sorts": [{"value": value, "label": label} for value, label in REVIEW_SORTS],
-        "import_sorts": [{"value": value, "label": label} for value, label in IMPORT_SORTS],
-        "problem_statuses": [{"value": value, "label": label} for value, label in PROBLEM_STATUSES],
+        "review_sorts": [{"value": value, "label": label} for value, label in _REVIEW_SORTS],
+        "import_sorts": [{"value": value, "label": label} for value, label in _IMPORT_SORTS],
+        "problem_statuses": [{"value": value, "label": label} for value, label in _PROBLEM_STATUSES],
         # 사이트를 고르지 않았을 때 문제 탭과 찾기 창이 쓰는 태그. 사이트를 고르면 recommend_tags 를 쓴다.
         "problem_tags": [{"value": key, "label": name} for key, name, _keys in COMMON_TAGS],
         "efficiencies": [{"key": key, "label": label} for key, label in EFFICIENCIES],
         "pending_efficiency": PENDING_EFFICIENCY,
         "recommend_tags": {
-            platform: [{"value": search_tag, "label": name} for search_tag, name in recommender.CORE_TAGS[platform]]
+            platform: [{"value": search_tag, "label": name} for search_tag, name in CORE_TAGS[platform]]
             for platform in PLATFORM_ORDER
         },
-        "recommend_feedbacks": [{"key": key, "label": label} for key, label in recommender.FEEDBACKS],
+        "recommend_feedbacks": [{"key": key, "label": label} for key, label in FEEDBACKS],
         "hint_steps": [name for name, _scope in HINT_STEPS],
         "max_note_length": MAX_NOTE_LENGTH,
         # 기록 탭 난이도 필터의 '난이도 없음' 그룹(백준 티어 0).
@@ -169,4 +171,4 @@ def build_application_metadata() -> dict:
 
 def build_application_metadata_script_json() -> str:
     """`<script type="application/json">` 안에 넣을 JSON. `</script>` 로 문서가 끊기지 않게 `<` 를 이스케이프한다."""
-    return json.dumps(build_application_metadata(), ensure_ascii=False).replace("<", "\\u003c")
+    return json.dumps(_build_application_metadata(), ensure_ascii=False).replace("<", "\\u003c")

@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 
 import clients as api_client
 from clients.leetcode_judge import split_example_cases
-from routes import problem_cache
+from routes.problem_cache import viewer_cache
 from routes.request_validation import (
     build_unsupported_platform_response,
     require_platform,
@@ -28,7 +28,7 @@ def list_problem_samples(platform: str, reference: str) -> dict[str, list[dict]]
     """`{"samples": [{input, output}]}`. LeetCode 예제는 입력만 있고 기대 출력은 채점기가 계산한다."""
     platform = require_platform(platform)
     reference = require_problem_reference(platform, reference)
-    cached = problem_cache.get_cached(f"{_VIEWER_CACHE_PREFIX[platform]}:{reference}")
+    cached = viewer_cache.get_cached(f"{_VIEWER_CACHE_PREFIX[platform]}:{reference}")
     return {"samples": cached["samples"] if cached else _fetch_samples(platform, reference)}
 
 

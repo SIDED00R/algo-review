@@ -12,6 +12,12 @@ let statisticsToken = 0;
 // 통계 달력의 주 수. 반쪽 너비의 카드에 가로 스크롤 없이 들어간다.
 const STATISTICS_CALENDAR_WEEKS = 34;
 
+// 이보다 적게 푼 태그는 한두 번의 판정이 비율을 뒤집는다 — 약점으로 읽히지 않게 따로 묶는다.
+const MIN_TAG_SOLVE_COUNT = 5;
+const TAG_ROW_LIMIT = 12;
+
+const WEAKNESS_ITEM_LIMIT = 20;
+
 async function loadStatistics() {
   const platform = selectedStatisticsPlatform;
   const token = ++statisticsToken;
@@ -71,10 +77,6 @@ async function loadActivity(token) {
 }
 
 // ── 자주 막히는 태그 ──
-
-// 이보다 적게 푼 태그는 한두 번의 판정이 비율을 뒤집는다 — 약점으로 읽히지 않게 따로 묶는다.
-const MIN_TAG_SOLVE_COUNT = 5;
-const TAG_ROW_LIMIT = 12;
 
 const getPoorRatio = tagStatistic =>
   tagStatistic.total_count
@@ -159,7 +161,6 @@ function renderTagStatistics(container, {platform, tag_statistics: tags}) {
 }
 
 // ── 반복되는 약점 ── 리뷰의 '개선할 점'을 서버가 유형으로 묶어 준다.
-const WEAKNESS_ITEM_LIMIT = 20;
 
 async function loadWeaknesses(platform, token) {
   const container = document.getElementById('stats-weaknesses');
@@ -181,7 +182,7 @@ function buildWeaknessItemHtml(item) {
   return `
         <li>${escapeHtml(item.text)}
           <button type="button" class="btn-ghost" data-weakness-platform="${escapeHtml(item.platform)}"
-            data-weakness-ref="${escapeHtml(item.problem_reference)}">${escapeHtml(item.title)}</button>
+            data-weakness-reference="${escapeHtml(item.problem_reference)}">${escapeHtml(item.title)}</button>
           <span class="hint">${escapeHtml(formatLocalDate(item.created_at))}</span>
         </li>`;
 }
@@ -213,10 +214,10 @@ function renderWeaknesses(container, weaknesses) {
   container.innerHTML = weaknesses
     .map(group => buildWeaknessGroupHtml(group, highestCount))
     .join('');
-  container.querySelectorAll('[data-weakness-ref]').forEach(button => {
-    const {weaknessPlatform, weaknessRef} = button.dataset;
+  container.querySelectorAll('[data-weakness-reference]').forEach(button => {
+    const {weaknessPlatform, weaknessReference} = button.dataset;
     button.addEventListener('click', () =>
-      openReviewModal(weaknessPlatform, weaknessRef)
+      openReviewModal(weaknessPlatform, weaknessReference)
     );
   });
 }

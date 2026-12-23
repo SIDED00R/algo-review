@@ -3,23 +3,21 @@
 // 요청 세대 토큰 — 탭 전환과 가져오기 3종 완료에서 불려 겹쳐 실행된다.
 let importToken = 0;
 
-// 진행 중인 AI 리뷰의 `platform-ref` 집합. 진행 중 상태를 버튼 노드에만 두면 검색·정렬·
+// 진행 중인 AI 리뷰의 `platform-reference` 집합. 진행 중 상태를 버튼 노드에만 두면 검색·정렬·
 // 페이지 이동이 목록을 innerHTML 로 교체할 때 사라져, 같은 문제에 유료 호출이 두 번 나간다.
 const reviewingKeys = new Set();
 
-// 한꺼번에 AI 리뷰할 문제의 `platform-ref`. 페이지를 넘겨도 남는다. 리뷰 하나가 10~20초라 개수를 막는다.
+// 한꺼번에 AI 리뷰할 문제의 `platform-reference`. 페이지를 넘겨도 남는다. 리뷰 하나가 10~20초라 개수를 막는다.
 const BULK_REVIEW_LIMIT = 5;
 const selectedImportKeys = new Set();
 let isBulkReviewing = false;
 
 const IMPORT_COLUMN_COUNT = 7;
 
-// 목록은 서버가 걸러 준다 — 전 행을 받아 클라이언트에서 거르면 응답이 기록 수에 비례해
-// 자라고, 그 스냅샷을 잡은 클로저가 늦게 끝나 화면을 되돌린다.
+// 거르기·정렬·쪽 나누기는 서버가 한다. 화면은 보고 있는 쪽만 받는다.
 let importPage = 1;
 
-// per_page 는 DOM select 가 정본이다 — 별도 변수를 두면 change 핸들러가 대입을 놓칠 때
-// 요청 페이지 수와 총 페이지 계산이 서로 다른 값을 본다.
+// 한 쪽 개수는 선택칸에서만 읽는다. 요청과 마지막 쪽 계산이 같은 값을 써야 한다.
 const getImportPageSize = () =>
   Number(document.getElementById('import-per-page').value);
 
@@ -132,7 +130,7 @@ async function refreshImportList() {
 const getImportKey = problem =>
   `${problem.platform}-${problem.problem_reference}`;
 
-/** `platform-ref` → [platform, ref]. ref(LeetCode slug)에도 하이픈이 있어 첫 하이픈에서만 가른다. */
+/** `platform-reference` → [platform, reference]. reference(LeetCode slug)에도 하이픈이 있어 첫 하이픈에서만 가른다. */
 function splitImportKey(key) {
   const separatorIndex = key.indexOf('-');
   return [key.slice(0, separatorIndex), key.slice(separatorIndex + 1)];
@@ -187,25 +185,27 @@ function renderImportTable(container, problems) {
       </table>
     </div>`;
 
-  container.querySelectorAll('tr[data-key]').forEach(row => {
-    const {key} = row.dataset;
-    row
-      .querySelector('[data-view-code]')
-      ?.addEventListener('click', event =>
-        toggleImportedCode(row, key, event.currentTarget)
-      );
-    row
-      .querySelector('[data-review-import]')
-      ?.addEventListener('click', event =>
-        requestImportedReview(event.currentTarget, key)
-      );
-    row.querySelector('.import-select').addEventListener('change', event => {
-      if (event.target.checked) selectedImportKeys.add(key);
-      else selectedImportKeys.delete(key);
-      syncBulkReviewControls();
-    });
-  });
+  container.querySelectorAll('tr[data-key]').forEach(bindImportRow);
   syncBulkReviewControls();
+}
+
+function bindImportRow(row) {
+  const {key} = row.dataset;
+  row
+    .querySelector('[data-view-code]')
+    ?.addEventListener('click', event =>
+      toggleImportedCode(row, key, event.currentTarget)
+    );
+  row
+    .querySelector('[data-review-import]')
+    ?.addEventListener('click', event =>
+      requestImportedReview(event.currentTarget, key)
+    );
+  row.querySelector('.import-select').addEventListener('change', event => {
+    if (event.target.checked) selectedImportKeys.add(key);
+    else selectedImportKeys.delete(key);
+    syncBulkReviewControls();
+  });
 }
 
 /** 고른 개수에 맞춰 버튼 글자와 체크박스를 맞춘다. 다 골랐으면 고르지 않은 칸을 잠근다. */
@@ -295,8 +295,7 @@ async function reviewImportedProblem(key) {
   }
 }
 
-// 목록 데이터를 클로저에 잡지 않는다 — 서버가 정본이라 완료 후 그 페이지를 다시 받으면
-// 개수·페이지가 함께 맞는다. 클로저를 잡으면 늦게 끝난 호출이 옛 스냅샷을 되살린다.
+/** 줄의 'AI 리뷰' 버튼. 끝나면 보고 있는 쪽을 서버에서 다시 받아 목록과 개수를 맞춘다. */
 async function requestImportedReview(button, key) {
   button.disabled = true;
   button.innerHTML = '<span class="spinner"></span> 리뷰 중';

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 
-import analyzer
 import db
+from llm import code_review
 from routes.api_schemas import ReviewResponse
 from routes.problem_resolve import resolve_problem_information, resolve_statement
 from routes.request_validation import (
@@ -67,7 +67,7 @@ def _review_claimed_problem(platform: str, problem_reference: str, problem: dict
 
     result = run_llm(
         "코드 분석 실패",
-        analyzer.analyze_code,
+        code_review.analyze_code,
         problem_information,
         statement,
         problem["code"],

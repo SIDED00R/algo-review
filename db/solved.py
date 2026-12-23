@@ -83,10 +83,6 @@ def fill_missing_solved_values(platform: str, submissions: list[dict]) -> None:
 def claim_solved_problem(platform: str, problem_reference: str) -> dict | None:
     """가져온 기록 하나를 **선점**한다 — 성공하면 그 행을 돌려주고 표에서 지운다.
 
-    조회와 삭제를 한 트랜잭션의 단일 DELETE 로 묶는다. 나누면 여러 요청이 전부 조회를
-    통과해 각자 유료 LLM 호출을 하고 리뷰 행을 남긴다(그 문제의 제출 회차가 1이 아니라
-    N 이 된다). 프론트의 진행 중 가드는 탭 로컬이라 두 탭에서 우회된다.
-
     선점에 실패하면(다른 요청이 먼저 집었거나 원래 없다) None 이다. 리뷰가 실패하면
     호출부가 `save_solved_problem` 으로 되돌린다.
     """
@@ -94,7 +90,7 @@ def claim_solved_problem(platform: str, problem_reference: str) -> dict | None:
     problem_reference = str(problem_reference).strip()
     with open_session(commit=True) as session:
         # RETURNING 으로 조회와 삭제를 한 문장에 묶는다 — 나누면 여러 요청이 전부 조회를
-        # 통과한다. SQLite 3.35+ 와 PostgreSQL 모두 DELETE ... RETURNING 을 지원한다.
+        # 통과해 각자 유료 LLM 호출을 한다. SQLite 3.35+ 와 PostgreSQL 모두 DELETE ... RETURNING 을 지원한다.
         row = (
             session.execute(
                 delete(SolvedHistory)
@@ -163,14 +159,14 @@ def get_solved_history(
 ) -> dict:
     """가져온 기록 **한 페이지**. `{"problems": [...], "total": N}`.
 
-    필터·정렬·페이지를 SQL 에서 한다. 난이도 그룹 정의는 프론트 한 곳뿐이고 호출부가
-    tier_min/tier_max 로 풀어서 보낸다. `code` 는 싣지 않고 `has_code` 만 준다.
+    필터·정렬·페이지를 SQL 에서 한다. 난이도 그룹은 호출부가 tier_min/tier_max 로 풀어서
+    보낸다. `code` 는 싣지 않고 `has_code` 만 준다.
     """
     page, per_page = clamp_paging_bounds(page, per_page)
     select_statement = _filter_solved_history(query, platform, tier_min, tier_max)
     order = {
         # 번호순은 problem_id(정수)로 센다 — problem_reference 는 문자열이라 `1000` 이 `999`
-        # 보다 앞선다(`get_problems_grouped` 의 pid_asc 와 같은 규약).
+        # 보다 앞선다(`get_problems_grouped` 의 problem_id_asc 와 같은 규약).
         "id-asc": (SolvedHistory.problem_id.asc(), SolvedHistory.problem_reference.asc()),
         "id-desc": (SolvedHistory.problem_id.desc(), SolvedHistory.problem_reference.desc()),
         "tier-desc": (SolvedHistory.tier.desc(), SolvedHistory.problem_reference.asc()),

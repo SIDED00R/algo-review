@@ -6,8 +6,8 @@ from claude_agent_sdk import AssistantMessage, ResultMessage
 # SDK 가 옵션을 CLI 인자로 옮기는 공개 API 가 없어 내부 transport 로 확인한다.
 from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
 
-import claude_client
-from claude_client import ClaudeUnavailableError
+from llm import claude_client
+from llm.claude_client import ClaudeUnavailableError
 
 
 def _build_result(text="답", *, is_error=False, stop_reason="end_turn", status=None):

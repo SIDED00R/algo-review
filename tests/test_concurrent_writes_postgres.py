@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 import db
 from db.connection import open_session
 from db.tables import TagStatistic, WeaknessEmbedding
+from definitions.review_efficiency import PENDING_EFFICIENCY
 
 pytestmark = pytest.mark.skipif(
     not IS_POSTGRES, reason="SQLite 는 쓰기를 직렬화해 이 경합이 재현되지 않는다 (CI postgres 다리 전용)"
@@ -108,7 +109,7 @@ def test_update_pending_review_concurrent_fills_only_one_succeeds():
         tags=["dp"],
         code="print(1)",
         feedback="",
-        efficiency=db.PENDING_EFFICIENCY,
+        efficiency=PENDING_EFFICIENCY,
         problem_reference="1",
         language="Python 3",
     )

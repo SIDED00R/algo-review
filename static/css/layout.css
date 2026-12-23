@@ -2,149 +2,375 @@
    메뉴는 넓은 화면에서 펼쳐지고, 코드를 쓰는 화면(.is-working)과 중간 폭에서는 아이콘만 남는다.
    좁은 화면에서는 위 줄(.mobile-bar)의 버튼으로 여는 서랍이 된다. */
 
-.shell { display: flex; min-height: 100vh; }
+.shell {
+  display: flex;
+  min-height: 100vh;
+}
 
 .sidebar {
-  position: sticky; top: 0; z-index: var(--z-sidebar);
-  width: var(--w-sidebar); height: 100vh; flex: none;
-  display: flex; flex-direction: column; gap: var(--s-0);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sidebar);
+  width: var(--w-sidebar);
+  height: 100vh;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-0);
   padding: var(--s-5) 14px;
   background: var(--surface-1);
   border-right: var(--bw) solid var(--line);
 }
 
 .brand {
-  display: flex; align-items: center; gap: 11px;
-  padding: 0 10px; margin-bottom: var(--s-4);
-  background: none; border: none; cursor: pointer; text-align: left;
-  font-size: var(--fs-lg); font-weight: 800; white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 10px;
+  margin-bottom: var(--s-4);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  white-space: nowrap;
 }
 .brand-mark {
-  display: grid; place-items: center; flex: none;
-  width: var(--s-6); height: var(--s-6);
-  background: var(--accent); color: var(--accent-fg); border-radius: var(--r);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--s-6);
+  height: var(--s-6);
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-radius: var(--r);
 }
 
 /* 찾기 칸 — 입력칸처럼 보이지만 누르면 찾기 창(finder.js)이 열린다 */
 .sidebar-search {
-  display: flex; align-items: center; gap: 9px;
-  height: 38px; padding: 0 var(--s-3); margin-bottom: 14px; flex: none;
-  background: var(--surface-1); color: var(--fg-dim);
-  border: var(--bw) solid var(--line); border-radius: var(--r);
-  font-size: var(--fs-md); text-align: left; cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  padding: 0 var(--s-3);
+  margin-bottom: 14px;
+  flex: none;
+  background: var(--surface-1);
+  color: var(--fg-dim);
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r);
+  font-size: var(--fs-md);
+  text-align: left;
+  cursor: pointer;
   transition: border-color var(--dur) var(--ease);
 }
-.sidebar-search:hover { border-color: var(--line-strong); }
-.sidebar-search kbd { margin-left: auto; }
-
-kbd {
-  min-width: var(--h-switch); padding: 0 var(--s-1); text-align: center;
-  font-family: inherit; font-size: var(--fs-label); line-height: 1.5;
-  color: var(--fg-muted); background: var(--surface-2);
-  border: var(--bw) solid var(--line); border-radius: var(--r-sm);
+.sidebar-search:hover {
+  border-color: var(--line-strong);
+}
+.sidebar-search kbd {
+  margin-left: auto;
 }
 
-#main-nav { display: flex; flex-direction: column; gap: var(--s-0); min-height: 0; overflow-y: auto; }
+kbd {
+  min-width: var(--h-switch);
+  padding: 0 var(--s-1);
+  text-align: center;
+  font-family: inherit;
+  font-size: var(--fs-label);
+  line-height: 1.5;
+  color: var(--fg-muted);
+  background: var(--surface-2);
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r-sm);
+}
+
+#main-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-0);
+  min-height: 0;
+  overflow-y: auto;
+}
 
 /* 메뉴 항목 — 화면을 바꾸는 탭과 아래쪽 도구(연습장·GitHub·테마)가 같은 모양이다 */
 .menu-item {
-  display: flex; align-items: center; gap: 11px;
-  width: 100%; height: var(--h-tab); padding: 0 var(--s-3); flex: none;
-  background: none; border: none; border-radius: var(--r);
-  color: var(--fg-muted); font-size: var(--fs-md); font-weight: 500;
-  text-align: left; white-space: nowrap; cursor: pointer;
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  height: var(--h-tab);
+  padding: 0 var(--s-3);
+  flex: none;
+  background: none;
+  border: none;
+  border-radius: var(--r);
+  color: var(--fg-muted);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
 }
-.menu-item .icon { width: var(--icon-menu); height: var(--icon-menu); }
-.menu-item:hover { background: var(--neutral-muted); color: var(--fg); }
-.menu-item.active { background: var(--accent-weak); color: var(--accent-text); font-weight: 600; }
+.menu-item .icon {
+  width: var(--icon-menu);
+  height: var(--icon-menu);
+}
+.menu-item:hover {
+  background: var(--neutral-muted);
+  color: var(--fg);
+}
+.menu-item.active {
+  background: var(--accent-weak);
+  color: var(--accent-text);
+  font-weight: 600;
+}
 /* 메뉴 줄은 스크롤 칸이라 바깥에 그린 포커스 링이 잘린다 */
-.menu-item:focus-visible { outline-offset: calc(-1 * var(--bw-2)); border-radius: var(--r); }
+.menu-item:focus-visible {
+  outline-offset: calc(-1 * var(--bw-2));
+  border-radius: var(--r);
+}
 
-.sidebar-foot { margin-top: auto; padding-top: var(--s-3); display: flex; flex-direction: column; gap: var(--s-0); }
+.sidebar-foot {
+  margin-top: auto;
+  padding-top: var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-0);
+}
 
 /* GitHub 연결 — 메뉴 오른쪽으로 펼쳐지는 칸 */
-.github-wrap { position: relative; }
-.github-dropdown {
-  position: absolute; left: calc(100% + var(--s-3)); bottom: 0; z-index: var(--z-dropdown);
-  width: var(--w-popover); padding: var(--s-4);
-  background: var(--surface-1); border: var(--bw) solid var(--line);
-  border-radius: var(--r-lg); box-shadow: var(--shadow-overlay);
+.github-wrap {
+  position: relative;
 }
-.github-dropdown > div { display: flex; flex-direction: column; gap: var(--s-3); }
-#github-username-badge { font-weight: 700; }
+.github-dropdown {
+  position: absolute;
+  left: calc(100% + var(--s-3));
+  bottom: 0;
+  z-index: var(--z-dropdown);
+  width: var(--w-popover);
+  padding: var(--s-4);
+  background: var(--surface-1);
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-overlay);
+}
+.github-dropdown > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+#github-username-badge {
+  font-weight: 700;
+}
 
 /* ═══ 본문 ═══ */
-main { flex: 1; min-width: 0; }
+main {
+  flex: 1;
+  min-width: 0;
+}
 .tab-content {
-  display: none; max-width: calc(var(--w-page) + 2 * var(--pad-page-x)); margin: 0 auto;
+  display: none;
+  max-width: calc(var(--w-page) + 2 * var(--pad-page-x));
+  margin: 0 auto;
   padding: var(--pad-page-y) var(--pad-page-x) var(--s-7);
 }
-.tab-content.active { display: flex; flex-direction: column; gap: var(--s-5); }
+.tab-content.active {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
 
-.page-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3); min-height: var(--h-control); }
-.page-head h1 { margin-right: auto; }
-.page-count { color: var(--fg-muted); font-weight: 500; font-size: var(--fs-md); letter-spacing: 0; margin-left: var(--s-2); }
+.page-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  min-height: var(--h-control);
+}
+.page-head h1 {
+  margin-right: auto;
+}
+.page-count {
+  color: var(--fg-muted);
+  font-weight: 500;
+  font-size: var(--fs-md);
+  letter-spacing: 0;
+  margin-left: var(--s-2);
+}
 
 /* ═══ 코드를 쓰는 화면 — 머리줄 하나와 좌우 두 칸이 화면 높이를 채운다 ═══ */
 .work-page.active {
-  display: flex; max-width: none; height: 100vh; padding: 0; gap: 0; background: var(--surface-1);
+  display: flex;
+  max-width: none;
+  height: 100vh;
+  padding: 0;
+  gap: 0;
+  background: var(--surface-1);
 }
 .work-head {
-  display: flex; align-items: center; gap: var(--s-3); flex: none;
-  min-height: var(--h-work-head); padding: var(--s-2) 22px;
-  background: var(--surface-1); border-bottom: var(--bw) solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex: none;
+  min-height: var(--h-work-head);
+  padding: var(--s-2) 22px;
+  background: var(--surface-1);
+  border-bottom: var(--bw) solid var(--line);
 }
-.work-head h1, .work-head h2 { font-size: var(--fs-lg); font-weight: 700; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.work-head-side { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; flex: none; }
+.work-head h1,
+.work-head h2 {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work-head-side {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-left: auto;
+  flex: none;
+}
 
 /* ═══ 접힌 메뉴 ═══ */
 @media (min-width: 861px) {
-  .is-working .sidebar { width: var(--w-sidebar-folded); padding: var(--s-5) 10px; align-items: center; }
-  .is-working .sidebar :is(.brand-name, .menu-label, .sidebar-search span, .sidebar-search kbd) { display: none; }
-  .is-working .brand { padding: 0; }
-  .is-working :is(.menu-item, .sidebar-search) { width: 44px; padding: 0; justify-content: center; }
-  .is-working .sidebar-search { border-color: transparent; margin-bottom: var(--s-1); height: var(--h-tab); }
-  .is-working .sidebar-search .icon { width: var(--icon-menu); height: var(--icon-menu); }
+  .is-working .sidebar {
+    width: var(--w-sidebar-folded);
+    padding: var(--s-5) 10px;
+    align-items: center;
+  }
+  .is-working
+    .sidebar
+    :is(.brand-name, .menu-label, .sidebar-search span, .sidebar-search kbd) {
+    display: none;
+  }
+  .is-working .brand {
+    padding: 0;
+  }
+  .is-working :is(.menu-item, .sidebar-search) {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .is-working .sidebar-search {
+    border-color: transparent;
+    margin-bottom: var(--s-1);
+    height: var(--h-tab);
+  }
+  .is-working .sidebar-search .icon {
+    width: var(--icon-menu);
+    height: var(--icon-menu);
+  }
 }
 @media (min-width: 861px) and (max-width: 1100px) {
-  .sidebar { width: var(--w-sidebar-folded); padding: var(--s-5) 10px; align-items: center; }
-  .sidebar :is(.brand-name, .menu-label, .sidebar-search span, .sidebar-search kbd) { display: none; }
-  .brand { padding: 0; }
-  .menu-item, .sidebar-search { width: 44px; padding: 0; justify-content: center; }
-  .sidebar-search { border-color: transparent; margin-bottom: var(--s-1); height: var(--h-tab); }
+  .sidebar {
+    width: var(--w-sidebar-folded);
+    padding: var(--s-5) 10px;
+    align-items: center;
+  }
+  .sidebar
+    :is(.brand-name, .menu-label, .sidebar-search span, .sidebar-search kbd) {
+    display: none;
+  }
+  .brand {
+    padding: 0;
+  }
+  .menu-item,
+  .sidebar-search {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .sidebar-search {
+    border-color: transparent;
+    margin-bottom: var(--s-1);
+    height: var(--h-tab);
+  }
 }
 
 /* ═══ 좁은 화면 — 메뉴는 서랍 ═══ */
-.mobile-bar { display: none; }
-.sidebar-backdrop { display: none; }
+.mobile-bar {
+  display: none;
+}
+.sidebar-backdrop {
+  display: none;
+}
 @media (max-width: 860px) {
-  :root { --pad-page-y: 16px; --pad-page-x: 14px; --fs-title: 22px; --s-5: 16px; }
-  .shell { flex-direction: column; }
-  .mobile-bar {
-    position: sticky; top: 0; z-index: var(--z-dropdown);
-    display: flex; align-items: center; gap: var(--s-2);
-    height: 54px; padding: 0 var(--s-3); flex: none;
-    background: var(--surface-1); border-bottom: var(--bw) solid var(--line);
+  :root {
+    --pad-page-y: 16px;
+    --pad-page-x: 14px;
+    --fs-title: 22px;
+    --s-5: 16px;
   }
-  .mobile-bar .brand { margin: 0 auto 0 0; padding: 0 var(--s-1); font-size: var(--fs-base); }
+  .shell {
+    flex-direction: column;
+  }
+  .mobile-bar {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-dropdown);
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    height: 54px;
+    padding: 0 var(--s-3);
+    flex: none;
+    background: var(--surface-1);
+    border-bottom: var(--bw) solid var(--line);
+  }
+  .mobile-bar .brand {
+    margin: 0 auto 0 0;
+    padding: 0 var(--s-1);
+    font-size: var(--fs-base);
+  }
   .sidebar {
-    position: fixed; inset: 0 auto 0 0; z-index: var(--z-overlay); height: 100dvh;
-    visibility: hidden; transform: translateX(-100%);
-    transition: transform var(--dur-slow) var(--ease), visibility var(--dur-slow);
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: var(--z-overlay);
+    height: 100dvh;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform var(--dur-slow) var(--ease),
+      visibility var(--dur-slow);
   }
   /* 열 때는 바로 보이게 한다. visibility 에 전환을 걸면 여는 순간 숨은 상태라 포커스를 받지 못한다. */
   .sidebar.is-open {
-    visibility: visible; transform: none; box-shadow: var(--shadow-overlay);
+    visibility: visible;
+    transform: none;
+    box-shadow: var(--shadow-overlay);
     transition: transform var(--dur-slow) var(--ease);
   }
   .sidebar.is-open + .sidebar-backdrop {
-    display: block; position: fixed; inset: 0; z-index: calc(var(--z-overlay) - 1); background: var(--scrim);
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-overlay) - 1);
+    background: var(--scrim);
   }
-  .github-dropdown { left: 0; bottom: calc(100% + var(--s-1)); width: 100%; }
-  .tab-content.active { gap: var(--s-4); }
-  .work-page.active { height: auto; min-height: calc(100dvh - 54px); }
-  .work-head { flex-wrap: wrap; padding: var(--s-3) 14px; }
-  .work-head-side { flex-wrap: wrap; }
+  .github-dropdown {
+    left: 0;
+    bottom: calc(100% + var(--s-1));
+    width: 100%;
+  }
+  .tab-content.active {
+    gap: var(--s-4);
+  }
+  .work-page.active {
+    height: auto;
+    min-height: calc(100dvh - 54px);
+  }
+  .work-head {
+    flex-wrap: wrap;
+    padding: var(--s-3) 14px;
+  }
+  .work-head-side {
+    flex-wrap: wrap;
+  }
 }

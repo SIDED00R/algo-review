@@ -4,8 +4,9 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
-import analyzer
 import db
+from definitions.review_efficiency import PENDING_EFFICIENCY
+from llm import code_review
 from routes.problem_resolve import resolve_statement
 from routes.repository_upload import merge_github_target, push_review_bundle
 from routes.request_validation import require_openai_key, require_platform, require_reviewable_code
@@ -37,7 +38,7 @@ def _run_review(platform: str, review: dict) -> dict:
     require_reviewable_code(review["code"])
     return run_llm(
         "코드 분석 실패",
-        analyzer.analyze_code,
+        code_review.analyze_code,
         problem_information,
         statement,
         review["code"],
@@ -100,7 +101,7 @@ def rereview_problem(platform: str, problem_reference: str) -> dict:
     latest = reviews[0]
 
     reviewed = False
-    if latest["efficiency"] == db.PENDING_EFFICIENCY:
+    if latest["efficiency"] == PENDING_EFFICIENCY:
         result = _run_review(platform, latest)
         # 리뷰한 그 회차에 쓴다 — LLM 이 도는 사이 대기 회차가 하나 더 쌓일 수 있어,
         # '최신 대기 행' 에 쓰면 리뷰한 적 없는 코드에 결과가 붙는다.

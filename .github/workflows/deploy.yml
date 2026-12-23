@@ -196,73 +196,65 @@ jobs:
           id_token_include_email: true
 
       - name: Smoke check ${{ matrix.service }}
-        # 배포가 성공해도 서비스가 기능적으로 죽어 있을 수 있다 — server.py 는 DB 연결 실패를
-        # warning 으로 넘기고 /health 는 DB 가 죽어도 200 을 준다. db 필드로 그것을 가른다.
-        # 실행 서비스는 /health 가 아무것도 증명하지 못한다(의존성이 없다) — 실제로 코드를
-        # 한 번 돌려 본다. algo-review(운영)의 db:ok 미달은 온디맨드 Cloud SQL 정지가 정상
-        # 상태이므로 warning 으로만 남기고 실패시키지 않는다.
+        # /health 는 DB 가 죽어도 200 이라 db 필드로 가른다. 운영 Cloud SQL 은 꺼 두는 때가 있어 경고로만 남긴다.
+        # 실행 서비스는 의존성이 없어 /health 가 증명하는 것이 없다. 코드를 실제로 한 번 돌려 본다.
         env:
           URL: ${{ steps.url.outputs.url }}
           ID_TOKEN: ${{ steps.idtoken.outputs.id_token }}
           SMOKE: ${{ matrix.smoke }}
         run: |
           if [ "$SMOKE" = "execute" ]; then
-            CODE=$(curl -sS -m 90 -o /tmp/run.json -w '%{http_code}' -X POST \
+            code=$(curl -sS -m 90 -o /tmp/run.json -w '%{http_code}' -X POST \
                      -H "Authorization: Bearer $ID_TOKEN" -H "Content-Type: application/json" \
                      -d '{"code":"print(6*7)","language":"Python 3","stdin":"","timeout_seconds":5}' \
                      "$URL/run" || true)
           else
-            CODE=$(curl -sS -m 30 -o /tmp/run.json -w '%{http_code}' \
+            code=$(curl -sS -m 30 -o /tmp/run.json -w '%{http_code}' \
                      -H "Authorization: Bearer $ID_TOKEN" "$URL/health" || true)
           fi
-          if [ -z "$CODE" ] || [ "$CODE" = "000" ]; then
+          if [ -z "$code" ] || [ "$code" = "000" ]; then
             echo "::error::$URL 호출 자체가 실패했습니다(타임아웃/DNS 등)"
             exit 1
           fi
-          BODY=$(cat /tmp/run.json 2>/dev/null || echo "")
-          echo "$CODE $BODY"
+          body=$(cat /tmp/run.json 2>/dev/null || echo "")
+          echo "$code $body"
           # 403 을 "DB 이상" 으로 보고하면 엉뚱한 곳을 뒤지게 된다 — 원인을 갈라 준다.
-          if [ "$CODE" = "401" ] || [ "$CODE" = "403" ]; then
-            echo "::error::$URL 호출이 $CODE — 배포 SA 에 run.routes.invoke 가 있는지 확인하세요"
+          if [ "$code" = "401" ] || [ "$code" = "403" ]; then
+            echo "::error::$URL 호출이 $code — 배포 SA 에 run.routes.invoke 가 있는지 확인하세요"
             exit 1
           fi
-          if [ "$CODE" != "200" ]; then
-            echo "::error::$URL 호출이 $CODE"
+          if [ "$code" != "200" ]; then
+            echo "::error::$URL 호출이 $code"
             exit 1
           fi
           if [ "$SMOKE" = "execute" ]; then
-            echo "$BODY" | grep -q '"stdout":"42' || {
+            echo "$body" | grep -q '"stdout":"42' || {
               echo "::error::$URL/run 이 코드를 실행하지 못했습니다"
               exit 1
             }
             # Go·Rust 툴체인이 깨져도 Python 은 돈다 — 언어마다 한 번씩 돌려 본다.
-            for SAMPLE in \
+            for sample in \
               '{"code":"package main\nimport \"fmt\"\nfunc main() { fmt.Println(6 * 7) }",'\
           '"language":"golang","stdin":"","timeout_seconds":5}' \
               '{"code":"fn main() { println!(\"{}\", 6 * 7); }","language":"rust","stdin":"","timeout_seconds":5}'; do
-              OUTPUT=$(curl -sS -m 90 -X POST \
+              output=$(curl -sS -m 90 -X POST \
                          -H "Authorization: Bearer $ID_TOKEN" -H "Content-Type: application/json" \
-                         -d "$SAMPLE" "$URL/run" || true)
-              echo "$OUTPUT"
-              echo "$OUTPUT" | grep -q '"stdout":"42' || {
+                         -d "$sample" "$URL/run" || true)
+              echo "$output"
+              echo "$output" | grep -q '"stdout":"42' || {
                 echo "::error::$URL/run 이 Go·Rust 코드를 실행하지 못했습니다"
                 exit 1
               }
             done
-          elif ! echo "$BODY" | grep -q '"db":"ok"'; then
+          elif ! echo "$body" | grep -q '"db":"ok"'; then
             echo "::warning::$URL/health 가 db:ok 를 주지 않습니다 — 온디맨드 Cloud SQL 정지 중이면 정상입니다"
           fi
 
   verify-execute:
     name: Verify 예제 실행 (운영)
     needs: [deploy]
-    # 서비스별 스모크는 각자 살아 있는 것만 본다 — 앱이 실행 서비스를 실제로 호출하는지는
-    # 여기서만 드러난다.
-    #
-    # deploy 잡의 결론만 보지 않는다(!cancelled) — smoke 잡의 결과와는 별개로 이 검증이
-    # 돈다(예: algo-review 의 db:ok 미달은 smoke 에서 warning 일 뿐 실패가 아니다). deploy
-    # 잡 자체가 스킵되면(lint·test 실패로 배포가 아예 없었던 경우) 검증할 배포가 없으므로
-    # 함께 스킵한다.
+    # 앱이 실행 서비스를 실제로 부르는지는 여기서만 드러난다(스모크는 서비스마다 살아 있는지만 본다).
+    # 배포 한쪽이 실패해도 돌고(!cancelled), 배포가 아예 없었으면 건너뛴다.
     if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.deploy.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
@@ -278,16 +270,16 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: 운영 앱에서 예제를 실행해 본다
         run: |
-          URL=$(gcloud run services describe algo-review \
+          url=$(gcloud run services describe algo-review \
                   --region "$REGION" --project "$PROJECT_ID" --format='value(status.url)')
-          CODE=$(curl -sS -m 120 -o /tmp/exec.json -w '%{http_code}' -X POST \
+          code=$(curl -sS -m 120 -o /tmp/exec.json -w '%{http_code}' -X POST \
                    -H "Content-Type: application/json" \
                    -d '{"code":"w=int(input())\nprint(\"YES\" if w>2 and w%2==0 else \"NO\")","language":"Python 3","stdin":"8","timeout_seconds":5}' \
-                   "$URL/api/execute")
-          BODY=$(cat /tmp/exec.json)
-          echo "$CODE $BODY"
-          [ "$CODE" = "200" ] || { echo "::error::$URL/api/execute 가 $CODE — 예제 실행이 죽었습니다"; exit 1; }
-          echo "$BODY" | grep -q '"stdout":"YES' || {
+                   "$url/api/execute")
+          body=$(cat /tmp/exec.json)
+          echo "$code $body"
+          [ "$code" = "200" ] || { echo "::error::$url/api/execute 가 $code — 예제 실행이 죽었습니다"; exit 1; }
+          echo "$body" | grep -q '"stdout":"YES' || {
             echo "::error::예제 실행 결과가 기대와 다릅니다"
             exit 1
           }

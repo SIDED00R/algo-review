@@ -5,45 +5,12 @@ from fastapi import HTTPException
 
 import clients as api_client
 import db
-from platforms import build_unsupported_platform_error
+from definitions.platforms import build_unsupported_platform_error
 from routes.request_validation import build_unsupported_platform_response
 
 # solved.ac 조회가 실패했을 때 쓰는 자리표시 제목. BOJ 문제의 실제 제목이 이 형태가 될 수
 # 없으므로, 나중에 그 행을 캐시로 읽었을 때 "아직 해석되지 않은 메타" 임을 알아볼 수 있다.
 _UNRESOLVED_TITLE = "문제 {}"
-
-
-def _build_unresolved_problem_information(problem_id: int) -> dict:
-    """solved.ac 조회 실패 시의 자리표시 메타.
-
-    리뷰 자체는 진행돼야 한다 — 코드는 이미 받았고 analyzer 는 제목·티어 없이도 분석한다.
-    다만 이 값이 reviews 행으로 저장되면 그 행이 다음 조회의 캐시가 되므로
-    (`db.get_cached_problem_information` 는 가장 최근 리뷰 행을 캐시로 쓴다), 자리표시임을
-    알아볼 수 있어야 한다.
-    """
-    return {
-        "id": problem_id,
-        "platform": "boj",
-        "problem_reference": str(problem_id),
-        "title": _UNRESOLVED_TITLE.format(problem_id),
-        "tier": 0,
-        "tier_name": "Unrated",
-        "tags": [],
-    }
-
-
-def is_unresolved_problem_information(information: dict, problem_id: int) -> bool:
-    """자리표시 메타인지 — 실제 문제 메타와 구분한다.
-
-    티어 0 + 태그 없음만으로는 판정할 수 없다. solved.ac 에 실제로 Unrated 로 등록된
-    문제가 그 형태이고, 그것까지 자리표시로 보면 리뷰할 때마다 조회를 다시 하게 된다.
-    """
-    return (
-        information.get("title") == _UNRESOLVED_TITLE.format(problem_id)
-        and not information.get("tier")
-        and not information.get("tags")
-    )
-
 
 # 문제 메타를 외부 API 에서 problem_reference 로 바로 읽는 플랫폼: (clients 함수 이름, 빈 입력 안내, 라벨).
 # 함수는 호출 시점에 이름으로 찾는다 — 테스트가 clients 의 함수를 대역으로 바꾼다.
@@ -59,6 +26,45 @@ _REMOTE_LOOKUPS = {
         "LeetCode",
     ),
 }
+
+# clients 의 본문 수집 함수는 예외 대신 아래 접두사로 시작하는 실패 문자열을 반환한다.
+_SCRAPE_FAILURE_PREFIXES = (
+    "크롤링 실패",
+    "문제 설명을 가져올 수 없습니다",
+    "문제 설명 자동 수집에 실패했습니다",
+)
+
+
+def _build_unresolved_problem_information(problem_id: int) -> dict:
+    """solved.ac 조회 실패 시의 자리표시 메타.
+
+    리뷰 자체는 진행돼야 한다 — 코드는 이미 받았고 code_review 는 제목·티어 없이도 분석한다.
+    다만 이 값이 reviews 행으로 저장되면 그 행이 다음 조회의 캐시가 되므로
+    (`db.get_cached_problem_information` 는 가장 최근 리뷰 행을 캐시로 쓴다), 자리표시임을
+    알아볼 수 있어야 한다.
+    """
+    return {
+        "id": problem_id,
+        "platform": "boj",
+        "problem_reference": str(problem_id),
+        "title": _UNRESOLVED_TITLE.format(problem_id),
+        "tier": 0,
+        "tier_name": "Unrated",
+        "tags": [],
+    }
+
+
+def _is_unresolved_problem_information(information: dict, problem_id: int) -> bool:
+    """자리표시 메타인지 — 실제 문제 메타와 구분한다.
+
+    티어 0 + 태그 없음만으로는 판정할 수 없다. solved.ac 에 실제로 Unrated 로 등록된
+    문제가 그 형태이고, 그것까지 자리표시로 보면 리뷰할 때마다 조회를 다시 하게 된다.
+    """
+    return (
+        information.get("title") == _UNRESOLVED_TITLE.format(problem_id)
+        and not information.get("tier")
+        and not information.get("tags")
+    )
 
 
 def _resolve_remote(platform: str, problem_reference: str | None) -> dict:
@@ -92,7 +98,7 @@ def resolve_problem_information(platform: str, problem_id: int | None, problem_r
         return information
 
     cached = db.get_cached_problem_information(problem_id)
-    if cached and not is_unresolved_problem_information(cached, problem_id):
+    if cached and not _is_unresolved_problem_information(cached, problem_id):
         return _mark_as_boj(cached)
 
     # 캐시가 없거나 자리표시면 solved.ac 를 다시 시도한다 — 자리표시를 캐시로 인정하면
@@ -107,14 +113,6 @@ def resolve_problem_information(platform: str, problem_id: int | None, problem_r
         # 자리표시로 남으면 새 리뷰를 아무리 해도 통계가 회복되지 않는다.
         db.refresh_unresolved_problem_metadata(problem_id, information)
     return _mark_as_boj(information)
-
-
-# clients 의 본문 수집 함수는 예외 대신 아래 접두사로 시작하는 실패 문자열을 반환한다.
-_SCRAPE_FAILURE_PREFIXES = (
-    "크롤링 실패",
-    "문제 설명을 가져올 수 없습니다",
-    "문제 설명 자동 수집에 실패했습니다",
-)
 
 
 def is_scrape_failure(text: str) -> bool:

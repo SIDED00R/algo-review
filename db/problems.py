@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from db.connection import open_session
 from db.paging import DEFAULT_PAGE_SIZE, build_search_filter, clamp_paging_bounds
 from db.tables import Problem, ProblemCatalog, Review, SolvedHistory
-from difficulty_levels import build_level_name
+from definitions.difficulty_levels import build_level_name
 
 # 한 트랜잭션에 저장하는 문제 수. 있는 문제를 찾는 SELECT 의 IN 목록 길이기도 하다.
 _BATCH_SIZE = 500
@@ -208,7 +208,7 @@ def search_problems(
             .limit(per_page)
             .offset((page - 1) * per_page)
         ).all()
-        problems = _add_records(session, [_to_dict(row) for row in rows])
+        problems = _add_records(session, [_build_problem_dict(row) for row in rows])
     return {"problems": problems, "total": total, "solved_total": solved_total or 0}
 
 
@@ -219,7 +219,7 @@ def get_problem(platform: str, reference: str) -> dict | None:
         condition = Problem.problem_id == int(reference)
     with open_session() as session:
         row = session.scalar(select(Problem).where(Problem.platform == platform, condition))
-        return _to_dict(row) if row is not None else None
+        return _build_problem_dict(row) if row is not None else None
 
 
 def pick_random_problem(
@@ -234,7 +234,7 @@ def pick_random_problem(
     conditions = _build_conditions(words, platform, low, high, tag_keys, status)
     with open_session() as session:
         row = session.scalar(select(Problem).where(*conditions).order_by(func.random()).limit(1))
-        return _to_dict(row) if row is not None else None
+        return _build_problem_dict(row) if row is not None else None
 
 
 def get_unsolved_problems(platform: str, tag_key: str, low: int, high: int, limit: int) -> list[dict]:
@@ -247,10 +247,10 @@ def get_unsolved_problems(platform: str, tag_key: str, low: int, high: int, limi
             .order_by(Problem.solved_count.desc(), Problem.problem_reference)
             .limit(limit)
         ).all()
-        return [_to_dict(row) for row in rows]
+        return [_build_problem_dict(row) for row in rows]
 
 
-def _to_dict(problem: Problem) -> dict:
+def _build_problem_dict(problem: Problem) -> dict:
     # Codeforces 는 화면과 기록이 모두 레이팅으로 난이도를 읽고 tier 는 0 이다.
     is_codeforces = problem.platform == "codeforces"
     return {

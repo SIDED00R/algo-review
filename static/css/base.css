@@ -1,6 +1,8 @@
 /* ── 요소 기본값 · 글자 · 포커스 · 움직임 ── */
 
-html { font-size: var(--fs-base); }
+html {
+  font-size: var(--fs-base);
+}
 
 body {
   background: var(--bg);
@@ -15,17 +17,40 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, h4 { line-height: 1.3; font-weight: 700; }
-h1 { font-size: var(--fs-title); font-weight: 800; letter-spacing: -.01em; }
-h2 { font-size: var(--fs-base); }
-h3 { font-size: var(--fs-base); }
-h4 { font-size: var(--fs-md); }
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.3;
+  font-weight: 700;
+}
+h1 {
+  font-size: var(--fs-title);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+h2 {
+  font-size: var(--fs-base);
+}
+h3 {
+  font-size: var(--fs-base);
+}
+h4 {
+  font-size: var(--fs-md);
+}
 
-a { color: inherit; }
-button { font-family: inherit; color: inherit; }
+a {
+  color: inherit;
+}
+button {
+  font-family: inherit;
+  color: inherit;
+}
 
 /* 숫자를 세로로 맞출 자리 */
-.number { font-variant-numeric: tabular-nums; }
+.number {
+  font-variant-numeric: tabular-nums;
+}
 
 .label {
   display: block;
@@ -35,12 +60,27 @@ button { font-family: inherit; color: inherit; }
   margin-bottom: var(--s-1);
 }
 
-.hint { font-size: var(--fs-xs); color: var(--fg-dim); }
-.desc { color: var(--fg-muted); font-size: var(--fs-md); }
+.hint {
+  font-size: var(--fs-xs);
+  color: var(--fg-dim);
+}
+.desc {
+  color: var(--fg-muted);
+  font-size: var(--fs-md);
+}
 
 /* 아이콘(static/icons.svg) — 크기만 여기서 정하고 색은 글자색을 따른다 */
-.icon { width: var(--icon); height: var(--icon); flex: none; display: block; }
-.icon-sprite { position: absolute; width: 0; height: 0; }
+.icon {
+  width: var(--icon);
+  height: var(--icon);
+  flex: none;
+  display: block;
+}
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
 
 /* ── 포커스 ── */
 :focus-visible {
@@ -48,22 +88,34 @@ button { font-family: inherit; color: inherit; }
   outline-offset: var(--ring-offset);
   border-radius: var(--r-sm);
 }
-:focus:not(:focus-visible) { outline: none; }
+:focus:not(:focus-visible) {
+  outline: none;
+}
 
 /* ── 유틸 ── */
-.hidden { display: none !important; }
-.push-right { margin-left: auto; }
+.hidden {
+  display: none !important;
+}
+.push-right {
+  margin-left: auto;
+}
 /* 화면에는 보이지 않고 화면 읽기 프로그램만 읽는다 */
 .visually-hidden {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip-path: inset(50%); white-space: nowrap;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .001ms !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: .001ms !important;
+    transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
 }

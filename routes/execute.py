@@ -16,7 +16,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from config import settings
 from routes.api_schemas import ExecuteRequest
-from routes.rate_limit import ClientRateLimit
+from routes.rate_limit import RateLimiter
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
@@ -24,15 +24,37 @@ logger = logging.getLogger("uvicorn.error")
 _METADATA_IDENTITY_URL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
 # ID 토큰 수명은 1시간이다. 만료 판정을 JWT 파싱에 맡기지 않고 넉넉히 짧게 잡아 재발급한다.
 _TOKEN_TTL_SECONDS = 1800
-_token_lock = threading.Lock()
-# audience → (토큰, 만료 시각). 다른 대상의 토큰을 보내면 실행 서비스가 401 을 준다.
-_token_by_audience: dict[str, tuple[str, float]] = {}
 
-# 이 엔드포인트에는 사용자 인증이 없다 — 남용을 IP 단위로만 막을 수 있다.
-# 실행 서비스의 max-instances 가 비용 상한이고, 이쪽은 한 명이 그 상한을 독점하지
-# 못하게 하는 몫이다. 분당 전체 120회는 키를 위조해도 넘지 못한다. 키 수 상한(4096)은
-# 전체 상한이 그 이하인 동안 닿지 않는다.
-_rate_limit = ClientRateLimit(per_client_limit=30, total_limit=120, max_clients=4096)
+
+class _IdentityTokens:
+    """실행 서비스 호출용 ID 토큰. 다른 대상의 토큰을 보내면 401 이라 대상(audience)마다 따로 둔다."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        # audience → (토큰, 만료 시각)
+        self._token_by_audience: dict[str, tuple[str, float]] = {}
+
+    def get_token(self, audience: str) -> str:
+        now = time.time()
+        with self._lock:
+            token, expires_at = self._token_by_audience.get(audience, ("", 0.0))
+        if expires_at > now:
+            return token
+        token = _fetch_identity_token(audience)
+        with self._lock:
+            self._token_by_audience[audience] = (token, now + _TOKEN_TTL_SECONDS)
+        return token
+
+
+_identity_tokens = _IdentityTokens()
+# 이 엔드포인트에는 사용자 인증이 없다 — 남용을 IP 단위로만 막을 수 있다. 실행 서비스의 max-instances 가
+# 비용 상한이고, 이쪽은 한 명이 그 상한을 독점하지 못하게 한다. 전체 상한은 IP 를 위조해도 넘지 못한다.
+_rate_limiter = RateLimiter(
+    per_client_limit=30,
+    total_limit=120,
+    max_clients=4096,
+    message="실행 요청이 너무 잦습니다. 잠시 후 다시 시도해주세요.",
+)
 
 
 def _get_client_ip(request: Request) -> str:
@@ -44,23 +66,13 @@ def _get_client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _enforce_rate_limit(ip: str) -> None:
-    if not _rate_limit.try_acquire(ip, time.time()):
-        raise HTTPException(status_code=429, detail="실행 요청이 너무 잦습니다. 잠시 후 다시 시도해주세요.")
-
-
 def reset_rate_limit() -> None:
     """프로세스 로컬 호출 기록을 비운다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
-    _rate_limit.clear()
+    _rate_limiter.clear()
 
 
-def _get_identity_token(audience: str) -> str:
-    """실행 서비스 호출용 ID 토큰. Cloud Run 메타데이터 서버에서 받는다."""
-    now = time.time()
-    with _token_lock:
-        token, expires_at = _token_by_audience.get(audience, ("", 0.0))
-    if expires_at > now:
-        return token
+def _fetch_identity_token(audience: str) -> str:
+    """Cloud Run 메타데이터 서버에서 ID 토큰을 받는다."""
     response = requests.get(
         _METADATA_IDENTITY_URL,
         params={"audience": audience, "format": "full"},
@@ -68,10 +80,7 @@ def _get_identity_token(audience: str) -> str:
         timeout=5,
     )
     response.raise_for_status()
-    token = response.text.strip()
-    with _token_lock:
-        _token_by_audience[audience] = (token, now + _TOKEN_TTL_SECONDS)
-    return token
+    return response.text.strip()
 
 
 def _delegate_to_executor(base_url: str, execute_request: ExecuteRequest) -> dict:
@@ -82,7 +91,7 @@ def _delegate_to_executor(base_url: str, execute_request: ExecuteRequest) -> dic
         "timeout_seconds": execute_request.timeout_seconds,
     }
     try:
-        token = _get_identity_token(base_url)
+        token = _identity_tokens.get_token(base_url)
         response = requests.post(
             f"{base_url}/run",
             json=payload,
@@ -109,7 +118,7 @@ def _delegate_to_executor(base_url: str, execute_request: ExecuteRequest) -> dic
 
 @router.post("/api/execute", response_model=None)
 def execute_code(execute_request: ExecuteRequest, request: Request) -> dict:
-    _enforce_rate_limit(_get_client_ip(request))
+    _rate_limiter.enforce(_get_client_ip(request))
     if settings.executor_url:
         return _delegate_to_executor(settings.executor_url.rstrip("/"), execute_request)
     raise HTTPException(status_code=403, detail="코드 실행이 비활성화되어 있습니다.")

@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from timestamps import parse_stored
 
-REPEAT_DAYS = (1, 7, 30)
+_REPEAT_DAYS = (1, 7, 30)
 # 다시 볼 날에서 이만큼 지난 문제는 알리지 않는다 — 빼지 않으면 예전에 푼 문제 전부가 한꺼번에 밀려 나온다.
 _EXPIRE_DAYS = 30
 
@@ -16,12 +16,12 @@ def find_next_repeat(study_dates: list[date]) -> tuple[int, date] | None:
     """
     step, last = 0, study_dates[0]
     for studied in study_dates[1:]:
-        if step < len(REPEAT_DAYS) and studied >= last + timedelta(days=REPEAT_DAYS[step]):
+        if step < len(_REPEAT_DAYS) and studied >= last + timedelta(days=_REPEAT_DAYS[step]):
             step += 1
         last = studied
-    if step == len(REPEAT_DAYS):
+    if step == len(_REPEAT_DAYS):
         return None
-    return REPEAT_DAYS[step], last + timedelta(days=REPEAT_DAYS[step])
+    return _REPEAT_DAYS[step], last + timedelta(days=_REPEAT_DAYS[step])
 
 
 def list_due_repeats(problems: list[dict], now: datetime, utc_offset_minutes: int) -> list[dict]:

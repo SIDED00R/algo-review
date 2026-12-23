@@ -9,7 +9,7 @@ from db.tables import Report
 from timestamps import get_utc_now_iso
 
 
-def _to_dict(report: Report) -> dict:
+def _build_report_dict(report: Report) -> dict:
     return {
         "id": report.id,
         "platform": report.platform,
@@ -30,7 +30,7 @@ def save_report(platform: str, content: str, weak_tags: list[dict]) -> dict:
     with open_session(commit=True) as session:
         session.add(report)
         session.flush()
-        return _to_dict(report)
+        return _build_report_dict(report)
 
 
 def get_reports(platform: str, limit: int) -> list[dict]:
@@ -39,7 +39,7 @@ def get_reports(platform: str, limit: int) -> list[dict]:
         reports = session.scalars(
             select(Report).where(Report.platform == platform).order_by(Report.created_at.desc()).limit(limit)
         ).all()
-        return [_to_dict(report) for report in reports]
+        return [_build_report_dict(report) for report in reports]
 
 
 def delete_report(report_id: int) -> bool:

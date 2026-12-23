@@ -1,10 +1,4 @@
-// 통계 탭의 난이도 그래프. 백준은 아래 공식으로 만든 레이팅, Codeforces·LeetCode 는 최근에 푼 문제들의 평균 난이도다.
-//
-// 커스텀 레이팅 공식:
-//   base   = avg(top 20% tiers) × 60           (티어 상한 30 → 사실상 최대 1800, 별도 캡 없음)
-//   volume = round(400 × (1 − 0.99^N))         max  400  (N≈460 수렴)
-//   trend  = (avg of last 10 tiers − avg_top20) × 8  ±200
-//   rating = base + volume + trend
+// 통계 탭의 난이도 그래프. 백준은 이 앱이 정한 레이팅, Codeforces·LeetCode 는 최근에 푼 문제들의 평균 난이도다.
 
 const RATING_TIERS = [
   {min: 2200, label: 'Master'},
@@ -17,6 +11,42 @@ const RATING_TIERS = [
   {min: 0, label: 'Unrated'},
 ];
 const TREND_WINDOW = 10;
+// 플랫폼마다 그리는 값이 다르다. minimum 은 세로축 바닥이고, getMaximum 은 가장 높은 점을 받아 세로축 꼭대기를 정한다.
+const CHART_SPECIFICATIONS = {
+  boj: {
+    title: '레이팅 변화',
+    description: '가장 어려운 20% 문제와 푼 문제 수로 계산',
+    calculate: calculateRating,
+    ticks: RATING_TIERS,
+    minimum: 0,
+    getMaximum: highest => Math.max(highest * 1.2, 50),
+    formatValue: value =>
+      `레이팅 ${Math.round(value)} (${getTierLabel(value)})`,
+  },
+  codeforces: {
+    title: '난이도 변화',
+    description: `최근에 푼 ${TREND_WINDOW}문제의 평균 레이팅`,
+    calculate: calculateRecentAverage,
+    ticks: buildLevelTicks('codeforces'),
+    minimum: getLevels('codeforces')[0].value,
+    // 가장 넓은 등급(Newbie 800~1199)만큼 띄워 다음 등급 경계가 늘 보이게 한다.
+    getMaximum: highest => highest + 400,
+    formatValue: value => `평균 레이팅 ${Math.round(value)}`,
+  },
+  leetcode: {
+    title: '난이도 변화',
+    description: `최근에 푼 ${TREND_WINDOW}문제의 평균 난이도`,
+    calculate: calculateRecentAverage,
+    ticks: buildLevelTicks('leetcode'),
+    minimum: getLevels('leetcode')[0].value,
+    getMaximum: () => getLevels('leetcode').at(-1).value,
+    formatValue: value =>
+      `평균 난이도 ${value.toFixed(1)} (Easy 1, Medium 2, Hard 3)`,
+  },
+};
+
+// 세대 토큰 — 플랫폼을 연속으로 바꾸면 늦게 온 이전 플랫폼 응답이 새 그래프를 덮는다.
+let chartToken = 0;
 
 function getTierLabel(score) {
   for (const {min, label} of RATING_TIERS) {
@@ -45,7 +75,8 @@ function insertDescending(sortedTiers, tier) {
   sortedTiers.splice(low, 0, tier);
 }
 
-/** 지금까지 푼 티어로 파일 머리의 레이팅 공식을 계산한다. */
+/** 백준 레이팅. 가장 어려운 20% 의 평균 티어 × 60 에, 푼 문제 수에 따른 점수(최대 400)와 최근 문제가 그 평균보다
+ *  어렵거나 쉬운 정도(±200)를 더한다. 티어가 30 까지라 앞의 값은 1800 을 넘지 않는다. */
 function calculateRating(sortedTiers, recentTiers) {
   const solvedCount = sortedTiers.length;
   const topCount = Math.max(1, Math.floor(solvedCount * 0.2));
@@ -104,40 +135,6 @@ function buildLevelTicks(platform) {
     label: group.label,
   }));
 }
-
-// 플랫폼마다 그리는 값이 다르다. minimum 은 세로축 바닥, headroom 은 가장 높은 점 위에 두는 여백이다.
-const CHART_SPECIFICATIONS = {
-  boj: {
-    title: '레이팅 변화',
-    description: '가장 어려운 20% 문제와 푼 문제 수로 계산',
-    calculate: calculateRating,
-    ticks: RATING_TIERS,
-    minimum: 0,
-    getMaximum: highest => Math.max(highest * 1.2, 50),
-    formatValue: value =>
-      `레이팅 ${Math.round(value)} (${getTierLabel(value)})`,
-  },
-  codeforces: {
-    title: '난이도 변화',
-    description: `최근에 푼 ${TREND_WINDOW}문제의 평균 레이팅`,
-    calculate: calculateRecentAverage,
-    ticks: buildLevelTicks('codeforces'),
-    minimum: getLevels('codeforces')[0].value,
-    // 가장 넓은 등급(Newbie 800~1199)만큼 띄워 다음 등급 경계가 늘 보이게 한다.
-    getMaximum: highest => highest + 400,
-    formatValue: value => `평균 레이팅 ${Math.round(value)}`,
-  },
-  leetcode: {
-    title: '난이도 변화',
-    description: `최근에 푼 ${TREND_WINDOW}문제의 평균 난이도`,
-    calculate: calculateRecentAverage,
-    ticks: buildLevelTicks('leetcode'),
-    minimum: getLevels('leetcode')[0].value,
-    getMaximum: () => getLevels('leetcode').at(-1).value,
-    formatValue: value =>
-      `평균 난이도 ${value.toFixed(1)} (Easy 1, Medium 2, Hard 3)`,
-  },
-};
 
 // 등급 경계를 눈금으로 쓰되 너무 붙은 것은 버린다 —
 // 그러지 않으면 축 하단에서 Bronze/Unrated 라벨이 겹쳐 읽을 수 없다.
@@ -199,9 +196,6 @@ function buildTierChartConfig(specification, points, style) {
     ),
   };
 }
-
-// 세대 토큰 — 플랫폼을 연속으로 바꾸면 늦게 온 이전 플랫폼 응답이 새 그래프를 덮는다.
-let chartToken = 0;
 
 async function loadTierChart(platform) {
   const token = ++chartToken;

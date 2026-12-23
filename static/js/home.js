@@ -6,8 +6,27 @@ const expandedHomeLists = new Set();
 // 다시 풀어볼 문제로 고르는 최신 판정과 정렬(APPLICATION_METADATA 의 efficiencies·review_sorts 키).
 const RETRY_FILTERS = {efficiency: 'poor', sort: 'oldest'};
 
+const TODAY_ART_HTML = `
+  <svg class="today-art" viewBox="0 0 240 140" aria-hidden="true">
+    <g class="today-edges">
+      <path d="M24 70 90 22M90 22 96 116M90 22 164 54M96 116 214 104" />
+      <path class="is-route" d="M24 70 96 116 164 54 214 104" />
+    </g>
+    <g class="today-nodes">
+      <circle cx="24" cy="70" r="15" /><circle class="is-open" cx="90" cy="22" r="15" />
+      <circle cx="96" cy="116" r="15" /><circle cx="164" cy="54" r="15" /><circle cx="214" cy="104" r="15" />
+    </g>
+    <g class="today-names">
+      <text x="24" y="70">A</text><text class="is-open" x="90" y="22">B</text>
+      <text x="96" y="116">C</text><text x="164" y="54">D</text><text x="214" y="104">E</text>
+    </g>
+  </svg>`;
+
 // 세대 토큰 — 탭 전환과 뷰어 닫기가 겹치면 먼저 보낸 조회의 늦은 응답이 새 목록을 덮는다.
 let homeToken = 0;
+
+// 배너에 보이는 문제의 번호. 홈을 다시 불러와도 보던 문제를 그대로 둔다.
+let todayReference = '';
 
 function loadHome() {
   const token = ++homeToken;
@@ -66,25 +85,6 @@ async function loadHomeSection(containerId, url, render, token) {
 }
 
 // ── 오늘 풀 문제 ── 추천 결과를 한 문제씩 보인다.
-
-// 배너에 보이는 문제의 번호. 홈을 다시 불러와도 보던 문제를 그대로 둔다.
-let todayReference = '';
-
-const TODAY_ART_HTML = `
-  <svg class="today-art" viewBox="0 0 240 140" aria-hidden="true">
-    <g class="today-edges">
-      <path d="M24 70 90 22M90 22 96 116M90 22 164 54M96 116 214 104" />
-      <path class="is-route" d="M24 70 96 116 164 54 214 104" />
-    </g>
-    <g class="today-nodes">
-      <circle cx="24" cy="70" r="15" /><circle class="is-open" cx="90" cy="22" r="15" />
-      <circle cx="96" cy="116" r="15" /><circle cx="164" cy="54" r="15" /><circle cx="214" cy="104" r="15" />
-    </g>
-    <g class="today-names">
-      <text x="24" y="70">A</text><text class="is-open" x="90" y="22">B</text>
-      <text x="96" y="116">C</text><text x="164" y="54">D</text><text x="214" y="104">E</text>
-    </g>
-  </svg>`;
 
 function renderToday(container, data) {
   const choices = (data.recommendations || []).flatMap(recommendation =>

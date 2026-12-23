@@ -7,6 +7,7 @@
 from fastapi import APIRouter, HTTPException
 
 import db
+from definitions.review_efficiency import PENDING_EFFICIENCY
 from routes.api_schemas import ReviewRequest
 from routes.problem_resolve import resolve_problem_information
 from routes.repository_upload import push_review_bundle, require_github_target
@@ -14,7 +15,7 @@ from routes.request_validation import require_language
 
 router = APIRouter()
 
-_PENDING_REVIEW = {"efficiency": db.PENDING_EFFICIENCY}
+_PENDING_REVIEW = {"efficiency": PENDING_EFFICIENCY}
 
 
 @router.post("/api/review/pending", response_model=None)
@@ -57,7 +58,7 @@ def _save_pending_review(information: dict, request: ReviewRequest, language: st
         tags=information["tags"],
         code=request.code,
         feedback="",
-        efficiency=db.PENDING_EFFICIENCY,
+        efficiency=PENDING_EFFICIENCY,
         strengths=[],
         weaknesses=[],
         platform=information["platform"],

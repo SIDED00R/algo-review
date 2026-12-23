@@ -1,5 +1,5 @@
 // 리뷰 한 회차의 내용 — 판정과 복잡도, 더 나은 방법, 고칠 점과 잘한 점, 설명. 코드 리뷰 화면과 기록 창이 함께 쓴다.
-// review 는 `/api/review` 응답이거나 `/api/reviews/problem/{platform}/{ref}` 의 한 회차다.
+// review 는 `/api/review` 응답이거나 `/api/reviews/problem/{platform}/{problem_reference}` 의 한 회차다.
 
 function buildSummaryItemHtml(label, value, valueClass = '') {
   return `

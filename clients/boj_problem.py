@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 from clients.errors import ProblemNotFoundError
 from clients.http_headers import BROWSER_USER_AGENT
 
-BOJ_BASE = "https://www.acmicpc.net"
+_BOJ_BASE = "https://www.acmicpc.net"
 
 _HEADERS = {
     "User-Agent": BROWSER_USER_AGENT,
@@ -30,14 +30,18 @@ _SECTION_IDS = {
     "hint": "problem_hint",
 }
 
+_BLOCK_TAGS = ["p", "div", "li", "tr", "pre", "table", "ul", "ol", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"]
+# 줄 정리 동안 `<pre>` 자리를 지키는 표식. 본문에 나올 수 없는 글자다.
+_PREFORMATTED_PLACEHOLDER = "\x00"
 
-def build_boj_problem_url(problem_id: int) -> str:
-    return f"{BOJ_BASE}/problem/{problem_id}"
+
+def _build_boj_problem_url(problem_id: int) -> str:
+    return f"{_BOJ_BASE}/problem/{problem_id}"
 
 
 def fetch_boj_soup(problem_id: int) -> BeautifulSoup:
     """문제 페이지를 받아 파싱한다. 없는 문제는 ProblemNotFoundError, 그 밖의 실패는 예외 전파."""
-    response = requests.get(build_boj_problem_url(problem_id), headers=_HEADERS, timeout=10)
+    response = requests.get(_build_boj_problem_url(problem_id), headers=_HEADERS, timeout=10)
     if response.status_code == 404:
         raise ProblemNotFoundError(f"백준에 없는 문제입니다: {problem_id}")
     response.raise_for_status()
@@ -47,9 +51,9 @@ def fetch_boj_soup(problem_id: int) -> BeautifulSoup:
 def _absolutize_links(element) -> None:
     """상대 경로 그림·링크를 절대 URL 로 바꾼다 — 앱 도메인에서 그리면 상대 경로가 앱을 가리킨다."""
     for node in element.select("img[src]"):
-        node["src"] = urljoin(BOJ_BASE + "/", node["src"])
+        node["src"] = urljoin(_BOJ_BASE + "/", node["src"])
     for node in element.select("a[href]"):
-        node["href"] = urljoin(BOJ_BASE + "/", node["href"])
+        node["href"] = urljoin(_BOJ_BASE + "/", node["href"])
 
 
 def _get_section_html(soup: BeautifulSoup, element_id: str) -> str:
@@ -60,13 +64,6 @@ def _get_section_html(soup: BeautifulSoup, element_id: str) -> str:
     html = element.decode_contents().strip()
     # 빈 섹션도 요소는 있다(`<div id="problem_hint">\n</div>`) — 글자도 그림도 없으면 비었다고 본다.
     return html if (element.get_text(strip=True) or element.find("img")) else ""
-
-
-_BLOCK_TAGS = ["p", "div", "li", "tr", "pre", "table", "ul", "ol", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"]
-
-
-# 줄 정리 동안 `<pre>` 자리를 지키는 표식. 본문에 나올 수 없는 글자다.
-_PREFORMATTED_PLACEHOLDER = "\x00"
 
 
 def _format_script(operator: str, text: str) -> str:
@@ -165,5 +162,5 @@ def scrape_boj_problem(problem_id: int) -> dict:
         "sections_html": sections_html,
         "sections_text": sections_text,
         "samples": extract_samples(soup),
-        "url": build_boj_problem_url(problem_id),
+        "url": _build_boj_problem_url(problem_id),
     }

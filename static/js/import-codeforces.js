@@ -1,19 +1,24 @@
-const codeforcesImportButton = document.getElementById('cf-import-btn');
+const codeforcesImportButton = document.getElementById('codeforces-import-btn');
 codeforcesImportButton.dataset.label = '가져오기';
 codeforcesImportButton.dataset.loadingLabel = '가져오는 중...';
 
 // 입력 칸을 요청 본문으로 읽는다. 빈 칸은 null 로 보낸다.
 function readCodeforcesImportRequest() {
-  const githubRepository = document.getElementById('cf-gh-repo').value.trim();
-  const githubToken = document.getElementById('cf-gh-token').value.trim();
+  const githubRepository = document
+    .getElementById('codeforces-github-repository')
+    .value.trim();
+  const githubToken = document
+    .getElementById('codeforces-github-token')
+    .value.trim();
   return {
-    handle: document.getElementById('cf-handle').value.trim(),
-    count: Number(document.getElementById('cf-count').value),
-    api_key: document.getElementById('cf-api-key').value.trim() || null,
-    api_secret: document.getElementById('cf-api-secret').value.trim() || null,
+    handle: document.getElementById('codeforces-handle').value.trim(),
+    count: Number(document.getElementById('codeforces-count').value),
+    api_key: document.getElementById('codeforces-api-key').value.trim() || null,
+    api_secret:
+      document.getElementById('codeforces-api-secret').value.trim() || null,
     github_repository: githubRepository || null,
     github_token: githubToken || null,
-    is_automatic: document.getElementById('cf-automatic').checked,
+    is_automatic: document.getElementById('codeforces-automatic').checked,
   };
 }
 
@@ -29,7 +34,7 @@ function buildCodeforcesImportResultHtml(data) {
 
 async function importFromCodeforces() {
   const request = readCodeforcesImportRequest();
-  const result = document.getElementById('cf-import-result');
+  const result = document.getElementById('codeforces-import-result');
 
   if (!request.handle) {
     showError(result, 'Codeforces 핸들을 먼저 적어 주세요.');

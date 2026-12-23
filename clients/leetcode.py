@@ -1,8 +1,7 @@
 """LeetCode 클라이언트 — 공개 GraphQL 로 문제 목록·본문·태그를, 로그인 세션 쿠키로 내 제출을 읽는다.
 
 문제 식별자는 titleSlug("two-sum")다. 번호(questionFrontendId)는 스냅샷으로 slug 에 대응한다.
-문제 목록 스냅샷은 questionList 를 100개씩 넘겨 받는다(상한이 100 이다). 42 요청이라 프로세스 캐시 외에
-api_cache 에 하루 동안 저장한다.
+문제 목록 스냅샷은 questionList 를 100개씩 넘겨 받고(상한이 100 이다), 프로세스 캐시 외에 api_cache 에 하루 동안 저장한다.
 """
 
 import json
@@ -18,13 +17,13 @@ import db
 from clients.errors import ProblemNotFoundError, UpstreamUnavailableError
 from clients.http_headers import BROWSER_USER_AGENT
 from clients.problem_snapshot import ProblemSnapshot
-from difficulty_levels import get_leetcode_difficulty_label
+from definitions.difficulty_levels import get_leetcode_difficulty_label
 from timestamps import convert_epoch_to_iso
 
 logger = logging.getLogger("uvicorn.error")
 
-LEETCODE_GRAPHQL = "https://leetcode.com/graphql"
-LEETCODE_HEADERS = {
+_LEETCODE_GRAPHQL = "https://leetcode.com/graphql"
+_LEETCODE_HEADERS = {
     "User-Agent": BROWSER_USER_AGENT,
     "Content-Type": "application/json",
     "Referer": "https://leetcode.com",
@@ -38,9 +37,7 @@ _DIFFICULTY_TIER = {"Easy": 1, "Medium": 2, "Hard": 3}
 SNAPSHOT_CACHE_KEY = "lc:problemset:v1"
 SNAPSHOT_TTL_SECONDS = 24 * 3600
 
-# slug → question(titleSlug) 응답. 리뷰 본문·README 섹션·뷰어가 같은 문제를 연달아 읽는다.
-_QUESTION_CACHE_MAX = 300
-_question_cache: dict[str, dict] = {}
+_MAX_CACHED_QUESTION_COUNT = 300
 
 _SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _URL_RE = re.compile(r"^https?://(?:www\.)?leetcode\.(?:com|cn)/problems/([^/?#]+)", re.I)
@@ -89,6 +86,27 @@ _SUBMISSION_LIST_QUERY = (
 )
 _SUBMISSION_DETAIL_QUERY = "query($id:Int!){submissionDetails(submissionId:$id){code lang{name}}}"
 
+# 줄을 바꾸는 태그. 인라인 태그(code·em·sup)는 앞뒤 글자와 붙어야 "10^9"·"nums," 가 깨지지 않는다.
+_BLOCK_TAGS = (
+    "p",
+    "div",
+    "pre",
+    "li",
+    "ul",
+    "ol",
+    "br",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "tr",
+    "table",
+    "blockquote",
+)
+_STATEMENT_FAILURE = "문제 설명 자동 수집에 실패했습니다. 제목, 난이도, 태그 기준으로 제한적으로 분석합니다."
+
 
 def normalize_leetcode_problem_reference(problem_reference: str) -> str:
     """slug 또는 문제 URL → 소문자 slug. 번호는 여기서 받지 않는다(스냅샷이 필요하다)."""
@@ -111,9 +129,9 @@ def _request_leetcode_graphql(query: str, variables: dict | None = None, *, cook
     """GraphQL 한 번. 쿠키 값은 어떤 예외 메시지에도 싣지 않는다."""
     try:
         response = requests.post(
-            LEETCODE_GRAPHQL,
+            _LEETCODE_GRAPHQL,
             json={"query": query, "variables": variables or {}},
-            headers=LEETCODE_HEADERS,
+            headers=_LEETCODE_HEADERS,
             cookies=cookies,
             timeout=_TIMEOUT_SECONDS,
         )
@@ -196,7 +214,7 @@ def _build_problemset(items: list[dict]) -> _Problemset:
 def _load_problemset() -> _Problemset:
     """api_cache(하루) → 원격 → 만료 캐시 순. 전부 실패하면 raise.
 
-    스냅샷 42 요청을 인스턴스마다 반복하지 않으려고 api_cache 를 쓴다.
+    목록 하나에 요청이 수십 번이라, 인스턴스마다 반복하지 않으려고 api_cache 를 쓴다.
     """
     cached = db.get_cache(SNAPSHOT_CACHE_KEY, SNAPSHOT_TTL_SECONDS)
     if cached:
@@ -219,7 +237,27 @@ def _refetch_problemset() -> _Problemset:
     return _build_problemset(items)
 
 
+class _QuestionCache:
+    """slug → question(titleSlug) 응답. 리뷰 본문·README 섹션·뷰어가 같은 문제를 연달아 읽는다."""
+
+    def __init__(self) -> None:
+        self._question_by_slug: dict[str, dict] = {}
+
+    def get(self, slug: str) -> dict | None:
+        return self._question_by_slug.get(slug)
+
+    def add(self, slug: str, question: dict) -> None:
+        """가득 차 있으면 가장 먼저 넣은 것을 버리고 넣는다."""
+        if len(self._question_by_slug) >= _MAX_CACHED_QUESTION_COUNT:
+            self._question_by_slug.pop(next(iter(self._question_by_slug)))
+        self._question_by_slug[slug] = question
+
+    def clear(self) -> None:
+        self._question_by_slug.clear()
+
+
 _snapshot = ProblemSnapshot("LeetCode", load=_load_problemset, fetch=_refetch_problemset)
+_question_cache = _QuestionCache()
 
 
 def reset_leetcode_caches() -> None:
@@ -261,37 +299,15 @@ def get_leetcode_problem_information(problem_reference: str) -> dict:
 
 def _fetch_leetcode_question(slug: str) -> dict | None:
     """question(titleSlug) 응답. 없는 문제는 None. 프로세스 캐시를 거친다."""
-    if slug in _question_cache:
-        return _question_cache[slug]
+    cached = _question_cache.get(slug)
+    if cached is not None:
+        return cached
     data = _request_leetcode_graphql(_QUESTION_QUERY, {"slug": slug})
     question = data.get("question")
     if question is None:
         return None
-    if len(_question_cache) >= _QUESTION_CACHE_MAX:
-        _question_cache.pop(next(iter(_question_cache)))
-    _question_cache[slug] = question
+    _question_cache.add(slug, question)
     return question
-
-
-# 줄을 바꾸는 태그. 인라인 태그(code·em·sup)는 앞뒤 글자와 붙어야 "10^9"·"nums," 가 깨지지 않는다.
-_BLOCK_TAGS = (
-    "p",
-    "div",
-    "pre",
-    "li",
-    "ul",
-    "ol",
-    "br",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "tr",
-    "table",
-    "blockquote",
-)
 
 
 def convert_leetcode_html_to_text(html: str) -> str:
@@ -307,9 +323,6 @@ def convert_leetcode_html_to_text(html: str) -> str:
     text = re.sub(r"[ \t]+\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
-
-
-_STATEMENT_FAILURE = "문제 설명 자동 수집에 실패했습니다. 제목, 난이도, 태그 기준으로 제한적으로 분석합니다."
 
 
 def get_leetcode_problem_statement(problem_reference: str) -> str:

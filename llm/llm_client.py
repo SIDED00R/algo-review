@@ -12,6 +12,8 @@ from openai.types.chat import ChatCompletion
 
 from config import settings
 
+# 리뷰·리포트·질문 답변이 쓰는 모델. 번역은 더 싼 기본 모델을 따로 둔다(statement_translator.py).
+GPT_MODEL = settings.openai_model or "gpt-4o"
 # openai SDK 기본값은 read 600s·재시도 2회 — 제공자가 멎으면 워커가 수십 분 잡힌다.
 # 실효 상한이 3×timeout + 백오프라 재시도 횟수도 함께 못박고, 둘 다 설정으로 노출한다.
 _API_TIMEOUT_SECONDS = settings.openai_timeout_seconds

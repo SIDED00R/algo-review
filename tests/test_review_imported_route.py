@@ -7,10 +7,10 @@ import json
 
 import pytest
 
-import claude_client
 import clients
 import db
 from config import settings
+from llm import claude_client
 from routes import solved as solved_route
 
 _SOLVED_BOJ = dict(

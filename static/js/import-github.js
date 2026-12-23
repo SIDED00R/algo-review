@@ -1,4 +1,4 @@
-const githubImportButton = document.getElementById('gh-import-btn');
+const githubImportButton = document.getElementById('github-import-btn');
 githubImportButton.dataset.label = '가져오기';
 githubImportButton.dataset.loadingLabel = '가져오는 중...';
 
@@ -8,7 +8,7 @@ function buildGithubImportResultHtml(data) {
     : '';
   return `
       <div class="alert alert-ok">${buildImportCountText(data)}${failedText}</div>
-      <button type="button" id="gh-reimport-btn" class="btn-ghost is-quiet">
+      <button type="button" id="github-reimport-btn" class="btn-ghost is-quiet">
         가져온 기록을 모두 지우고 다시 가져오기
       </button>`;
 }
@@ -40,9 +40,9 @@ async function reimportFromGithub(result) {
 }
 
 async function importFromGithub() {
-  const repository = document.getElementById('gh-repo').value.trim();
-  const token = document.getElementById('gh-token').value.trim();
-  const result = document.getElementById('gh-import-result');
+  const repository = document.getElementById('github-repository').value.trim();
+  const token = document.getElementById('github-token').value.trim();
+  const result = document.getElementById('github-import-result');
 
   if (!repository) {
     showError(result, 'GitHub 저장소를 먼저 적어 주세요.');
@@ -59,13 +59,13 @@ async function importFromGithub() {
       {
         repository,
         token: token || null,
-        is_automatic: document.getElementById('gh-automatic').checked,
+        is_automatic: document.getElementById('github-automatic').checked,
       },
       '가져오지 못했습니다.'
     );
     result.innerHTML = buildGithubImportResultHtml(data);
     document
-      .getElementById('gh-reimport-btn')
+      .getElementById('github-reimport-btn')
       .addEventListener('click', () => reimportFromGithub(result));
     loadImportSources();
     loadImportedHistory();

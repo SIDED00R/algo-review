@@ -8,7 +8,8 @@ import db
 from clients import UpstreamUnavailableError
 from config import settings
 from routes.api_schemas import CodeforcesImportRequest
-from routes.repository_upload import build_readme, build_solution_target, merge_github_target, push_solution
+from routes.repository_upload import build_solution_target, merge_github_target, push_solution
+from services.solution_readme import build_readme
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter()

@@ -1,5 +1,5 @@
 // 코드 리뷰 탭의 쓰다 만 코드 — 에디터는 늘 빈 채로 열고, 저장본이 있으면 '불러오기'를 누를 때만 채운다.
-// 문제 뷰어의 임시 저장(draft.js)과 달리 자동으로 되돌리지 않는다. 저장본은 하나고, 리뷰를 마치면 지운다.
+// 문제 뷰어의 임시 저장(viewer-draft.js)과 달리 자동으로 되돌리지 않는다. 저장본은 하나고, 리뷰를 마치면 지운다.
 const REVIEW_DRAFT_URL = '/api/drafts/review';
 const REVIEW_DRAFT_DELAY_MILLISECONDS = 1500;
 

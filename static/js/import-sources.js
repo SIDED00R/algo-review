@@ -1,9 +1,12 @@
 // 가져오기 카드의 상태 — 사이트마다 가져온 문제 수와, 하루 한 번 자동으로 가져올 계정.
 // 자동 가져오기는 스위치를 켜고 '가져오기'를 눌러야 등록되고, 등록된 스위치를 끄면 바로 해제된다.
 const AUTOMATIC_IMPORT_INPUTS = {
-  boj: {switchId: 'gh-automatic', accountId: 'gh-repo'},
-  codeforces: {switchId: 'cf-automatic', accountId: 'cf-handle'},
-  leetcode: {switchId: 'lc-automatic', accountId: 'lc-username'},
+  boj: {switchId: 'github-automatic', accountId: 'github-repository'},
+  codeforces: {
+    switchId: 'codeforces-automatic',
+    accountId: 'codeforces-handle',
+  },
+  leetcode: {switchId: 'leetcode-automatic', accountId: 'leetcode-username'},
 };
 // 자동 가져오기에 등록된 플랫폼.
 const automaticImportPlatforms = new Set();

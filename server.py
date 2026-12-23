@@ -53,6 +53,24 @@ from routes import (
 
 logger = logging.getLogger("uvicorn.error")
 
+_ALLOWED_ORIGINS = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
+_STATIC_DIRECTORY = Path(__file__).parent / "static"
+# 정적 자산 캐시 버전 — index.html 의 `?v=__V__` 를 기동 시 한 번 치환한다.
+# Cloud Run 의 K_REVISION 을 토큰으로 쓴다. 로컬에는 없어 static/ 최근 mtime 으로 대체한다
+# (index.html 만 보면 JS/CSS 만 고쳤을 때 토큰이 그대로다).
+_ASSET_VERSION = os.getenv("K_REVISION") or str(
+    int(max(path.stat().st_mtime for path in _STATIC_DIRECTORY.rglob("*") if path.is_file()))
+)
+# 화면이 쓰는 선택지·등급표(application_metadata)와 아이콘 모음(icons.svg)도 같은 때 한 번 실어 둔다.
+# 아이콘은 문서 안에 있어야 `<use href="#i-이름">` 으로 부를 수 있다.
+_INDEX_HTML = (
+    (_STATIC_DIRECTORY / "index.html")
+    .read_text(encoding="utf-8")
+    .replace("__V__", _ASSET_VERSION)
+    .replace("__ICONS__", (_STATIC_DIRECTORY / "icons.svg").read_text(encoding="utf-8"))
+    .replace("__APPLICATION_METADATA__", build_application_metadata_script_json())
+)
+
 
 @asynccontextmanager
 async def manage_lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -106,18 +124,15 @@ application.add_middleware(GZipMiddleware, minimum_size=1024)
 application.add_middleware(LoginGateMiddleware)
 google_login.add_login_state_cookie(application)
 
-
-allowed_origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
 application.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
+    allow_origins=_ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
 )
 
-STATIC_DIRECTORY = Path(__file__).parent / "static"
-application.mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static")
+application.mount("/static", StaticFiles(directory=_STATIC_DIRECTORY), name="static")
 
 application.include_router(github_connection.router)
 application.include_router(review.router)
@@ -162,23 +177,6 @@ def get_health() -> dict[str, str]:
     except (SQLAlchemyError, ValueError, ImportError):
         db_status = "unavailable"
     return {"status": "ok", "db": db_status}
-
-
-# 정적 자산 캐시 버전 — index.html 의 `?v=__V__` 를 기동 시 한 번 치환한다.
-# Cloud Run 의 K_REVISION 을 토큰으로 쓴다. 로컬에는 없어 static/ 최근 mtime 으로 대체한다
-# (index.html 만 보면 JS/CSS 만 고쳤을 때 토큰이 그대로다).
-_ASSET_VERSION = os.getenv("K_REVISION") or str(
-    int(max(path.stat().st_mtime for path in STATIC_DIRECTORY.rglob("*") if path.is_file()))
-)
-# 화면이 쓰는 선택지·등급표(application_metadata)와 아이콘 모음(icons.svg)도 같은 때 한 번 실어 둔다.
-# 아이콘은 문서 안에 있어야 `<use href="#i-이름">` 으로 부를 수 있다.
-_INDEX_HTML = (
-    (STATIC_DIRECTORY / "index.html")
-    .read_text(encoding="utf-8")
-    .replace("__V__", _ASSET_VERSION)
-    .replace("__ICONS__", (STATIC_DIRECTORY / "icons.svg").read_text(encoding="utf-8"))
-    .replace("__APPLICATION_METADATA__", build_application_metadata_script_json())
-)
 
 
 @application.get("/", response_model=None)

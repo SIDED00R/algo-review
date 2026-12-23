@@ -5,9 +5,9 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Query
 
 import db
-import repeat_schedule
 from routes.api_schemas import ProblemMarkRequest
 from routes.request_validation import require_platform, require_problem_reference
+from services import repeat_schedule
 
 router = APIRouter()
 

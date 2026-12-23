@@ -31,7 +31,7 @@ function postJson(url, body, fallbackMessage) {
   );
 }
 
-/** `/api/…/{platform}/{ref}` 꼴의 문제 하나짜리 주소. */
+/** `/api/…/{platform}/{problem_reference}` 꼴의 문제 하나짜리 주소. */
 function buildProblemUrl(prefix, platform, reference) {
   return `${prefix}/${encodeURIComponent(platform)}/${encodeURIComponent(reference)}`;
 }

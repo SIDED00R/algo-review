@@ -236,11 +236,11 @@ function buildProblemCardHtml(problem, {note = '', actionsHtml = ''}) {
 
 function bindProblemCards(container) {
   container.querySelectorAll('.problem-card').forEach(card => {
-    const {platform, ref, title, tier} = card.dataset;
+    const {platform, reference, title, tier} = card.dataset;
     card
       .querySelector('[data-open-problem]')
       .addEventListener('click', () =>
-        openProblemModal(platform, ref, title, tier)
+        openProblemModal(platform, reference, title, tier)
       );
   });
   bindSaveButtons(container);
@@ -297,19 +297,19 @@ function buildChosenFeedbackHtml(key) {
 /** 반응 버튼을 눌렀을 때. 빈 값은 남긴 반응을 되돌리는 버튼이다. */
 async function changeFeedback(button) {
   const box = button.closest('.problem-card-feedback');
-  const {platform, ref} = button.closest('.problem-card').dataset;
+  const {platform, reference} = button.closest('.problem-card').dataset;
   const key = button.dataset.feedback;
   button.disabled = true;
   try {
     if (key)
       await postJson(
         '/api/recommend/feedback',
-        {platform, problem_reference: ref, feedback: key},
+        {platform, problem_reference: reference, feedback: key},
         '반응을 저장하지 못했습니다.'
       );
     else
       await fetchJsonOk(
-        buildProblemUrl('/api/recommend/feedback', platform, ref),
+        buildProblemUrl('/api/recommend/feedback', platform, reference),
         {method: 'DELETE'},
         '반응을 되돌리지 못했습니다.'
       );

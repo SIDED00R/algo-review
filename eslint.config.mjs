@@ -79,11 +79,7 @@ const SHARED_NAMES_BY_FILE = {
     'registerModal',
   ],
   'pane-splitter.js': ['attachPaneSplitter'],
-  'problem-ask.js': [
-    'buildProblemContextText',
-    'renderTextMath',
-    'resetProblemAsk',
-  ],
+  'problem-ask.js': ['buildProblemContextText', 'resetProblemAsk'],
   'problem-display.js': [
     'PENDING_EFFICIENCY',
     'buildEfficiencyHtml',
@@ -109,16 +105,10 @@ const SHARED_NAMES_BY_FILE = {
     'flushProblemNote',
   ],
   'problem-modal.js': [
-    'SAMPLE_VERDICT_LABELS',
     'closeProblemModal',
     'currentProblem',
-    'currentRunToken',
-    'getSampleVerdict',
     'openProblemModal',
-    'resetRunButton',
-    'runSampleCase',
     'setReviewOutcome',
-    'showRunSummary',
   ],
   'problem-panels.js': [
     'refreshProblemPanels',
@@ -156,7 +146,12 @@ const SHARED_NAMES_BY_FILE = {
     'readReviewPayload',
     'setReviewSolveTime',
   ],
-  'safe-html.js': ['escapeHtml', 'renderMarkdown', 'sanitizeHtml'],
+  'safe-html.js': [
+    'escapeHtml',
+    'renderMarkdown',
+    'renderTextMath',
+    'sanitizeHtml',
+  ],
   'saved-problems.js': [
     'bindSaveButtons',
     'buildSaveButtonHtml',
@@ -178,6 +173,7 @@ const SHARED_NAMES_BY_FILE = {
     'formatLocalDate',
     'formatLocalDateTime',
     'formatLocalMonthDayTime',
+    'padTwoDigits',
     'parseStoredTime',
   ],
   'ui-controls.js': [
@@ -189,6 +185,16 @@ const SHARED_NAMES_BY_FILE = {
     'renderPager',
     'setLoading',
     'showError',
+  ],
+  'viewer-samples.js': [
+    'SAMPLE_VERDICT_LABELS',
+    'cancelSampleRun',
+    'clearSampleResults',
+    'currentRunToken',
+    'getSampleVerdict',
+    'resetRunButton',
+    'runSampleCase',
+    'showRunSummary',
   ],
 };
 
