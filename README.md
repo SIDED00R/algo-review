@@ -107,24 +107,6 @@ python problem_catalog.py
 - 실행하지 않아도 앱을 열 때마다 조금씩 모은다(백준은 한 번에 최대 2,000문제). 그동안은 모은 문제만 보인다.
 - 백준은 `SOLVED_AC_CLIENT_ID`, `SOLVED_AC_CLIENT_SECRET` 이 필요하다. Codeforces 와 LeetCode 는 키가 필요 없다.
 
-## 기존 기록의 문제 설명 백필
-
-일부 과거 기록은 `problem_statement` 가 비어 있다. 남아 있는 소스에서 되살린다.
-
-```bash
-python backfill_statements.py                    # 전체 dry-run (아무것도 쓰지 않음)
-python backfill_statements.py --platform boj      # BOJ 만
-python backfill_statements.py --limit 10          # 앞 10건만 시험
-python backfill_statements.py --apply             # 실제 기록
-```
-
-- BOJ (`--platform boj`): GitHub 저장소 README 에서 되살린다. GitHub 에 push 했던 문제만 복구된다(acmicpc.net 은 재수집하지 않는다).
-- CF (`--platform codeforces`): codeforces.com 에서 다시 수집한다.
-- LeetCode: 지원하지 않는다(리뷰 시점에 본문을 바로 받아온다).
-
-이미 값이 있는 행은 덮어쓰지 않고, 수집 실패 문자열은 저장하지 않는다. 백필 대상 시기에는 사용자가
-붙여 넣은 원문이 저장되지 않았으므로 복구 대상이 아니다(현재는 `/api/review` 가 그 원문을 저장한다).
-
 ## 로컬 실행
 
 ### 1. 요구사항
@@ -164,9 +146,10 @@ ruff check .                 # 린트
 ruff format --check .        # 포맷 검사
 python scripts/check_js.py   # JS 구문, 전역 충돌, index.html 로드 누락 검사
 npm ci && npm run lint       # JS 포맷과 린트 (prettier, eslint)
+npm test                     # JS 테스트 (임시 저장, GitHub 올리기)
 ```
 
-CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR 과 push 마다 lint(`ruff check`, `ruff format --check`), lint-js(`check_js.py`, `npm run lint`), test(SQLite 와 PostgreSQL 두 방언)를 돌리고, 셋이 통과해야 배포한다. deploy(두 서비스) 뒤에 smoke(서비스별 `/health`, `/run` 확인)와 verify-execute(운영 앱의 예제 실행 확인)가 이어지며, 이 셋은 PR 이 아닌 main 실행에서만 돈다.
+CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR 과 push 마다 lint(`ruff check`, `ruff format --check`), lint-js(`check_js.py`, `npm run lint`, `npm test`), test(SQLite 와 PostgreSQL 두 방언)를 돌리고, 셋이 통과해야 배포한다. deploy(두 서비스) 뒤에 smoke(서비스별 `/health`, `/run` 확인)와 verify-execute(운영 앱의 예제 실행 확인)가 이어지며, 이 셋은 PR 이 아닌 main 실행에서만 돈다.
 
 ## Codeforces 관련 주의사항
 
@@ -311,7 +294,6 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 ├── problem_tutor.py        # 문제 뷰어 질문 답변 (본문, 질문, 앞선 문답으로 답을 만든다)
 ├── timestamps.py           # 저장 시각 규약
 ├── markdown_escape.py      # README 리뷰 텍스트의 물결표 한 개 이스케이프 (취소선 방지)
-├── backfill_statements.py  # 문제 설명 백필 CLI
 ├── ARCHITECTURE.md         # 레이어 다이어그램 & 호출관계 문서
 ├── AGENTS.md               # 코딩 에이전트와 사람이 따르는 규칙 (CLAUDE.md 가 불러온다)
 ├── CLAUDE.md               # Claude Code 진입점
@@ -337,7 +319,7 @@ gcloud run services update algo-review --region asia-northeast3   --update-env-v
 ├── executor/               # 실행 전용 서비스 (별도 Cloud Run). 앱 코드와 시크릿 없음
 ├── scripts/                # JS 정적 검사
 │
-├── tests/                  # pytest. 상세는 「4. 테스트 / 린트」
+├── tests/                  # pytest 와 JS 테스트(js/). 상세는 「4. 테스트 / 린트」
 │
 └── static/
     ├── index.html          # SPA 셸 (화면 8개 + 창 4개)

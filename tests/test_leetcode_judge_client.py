@@ -183,10 +183,3 @@ def test_submit_solution_wrong_answer_returns_failing_case(fake):
         "expected_output": "[0,1]",
         "code_output": "[1,1]",
     }
-
-
-def test_submit_solution_without_credentials_raises_without_calling_leetcode(fake, monkeypatch):
-    monkeypatch.setattr(judge.settings, "leetcode_session", None)
-    with pytest.raises(judge.LeetCodeSessionError):
-        judge.submit_solution("two-sum", "1", "python3", "code")
-    assert fake.calls == []

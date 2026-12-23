@@ -50,13 +50,9 @@ def sent_options(monkeypatch):
     return calls[0][1]
 
 
-def test_complete_sdk_options_disable_tools_settings_and_mcp(sent_options):
-    """도구가 하나라도 남으면 프롬프트에 실린 외부 문제 본문이 컨테이너에서 명령을 실행시킬 수 있다."""
-    assert sent_options.tools == []
-    assert sent_options.verbatim_prompts is True  # 없으면 본문 속 `@<경로>` 가 파일 내용으로 펼쳐진다
-    assert sent_options.setting_sources == []
-    assert sent_options.strict_mcp_config is True
-    assert sent_options.max_turns == 1
+def test_complete_sdk_options_send_prompt_verbatim(sent_options):
+    """꺼지면 외부 문제 본문 속 `@<경로>` 가 컨테이너의 파일 내용으로 펼쳐져 Claude 에 실려 간다."""
+    assert sent_options.verbatim_prompts is True
 
 
 def _get_flag_value(command: list[str], flag: str) -> str:

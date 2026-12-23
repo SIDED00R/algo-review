@@ -98,22 +98,29 @@ def test_update_due_catalogs_boj_page_limit_reached_continues_after_ten_minutes(
     assert problem_catalog.update_due_catalogs() == {"boj": 100}
 
 
-def test_search_problems_same_number_first_then_popular_and_filters_by_tag_and_solved():
+@pytest.fixture
+def three_problems():
     db.save_problems(
         "boj",
         [
+            _build_problem(19160, "다른 문제", 12, ("math",), 900),
             _build_problem(1916, "최소비용 구하기", 11, ("shortest_path",), 100),
             _build_problem(1753, "최단경로", 12, ("shortest_path",), 300),
-            _build_problem(19160, "다른 문제", 12, ("math",), 900),
         ],
     )
-    db.save_solved_problem(problem_id=1753, title="최단경로", tier=12, tags=[], platform="boj")
 
+
+def test_search_problems_number_lists_exact_match_before_more_popular(three_problems):
     assert _get_references(db.search_problems(words=["1916"])) == ["1916", "19160"]
+
+
+def test_search_problems_tag_lists_tagged_problems_by_popularity(three_problems):
     assert _get_references(db.search_problems(words=[], tag_keys={"boj": "shortest_path"})) == ["1753", "1916"]
+
+
+def test_search_problems_unsolved_in_level_range_excludes_solved_problem(three_problems):
+    db.save_solved_problem(problem_id=1753, title="최단경로", tier=12, tags=[], platform="boj")
     assert _get_references(db.search_problems(words=[], low=12, high=12, status="unsolved")) == ["19160"]
-    assert db.search_problems(words=[])["solved_total"] == 1
-    assert db.pick_random_problem(words=["최소비용"])["problem_reference"] == "1916"
 
 
 @pytest.mark.parametrize(

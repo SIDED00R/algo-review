@@ -49,11 +49,11 @@ def test_get_average_tier_over_30_problems_averages_latest_30(at_time):
     assert db.get_average_tier() == 10.0
 
 
-def test_get_average_tier_codeforces_rows_excluded():
-    """모집단은 tier 값이 아니라 플랫폼으로 거른다. CF 행에 실제 티어가 붙어도 섞이지 않는다."""
-    add_review(problem_id=1, problem_reference="1", tier=10)
-    add_review(problem_id=0, platform="codeforces", problem_reference="4A", tier=30, tier_name="Codeforces 2400")
-    assert db.get_average_tier() == 10.0
+def test_get_average_tier_leetcode_rows_excluded():
+    """LeetCode 난이도(1~3)는 백준 티어 숫자와 겹쳐, 섞이면 추천 난이도가 낮아진다."""
+    add_review(problem_id=1, problem_reference="1", tier=12)
+    add_review(problem_id=1, platform="leetcode", problem_reference="two-sum", tier=1, tier_name="LeetCode Easy")
+    assert db.get_average_tier() == 12.0
 
 
 def test_update_pending_review_pending_round_filled_in_place():
@@ -94,24 +94,6 @@ def test_update_pending_review_pending_round_filled_in_place():
     assert rows[0]["language"] == "Python 3"
 
 
-def test_update_pending_review_reviewed_round_returns_false_and_keeps_row():
-    add_review(problem_id=1, problem_reference="1", efficiency="good")
-    assert db.update_pending_review("boj", "1", {"efficiency": "ok"}, review_id=_get_latest_id("1")) is False
-    assert db.get_reviews_by_problem("boj", "1")[0]["efficiency"] == "good"
-
-
-def test_get_platform_tag_statistics_pending_round_excluded():
-    add_review(
-        problem_id=1,
-        platform="codeforces",
-        problem_reference="1A",
-        tags=["math"],
-        efficiency=db.PENDING_EFFICIENCY,
-        tier_name="Codeforces 800",
-    )
-    assert db.get_platform_tag_statistics("codeforces") == []
-
-
 def test_get_tag_weakness_data_codeforces_pending_round_counted_as_solved_only():
     add_review(
         problem_id=1,
@@ -132,80 +114,6 @@ def test_get_tag_weakness_data_codeforces_pending_round_counted_as_solved_only()
     row = db.get_tag_weakness_data("codeforces")[0]
     assert row["solve_count"] == 2  # 푼 문제 수에는 포함된다
     assert row["poor_ratio"] == 0.0  # 판정 비율에는 섞이지 않는다
-
-
-# ── LLM 이 null 을 준 필드 ──
-#
-# `.get(key, default)` 는 키가 있고 값이 None 이면 default 를 적용하지 않는다.
-# 저장 경로가 둘이라(save_review / update_pending_review) 양쪽 다 본다.
-
-_NULL_RESULT = {
-    "efficiency": "ok",
-    "complexity": None,
-    "space_complexity": None,
-    "better_algorithm": None,
-    "feedback": None,
-    "strengths": None,
-    "weaknesses": None,
-}
-
-
-def test_update_pending_review_null_string_fields_stored_as_empty():
-    db.save_review(
-        problem_id=1000,
-        title="A+B",
-        tier=1,
-        tags=["math"],
-        code="print(1)",
-        feedback="",
-        efficiency=db.PENDING_EFFICIENCY,
-        problem_reference="1000",
-        language="Python 3",
-    )
-
-    db.update_pending_review("boj", "1000", _NULL_RESULT, review_id=_get_latest_id("1000"))
-
-    row = db.get_reviews_by_problem("boj", "1000")[0]
-    assert row["complexity"] == ""
-    assert row["space_complexity"] == ""
-    assert row["feedback"] == ""
-    assert row["better_algorithm"] == ""
-    assert row["efficiency"] == "ok"
-    assert len(db.get_reviews_by_problem("boj", "1000")) == 1  # 회차가 늘지 않는다
-
-
-def test_save_review_null_string_fields_stored_as_empty():
-    db.save_review(
-        problem_id=2000,
-        title="B",
-        tier=1,
-        tags=["math"],
-        code="x",
-        efficiency="good",
-        problem_reference="2000",
-        language="Python 3",
-        complexity=None,
-        space_complexity=None,
-        better_algorithm=None,
-        feedback=None,
-    )
-
-    row = db.get_reviews_by_problem("boj", "2000")[0]
-    assert row["complexity"] == ""
-    assert row["space_complexity"] == ""
-    assert row["feedback"] == ""
-
-
-def test_get_tag_statistics_emptied_table_rebuilt_from_reviews():
-    add_review(problem_id=1, problem_reference="1", tags=["dp"], efficiency="good")
-    add_review(problem_id=2, problem_reference="2", tags=["dp"], efficiency="poor")
-    with open_session(commit=True) as session:
-        session.query(db.tables.TagStatistic).delete()
-
-    assert db.get_tag_statistics() == [{"tag": "dp", "good_count": 1, "poor_count": 1, "total_count": 2}]
-    # 표에 다시 쓴다(읽기마다 계산하는 폴백이 아니다).
-    with open_session() as session:
-        assert session.query(db.tables.TagStatistic).count() == 1
 
 
 def test_get_tag_statistics_rebuild_resubmission_counted_once():

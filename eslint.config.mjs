@@ -240,6 +240,10 @@ export default [
       'prefer-const': 'error',
     },
   },
+  {
+    files: ['tests/js/**/*.mjs'],
+    languageOptions: {globals: globals.node},
+  },
   ...Object.entries(SHARED_NAMES_BY_FILE).map(([file, names]) => ({
     files: ['static/js/**/*.js'],
     ignores: [`static/js/${file}`],

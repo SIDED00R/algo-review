@@ -3,8 +3,9 @@
   "private": true,
   "description": "static/js 포맷과 검사 도구. 서버와 이미지에는 들어가지 않는다.",
   "scripts": {
-    "format": "prettier --write static/js",
-    "lint": "prettier --check static/js && eslint static/js"
+    "format": "prettier --write static/js tests/js",
+    "lint": "prettier --check static/js tests/js && eslint static/js tests/js",
+    "test": "node --test \"tests/js/*.test.mjs\""
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

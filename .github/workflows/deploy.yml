@@ -52,6 +52,8 @@ jobs:
       - run: npm ci
       - name: prettier 와 eslint
         run: npm run lint
+      - name: JS 테스트
+        run: npm test
 
   test:
     name: Test (${{ matrix.dialect }})

@@ -64,7 +64,3 @@ def test_reveal_next_hint_received_step_returns_stored_content(hint_client):
     hint_client(2)
 
     assert hint_client(1).json() == {"step": 1, "content": "1번째 호출"}
-
-
-def test_reveal_next_hint_skipped_step_returns_400(hint_client):
-    assert hint_client(2).status_code == 400

@@ -30,10 +30,11 @@ ruff check .
 ruff format --check .
 python scripts/check_js.py
 npm ci && npm run lint
+npm test
 ```
 
 - 테스트는 기본으로 임시 SQLite 를 쓴다. `tests/conftest.py` 는 테스트 DB 가 아닌 곳을 가리키면 멈춘다.
-- 파이썬 테스트는 JS 를 실행하지 않는다. 화면을 바꿨으면 서버를 띄우고 브라우저에서 눌러 보고 콘솔 오류가 없는지 본다.
+- JS 테스트(`tests/js`)는 저장본이나 저장소를 덮어쓰는 경로만 화면 요소 대역으로 실행한다. 화면을 바꿨으면 서버를 띄우고 브라우저에서 눌러 보고 콘솔 오류가 없는지 본다.
 
 ## 하지 말 것
 

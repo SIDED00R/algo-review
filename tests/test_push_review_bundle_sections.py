@@ -110,7 +110,7 @@ def test_api_push_review_blank_description_with_existing_readme_returns_502_with
 def test_push_review_bundle_stored_statement_markers_restore_three_readme_sections(monkeypatch):
     """재푸시는 problem_statement 하나만 갖고 있어서, 쪼개지 않으면 ## 입력·## 출력 이 사라진다.
 
-    백필이 만든 본문은 【문제】/【입력】/【출력】 을 한 덩어리로 묶고 있다.
+    저장된 백준 본문은 【문제】/【입력】/【출력】 을 한 덩어리로 묶고 있다.
     """
     stored = "【문제】\n두 정수 A와 B.\n\n【입력】\n첫 줄에 A와 B.\n\n【출력】\nA+B."
     monkeypatch.setattr(repository_upload.api_client, "get_boj_problem_sections", lambda *args, **kwargs: None)

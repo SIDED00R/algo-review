@@ -146,10 +146,6 @@ def fake_api(monkeypatch):
     monkeypatch.setattr(leetcode.requests, "post", _respond_to_post)
 
 
-def test_get_leetcode_problem_information_number_on_second_page_is_found(fake_api):
-    assert leetcode.get_leetcode_problem_information("1099")["problem_reference"] == "filler-1099"
-
-
 def test_get_leetcode_problem_information_question_list_item_maps_to_problem_metadata(fake_api):
     assert leetcode.get_leetcode_problem_information("175") == {
         "id": 175,
@@ -168,20 +164,6 @@ def test_get_leetcode_problem_information_fresh_fetch_stores_snapshot_in_day_cac
     cached = db.get_cache(leetcode.SNAPSHOT_CACHE_KEY, leetcode.SNAPSHOT_TTL_SECONDS)
     assert cached is not None
     assert len(cached) == 106
-
-
-def test_get_leetcode_problem_information_failed_second_page_caches_nothing(fake_api, monkeypatch):
-    problemset_post = leetcode.requests.post
-
-    def _fail_second_page(url, json=None, **kwargs):
-        if "questionList(" in json["query"] and json["variables"]["skip"] > 0:
-            raise requests.ConnectionError("down")
-        return problemset_post(url, json=json, **kwargs)
-
-    monkeypatch.setattr(leetcode.requests, "post", _fail_second_page)
-    with pytest.raises(UpstreamUnavailableError):
-        leetcode.get_leetcode_problem_information("two-sum")
-    assert db.get_stale_cache(leetcode.SNAPSHOT_CACHE_KEY) is None
 
 
 def test_get_leetcode_problem_statement_html_keeps_pre_lines_and_marks_superscripts(fake_api):

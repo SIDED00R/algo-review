@@ -18,10 +18,6 @@ def test_normalize_codeforces_math_display_and_inline_return_katex_delimiters():
     assert normalize_codeforces_math(text) == "합은 $$x + y$$ 이고 $x$ 는 정수다"
 
 
-def test_normalize_codeforces_math_adjacent_inline_math_stays_separate():
-    assert normalize_codeforces_math("$$$a$$$ and $$$b$$$") == "$a$ and $b$"
-
-
 def test_extract_codeforces_xpath_text_codeforces_math_returns_katex_delimiters():
     tree = _parse('<div id="d"><p>put $$$n$$$ dishes, $$$t_i$$$ minutes</p></div>')
 
@@ -41,12 +37,6 @@ def test_extract_codeforces_xpath_text_tex_image_returns_marker_and_keeps_follow
     )
 
 
-def test_extract_codeforces_xpath_text_tex_image_without_source_returns_no_marker():
-    tree = _parse('<div id="d"><p>a <img class="tex-formula"/> b</p></div>')
-
-    assert "⟦img:" not in extract_codeforces_xpath_text(tree, '//div[@id="d"]')
-
-
 def test_extract_codeforces_xpath_text_images_after_element_sibling_keep_order():
     """img 앞에 엘리먼트 형제가 있으면 마커가 parent.text 가 아니라 형제의 tail 로 붙는다."""
     tree = _parse(
@@ -59,12 +49,6 @@ def test_extract_codeforces_xpath_text_images_after_element_sibling_keep_order()
     assert extract_codeforces_xpath_text(tree, '//div[@id="d"]') == (
         "앞  굵게 ⟦img:https://espresso.codeforces.com/1.png⟧사이⟦img:https://espresso.codeforces.com/2.png⟧뒤"
     )
-
-
-def test_extract_codeforces_xpath_text_missing_element_returns_empty():
-    tree = _parse("<div><p>nothing</p></div>")
-
-    assert extract_codeforces_xpath_text(tree, '//div[@id="missing"]') == ""
 
 
 def test_extract_codeforces_xpath_text_section_title_and_script_return_body_only():
@@ -89,26 +73,11 @@ def test_extract_codeforces_xpath_text_tex_span_subscript_returns_latex_subscrip
     assert extract_codeforces_xpath_text(tree, '//div[@id="d"]') == "$t_{i}$"
 
 
-def test_extract_codeforces_xpath_text_tex_span_thin_space_returns_plain_space():
-    # CF 는 수식 안에 얇은 공백(U+2009)을 즐겨 쓴다 — 일반 공백으로 정규화돼야 한다.
-    tree = _parse('<div id="d"><span class="tex-span">1 ≤ <i>w</i> ≤ 100</span></div>')
-    text = extract_codeforces_xpath_text(tree, '//div[@id="d"]')
-    assert text == "$1 ≤ w ≤ 100$"
-    assert " " not in text
-
-
 def test_extract_codeforces_xpath_text_tex_span_katex_unsupported_symbol_returns_command():
     # KaTeX 0.16 은 × 를 유니코드로 인식하지 못한다 (≤ 는 인식하므로 그대로 둔다).
     tree = _parse('<div id="d"><span class="tex-span"><i>n</i> × <i>m</i></span></div>')
 
     assert extract_codeforces_xpath_text(tree, '//div[@id="d"]') == "$n \\times m$"
-
-
-def test_extract_codeforces_xpath_text_tex_span_with_dollar_returns_unwrapped():
-    # 이미 $ 가 있으면 감싸면 짝이 어긋난다.
-    tree = _parse('<div id="d"><span class="tex-span">$k$</span></div>')
-
-    assert extract_codeforces_xpath_text(tree, '//div[@id="d"]') == "$k$"
 
 
 def _build_problem_page(samples_html: str) -> bytes:

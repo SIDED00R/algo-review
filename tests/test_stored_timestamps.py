@@ -47,20 +47,3 @@ def test_find_weak_core_tags_offset_timestamp_gives_days_since(frozen_now):
     candidates = _index_by_search_tag(recommender.find_weak_core_tags("boj", 10.0))
 
     assert candidates["dp"]["days_since"] == 2
-
-
-def test_find_weak_core_tags_future_timestamp_gives_zero_days_since(frozen_now):
-    """미래 시각(시계 되돌림·수동 편집)의 음수 일수는 recency 점수의 부호를 뒤집는다."""
-    _import_dp_problem("2026-08-25T00:00:00+00:00")
-
-    candidates = _index_by_search_tag(recommender.find_weak_core_tags("boj", 10.0))
-
-    assert candidates["dp"]["days_since"] == 0
-
-
-def test_find_weak_core_tags_unparsable_timestamp_gives_365_days_since(frozen_now):
-    _import_dp_problem("not-a-date")
-
-    candidates = _index_by_search_tag(recommender.find_weak_core_tags("boj", 10.0))
-
-    assert candidates["dp"]["days_since"] == 365

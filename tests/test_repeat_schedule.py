@@ -1,6 +1,6 @@
 """복습 간격 계산(repeat_schedule) — 화면에는 결과만 나와 하루씩 어긋나도 눈에 띄지 않는다."""
 
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 
 import pytest
 
@@ -47,8 +47,6 @@ def test_list_due_repeats_counts_days_in_viewer_timezone(study_time, now, is_due
     assert bool(_list_due(study_time, now, utc_offset_minutes=540)) is is_due_in_korea
 
 
-@pytest.mark.parametrize(("day", "is_listed"), [(1, False), (2, True), (31, False)])
-def test_list_due_repeats_lists_only_from_due_day_to_expiry(day, is_listed):
-    now = datetime(2026, 1 if day < 31 else 2, day if day < 31 else 2, tzinfo=UTC).isoformat()
-
-    assert bool(_list_due("2026-01-01T00:00:00+00:00", now)) is is_listed
+@pytest.mark.parametrize(("today", "is_listed"), [("2026-01-01", False), ("2026-01-02", True), ("2026-02-02", False)])
+def test_list_due_repeats_lists_only_from_due_day_to_expiry(today, is_listed):
+    assert bool(_list_due("2026-01-01T00:00:00+00:00", f"{today}T00:00:00+00:00")) is is_listed
