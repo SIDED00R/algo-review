@@ -7,12 +7,16 @@
 호출은 앱만 할 수 있다(`--no-allow-unauthenticated` + 앱 SA 에만 run.invoker).
 """
 
+import threading
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, field_validator
 
 from executor.runner import MAX_CODE_LENGTH, MAX_TIMEOUT_SECONDS, UnsupportedLanguageError, run_code
 
 application = FastAPI(title="algo-review code executor")
+# 실행이 끝날 때마다 컨테이너의 다른 프로세스를 모두 죽이므로, 겹친 요청은 서로의 실행을 끊는다.
+_run_lock = threading.Lock()
 
 
 class RunRequest(BaseModel):
@@ -46,7 +50,8 @@ class RunRequest(BaseModel):
 @application.post("/run", response_model=None)
 def run(request: RunRequest) -> dict:
     try:
-        return run_code(request.language, request.code, request.stdin, request.timeout_seconds)
+        with _run_lock:
+            return run_code(request.language, request.code, request.stdin, request.timeout_seconds)
     except UnsupportedLanguageError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
 

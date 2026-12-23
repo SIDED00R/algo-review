@@ -84,6 +84,28 @@ def _kill_tree(process: subprocess.Popen, process_group_id: int | None) -> None:
         pass
 
 
+def _kill_leftovers() -> None:
+    """제출 코드가 프로세스 그룹 밖에 남긴 프로세스까지 모두 죽이고 회수한다.
+
+    실행기가 PID 1 인 컨테이너에는 실행기와 제출 코드의 프로세스뿐이다. 그 밖(로컬, CI)에서는 무관한
+    프로세스까지 죽이게 되므로 아무것도 하지 않는다. 직접 자식의 종료 코드를 받은 뒤에 부른다.
+    """
+    if os.getpid() != 1:
+        return
+    while True:
+        try:
+            os.kill(-1, signal.SIGKILL)  # 자신과 PID 1 은 대상에서 빠진다
+        except ProcessLookupError:
+            pass  # 죽일 것이 없다. 회수할 것은 남았을 수 있다
+        try:
+            os.waitpid(-1, 0)
+            # 이미 끝난 것은 이어서 회수한다. 하나마다 다시 죽이면 남은 수의 제곱으로 느려진다.
+            while os.waitpid(-1, os.WNOHANG)[0]:
+                pass
+        except ChildProcessError:
+            return
+
+
 def _pump(stream, sink: bytearray, truncated: list) -> None:
     try:
         while True:
@@ -152,6 +174,7 @@ def _execute(command: list[str], stdin: bytes, timeout_seconds: int, cwd: str) -
     # 그룹을 먼저 죽여야 파이프가 닫히고 pump 스레드가 끝난다.
     _kill_tree(process, process_group_id)
     exit_code = process.wait()
+    _kill_leftovers()
     for worker in workers:
         worker.join(timeout=1)
     if timed_out:
