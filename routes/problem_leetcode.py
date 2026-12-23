@@ -26,7 +26,7 @@ async def get_leetcode_problem(problem_reference: str) -> dict:
         slug = normalize_leetcode_problem_reference(problem_reference)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
-    cache_key = f"lc:{slug}"
+    cache_key = f"leetcode:{slug}"
     return await viewer_cache.run_deduplicated(cache_key, lambda: _fetch_and_translate(cache_key, slug))
 
 

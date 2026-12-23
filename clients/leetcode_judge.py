@@ -23,7 +23,7 @@ from definitions.programming_languages import RUN_LANGUAGES
 
 logger = logging.getLogger("uvicorn.error")
 
-SESSION_CACHE_KEY = "lc:judge-session:v1"
+SESSION_CACHE_KEY = "leetcode:judge-session:v1"
 # 뷰어 실행 언어(RUN_LANGUAGES)의 값이 곧 LeetCode langSlug 다.
 JUDGE_LANGUAGES = frozenset(value for value, *_ in RUN_LANGUAGES)
 

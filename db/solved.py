@@ -9,7 +9,6 @@ from db.paging import DEFAULT_PAGE_SIZE, build_search_filter, clamp_paging_bound
 from db.tables import Review, SolvedHistory
 from timestamps import get_utc_now_iso
 
-# 속성 이름으로 읽는다 — DB 컬럼 이름(problem_ref)과 속성 이름(problem_reference)이 다르다.
 _SOLVED_HISTORY_ATTRIBUTES = tuple(
     getattr(SolvedHistory, attribute.key) for attribute in inspect(SolvedHistory).column_attrs
 )

@@ -40,7 +40,7 @@ def get_tag_weakness_data(
     review_rows, solved_rows = _read_tag_rows(platform, tag_key)
     tag_data = _count_tag_solves(review_rows, solved_rows, min_tier)
 
-    # tag_stats 를 읽지 않고 위에서 읽어온 행으로 센다 — 그 표의 재계산은 get_tag_statistics() 만
+    # tag_statistics 를 읽지 않고 위에서 읽어온 행으로 센다 — 그 표의 재계산은 get_tag_statistics() 만
     # 트리거하므로 추천 경로에서는 낡은 값이 남는다.
     counted = pick_first_judged_rows(review_rows) if platform == "boj" else review_rows
     poor_ratio_by_tag = {

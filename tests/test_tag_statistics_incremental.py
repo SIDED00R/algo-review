@@ -1,4 +1,4 @@
-"""리뷰 저장이 tag_stats 표에 더하는 증분 집계를 **표에서 직접** 읽어 고정한다.
+"""리뷰 저장이 tag_statistics 표에 더하는 증분 집계를 **표에서 직접** 읽어 고정한다.
 
 `db.get_tag_statistics()` 는 표를 주기적으로 전면 재계산한다. 재계산에는 60초 쿨다운이 있어
 그 사이 사용자가 보는 값은 증분 결과다. 재계산을 거치지 않는 읽기로 증분만 본다.
@@ -13,7 +13,7 @@ from definitions.review_efficiency import PENDING_EFFICIENCY
 
 
 def read_raw_tag_statistics() -> dict:
-    """tag_stats 표를 그대로 읽는다 — 재계산을 타지 않는다."""
+    """tag_statistics 표를 그대로 읽는다 — 재계산을 타지 않는다."""
     with open_session() as session:
         return {
             row.tag: {"good": row.good_count, "poor": row.poor_count, "total": row.total_count}
@@ -57,7 +57,7 @@ def test_save_review_resubmission_does_not_increment(at_time):
 
 
 def test_save_review_codeforces_does_not_increment():
-    """tag_stats 는 BOJ 전용이다 — CF 태그는 별도 경로로 센다."""
+    """tag_statistics 는 BOJ 전용이다 — CF 태그는 별도 경로로 센다."""
     add_review(platform="codeforces", problem_reference="4A", tags=["math"], tier=0, tier_name="Codeforces 800")
     assert read_raw_tag_statistics() == {}
 

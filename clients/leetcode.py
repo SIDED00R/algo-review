@@ -34,7 +34,7 @@ _REQUEST_DELAY_SECONDS = 0.3  # 연속 호출 사이 예절 간격
 
 _DIFFICULTY_TIER = {"Easy": 1, "Medium": 2, "Hard": 3}
 
-SNAPSHOT_CACHE_KEY = "lc:problemset:v1"
+SNAPSHOT_CACHE_KEY = "leetcode:problemset:v2"
 SNAPSHOT_TTL_SECONDS = 24 * 3600
 
 _MAX_CACHED_QUESTION_COUNT = 300
@@ -171,7 +171,7 @@ def _build_snapshot_item(question: dict) -> dict | None:
         "tags": [tag.get("name", "") for tag in tags if tag.get("name")],
         "tag_slugs": [tag.get("slug", "") for tag in tags if tag.get("slug")],
         # stats 는 JSON 문자열이고 목록 조회에만 있다.
-        "total_acs": json.loads(question.get("stats") or "{}").get("totalAcceptedRaw") or 0,
+        "solved_count": json.loads(question.get("stats") or "{}").get("totalAcceptedRaw") or 0,
     }
 
 
@@ -387,7 +387,7 @@ def list_leetcode_problems() -> list[dict]:
             "level": item["tier"],
             "tags": item["tags"],
             "tag_keys": item["tag_slugs"],
-            "solved_count": item["total_acs"],
+            "solved_count": item["solved_count"],
         }
         for item in _refetch_problemset().items
         if not item["paid"]

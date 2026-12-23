@@ -19,16 +19,13 @@ from routes.upstream_failures import build_upstream_failure
 
 router = APIRouter()
 
-# 뷰어 라우터들이 쓰는 캐시 키의 접두사.
-_VIEWER_CACHE_PREFIX = {"boj": "boj", "codeforces": "cf", "leetcode": "lc"}
-
 
 @router.get("/api/problem/samples", response_model=None)
 def list_problem_samples(platform: str, reference: str) -> dict[str, list[dict]]:
     """`{"samples": [{input, output}]}`. LeetCode 예제는 입력만 있고 기대 출력은 채점기가 계산한다."""
     platform = require_platform(platform)
     reference = require_problem_reference(platform, reference)
-    cached = viewer_cache.get_cached(f"{_VIEWER_CACHE_PREFIX[platform]}:{reference}")
+    cached = viewer_cache.get_cached(f"{platform}:{reference}")
     return {"samples": cached["samples"] if cached else _fetch_samples(platform, reference)}
 
 

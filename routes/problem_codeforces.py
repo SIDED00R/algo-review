@@ -20,7 +20,7 @@ async def get_codeforces_problem(problem_reference: str) -> dict:
         reference_key = "".join(str(part) for part in normalize_codeforces_problem_reference(problem_reference))
     except ValueError:
         raise HTTPException(status_code=400, detail="잘못된 문제 번호 형식 (예: 4A, 1234B)") from None
-    cache_key = f"cf:{reference_key}"
+    cache_key = f"codeforces:{reference_key}"
     return await viewer_cache.run_deduplicated(
         cache_key, lambda: _scrape_and_translate(cache_key, reference_key, problem_reference)
     )
