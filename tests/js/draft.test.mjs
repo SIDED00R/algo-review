@@ -13,11 +13,14 @@ let server;
 
 beforeEach(() => {
   mock.timers.reset();
-  mock.timers.enable({apis: ['setTimeout', 'Date']});
+  mock.timers.enable({apis: ['setTimeout']});
   server = createDraftServer();
 });
 
-/** 임시 저장 API 대역. holdSaves 로 막은 키의 저장은 releaseSaves 를 부를 때까지 끝나지 않는다. */
+/**
+ * 임시 저장 API 대역. holdSaves 로 막은 키의 저장은 releaseSaves 를 부를 때까지 끝나지 않는다.
+ * 문제 본문 요청에는 답하지 않는다.
+ */
 function createDraftServer() {
   const codes = new Map();
   const heldSaves = new Map();
@@ -28,6 +31,7 @@ function createDraftServer() {
     holdSaves: key => heldSaves.set(key, Promise.withResolvers()),
     releaseSaves: key => heldSaves.get(key).resolve(),
     async fetchJsonOk(url, options) {
+      if (url === '/api/problem') return new Promise(() => {});
       const key = decodeURIComponent(url.replace('/api/drafts/', ''));
       if (options?.method === 'POST') {
         await heldSaves.get(key)?.promise;
