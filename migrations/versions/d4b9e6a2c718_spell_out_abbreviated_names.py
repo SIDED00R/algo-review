@@ -6,7 +6,7 @@ Create Date: 2026-12-23 15:00:00.000000
 
 줄여 쓴 표, 열, 인덱스, api_cache 키를 온전한 이름으로 바꾼다. 저장된 번역과 LeetCode 로그인 값은 새 키로 옮긴다.
 LeetCode 문제 목록은 안의 필드 이름도 바뀌어 옮기지 않고 지운다(하루짜리 캐시라 다음 요청이 다시 받는다).
-인스턴스 둘이 동시에 올릴 수 있어 이미 바뀐 이름은 건너뛴다.
+이미 바뀐 이름은 건너뛴다.
 """
 
 from collections.abc import Sequence
@@ -43,7 +43,7 @@ _CACHE_KEY_PREFIX_RENAMES = [
 ]
 
 
-# 앱은 reviews 를 잡은 채 태그 통계 표를 고친다. 떠 있는 옛 앱과 교착하지 않게 같은 순서로 잠근다.
+# 리뷰 저장은 reviews 를 잡은 채 태그 통계 표를 고친다. 떠 있는 옛 앱의 저장과 교착하지 않게 같은 순서로 잠근다.
 def upgrade() -> None:
     for table, old, new in _COLUMN_RENAMES:
         _rename_column(table, old, new)
