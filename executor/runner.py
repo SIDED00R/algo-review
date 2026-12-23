@@ -88,7 +88,8 @@ def _kill_leftovers() -> None:
     """제출 코드가 프로세스 그룹 밖에 남긴 프로세스까지 모두 죽이고 회수한다.
 
     실행기가 PID 1 인 컨테이너에는 실행기와 제출 코드의 프로세스뿐이다. 그 밖(로컬, CI)에서는 무관한
-    프로세스까지 죽이게 되므로 아무것도 하지 않는다. 직접 자식의 종료 코드를 받은 뒤에 부른다.
+    프로세스까지 죽이게 되므로 아무것도 하지 않는다. 직접 자식까지 회수하므로 종료 코드가 필요하면
+    먼저 `wait()` 로 받아 둔다.
     """
     if os.getpid() != 1:
         return
@@ -319,16 +320,20 @@ def run_code(language: str, code: str, stdin: str = "", timeout_seconds: int = 5
     payload = stdin.encode("utf-8")[:_MAX_STDIN_BYTES]
     normalized_language = language.lower()
     start = time.time()
-    if "python" in normalized_language or "pypy" in normalized_language:
-        result = _run_python(code, payload, bounded_timeout_seconds)
-    elif "c++" in normalized_language or "cpp" in normalized_language or "gnu" in normalized_language:
-        result = _run_cpp(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
-    # 둘은 정확히 맞는 이름만 받는다 — 부분 문자열로 보면 "go" 가 django·mongo 같은 이름에도 걸린다.
-    elif normalized_language in ("golang", "go"):
-        result = _run_go(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
-    elif normalized_language == "rust":
-        result = _run_rust(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
-    else:
-        raise UnsupportedLanguageError(f"지원하지 않는 언어: {language}")
+    try:
+        if "python" in normalized_language or "pypy" in normalized_language:
+            result = _run_python(code, payload, bounded_timeout_seconds)
+        elif "c++" in normalized_language or "cpp" in normalized_language or "gnu" in normalized_language:
+            result = _run_cpp(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
+        # 둘은 정확히 맞는 이름만 받는다 — 부분 문자열로 보면 "go" 가 django·mongo 같은 이름에도 걸린다.
+        elif normalized_language in ("golang", "go"):
+            result = _run_go(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
+        elif normalized_language == "rust":
+            result = _run_rust(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
+        else:
+            raise UnsupportedLanguageError(f"지원하지 않는 언어: {language}")
+    finally:
+        # 실행 도중 예외가 나면 _execute 의 정리에 닿지 않아 제출 코드가 살아남는다.
+        _kill_leftovers()
     result["elapsed_milliseconds"] = int((time.time() - start) * 1000)
     return result

@@ -206,7 +206,8 @@ jobs:
           if [ "$SMOKE" = "execute" ]; then
             code=$(curl -sS -m 90 -o /tmp/run.json -w '%{http_code}' -X POST \
                      -H "Authorization: Bearer $ID_TOKEN" -H "Content-Type: application/json" \
-                     -d '{"code":"print(6*7)","language":"Python 3","stdin":"","timeout_seconds":5}' \
+                     -d '{"code":"import os\nprint(6*7, os.getppid())",'\
+          '"language":"Python 3","stdin":"","timeout_seconds":5}' \
                      "$URL/run" || true)
           else
             code=$(curl -sS -m 30 -o /tmp/run.json -w '%{http_code}' \
@@ -220,7 +221,8 @@ jobs:
           echo "$code $body"
           # 403 을 "DB 이상" 으로 보고하면 엉뚱한 곳을 뒤지게 된다 — 원인을 갈라 준다.
           if [ "$code" = "401" ] || [ "$code" = "403" ]; then
-            echo "::error::$URL 호출이 $code — 배포 SA 에 run.routes.invoke 가 있는지 확인하세요"
+            # 본문에 detail 이 있으면 IAM 은 통과했고 실행기가 접속 주소를 거절한 것이다.
+            echo "::error::$URL 호출이 $code — 본문에 detail 이 없으면 배포 SA 에 run.routes.invoke 가 있는지 확인하세요"
             exit 1
           fi
           if [ "$code" != "200" ]; then
@@ -228,8 +230,9 @@ jobs:
             exit 1
           fi
           if [ "$SMOKE" = "execute" ]; then
-            echo "$body" | grep -q '"stdout":"42' || {
-              echo "::error::$URL/run 이 코드를 실행하지 못했습니다"
+            # 실행기가 PID 1 이 아니면 프로세스 그룹 밖에 남은 것을 정리하지 않는다. 제출 코드의 부모 번호로 확인한다.
+            echo "$body" | grep -q '"stdout":"42 1\\n"' || {
+              echo "::error::$URL/run 이 코드를 실행하지 못했거나 실행기가 PID 1 이 아닙니다"
               exit 1
             }
             # Go·Rust 툴체인이 깨져도 Python 은 돈다 — 언어마다 한 번씩 돌려 본다.

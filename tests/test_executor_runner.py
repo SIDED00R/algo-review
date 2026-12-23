@@ -53,18 +53,36 @@ def test_run_code_orphaned_grandchild_is_killed_with_the_group():
     assert not marker.exists(), "손자 프로세스가 살아남아 파일을 남겼다"
 
 
-@pytest.mark.skipif(os.name != "posix", reason="모든 프로세스 종료는 POSIX 경로다")
-def test_run_code_as_container_init_kills_every_other_process(monkeypatch):
-    """제출 코드가 새 세션으로 띄운 프로세스는 그룹 종료를 피해 다음 요청의 실행을 바꿀 수 있다."""
+@pytest.fixture
+def kills_as_container_init(monkeypatch):
+    """실행기가 PID 1 인 것처럼 꾸미고, 진짜로 죽이는 대신 받은 인자를 모은다."""
     killed = []
     # kill 을 먼저 바꾼다. PID 1 인 척하는 동안 진짜 kill(-1) 이 불리면 테스트를 돌리는 컴퓨터의 프로세스가 죽는다.
     monkeypatch.setattr(runner.os, "kill", lambda pid, signal_number: killed.append((pid, signal_number)))
     monkeypatch.setattr(runner.os, "getpid", lambda: 1)
+    return killed
 
+
+@pytest.mark.skipif(os.name != "posix", reason="모든 프로세스 종료는 POSIX 경로다")
+def test_run_code_as_container_init_kills_every_other_process(kills_as_container_init):
+    """제출 코드가 새 세션으로 띄운 프로세스는 그룹 종료를 피해 다음 요청의 실행을 바꿀 수 있다."""
     result = run_code("Python 3", "print('done')", "", 5)
 
     assert result["stdout"].strip() == "done"
-    assert killed == [(-1, signal.SIGKILL)]
+    assert set(kills_as_container_init) == {(-1, signal.SIGKILL)}
+
+
+@pytest.mark.skipif(os.name != "posix", reason="모든 프로세스 종료는 POSIX 경로다")
+def test_run_code_worker_thread_fails_to_start_still_kills_every_other_process(monkeypatch, kills_as_container_init):
+    def fail_to_start(thread):
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(runner.threading.Thread, "start", fail_to_start)
+
+    with pytest.raises(RuntimeError):
+        run_code("Python 3", "print('done')", "", 5)
+
+    assert set(kills_as_container_init) == {(-1, signal.SIGKILL)}
 
 
 class _HangingCompiler:
