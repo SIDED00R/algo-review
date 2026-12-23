@@ -103,6 +103,11 @@ from db.solved import (
     get_solved_references,
     save_solved_problem,
 )
+from db.weakness_embeddings import (
+    find_similar_weaknesses,
+    get_reviews_without_embeddings,
+    save_weakness_embeddings,
+)
 
 __all__ = [
     "run_migrations",
@@ -180,6 +185,9 @@ __all__ = [
     "get_reports",
     "save_report",
     "get_weaknesses",
+    "find_similar_weaknesses",
+    "get_reviews_without_embeddings",
+    "save_weakness_embeddings",
     "delete_saved_problem",
     "get_saved_problems",
     "save_problem_for_later",

@@ -309,6 +309,7 @@ function renderReview(container, review, reviewed) {
   document
     .getElementById('push-github-btn')
     .addEventListener('click', () => pushReviewToGithub(review, reviewed));
+  showSimilarWeaknesses(container, review);
 }
 
 // ── 코드와 리뷰를 나누는 손잡이 ── 끌기 범위는 workspace.css 의 clamp() 와 같은 토큰이다.

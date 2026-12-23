@@ -137,6 +137,7 @@ const SHARED_NAMES_BY_FILE = {
     'buildReviewFeedbackHtml',
     'buildReviewProblemHtml',
     'buildReviewSummaryHtml',
+    'showSimilarWeaknesses',
   ],
   'review-draft.js': ['finishReviewDraft', 'settleReviewDraft'],
   'review-modal.js': ['buildLedgerHtml', 'closeReviewModal', 'openReviewModal'],

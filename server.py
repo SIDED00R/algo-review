@@ -46,6 +46,7 @@ from routes import (
     rereview,
     review,
     saved_problems,
+    similar_weaknesses,
     solved,
     statistics,
 )
@@ -134,6 +135,7 @@ application.include_router(saved_problems.router)
 application.include_router(execute.router)
 application.include_router(recommend.router)
 application.include_router(history.router)
+application.include_router(similar_weaknesses.router)
 application.include_router(solved.router)
 application.include_router(import_github.router)
 application.include_router(import_codeforces.router)

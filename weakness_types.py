@@ -34,8 +34,17 @@ _NO_WEAKNESS_RE = re.compile(
 )
 
 
+def _is_weakness(text: object) -> bool:
+    return isinstance(text, str) and bool(text.strip()) and not _NO_WEAKNESS_RE.search(text)
+
+
 def _classify(text: str) -> tuple[str, str]:
     return next(((key, label) for key, label, pattern in _COMPILED_TYPES if pattern.search(text)), _OTHER_TYPE)
+
+
+def is_mistake(text: object) -> bool:
+    """풀이의 실수를 적은 문장인지. 가독성 지적은 거의 모든 회차에 있어 뺀다."""
+    return _is_weakness(text) and _classify(text)[0] != "readability"
 
 
 def group_weaknesses(reviews: list[dict]) -> list[dict]:
@@ -48,7 +57,7 @@ def group_weaknesses(reviews: list[dict]) -> list[dict]:
     for review in reviews:
         problem = {key: value for key, value in review.items() if key != "weaknesses"}
         for text in review["weaknesses"]:
-            if isinstance(text, str) and text.strip() and not _NO_WEAKNESS_RE.search(text):
+            if _is_weakness(text):
                 groups.setdefault(_classify(text), []).append({**problem, "text": text.strip()})
     result = [
         {

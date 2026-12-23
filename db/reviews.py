@@ -97,8 +97,8 @@ def save_review(
     problem_statement: str = "",
     solve_seconds: int = 0,
     solved_at: str = "",
-) -> None:
-    """제출 회차 하나를 쌓는다. 이 문제를 '나중에 풀기'에 담아 뒀으면 함께 뺀다."""
+) -> int:
+    """제출 회차 하나를 쌓고 그 id 를 돌려준다. 이 문제를 '나중에 풀기'에 담아 뒀으면 함께 뺀다."""
     tags = tags or []
     strengths = strengths or []
     weaknesses = weaknesses or []
@@ -109,31 +109,30 @@ def save_review(
         # 대기 행은 첫 제출 판정에서 뺀다(update_pending_review 의 기준과 같아야 한다).
         is_first_submission = _count_judged_reviews(session, platform, problem_reference) == 0
 
-        session.add(
-            Review(
-                problem_id=problem_id,
-                platform=platform,
-                problem_reference=problem_reference,
-                title=title,
-                tier=tier,
-                tier_name=tier_name,
-                # NOT NULL 컬럼은 `or ""` — 호출부의 None 이 IntegrityError 가 된다.
-                tags=json.dumps(tags, ensure_ascii=False),
-                code=code,
-                feedback=feedback or "",
-                efficiency=efficiency,
-                complexity=complexity or "",
-                space_complexity=space_complexity or "",
-                better_algorithm=better_algorithm or "",
-                strengths=json.dumps(strengths, ensure_ascii=False),
-                weaknesses=json.dumps(weaknesses, ensure_ascii=False),
-                language=language or "",
-                problem_statement=problem_statement or "",
-                solve_seconds=solve_seconds,
-                solved_at=solved_at or "",
-                created_at=get_utc_now_iso(),
-            )
+        review = Review(
+            problem_id=problem_id,
+            platform=platform,
+            problem_reference=problem_reference,
+            title=title,
+            tier=tier,
+            tier_name=tier_name,
+            # NOT NULL 컬럼은 `or ""` — 호출부의 None 이 IntegrityError 가 된다.
+            tags=json.dumps(tags, ensure_ascii=False),
+            code=code,
+            feedback=feedback or "",
+            efficiency=efficiency,
+            complexity=complexity or "",
+            space_complexity=space_complexity or "",
+            better_algorithm=better_algorithm or "",
+            strengths=json.dumps(strengths, ensure_ascii=False),
+            weaknesses=json.dumps(weaknesses, ensure_ascii=False),
+            language=language or "",
+            problem_statement=problem_statement or "",
+            solve_seconds=solve_seconds,
+            solved_at=solved_at or "",
+            created_at=get_utc_now_iso(),
         )
+        session.add(review)
         session.execute(
             delete(SavedProblem).where(
                 SavedProblem.platform == platform, SavedProblem.problem_reference == problem_reference
@@ -143,6 +142,7 @@ def save_review(
         # tag_stats 는 BOJ 첫 제출에서만, 판정이 있는 행만 집계한다.
         if is_first_submission and platform == "boj" and efficiency != PENDING_EFFICIENCY:
             _bump_tag_statistics(session, tags, efficiency)
+    return review.id
 
 
 def update_pending_review(platform: str, problem_reference: str, result: dict, *, review_id: int) -> bool:

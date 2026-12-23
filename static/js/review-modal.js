@@ -132,8 +132,14 @@ function renderReviewDetail(reviews, index) {
   // index 0 이 최신 회차 — 서버의 재리뷰/재푸시는 문제의 최신 회차를 대상으로 동작한다.
   const actionHtml = buildRereviewActionHtml(review, isPending, index === 0);
   const previous = reviews[index + 1];
-  document.getElementById('submission-detail-area').innerHTML =
-    buildReviewDetailHtml(review, isPending, actionHtml, Boolean(previous));
+  const detailArea = document.getElementById('submission-detail-area');
+  detailArea.innerHTML = buildReviewDetailHtml(
+    review,
+    isPending,
+    actionHtml,
+    Boolean(previous)
+  );
+  if (!isPending) showSimilarWeaknesses(detailArea, review);
 
   document
     .getElementById('code-diff-btn')

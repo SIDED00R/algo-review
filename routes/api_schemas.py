@@ -440,6 +440,8 @@ class ProblemHintRequest(BaseModel):
 
 
 class ReviewResponse(BaseModel):
+    # 저장된 회차의 id. 응답을 검증한 뒤 저장하므로 만들 때는 비어 있다.
+    id: int | None = None
     problem_id: int
     platform: str
     problem_reference: str
