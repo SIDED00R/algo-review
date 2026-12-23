@@ -1,7 +1,6 @@
 """SQLAlchemy 2.0 ORM 모델 — 운영 스키마와 컬럼·기본값·인덱스명이 일치한다.
 
 날짜 컬럼(created_at 등)은 ISO 문자열을 담는 Text 다 — 사전순이 곧 시간순이라 그대로 정렬한다.
-속성 이름이 컬럼 이름과 다른 것(problem_reference ← problem_ref 등)은 컬럼 이름을 명시한다.
 """
 
 from pgvector.sqlalchemy import VECTOR
@@ -21,7 +20,7 @@ class Review(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     problem_id: Mapped[int] = mapped_column(Integer, nullable=False)
     platform: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'boj'"))
-    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, nullable=False, server_default=text("''"))
+    problem_reference: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     title: Mapped[str] = mapped_column(Text, nullable=False)
     tier: Mapped[int] = mapped_column(Integer, nullable=False)
     tier_name: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
@@ -46,7 +45,7 @@ class Review(Base):
 
     __table_args__ = (
         Index("idx_reviews_platform", "platform"),
-        Index("idx_reviews_platform_ref", "platform", "problem_ref"),
+        Index("idx_reviews_platform_reference", "platform", "problem_reference"),
         Index("idx_reviews_created_at", "created_at"),
         # get_review_history 의 `WHERE platform=? ORDER BY created_at DESC LIMIT 20` 용.
         # 없으면 platform 인덱스로 고른 행을 전부 임시 B-트리에 넣어 정렬한다.
@@ -67,7 +66,7 @@ class WeaknessEmbedding(Base):
 
 
 class TagStatistic(Base):
-    __tablename__ = "tag_stats"
+    __tablename__ = "tag_statistics"
 
     tag: Mapped[str] = mapped_column(Text, primary_key=True)
     good_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
@@ -80,7 +79,7 @@ class SolvedHistory(Base):
 
     problem_id: Mapped[int] = mapped_column(Integer, nullable=False)
     platform: Mapped[str] = mapped_column(Text, primary_key=True, server_default=text("'boj'"))
-    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True, server_default=text("''"))
+    problem_reference: Mapped[str] = mapped_column(Text, primary_key=True, server_default=text("''"))
     title: Mapped[str] = mapped_column(Text, nullable=False)
     tier: Mapped[int] = mapped_column(Integer, nullable=False)
     tier_name: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
@@ -92,7 +91,7 @@ class SolvedHistory(Base):
     solved_at: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
 
     __table_args__ = (
-        Index("idx_solved_platform_ref", "platform", "problem_ref"),
+        Index("idx_solved_platform_reference", "platform", "problem_reference"),
         Index("idx_solved_imported_at", "imported_at"),
     )
 
@@ -103,7 +102,7 @@ class GithubSetting(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     access_token: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     github_username: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
-    target_repository: Mapped[str] = mapped_column("target_repo", Text, nullable=False, server_default=text("''"))
+    target_repository: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
 
 
 class ApiCache(Base):
@@ -148,8 +147,8 @@ class SavedProblem(Base):
     __tablename__ = "saved_problems"
 
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
-    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
-    # 화면에 보일 번호다. LeetCode 는 problem_ref 가 slug 라 따로 둔다.
+    problem_reference: Mapped[str] = mapped_column(Text, primary_key=True)
+    # 화면에 보일 번호다. LeetCode 는 problem_reference 가 slug 라 따로 둔다.
     problem_id: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     title: Mapped[str] = mapped_column(Text, nullable=False)
     tier_name: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
@@ -160,7 +159,7 @@ class RecommendationFeedback(Base):
     __tablename__ = "recommendation_feedback"
 
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
-    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
+    problem_reference: Mapped[str] = mapped_column(Text, primary_key=True)
     # services.recommender.FEEDBACKS 의 키.
     feedback: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[str] = mapped_column(Text, nullable=False)
@@ -170,7 +169,7 @@ class ProblemMark(Base):
     __tablename__ = "problem_marks"
 
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
-    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
+    problem_reference: Mapped[str] = mapped_column(Text, primary_key=True)
     note: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     is_favorite: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     # 제출 없이 '복습함'을 누른 시각 목록 JSON.
@@ -181,7 +180,7 @@ class ProblemHint(Base):
     __tablename__ = "problem_hints"
 
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
-    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
+    problem_reference: Mapped[str] = mapped_column(Text, primary_key=True)
     # 1 부터 센다(llm.problem_tutor.HINT_STEPS).
     step: Mapped[int] = mapped_column(Integer, primary_key=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)
@@ -204,7 +203,7 @@ class LanguageSolution(Base):
 
     # 리뷰한 문제를 다른 언어로 다시 푼 풀이다. 문제·언어마다 최신 하나만 둔다.
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
-    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
+    problem_reference: Mapped[str] = mapped_column(Text, primary_key=True)
     # 인앱 실행 언어 값(definitions.programming_languages.RUN_LANGUAGES 각 항목의 첫 값)이다.
     language: Mapped[str] = mapped_column(Text, primary_key=True)
     code: Mapped[str] = mapped_column(Text, nullable=False)
@@ -216,7 +215,7 @@ class Problem(Base):
     __tablename__ = "problems"
 
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
-    problem_reference: Mapped[str] = mapped_column("problem_ref", Text, primary_key=True)
+    problem_reference: Mapped[str] = mapped_column(Text, primary_key=True)
     # 백준과 LeetCode 의 문제 번호. Codeforces 는 번호가 따로 없어 0 이다.
     problem_id: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     title: Mapped[str] = mapped_column(Text, nullable=False)

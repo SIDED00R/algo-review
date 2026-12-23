@@ -76,7 +76,7 @@ def _insert_review(session, review: Review, tags: list) -> None:
         )
     )
 
-    # tag_stats 는 BOJ 첫 제출에서만, 판정이 있는 행만 집계한다.
+    # tag_statistics 는 BOJ 첫 제출에서만, 판정이 있는 행만 집계한다.
     if is_first_submission and platform == "boj" and review.efficiency != PENDING_EFFICIENCY:
         bump_tag_statistics(session, tags, review.efficiency)
 

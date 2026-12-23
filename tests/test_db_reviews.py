@@ -237,7 +237,7 @@ def test_get_tag_weakness_data_boj_counts_first_judged_round_only(at_time):
 
 
 def test_get_tag_weakness_data_emptied_tag_statistics_table_keeps_ratio(at_time):
-    """poor 비율은 tag_stats 를 읽지 않고 reviews 에서 센다.
+    """poor 비율은 tag_statistics 를 읽지 않고 reviews 에서 센다.
 
     그 표의 재계산은 get_tag_statistics() 만 트리거해 추천 경로에서는 낡은 값이 남는다.
     """

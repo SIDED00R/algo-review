@@ -1,7 +1,7 @@
 """문제 뷰어 응답의 캐시(프로세스 메모리 + DB) + 같은 키의 동시 요청 병합.
 
 `/api/problem/{codeforces,leetcode,boj}/…` 가 쓴다. 캐시 키는 라우터가 플랫폼 접두사를 붙여 만든다
-(`cf:4A`·`lc:two-sum`·`boj:1000`).
+(`codeforces:4A`·`leetcode:two-sum`·`boj:1000`).
 """
 
 import asyncio

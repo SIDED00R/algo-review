@@ -1,4 +1,4 @@
-"""태그별 판정 집계 — BOJ 는 증분으로 채우고 주기적으로 다시 계산하는 tag_stats 표를, 그 밖은 리뷰를 직접 센다."""
+"""태그별 판정 집계 — BOJ 는 증분으로 채우고 주기적으로 다시 계산하는 tag_statistics 표를, 그 밖은 리뷰를 직접 센다."""
 
 import json
 import logging
@@ -74,7 +74,7 @@ def bump_tag_statistics(session: Session, tags: list, efficiency: str) -> None:
 def get_tag_statistics() -> list:
     """BOJ 태그별 good/poor 집계.
 
-    tag_stats 는 `bump_tag_statistics` 가 증분으로 채우는 비정규화 표다. 그 경로를 타지 않고
+    tag_statistics 는 `bump_tag_statistics` 가 증분으로 채우는 비정규화 표다. 그 경로를 타지 않고
     들어온 행(백필·직접 INSERT)은 빠져 있다. 이 경로가 주기적으로 전면 재계산한다.
     """
     state = _tag_statistics_state
@@ -105,7 +105,7 @@ def get_tag_statistics() -> list:
 
 
 def get_platform_tag_statistics(platform: str) -> list:
-    """그 플랫폼 리뷰 전 회차의 태그별 판정 집계. BOJ 는 첫 판정 행만 세는 tag_stats
+    """그 플랫폼 리뷰 전 회차의 태그별 판정 집계. BOJ 는 첫 판정 행만 세는 tag_statistics
     테이블(get_tag_statistics)을 따로 쓴다."""
     with open_session() as session:
         rows = [
@@ -156,9 +156,9 @@ def tally_tag_efficiency(rows: list) -> dict:
 
 
 def _reconcile_tag_statistics() -> None:
-    """tag_stats 를 reviews 에서 통째로 다시 계산해 덮어쓴다.
+    """tag_statistics 를 reviews 에서 통째로 다시 계산해 덮어쓴다.
 
-    tag_stats 는 `_count_first_submission_tags(session, "boj")` 의 캐시다. 증분 갱신은
+    tag_statistics 는 `_count_first_submission_tags(session, "boj")` 의 캐시다. 증분 갱신은
     리뷰 저장 경로만 지나가므로 백필·직접 INSERT 로 들어온 행이 빠져 **부분적으로 틀린**
     상태가 될 수 있다. 전면 재계산은 어떤 상태에서 시작하든 정답으로 수렴한다.
     """
