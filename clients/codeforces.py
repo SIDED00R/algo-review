@@ -56,7 +56,8 @@ def find_problemset_problem(contest_id: int, index: str) -> dict | None:
     두 디비전이 함께 쓰는 문제는 한쪽 번호만, 대회나 gym 에만 있는 문제는 아예 목록에 없다(실측).
 
     Raises:
-        UpstreamUnavailableError: 목록을 받지 못했다.
+        UpstreamUnavailableError: 연결 실패나 상류 장애로 목록을 받지 못했다.
+        ValueError: 공식 API 가 요청을 거절했다.
     """
     problem = _snapshot.get().problem_by_key.get((contest_id, index))
     # 스냅샷을 받은 뒤 새로 열린 대회의 문제일 수 있다.

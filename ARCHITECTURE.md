@@ -204,7 +204,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/rereview.py` | `POST /api/rereview/{platform}/{reference}` | 대기 행을 AI 리뷰로 채우고(회차 증가 없음) README 갱신 |
 | `routes/github_push.py` | `POST /api/push-review` | GitHub 저장소에 코드+README push (최신 리뷰 내용 포함) |
 | `routes/problem_resolve.py` | — | 문제 식별자 → 문제 메타/본문 해석 (라우터 공용). 수집 실패 문자열을 걸러 LLM 프롬프트에 들어가지 않게 한다 |
-| `routes/problem_codeforces.py` | `GET /api/problem/codeforces/{problem_reference}` | CF 문제 조회 라우트 (스크래핑 + 번역). 형식 오류 400, 없는 문제와 본문이 PDF 뿐인 문제 404, 상류 502 |
+| `routes/problem_codeforces.py` | `GET /api/problem/codeforces/{problem_reference}` | CF 문제 조회 라우트 (스크래핑 + 번역). 형식 오류 400, 없는 문제와 본문을 볼 수 없는 문제(PDF, 로그인) 404, 상류 502 |
 | `routes/problem_leetcode.py` | `GET /api/problem/leetcode/{slug}` | LeetCode 문제 조회 라우트 — 본문 HTML 을 태그 보존 번역. `samples`, `judge: "leetcode"`, `code_snippets`, `statement_text_ko` 를 함께 준다. 유료 문제는 본문 없이 |
 | `routes/problem_boj.py` | `GET /api/problem/boj/{번호}` | 백준 문제 조회 라우트 — 외국어 본문만 섹션별로 번역한다. 본문은 `statement_sections_html` 과 그 텍스트판 `statement_sections_ko`(질문 칸 문맥·GitHub README 본문)이고, 키는 `statement`·`input`·`output`·`limit`·`hint` 다. 다 번역하지 못했으면 `translation_failed`. `samples` 는 번역하지 않고 이 앱의 실행기로 채점한다. 숫자 아닌 번호 400, 없는 문제 404, 상류 502 |
 | `routes/problem_lookup.py` | `GET /api/problem/lookup?platform=&reference=` | 문제 번호·slug·URL → 뷰어가 여는 정규 식별자 + 제목·난이도 라벨. 미지원 플랫폼·빈 입력·형식 오류·없는 문제 400, 상류 502 |

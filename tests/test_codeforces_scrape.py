@@ -1,6 +1,7 @@
 """CF 문제 페이지 추출: 수식 구분자 정규화, 구형 수식 마크업, 수식 이미지 마커, 섹션과 예제, 메타, 볼 수 없는 문제."""
 
 import pytest
+import requests
 
 from clients import codeforces_problem
 from clients.errors import ProblemNotFoundError, UpstreamUnavailableError
@@ -39,6 +40,11 @@ class _PageResponse:
         return None
 
 
+class _ForbiddenPageResponse(_PageResponse):
+    def raise_for_status(self):
+        raise requests.HTTPError("403 Client Error")
+
+
 class _ProblemsetResponse:
     status_code = 200
 
@@ -55,6 +61,11 @@ _HOME_PAGE_RESPONSE = _PageResponse(
 _ATTACHMENTS_PAGE_RESPONSE = _PageResponse(
     b"<html><body><table><tr><td>statements.pdf</td></tr></table></body></html>",
     url="https://codeforces.com/gym/100001/attachments",
+)
+# 로그인해야 볼 수 있는 문제의 응답.
+_LOGIN_PAGE_RESPONSE = _ForbiddenPageResponse(
+    b"<html><body>Just a moment...</body></html>",
+    url="https://codeforces.com/enter?back=%2Fgym%2F101001%2Fproblem%2FA",
 )
 
 
@@ -176,8 +187,9 @@ def test_scrape_codeforces_problem_redirected_to_home_raises_problem_not_found(m
         codeforces_problem.scrape_codeforces_problem("4Z")
 
 
-def test_scrape_codeforces_problem_pdf_only_problem_raises_problem_not_found(monkeypatch):
-    monkeypatch.setattr(codeforces_problem.requests, "get", lambda *args, **kwargs: _ATTACHMENTS_PAGE_RESPONSE)
+@pytest.mark.parametrize("page", [_ATTACHMENTS_PAGE_RESPONSE, _LOGIN_PAGE_RESPONSE], ids=["pdf_only", "login"])
+def test_scrape_codeforces_problem_hidden_statement_raises_problem_not_found(monkeypatch, page):
+    monkeypatch.setattr(codeforces_problem.requests, "get", lambda *args, **kwargs: page)
 
     with pytest.raises(ProblemNotFoundError):
         codeforces_problem.scrape_codeforces_problem("100001A")
@@ -205,7 +217,7 @@ def test_get_codeforces_problem_information_not_in_problemset_reads_problem_page
     }
 
 
-def test_get_codeforces_problem_information_pdf_only_problem_returns_default_title(monkeypatch):
+def test_get_codeforces_problem_information_hidden_statement_returns_default_title(monkeypatch):
     _serve_problem_page(monkeypatch, _ATTACHMENTS_PAGE_RESPONSE)
 
     assert codeforces_problem.get_codeforces_problem_information("100001A")["title"] == "Problem 100001A"

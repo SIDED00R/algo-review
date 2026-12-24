@@ -60,6 +60,14 @@ def _review_claimed_problem(platform: str, problem_reference: str, problem: dict
     require_reviewable_code(problem["code"])
 
     problem_information = _build_imported_problem_information(platform, problem_reference, problem)
+    # solved 기록의 제목·태그·식별자를 쓰되 빈 값으로 덮지 않는다 — CF 는 문제 조회에서
+    # 받아오므로 solved 행이 비어 있으면 그걸 살려야 한다.
+    problem_information["platform"] = platform
+    problem_information["problem_reference"] = problem_reference
+    if problem.get("title"):
+        problem_information["title"] = problem["title"]
+    if problem.get("tags"):
+        problem_information["tags"] = problem["tags"]
 
     # 수집 함수는 예외 대신 실패 문자열을 반환한다 — 리뷰·재리뷰와 같은 해석기를 써서
     # 실패를 빈 본문으로 바꾼다.
@@ -73,15 +81,6 @@ def _review_claimed_problem(platform: str, problem_reference: str, problem: dict
         problem["code"],
         language=problem.get("language", ""),
     )
-
-    # solved 기록의 제목·태그·식별자를 쓰되 빈 값으로 덮지 않는다 — CF 는 문제 조회에서
-    # 받아오므로 solved 행이 비어 있으면 그걸 살려야 한다.
-    problem_information["platform"] = platform
-    problem_information["problem_reference"] = problem_reference
-    if problem.get("title"):
-        problem_information["title"] = problem["title"]
-    if problem.get("tags"):
-        problem_information["tags"] = problem["tags"]
 
     return save_and_build_response(
         problem_information,
