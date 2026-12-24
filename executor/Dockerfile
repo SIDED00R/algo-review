@@ -57,4 +57,5 @@ USER runner
 
 EXPOSE 8080
 
-CMD exec python -m uvicorn executor.main:application --host 0.0.0.0 --port ${PORT:-8080}
+# uvicorn 은 127.0.0.1 이 보낸 X-Forwarded-For 를 믿는다. 끄지 않으면 제출 코드가 접속 주소를 속인다.
+CMD exec python -m uvicorn executor.main:application --host 0.0.0.0 --port ${PORT:-8080} --no-proxy-headers

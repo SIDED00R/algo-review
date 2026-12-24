@@ -12,6 +12,9 @@ import tempfile
 import threading
 import time
 
+if os.name == "posix":
+    import resource
+
 MAX_CODE_LENGTH = 50_000
 # stdin 은 파이프 버퍼(리눅스 기본 64KB)보다 클 수 있어 별도 스레드로 쓴다. 상한은 그와
 # 무관하게 메모리를 묶기 위한 것이다.
@@ -84,6 +87,43 @@ def _kill_tree(process: subprocess.Popen, process_group_id: int | None) -> None:
         pass
 
 
+def _kill_leftovers() -> None:
+    """제출 코드가 프로세스 그룹 밖에 남긴 프로세스까지 모두 죽이고 회수한다.
+
+    실행기가 PID 1 인 컨테이너에는 실행기와 제출 코드의 프로세스뿐이다. 그 밖(로컬, CI)에서는 무관한
+    프로세스까지 죽이게 되므로 아무것도 하지 않는다. 직접 자식까지 회수하므로 종료 코드가 필요하면
+    먼저 `wait()` 로 받아 둔다.
+    """
+    if os.getpid() != 1:
+        return
+    while True:
+        try:
+            os.kill(-1, signal.SIGKILL)  # 자신과 PID 1 은 대상에서 빠진다
+        except ProcessLookupError:
+            pass  # 죽일 것이 없다. 회수할 것은 남았을 수 있다
+        try:
+            os.waitpid(-1, 0)
+            # 이미 끝난 것은 이어서 회수한다. 하나마다 다시 죽이면 남은 수의 제곱으로 느려진다.
+            while os.waitpid(-1, os.WNOHANG)[0]:
+                pass
+        except ChildProcessError:
+            return
+
+
+def _read_limits() -> list[tuple[int, int]]:
+    if os.name != "posix":
+        return []
+    return [resource.getrlimit(getattr(resource, name)) for name in dir(resource) if name.startswith("RLIMIT_")]
+
+
+_INITIAL_LIMITS = _read_limits()
+
+
+def _are_limits_changed() -> bool:
+    """제출 코드가 실행기의 자원 상한을 바꿨는지. 다음 실행이 그 상한을 물려받는다."""
+    return os.getpid() == 1 and _read_limits() != _INITIAL_LIMITS
+
+
 def _pump(stream, sink: bytearray, truncated: list) -> None:
     try:
         while True:
@@ -132,26 +172,30 @@ def _decode(buffer: bytearray, truncated: bool) -> str:
 def _execute(command: list[str], stdin: bytes, timeout_seconds: int, cwd: str) -> dict:
     """출력 상한·프로세스 그룹 종료를 건 실행. 시간 초과면 exit_code -1."""
     process = _spawn(command, cwd)
-    # start_new_session 이라 자식이 그룹 리더이고 그룹 id 는 자식의 pid 와 같다.
-    # 회수 전에 확보해 둔다 — 회수 뒤에는 pid 로 그룹을 되찾을 수 없다.
-    process_group_id = process.pid if os.name == "posix" else None
-    stdout_buffer, stderr_buffer = bytearray(), bytearray()
-    stdout_truncated, stderr_truncated = [False], [False]
-    workers = [
-        threading.Thread(target=_pump, args=(process.stdout, stdout_buffer, stdout_truncated), daemon=True),
-        threading.Thread(target=_pump, args=(process.stderr, stderr_buffer, stderr_truncated), daemon=True),
-        threading.Thread(target=_feed, args=(process.stdin, stdin), daemon=True),
-    ]
-    for worker in workers:
-        worker.start()
-    timed_out = False
     try:
-        process.wait(timeout=timeout_seconds)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-    # 그룹을 먼저 죽여야 파이프가 닫히고 pump 스레드가 끝난다.
-    _kill_tree(process, process_group_id)
-    exit_code = process.wait()
+        # start_new_session 이라 자식이 그룹 리더이고 그룹 id 는 자식의 pid 와 같다.
+        # 회수 전에 확보해 둔다 — 회수 뒤에는 pid 로 그룹을 되찾을 수 없다.
+        process_group_id = process.pid if os.name == "posix" else None
+        stdout_buffer, stderr_buffer = bytearray(), bytearray()
+        stdout_truncated, stderr_truncated = [False], [False]
+        workers = [
+            threading.Thread(target=_pump, args=(process.stdout, stdout_buffer, stdout_truncated), daemon=True),
+            threading.Thread(target=_pump, args=(process.stderr, stderr_buffer, stderr_truncated), daemon=True),
+            threading.Thread(target=_feed, args=(process.stdin, stdin), daemon=True),
+        ]
+        for worker in workers:
+            worker.start()
+        timed_out = False
+        try:
+            process.wait(timeout=timeout_seconds)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+        # 그룹을 먼저 죽여야 파이프가 닫히고 pump 스레드가 끝난다.
+        _kill_tree(process, process_group_id)
+        exit_code = process.wait()
+    finally:
+        # 예외가 나도 임시 폴더를 지우기 전에 죽인다. 살아서 파일을 계속 만들면 삭제가 끝나지 않는다.
+        _kill_leftovers()
     for worker in workers:
         worker.join(timeout=1)
     if timed_out:
@@ -292,20 +336,31 @@ def _compile(command: list[str], directory: str, compile_timeout_seconds: int, m
 
 def run_code(language: str, code: str, stdin: str = "", timeout_seconds: int = 5) -> dict:
     """언어별 실행. 상한(타임아웃·stdin 크기)은 여기서 강제한다 — 호출부를 믿지 않는다."""
+    if _are_limits_changed():
+        # uvicorn 은 종료 신호를 받은 뒤에도 잠깐 요청을 더 받는다. 틀린 결과를 주느니 실패한다.
+        raise RuntimeError("자원 상한이 바뀌어 종료 중인 실행기입니다.")
     bounded_timeout_seconds = max(1, min(int(timeout_seconds), MAX_TIMEOUT_SECONDS))
     payload = stdin.encode("utf-8")[:_MAX_STDIN_BYTES]
     normalized_language = language.lower()
     start = time.time()
-    if "python" in normalized_language or "pypy" in normalized_language:
-        result = _run_python(code, payload, bounded_timeout_seconds)
-    elif "c++" in normalized_language or "cpp" in normalized_language or "gnu" in normalized_language:
-        result = _run_cpp(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
-    # 둘은 정확히 맞는 이름만 받는다 — 부분 문자열로 보면 "go" 가 django·mongo 같은 이름에도 걸린다.
-    elif normalized_language in ("golang", "go"):
-        result = _run_go(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
-    elif normalized_language == "rust":
-        result = _run_rust(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
-    else:
-        raise UnsupportedLanguageError(f"지원하지 않는 언어: {language}")
+    try:
+        if "python" in normalized_language or "pypy" in normalized_language:
+            result = _run_python(code, payload, bounded_timeout_seconds)
+        elif "c++" in normalized_language or "cpp" in normalized_language or "gnu" in normalized_language:
+            result = _run_cpp(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
+        # 둘은 정확히 맞는 이름만 받는다 — 부분 문자열로 보면 "go" 가 django·mongo 같은 이름에도 걸린다.
+        elif normalized_language in ("golang", "go"):
+            result = _run_go(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
+        elif normalized_language == "rust":
+            result = _run_rust(code, payload, bounded_timeout_seconds, _COMPILE_TIMEOUT_SECONDS)
+        else:
+            raise UnsupportedLanguageError(f"지원하지 않는 언어: {language}")
+    finally:
+        # 컴파일 단계에서 예외가 나면 컴파일러가 남는다.
+        _kill_leftovers()
+        if _are_limits_changed():
+            # 낮아진 하드 상한은 권한 없이 되돌릴 수 없다. uvicorn 이 이 응답을 보내고 끝나면
+            # Cloud Run 이 새 인스턴스를 띄운다.
+            os.kill(1, signal.SIGTERM)
     result["elapsed_milliseconds"] = int((time.time() - start) * 1000)
     return result

@@ -53,6 +53,73 @@ def test_run_code_orphaned_grandchild_is_killed_with_the_group():
     assert not marker.exists(), "손자 프로세스가 살아남아 파일을 남겼다"
 
 
+@pytest.fixture
+def kills_as_container_init(monkeypatch):
+    """실행기가 PID 1 인 것처럼 꾸미고, 진짜로 죽이는 대신 받은 인자를 모은다."""
+    killed = []
+    # kill 을 먼저 바꾼다. PID 1 인 척하는 동안 진짜 kill(-1) 이 불리면 테스트를 돌리는 컴퓨터의 프로세스가 죽는다.
+    monkeypatch.setattr(runner.os, "kill", lambda pid, signal_number: killed.append((pid, signal_number)))
+    monkeypatch.setattr(runner.os, "getpid", lambda: 1)
+    return killed
+
+
+@pytest.mark.skipif(os.name != "posix", reason="모든 프로세스 종료는 POSIX 경로다")
+def test_run_code_as_container_init_kills_every_other_process(kills_as_container_init):
+    """제출 코드가 새 세션으로 띄운 프로세스는 그룹 종료를 피해 다음 요청의 실행을 바꿀 수 있다."""
+    result = run_code("Python 3", "print('done')", "", 5)
+
+    assert result["stdout"].strip() == "done"
+    assert set(kills_as_container_init) == {(-1, signal.SIGKILL)}
+
+
+@pytest.mark.skipif(os.name != "posix", reason="모든 프로세스 종료는 POSIX 경로다")
+def test_run_code_worker_thread_fails_to_start_kills_before_removing_temporary_directory(
+    monkeypatch, kills_as_container_init, tmp_path
+):
+    """제출 코드가 살아서 파일을 계속 만들면 임시 폴더 삭제가 끝나지 않아 종료에 닿지 못한다."""
+    temporary_root = tmp_path / "executor"
+    temporary_root.mkdir()
+    directories_at_kill = []
+    record_kill = runner.os.kill
+
+    def kill(pid, signal_number):
+        directories_at_kill.append(os.listdir(temporary_root))
+        record_kill(pid, signal_number)
+
+    def fail_to_start(thread):
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(runner.tempfile, "tempdir", str(temporary_root))
+    monkeypatch.setattr(runner.os, "kill", kill)
+    monkeypatch.setattr(runner.threading.Thread, "start", fail_to_start)
+
+    with pytest.raises(RuntimeError):
+        run_code("Python 3", "print('done')", "", 5)
+
+    assert set(kills_as_container_init) == {(-1, signal.SIGKILL)}
+    assert len(directories_at_kill[0]) == 1
+
+
+@pytest.mark.skipif(os.name != "posix", reason="자원 상한은 POSIX 에만 있다")
+def test_run_code_changed_limits_stops_the_container_and_refuses_next_run(monkeypatch, kills_as_container_init):
+    """제출 코드가 실행기의 CPU 상한을 낮추면 다음 요청의 정답 코드가 중간에 죽는다."""
+    run_python = runner._run_python
+
+    def run_python_then_change_limits(*arguments):
+        result = run_python(*arguments)
+        monkeypatch.setattr(runner, "_INITIAL_LIMITS", [])
+        return result
+
+    monkeypatch.setattr(runner, "_run_python", run_python_then_change_limits)
+
+    result = run_code("Python 3", "print('done')", "", 5)
+
+    assert result["stdout"].strip() == "done"
+    assert kills_as_container_init[-1] == (1, signal.SIGTERM)
+    with pytest.raises(RuntimeError):
+        run_code("Python 3", "print('done')", "", 5)
+
+
 class _HangingCompiler:
     """subprocess.Popen 대역. 첫 wait 에서 시간 초과를 내는 g++ 다."""
 
