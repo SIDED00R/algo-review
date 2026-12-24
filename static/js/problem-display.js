@@ -24,7 +24,7 @@ const PLATFORMS = {
     getProblemLabel: problem =>
       String(problem.problem_id ?? problem.problem_reference ?? ''),
     getProblemUrl: problem =>
-      `https://boj.kr/${problem.problem_id ?? problem.problem_reference}`,
+      `https://www.acmicpc.net/problem/${problem.problem_id ?? problem.problem_reference}`,
     findLevel: problem =>
       findLevel('boj', problem.tier) ||
       findLevelByName('boj', problem.tier_name),

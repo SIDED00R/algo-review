@@ -35,13 +35,13 @@ _BLOCK_TAGS = ["p", "div", "li", "tr", "pre", "table", "ul", "ol", "blockquote",
 _PREFORMATTED_PLACEHOLDER = "\x00"
 
 
-def _build_boj_problem_url(problem_id: int) -> str:
+def build_boj_problem_url(problem_id: int | str) -> str:
     return f"{_BOJ_BASE}/problem/{problem_id}"
 
 
 def fetch_boj_soup(problem_id: int) -> BeautifulSoup:
     """문제 페이지를 받아 파싱한다. 없는 문제는 ProblemNotFoundError, 그 밖의 실패는 예외 전파."""
-    response = requests.get(_build_boj_problem_url(problem_id), headers=_HEADERS, timeout=10)
+    response = requests.get(build_boj_problem_url(problem_id), headers=_HEADERS, timeout=10)
     if response.status_code == 404:
         raise ProblemNotFoundError(f"백준에 없는 문제입니다: {problem_id}")
     response.raise_for_status()
@@ -162,5 +162,5 @@ def scrape_boj_problem(problem_id: int) -> dict:
         "sections_html": sections_html,
         "sections_text": sections_text,
         "samples": extract_samples(soup),
-        "url": _build_boj_problem_url(problem_id),
+        "url": build_boj_problem_url(problem_id),
     }
