@@ -1,9 +1,6 @@
 """Claude 구독 원샷 호출 — Claude Agent SDK 가 띄운 CLI 에 한 번 묻고 답 한 덩어리를 받는다.
 
-도구는 하나도 주지 않고 프롬프트는 글자 그대로 보낸다. 프롬프트에는 외부 문제 본문과 사용자
-코드가 실리므로, 도구가 있으면 그 안의 지시문이 컨테이너에서 명령을 실행하거나 파일을 읽게 만들
-수 있다. 도구가 없어도 CLI 는 기본값으로 프롬프트 속 `@<경로>` 를 추론 전에 파일 내용으로
-펼친다 — `verbatim_prompts` 가 이것과 슬래시 명령 해석을 끈다.
+프롬프트에 외부 문제 본문과 사용자 코드가 실리므로, 도구를 하나도 주지 않고 프롬프트를 글자 그대로 보낸다.
 """
 
 import threading
@@ -14,12 +11,12 @@ from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage
 
 from config import settings
 
-# 호출마다 CLI 프로세스가 하나 뜬다(상주 메모리 약 230MB, 로컬 실측). 동시 호출을 묶지
-# 않으면 번역 4섹션 동시 요청만으로 인스턴스 메모리(1GiB)를 넘긴다.
-_MAX_CONCURRENT = 2
+# 호출마다 CLI 프로세스가 하나 떠 메모리를 많이 쓴다. 동시 호출을 묶지 않으면 섹션 동시 번역만으로
+# 인스턴스 메모리를 넘긴다.
+_MAX_CONCURRENT_CALL_COUNT = 2
 _SLOT_WAIT_SECONDS = 30
 _TIMEOUT_SECONDS = 120
-_slots = threading.BoundedSemaphore(_MAX_CONCURRENT)
+_slots = threading.BoundedSemaphore(_MAX_CONCURRENT_CALL_COUNT)
 
 # 자동 업데이트·원격 측정처럼 답과 무관한 네트워크 호출을 끈다.
 _CLI_ENVIRONMENT = {"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
@@ -30,6 +27,7 @@ class ClaudeUnavailableError(Exception):
 
 
 def is_configured() -> bool:
+    """Claude 구독 토큰이 설정돼 있는지."""
     return bool(settings.claude_code_oauth_token)
 
 
@@ -41,7 +39,7 @@ def complete(system_prompt: str, user_prompt: str) -> str:
     if not is_configured():
         raise ClaudeUnavailableError("CLAUDE_CODE_OAUTH_TOKEN 미설정")
     if not _slots.acquire(timeout=_SLOT_WAIT_SECONDS):
-        raise ClaudeUnavailableError(f"동시 호출 {_MAX_CONCURRENT}개가 {_SLOT_WAIT_SECONDS}초 넘게 차 있음")
+        raise ClaudeUnavailableError(f"동시 호출 {_MAX_CONCURRENT_CALL_COUNT}개가 {_SLOT_WAIT_SECONDS}초 넘게 차 있음")
     try:
         return anyio.run(_ask, system_prompt, user_prompt)
     except TimeoutError as e:

@@ -1,5 +1,5 @@
 // 찾기 창 — 문제, 태그, 내 기록, 화면을 한 입력칸에서 찾는다. 메뉴의 찾기 칸, `/`, Ctrl(⌘)+K 로 연다.
-// 내부 이름이 많아 IIFE 로 감싼다(최상위 const 이름이 겹치면 전체 스크립트가 죽는다).
+// 내부 이름이 많아 IIFE 로 감싼다(최상위 const 이름이 다른 파일과 겹치면 나중에 읽은 파일이 통째로 실행되지 않는다).
 (function () {
   const RECORD_SCOPE = 'record';
   const SCOPES = [
@@ -13,7 +13,7 @@
   const MIXED_TAG_LIMIT = 3;
   const SCOPED_LIMIT = 30;
 
-  const overlay = document.getElementById('finder');
+  const overlay = document.getElementById('finder-window');
   const input = document.getElementById('finder-input');
   const list = document.getElementById('finder-list');
   const notice = document.getElementById('finder-notice');
@@ -48,7 +48,7 @@
         title: problem.title,
         note: getProblemName(problem),
         sideHtml: problem.efficiency
-          ? buildEfficiencyHtml(problem.efficiency, 'eff-label')
+          ? buildEfficiencyHtml(problem.efficiency, 'efficiency-label')
           : doneHtml,
       }),
       run: () =>
@@ -67,7 +67,10 @@
         markHtml: buildHexagonHtml(problem.platform, problem, 'hexagon-sm'),
         title: problem.title,
         note: `${getProblemName(problem)}, ${formatLocalDate(problem.last_submitted)}`,
-        sideHtml: buildEfficiencyHtml(problem.last_efficiency, 'eff-label'),
+        sideHtml: buildEfficiencyHtml(
+          problem.last_efficiency,
+          'efficiency-label'
+        ),
       }),
       run: () => {
         closeOpenModals();
@@ -100,21 +103,22 @@
 
   async function findProblems(query, platform) {
     const limit = platform ? SCOPED_LIMIT : MIXED_PROBLEM_LIMIT;
-    const {problems, total} = await fetchJsonOk(
+    const {problems, total: totalCount} = await fetchJsonOk(
       `/api/problems?${buildListQuery({query, platform, per_page: limit})}`,
       undefined,
       '문제를 찾지 못했습니다.'
     );
     const found = problems.map(buildProblemItem);
-    if (total > problems.length)
+    if (totalCount > problems.length) {
       found.push(
         buildActionItem(
           'problem',
-          `${total.toLocaleString()}문제 모두 보기`,
+          `${totalCount.toLocaleString()}문제 모두 보기`,
           '문제 화면에서 조건을 더 고를 수 있습니다',
           () => openProblemsTab({query, platform})
         )
       );
+    }
     return buildGroup('문제', [
       ...found,
       ...buildLookupItems(query, platform, problems),
@@ -149,23 +153,27 @@
 
   async function openByReference(platform, reference) {
     const token = ++finderToken;
+    isWaiting = false;
+    isEnterPending = false;
     showNotice('문제를 찾는 중...');
+    let problem;
     try {
-      const problem = await lookupProblem(platform, reference);
-      if (token !== finderToken) return;
-      openFoundProblem(
-        problem.platform,
-        problem.problem_reference,
-        problem.title,
-        problem.tier_name
-      );
+      problem = await lookupProblem(platform, reference);
     } catch (e) {
       if (token === finderToken) showNotice(e.message);
+      return;
     }
+    if (token !== finderToken) return;
+    openFoundProblem(
+      problem.platform,
+      problem.problem_reference,
+      problem.title,
+      problem.tier_name
+    );
   }
 
   async function findRecords(query) {
-    const {problems, total} = await fetchJsonOk(
+    const {problems, total: totalCount} = await fetchJsonOk(
       `/api/reviews/grouped?${buildListQuery({
         query,
         per_page: scope === RECORD_SCOPE ? SCOPED_LIMIT : MIXED_RECORD_LIMIT,
@@ -174,15 +182,16 @@
       '기록을 찾지 못했습니다.'
     );
     const found = problems.map(buildRecordItem);
-    if (total > problems.length)
+    if (totalCount > problems.length) {
       found.push(
         buildActionItem(
           'history',
-          `${total.toLocaleString()}문제 모두 보기`,
+          `${totalCount.toLocaleString()}문제 모두 보기`,
           '기록 화면에서 조건을 더 고를 수 있습니다',
           () => openHistoryTab({query})
         )
       );
+    }
     return buildGroup('내 기록', found);
   }
 
@@ -238,11 +247,12 @@
   /** 지금 입력과 고른 곳에서 찾을 묶음들. 아무것도 치지 않은 전체 탭은 화면 목록만 보인다. */
   function findGroups(query) {
     if (scope === RECORD_SCOPE) return Promise.all([findRecords(query)]);
-    if (scope)
+    if (scope) {
       return Promise.all([
         findProblems(query, scope),
         ...(query ? [findTags(query)] : []),
       ]);
+    }
     if (!query) return Promise.all([findScreens('')]);
     // 화면은 몇 개뿐이라 이름이 맞으면 찾던 것일 때가 많다. 문제 아래에 두면 묻힌다.
     return Promise.all([
@@ -296,16 +306,17 @@
   async function search() {
     const token = ++finderToken;
     isWaiting = true;
+    let groups = [];
+    let errorMessage = '';
     try {
-      const groups = await findGroups(input.value.trim());
-      if (token !== finderToken) return;
-      renderGroups(groups);
+      groups = await findGroups(input.value.trim());
     } catch (e) {
-      if (token !== finderToken) return;
-      renderGroups([]);
-      showNotice(e.message);
+      errorMessage = e.message;
     }
+    if (token !== finderToken) return;
     isWaiting = false;
+    renderGroups(groups);
+    if (errorMessage) showNotice(errorMessage);
     if (isEnterPending) {
       isEnterPending = false;
       items[0]?.run();
@@ -326,6 +337,7 @@
     button.addEventListener('click', () => {
       setScope(key);
       input.focus();
+      isEnterPending = false;
       search();
     });
     return button;
@@ -357,7 +369,10 @@
   }
 
   input.addEventListener('input', () => {
+    // 검색을 미루는 동안 온 앞 검색의 응답을 버린다.
+    finderToken++;
     isWaiting = true;
+    isEnterPending = false;
     scheduleSearch();
   });
   input.addEventListener('keydown', event => {
@@ -379,8 +394,9 @@
   });
   list.addEventListener('pointermove', event => {
     const row = event.target.closest('.finder-item');
-    if (row && Number(row.dataset.index) !== cursor)
+    if (row && Number(row.dataset.index) !== cursor) {
       moveCursor(Number(row.dataset.index));
+    }
   });
 
   overlay.addEventListener('click', event => {
@@ -392,7 +408,7 @@
   document
     .querySelectorAll('[data-open-finder]')
     .forEach(button => button.addEventListener('click', openFinder));
-  registerModal('finder', closeFinder, {initialFocus: '#finder-input'});
+  registerModal('finder-window', closeFinder, {initialFocus: '#finder-input'});
 
   const isTyping = target =>
     target.closest('input, textarea, select, [contenteditable="true"]');

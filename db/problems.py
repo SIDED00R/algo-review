@@ -1,18 +1,19 @@
-"""problems·problem_catalogs 테이블 — 세 사이트의 문제 목록과, 사이트마다 목록을 다시 확인할 시각.
-
-난이도(level)는 사이트마다 뜻이 다르다. 백준 티어 1~30, Codeforces 레이팅, LeetCode 1~3 이고 0 은 난이도 없음이다.
-"""
+"""problems·problem_catalogs 테이블 — 세 사이트의 문제 목록과, 사이트마다 목록을 다시 확인할 시각."""
 
 import json
+import logging
 from itertools import batched
 
 from sqlalchemy import ColumnElement, and_, case, func, or_, select, tuple_, union_all, update
 from sqlalchemy.exc import IntegrityError
 
 from db.connection import open_session
-from db.paging import DEFAULT_PAGE_SIZE, build_search_filter, clamp_paging_bounds
+from db.paging import DEFAULT_PAGE_SIZE, clamp_paging_bounds
+from db.search_filter import build_search_filter
 from db.tables import Problem, ProblemCatalog, Review, SolvedHistory
 from definitions.difficulty_levels import build_level_name
+
+logger = logging.getLogger("uvicorn.error")
 
 # 한 트랜잭션에 저장하는 문제 수. 있는 문제를 찾는 SELECT 의 IN 목록 길이기도 하다.
 _BATCH_SIZE = 500
@@ -25,7 +26,7 @@ UNSOLVED_STATUS = "unsolved"
 
 
 def _save_problem_batch(platform: str, problems: tuple[dict, ...]) -> int:
-    added = 0
+    added_count = 0
     with open_session(commit=True) as session:
         references = [problem["problem_reference"] for problem in problems]
         stored = {
@@ -44,12 +45,12 @@ def _save_problem_batch(platform: str, problems: tuple[dict, ...]) -> int:
             if reference not in stored:
                 stored[reference] = Problem(platform=platform, **values)
                 session.add(stored[reference])
-                added += 1
+                added_count += 1
                 continue
             # 값이 같은 속성은 SQLAlchemy 가 UPDATE 에 넣지 않는다.
             for name, value in values.items():
                 setattr(stored[reference], name, value)
-    return added
+    return added_count
 
 
 def save_problems(platform: str, problems: list[dict]) -> int:
@@ -57,22 +58,25 @@ def save_problems(platform: str, problems: list[dict]) -> int:
 
     problems 는 {problem_reference, problem_id, title, level, tags, tag_keys, solved_count} 목록이다.
     """
-    added = 0
+    added_count = 0
     for batch in batched(problems, _BATCH_SIZE, strict=False):
         try:
-            added += _save_problem_batch(platform, batch)
-        except IntegrityError:
+            added_count += _save_problem_batch(platform, batch)
+        except IntegrityError as e:
             # 처음 수집하는 동안 앱을 열면 둘이 같은 문제를 넣는다. 다시 읽으면 갱신이 된다.
-            added += _save_problem_batch(platform, batch)
-    return added
+            logger.warning("문제 목록 키 충돌, 다시 저장한다 (시도 1/2): %s", e)
+            added_count += _save_problem_batch(platform, batch)
+    return added_count
 
 
 def get_highest_problem_id(platform: str) -> int:
+    """저장된 그 사이트의 문제 번호 가운데 가장 큰 값을 돌려준다. 없으면 0."""
     with open_session() as session:
         return session.scalar(select(func.max(Problem.problem_id)).where(Problem.platform == platform)) or 0
 
 
 def has_problems(platform: str) -> bool:
+    """저장된 문제가 하나라도 있는지."""
     with open_session() as session:
         return (
             session.scalar(select(Problem.problem_reference).where(Problem.platform == platform).limit(1)) is not None
@@ -98,6 +102,7 @@ def claim_problem_catalog(platform: str, now: str, lease_until: str) -> bool:
 
 
 def schedule_problem_catalog(platform: str, next_check_at: str) -> None:
+    """다음에 확인할 시각을 덮어쓴다."""
     with open_session(commit=True) as session:
         session.merge(ProblemCatalog(platform=platform, next_check_at=next_check_at))
 
@@ -107,13 +112,13 @@ def schedule_problem_catalog(platform: str, next_check_at: str) -> None:
 
 def _build_solved_condition() -> ColumnElement[bool]:
     """리뷰나 가져온 기록이 있는 문제."""
-    # 문제마다 EXISTS 로 물으면 PostgreSQL 이 조회마다 JIT 컴파일을 해 수백 ms 가 더 든다.
+    # 문제마다 EXISTS 로 물으면 PostgreSQL 이 조회마다 JIT 컴파일을 해 느려진다(실측).
     solved = union_all(*[select(table.platform, table.problem_reference) for table in (Review, SolvedHistory)])
     return tuple_(Problem.platform, Problem.problem_reference).in_(solved)
 
 
 def _build_tag_condition(tag_keys: dict[str, str]) -> ColumnElement[bool]:
-    """tag_keys 는 플랫폼 → 그 사이트의 태그 키다. JSON 배열 안의 문자열 하나와 통째로 맞춘다."""
+    """고른 태그가 달린 문제. tag_keys 는 플랫폼 → 그 사이트의 태그 키이고, JSON 배열 안의 문자열 하나와 통째로 맞춘다."""
     return or_(
         *[
             and_(Problem.platform == platform, Problem.tag_keys.contains(json.dumps(key), autoescape=True))
@@ -140,13 +145,13 @@ def _build_word_condition(word: str) -> ColumnElement[bool]:
 
 
 def _build_relevance(text: str) -> ColumnElement[int]:
-    """작을수록 먼저 보인다. 번호가 같은 문제, 제목이 같은 문제, 제목이 그 말로 시작하는 문제 순이다."""
+    """검색어와 맞는 정도로 줄 세우는 값. 번호가 같은 문제, 제목이 같은 문제, 제목이 그 말로 시작하는 문제 순이다."""
     title = func.lower(Problem.title)
-    is_same_number = [func.lower(Problem.problem_reference) == text]
+    number_conditions = [func.lower(Problem.problem_reference) == text]
     if _is_problem_number(text):
-        is_same_number.append(Problem.problem_id == int(text))
+        number_conditions.append(Problem.problem_id == int(text))
     return case(
-        (or_(*is_same_number), 0),
+        (or_(*number_conditions), 0),
         (title == text, 1),
         (title.startswith(text, autoescape=True), 2),
         else_=3,
@@ -208,7 +213,7 @@ def search_problems(
             .limit(per_page)
             .offset((page - 1) * per_page)
         ).all()
-        problems = _add_records(session, [_build_problem_dict(row) for row in rows])
+        problems = _add_records(session, [_serialize_problem(row) for row in rows])
     return {"problems": problems, "total": total, "solved_total": solved_total or 0}
 
 
@@ -219,7 +224,7 @@ def get_problem(platform: str, reference: str) -> dict | None:
         condition = Problem.problem_id == int(reference)
     with open_session() as session:
         row = session.scalar(select(Problem).where(Problem.platform == platform, condition))
-        return _build_problem_dict(row) if row is not None else None
+        return _serialize_problem(row) if row is not None else None
 
 
 def pick_random_problem(
@@ -231,10 +236,11 @@ def pick_random_problem(
     tag_keys: dict[str, str] | None = None,
     status: str = "",
 ) -> dict | None:
+    """조건에 맞는 문제 하나를 무작위로 뽑는다. 조건은 search_problems 와 같다. 없으면 None."""
     conditions = _build_conditions(words, platform, low, high, tag_keys, status)
     with open_session() as session:
         row = session.scalar(select(Problem).where(*conditions).order_by(func.random()).limit(1))
-        return _build_problem_dict(row) if row is not None else None
+        return _serialize_problem(row) if row is not None else None
 
 
 def get_unsolved_problems(platform: str, tag_key: str, low: int, high: int, limit: int) -> list[dict]:
@@ -247,10 +253,10 @@ def get_unsolved_problems(platform: str, tag_key: str, low: int, high: int, limi
             .order_by(Problem.solved_count.desc(), Problem.problem_reference)
             .limit(limit)
         ).all()
-        return [_build_problem_dict(row) for row in rows]
+        return [_serialize_problem(row) for row in rows]
 
 
-def _build_problem_dict(problem: Problem) -> dict:
+def _serialize_problem(problem: Problem) -> dict:
     # Codeforces 는 화면과 기록이 모두 레이팅으로 난이도를 읽고 tier 는 0 이다.
     is_codeforces = problem.platform == "codeforces"
     return {

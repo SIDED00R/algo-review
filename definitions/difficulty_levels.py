@@ -1,7 +1,4 @@
-"""플랫폼별 난이도 등급 상수 — 백준 티어, Codeforces 레이팅 등급, LeetCode 난이도.
-
-여러 층이 함께 쓰는 순수 값만 둔다.
-"""
+"""플랫폼별 난이도 등급 상수 — 백준 티어, Codeforces 레이팅 등급, LeetCode 난이도."""
 
 import itertools
 
@@ -36,7 +33,7 @@ TIER_LABELS = {
     for tier, ((_, _, label, _), step) in enumerate(itertools.product(TIER_GROUPS, TIER_STEPS), start=1)
 }
 
-# Codeforces 레이팅 등급 — (key, 이름, 하한). 상한은 다음 등급 하한 - 1. key 는 배지 색 클래스(cf-<key>)다.
+# Codeforces 레이팅 등급 — (key, 이름, 하한). 상한은 다음 등급 하한 - 1. key 는 배지 색 클래스(codeforces-<key>)다.
 CODEFORCES_RANKS = (
     ("newbie", "Newbie", 0),
     ("pupil", "Pupil", 1200),

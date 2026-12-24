@@ -2,7 +2,7 @@
 // 난이도 색 클래스는 플랫폼 접두어(levelClassPrefix)에 서버가 준 그룹 key 를 붙인 것이다. 클래스(.tier-* 등)는
 // components.css, 색 변수(--tier-* 등)는 tokens.css 에 있어 새 그룹 key 는 두 파일에 다 넣는다.
 
-const LONG_LEVEL_LENGTH = 4;
+const LONG_LEVEL_CHARACTERS = 4;
 const UNKNOWN_LEVEL_TEXT = '–';
 
 // 리뷰 없이 등록한 행의 마커. 효율 판정 키와 이름은 서버 표(APPLICATION_METADATA.efficiencies)에서 온다.
@@ -46,7 +46,7 @@ const PLATFORMS = {
     getProblemUrl: problem =>
       getCodeforcesProblemUrl(problem.problem_reference) ||
       'https://codeforces.com/problemset',
-    // 리뷰의 tier 는 항상 0 이고 레이팅은 이름("Codeforces 1400")에 있다. 평균은 100 단위가 아니라 눈금에 없다.
+    // 리뷰의 tier 는 항상 0 이고 레이팅은 이름("Codeforces 1400")에 있다.
     findLevel: problem => {
       const rating = Number(problem.rating) || readDigits(problem.tier_name);
       if (!rating) return null;
@@ -104,6 +104,7 @@ function findLevelByName(platform, tierName) {
   );
 }
 
+/** 플랫폼의 화면 규약. 빈 값은 백준으로 보고, 모르는 플랫폼이면 던진다. */
 function getPlatformSpecification(platform) {
   const specification = PLATFORMS[platform || 'boj'];
   if (!specification) throw new Error(`지원하지 않는 플랫폼: ${platform}`);
@@ -128,7 +129,7 @@ function buildHexagonHtml(platform, problem, sizeClass = '') {
   const classes = [
     'hexagon',
     sizeClass,
-    text.length >= LONG_LEVEL_LENGTH ? 'is-long' : '',
+    text.length >= LONG_LEVEL_CHARACTERS ? 'is-long' : '',
     getLevelClass(platform, level),
   ];
   return `<span class="${classes.filter(Boolean).join(' ')}" title="${escapeHtml(level?.label ?? '난이도 없음')}">${escapeHtml(text)}</span>`;
@@ -151,16 +152,18 @@ function getLevelItems(platform) {
 const findEfficiency = key =>
   APPLICATION_METADATA.efficiencies.find(efficiency => efficiency.key === key);
 
+/** 판정 색 클래스. 모르는 판정이면 빈 문자열이다. */
 function getEfficiencyClass(efficiency) {
-  return findEfficiency(efficiency) ? `eff-${efficiency}` : '';
+  return findEfficiency(efficiency) ? `efficiency-${efficiency}` : '';
 }
 
+/** 판정 이름. 모르는 판정이면 키를 그대로 돌려준다. */
 function getEfficiencyLabel(efficiency) {
   return findEfficiency(efficiency)?.label ?? efficiency;
 }
 
-/** 판정 글자. 표에서는 굵은 글자(eff-text), 목록에서는 옅은 칸(eff-label)으로 보인다. */
-function buildEfficiencyHtml(efficiency, shapeClass = 'eff-text') {
+/** 판정 글자. 표에서는 굵은 글자(efficiency-text), 목록에서는 옅은 칸(efficiency-label)으로 보인다. */
+function buildEfficiencyHtml(efficiency, shapeClass = 'efficiency-text') {
   return `<span class="${shapeClass} ${getEfficiencyClass(efficiency)}">${escapeHtml(getEfficiencyLabel(efficiency))}</span>`;
 }
 
@@ -191,7 +194,8 @@ function getCodeforcesProblemUrl(reference) {
 
 function getProblemUrl(problem) {
   // href 에 들어가므로 http(s) 만 통과시킨다 — escapeHtml 은 `javascript:` 를 막지 못한다.
-  if (/^https?:\/\//i.test(problem.problem_url || ''))
+  if (/^https?:\/\//i.test(problem.problem_url || '')) {
     return problem.problem_url;
+  }
   return getPlatformSpecification(problem.platform).getProblemUrl(problem);
 }

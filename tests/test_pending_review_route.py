@@ -20,7 +20,7 @@ def github_doubles(monkeypatch):
     pushed = []
     monkeypatch.setattr(
         problem_resolve.api_client,
-        "get_problem_information",
+        "get_boj_problem_information",
         lambda problem_id: {"id": problem_id, "title": "A+B", "tier": 1, "tier_name": "Bronze V", "tags": ["math"]},
     )
     monkeypatch.setattr(repository_upload.api_client, "get_boj_problem_sections", lambda problem_id: None)

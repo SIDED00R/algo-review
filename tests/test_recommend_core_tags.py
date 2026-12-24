@@ -64,13 +64,13 @@ def _get_problem_ids(recommendation):
 # ── 후보 ──
 
 
+def _raise_connection_error(*args, **kwargs):
+    raise solved_ac.requests.ConnectionError("blocked")
+
+
 def test_find_weak_core_tags_tag_catalog_blocked_matches_stored_names_exactly(monkeypatch):
     """저장된 태그 이름을 핵심 태그 이름과 직접 대조한다 — solved.ac /tags 가 막혀도 기록을 잃지 않는다.
     이름이 비슷한 다른 태그('트리DP', '유향 MST')는 핵심 태그로 세지 않고, 핵심 태그가 아닌 태그는 후보가 아니다."""
-
-    def _raise_connection_error(*args, **kwargs):
-        raise solved_ac.requests.ConnectionError("blocked")
-
     monkeypatch.setattr(solved_ac.requests, "get", _raise_connection_error)
     _save_boj_solved(1, 10, ["수학"])
     _save_boj_solved(2, 10, ["트리DP", "유향 MST"])
@@ -143,7 +143,6 @@ def test_get_recommendations_solved_and_excluded_problems_skipped_one_easy_two_h
 
 
 def test_get_recommendations_problem_shared_by_two_tags_recommended_once():
-    """태그가 여럿인 인기 문제는 두 태그에서 모두 맨 앞이다 — 앞 태그에서 고른 문제는 뒤 태그에서 뺀다."""
     _save_boj_problems(
         (1, 10, ["greedy", "dp"]),
         (2, 13, ["greedy", "dp"]),
@@ -186,6 +185,11 @@ def test_count_level_shift_recent_fit_ratings_push_out_old_easy_ratings():
     feedbacks = [{"feedback": "fit"}] * 8 + [{"feedback": "easy"}] * 3
 
     assert recommender.count_level_shift("boj", feedbacks) == 2
+
+
+def test_build_bands_leetcode_half_average_rounds_up_to_hard():
+    # 화면에 보이는 평균 이름(routes/average_difficulty.py)과 같은 반올림이라야 이름과 범위가 맞는다(round() 는 2 다).
+    assert recommender.build_bands("leetcode", 2.5) == (3, 3, 3, 3)
 
 
 def test_build_bands_no_range_spans_one_below_to_five_above_average():

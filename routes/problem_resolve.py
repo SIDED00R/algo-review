@@ -1,4 +1,6 @@
-"""문제 식별자 → 문제 메타/본문 해석. 리뷰·리뷰 대기 등록·재리뷰 라우터가 공유한다."""
+"""문제 식별자를 문제 메타와 본문으로 바꾼다."""
+
+import logging
 
 import requests
 from fastapi import HTTPException
@@ -7,6 +9,8 @@ import clients as api_client
 import db
 from definitions.platforms import build_unsupported_platform_error
 from routes.request_validation import build_unsupported_platform_response
+
+logger = logging.getLogger("uvicorn.error")
 
 # solved.ac 조회가 실패했을 때 쓰는 자리표시 제목. BOJ 문제의 실제 제목이 이 형태가 될 수
 # 없으므로, 나중에 그 행을 캐시로 읽었을 때 "아직 해석되지 않은 메타" 임을 알아볼 수 있다.
@@ -36,12 +40,9 @@ _SCRAPE_FAILURE_PREFIXES = (
 
 
 def _build_unresolved_problem_information(problem_id: int) -> dict:
-    """solved.ac 조회 실패 시의 자리표시 메타.
+    """solved.ac 조회가 실패해도 리뷰를 진행하려고 쓰는 자리표시 메타를 만든다.
 
-    리뷰 자체는 진행돼야 한다 — 코드는 이미 받았고 code_review 는 제목·티어 없이도 분석한다.
-    다만 이 값이 reviews 행으로 저장되면 그 행이 다음 조회의 캐시가 되므로
-    (`db.get_cached_problem_information` 는 가장 최근 리뷰 행을 캐시로 쓴다), 자리표시임을
-    알아볼 수 있어야 한다.
+    저장되면 다음 조회의 캐시가 되므로 `_is_unresolved_problem_information` 이 알아볼 제목을 쓴다.
     """
     return {
         "id": problem_id,
@@ -74,7 +75,6 @@ def _resolve_remote(platform: str, problem_reference: str | None) -> dict:
     try:
         return getattr(api_client, fetch_name)(problem_reference.strip())
     except api_client.UpstreamUnavailableError as e:
-        # 상류 장애다 — 400 으로 주면 사용자가 자기 입력을 고치려 한다.
         raise HTTPException(status_code=502, detail=str(e)) from e
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
@@ -104,8 +104,9 @@ def resolve_problem_information(platform: str, problem_id: int | None, problem_r
     # 캐시가 없거나 자리표시면 solved.ac 를 다시 시도한다 — 자리표시를 캐시로 인정하면
     # 일시 장애 중 만들어진 메타가 DB 수명 동안 고착된다.
     try:
-        information = api_client.get_problem_information(problem_id)
-    except (requests.RequestException, api_client.ProblemNotFoundError, ValueError, AttributeError, TypeError):
+        information = api_client.get_boj_problem_information(problem_id)
+    except (requests.RequestException, api_client.ProblemNotFoundError, ValueError, AttributeError, TypeError) as e:
+        logger.warning("solved.ac 문제 조회 실패, 자리표시 메타로 진행한다 (problem_id=%s): %s", problem_id, e)
         return _mark_as_boj(cached or _build_unresolved_problem_information(problem_id))
 
     if cached:
@@ -115,7 +116,7 @@ def resolve_problem_information(platform: str, problem_id: int | None, problem_r
     return _mark_as_boj(information)
 
 
-def is_scrape_failure(text: str) -> bool:
+def _is_scrape_failure(text: str) -> bool:
     """수집 함수가 본문 대신 돌려준 실패 문자열인지 판정한다."""
     stripped = (text or "").strip()
     return not stripped or stripped.startswith(_SCRAPE_FAILURE_PREFIXES)
@@ -131,7 +132,7 @@ def resolve_statement(platform: str, information: dict, custom_statement: str | 
     elif platform == "leetcode":
         scraped = api_client.get_leetcode_problem_statement(information["problem_reference"])
     elif platform == "boj":
-        scraped = api_client.get_problem_statement(int(information["problem_reference"]))
+        scraped = api_client.get_boj_problem_statement(int(information["problem_reference"]))
     else:
         raise build_unsupported_platform_error(platform)
-    return "" if is_scrape_failure(scraped) else scraped
+    return "" if _is_scrape_failure(scraped) else scraped

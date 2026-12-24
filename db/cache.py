@@ -31,10 +31,10 @@ def get_cache(key: str, max_age_seconds: int) -> dict | list | None:
     payload, updated_at = row
     # updated_at 은 오프셋 붙은 ISO 다. 파싱 불가한 값은 만료로 본다.
     try:
-        age = (datetime.now(UTC) - datetime.fromisoformat(updated_at)).total_seconds()
+        age_seconds = (datetime.now(UTC) - datetime.fromisoformat(updated_at)).total_seconds()
     except (TypeError, ValueError):
         return None
-    if age > max_age_seconds:
+    if age_seconds > max_age_seconds:
         return None
     # 손상된 페이로드(수동 편집, 부분 쓰기 등)도 감싼다. 파싱 실패는 만료로 본다.
     try:
@@ -51,6 +51,7 @@ def get_stale_cache(key: str) -> dict | list | None:
     try:
         return json.loads(row[0])
     except (TypeError, ValueError):
+        # 손상된 페이로드는 없는 것으로 본다.
         return None
 
 

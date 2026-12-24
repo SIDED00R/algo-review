@@ -16,8 +16,7 @@ from definitions.review_efficiency import PENDING_EFFICIENCY
 
 logger = logging.getLogger("uvicorn.error")
 
-# 전면 재계산 주기. 그 사이는 `bump_tag_statistics` 가 증분으로 메우므로 표는 최대 이만큼
-# 뒤처진다.
+# 전면 재계산 주기. 표는 최대 이만큼 뒤처진다.
 _TAG_STATISTICS_RECONCILE_SECONDS = 60
 # 표가 비어 있을 때만 이만큼 기다린다.
 _TAG_STATISTICS_LOCK_WAIT_SECONDS = 5
@@ -61,7 +60,7 @@ def bump_tag_statistics(session: Session, tags: list, efficiency: str) -> None:
                 statistic = session.get(TagStatistic, tag)
                 if statistic is None:
                     # 커밋되지 않은 상대의 INSERT 였다면 여기서도 안 보인다.
-                    # 건너뛴다 — 60초 주기 전면 재계산이 맞춘다.
+                    # 건너뛴다. 다음 전면 재계산이 맞춘다.
                     logger.info("tag_statistics 동시 생성 경합 — 재계산이 맞춘다 (tag=%s)", tag)
                     continue
         statistic.total_count += 1
@@ -72,15 +71,10 @@ def bump_tag_statistics(session: Session, tags: list, efficiency: str) -> None:
 
 
 def get_tag_statistics() -> list:
-    """BOJ 태그별 good/poor 집계.
-
-    tag_statistics 는 `bump_tag_statistics` 가 증분으로 채우는 비정규화 표다. 그 경로를 타지 않고
-    들어온 행(백필·직접 INSERT)은 빠져 있다. 이 경로가 주기적으로 전면 재계산한다.
-    """
+    """BOJ 태그별 good/poor 집계. 재계산할 때가 됐으면 먼저 다시 계산한다."""
     state = _tag_statistics_state
     rows = _read_tag_statistics()
-    # 재계산은 한 번에 하나만 돈다. 표가 차 있으면 기다리지 않고, 비어 있으면
-    # _TAG_STATISTICS_LOCK_WAIT_SECONDS 만큼 기다린다.
+    # 다른 스레드가 재계산 중이면 지금 표의 값을 그대로 준다.
     if rows:
         acquired = state.lock.acquire(blocking=False)
     else:
@@ -105,8 +99,10 @@ def get_tag_statistics() -> list:
 
 
 def get_platform_tag_statistics(platform: str) -> list:
-    """그 플랫폼 리뷰 전 회차의 태그별 판정 집계. BOJ 는 첫 판정 행만 세는 tag_statistics
-    테이블(get_tag_statistics)을 따로 쓴다."""
+    """그 플랫폼 리뷰 전 회차의 태그별 판정 집계.
+
+    BOJ 는 첫 판정 행만 세는 tag_statistics 테이블(get_tag_statistics)을 따로 쓴다.
+    """
     with open_session() as session:
         rows = [
             dict(row)
@@ -158,8 +154,7 @@ def tally_tag_efficiency(rows: list) -> dict:
 def _reconcile_tag_statistics() -> None:
     """tag_statistics 를 reviews 에서 통째로 다시 계산해 덮어쓴다.
 
-    tag_statistics 는 `_count_first_submission_tags(session, "boj")` 의 캐시다. 증분 갱신은
-    리뷰 저장 경로만 지나가므로 백필·직접 INSERT 로 들어온 행이 빠져 **부분적으로 틀린**
+    증분 갱신은 리뷰 저장 경로만 지나가므로 백필·직접 INSERT 로 들어온 행이 빠져 **부분적으로 틀린**
     상태가 될 수 있다. 전면 재계산은 어떤 상태에서 시작하든 정답으로 수렴한다.
     """
     with open_session(commit=True) as session:

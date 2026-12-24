@@ -58,8 +58,8 @@
 .favorite-mark {
   display: inline-block;
   margin-right: var(--s-1);
-  vertical-align: -2px;
-  color: var(--eff-ok);
+  vertical-align: var(--icon-baseline);
+  color: var(--efficiency-ok);
 }
 .favorite-mark .icon {
   width: var(--icon-sm);
@@ -81,7 +81,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 22px;
+  gap: var(--gap-level-summary);
 }
 .donut {
   flex: none;
@@ -90,18 +90,18 @@
 .donut circle {
   fill: none;
   stroke: var(--level-chart, var(--line-strong));
-  stroke-width: 26;
+  stroke-width: var(--bw-donut);
 }
 .donut text {
   text-anchor: middle;
   fill: var(--fg);
 }
 .donut .donut-total {
-  font-size: 30px;
+  font-size: var(--fs-donut-total);
   font-weight: 800;
 }
 .donut .donut-unit {
-  font-size: 14px;
+  font-size: var(--fs-md);
   fill: var(--fg-muted);
 }
 .level-table {
@@ -115,12 +115,12 @@
   font-weight: 500;
 }
 .level-table thead :is(th, td) {
-  height: 30px;
+  height: var(--h-level-table-head);
   color: var(--fg-muted);
   font-size: var(--fs-sm);
 }
 .level-table tbody :is(th, td) {
-  height: 44px;
+  height: var(--h-level-table-row);
   border-top: var(--bw) solid var(--line);
 }
 .level-table tbody th {
@@ -138,9 +138,9 @@
 }
 .level-mark {
   display: inline-block;
-  width: 11px;
-  height: 11px;
-  margin-right: 7px;
+  width: var(--w-level-mark);
+  height: var(--w-level-mark);
+  margin-right: var(--gap-level-mark);
   border-radius: var(--r-xs);
   background: var(--level-chart, var(--line-strong));
 }
@@ -154,7 +154,7 @@
 .share .bar {
   flex: 1;
   max-width: var(--w-share);
-  min-width: var(--w-switch);
+  min-width: var(--w-share-min);
 }
 .few-tags {
   padding: var(--s-3) var(--s-5) var(--s-4);
@@ -198,7 +198,7 @@
   gap: var(--s-0);
   flex: none;
   width: var(--w-report-list);
-  padding: 10px;
+  padding: var(--pad-report-list);
 }
 .report-list-item {
   height: var(--h-tab);
@@ -225,7 +225,7 @@
   min-width: 0;
 }
 .report-card {
-  padding: 26px var(--s-6);
+  padding: var(--pad-report-card-y) var(--s-6);
 }
 .report-card > .card-head h2 {
   font-size: var(--fs-xl);
@@ -254,12 +254,12 @@
 .import-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--gap-item);
 }
 .import-head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--gap-item);
 }
 .import-head h2 {
   font-size: var(--fs-base);

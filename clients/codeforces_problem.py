@@ -16,9 +16,9 @@ logger = logging.getLogger("uvicorn.error")
 # CF 문제 페이지 본문 컨테이너 xpath — 섹션(div[2~4])과 예제(div[5]) 추출이 공용
 _CODEFORCES_PROBLEM_BASE_XPATH = '//*[@id="pageContent"]/div[3]/div[2]/div'
 
-# 수식 이미지 마커의 유일한 정의. 소비처: llm.statement_translator, convert_tex_markers_to_markdown,
-# static/js/problem-modal.js 의 restoreFormulaImages.
-TEX_IMAGE_MARKER_RE = re.compile(r"⟦img:(https?://[^⟧\s]+)⟧")
+# 수식 이미지 마커의 파이썬 쪽 정의다. static/js/problem-modal.js 의 restoreFormulaImages 가 같은 정규식을
+# 따로 가지므로 함께 바꾼다.
+TEX_IMAGE_MARKER = re.compile(r"⟦img:(https?://[^⟧\s]+)⟧")
 
 # KaTeX 0.16 이 유니코드로 인식하지 못하는 기호만 LaTeX 명령으로 바꾼다.
 _KATEX_UNSUPPORTED = {
@@ -32,13 +32,14 @@ _KATEX_UNSUPPORTED = {
 
 
 def get_codeforces_problem_statement(problem_reference: str) -> str:
+    """LLM 리뷰용 본문을 준다. 수집에 실패하면 예외 대신 안내 문자열을 돌려준다."""
     contest_id, index = normalize_codeforces_problem_reference(problem_reference)
     urls = [
         f"https://codeforces.com/problemset/problem/{contest_id}/{index}",
         f"https://codeforces.com/contest/{contest_id}/problem/{index}",
     ]
 
-    for url in urls:
+    for attempt, url in enumerate(urls, start=1):
         try:
             response = requests.get(url, headers=CODEFORCES_HEADERS, timeout=15)
             response.raise_for_status()
@@ -47,13 +48,14 @@ def get_codeforces_problem_statement(problem_reference: str) -> str:
             if statement:
                 return statement.get_text(separator="\n", strip=True)
         except Exception as e:  # noqa: BLE001 재시도 루프
-            logger.warning("CF 문제 본문 수집 실패 (%s): %s", problem_reference, e)
+            logger.warning("CF 문제 본문 수집 실패 (%s, 시도 %d/%d): %s", problem_reference, attempt, len(urls), e)
             continue
 
+    logger.error("CF 문제 본문 수집 최종 실패 (%s): 주소 %d개에서 모두 본문을 얻지 못함", problem_reference, len(urls))
     return "문제 설명 자동 수집에 실패했습니다. 제목, 난이도, 태그 기준으로 제한적으로 분석합니다."
 
 
-def normalize_codeforces_math(text: str) -> str:
+def _normalize_codeforces_math(text: str) -> str:
     """CF 의 수식 구분자($$$…$$$ / $$$$$$…$$$$$$)를 프론트(KaTeX)가 쓰는 $…$ / $$…$$ 로 바꾼다.
 
     번역 실패 시 원문이 그대로 프론트로 나가므로 번역 단계가 아니라 스크래핑 단계에서 통일한다.
@@ -65,7 +67,7 @@ def normalize_codeforces_math(text: str) -> str:
 
 def convert_tex_markers_to_markdown(text: str) -> str:
     """수식 이미지 마커를 마크다운 이미지로 바꾼다 — GitHub README push 경로용."""
-    return TEX_IMAGE_MARKER_RE.sub(r"![수식](\1)", text)
+    return TEX_IMAGE_MARKER.sub(r"![수식](\1)", text)
 
 
 def _drop_element_keeping_tail(element, replacement: str = "") -> None:
@@ -130,7 +132,7 @@ def _replace_tex_images_with_markers(element) -> None:
             _drop_element_keeping_tail(image, f"⟦img:{source}⟧")
 
 
-def extract_codeforces_xpath_text(tree: etree._Element, expression: str) -> str:
+def _extract_codeforces_xpath_text(tree: etree._Element, expression: str) -> str:
     """선택한 요소의 텍스트를 뽑는다.
 
     조회 전용이 아니라 tree 를 in-place 로 변경한다 — 선택된 서브트리에서
@@ -149,15 +151,14 @@ def extract_codeforces_xpath_text(tree: etree._Element, expression: str) -> str:
         _drop_element_keeping_tail(unwanted)
     _replace_tex_spans_with_latex(element)
     _replace_tex_images_with_markers(element)
-    return normalize_codeforces_math(" ".join(element.itertext()).strip())
+    return _normalize_codeforces_math(" ".join(element.itertext()).strip())
 
 
 def _extract_samples(container) -> list[dict]:
     """예제 입출력 쌍 목록.
 
     CF는 sample-test 가 문제당 하나이고 그 안에 input/output <pre> 쌍이 여러 개 들어간다.
-    zip 대신 zip_longest 를 쓴다. 인터랙티브 문제처럼 output 이 없는 쪽이 섞이면
-    zip 은 짧은 쪽에서 잘라 예제를 날린다. 없는 쪽은 빈 문자열로 보존한다.
+    인터랙티브 문제처럼 output 이 없는 쪽은 빈 문자열로 둔다.
     """
     samples = []
     for test in container.xpath('.//div[contains(@class,"sample-test")]'):
@@ -175,16 +176,16 @@ def _extract_samples(container) -> list[dict]:
 
 def _extract_codeforces_sections(tree) -> dict:
     return {
-        "description": extract_codeforces_xpath_text(tree, f"{_CODEFORCES_PROBLEM_BASE_XPATH}/div[2]"),
-        "input": extract_codeforces_xpath_text(tree, f"{_CODEFORCES_PROBLEM_BASE_XPATH}/div[3]"),
-        "output": extract_codeforces_xpath_text(tree, f"{_CODEFORCES_PROBLEM_BASE_XPATH}/div[4]"),
+        "description": _extract_codeforces_xpath_text(tree, f"{_CODEFORCES_PROBLEM_BASE_XPATH}/div[2]"),
+        "input": _extract_codeforces_xpath_text(tree, f"{_CODEFORCES_PROBLEM_BASE_XPATH}/div[3]"),
+        "output": _extract_codeforces_xpath_text(tree, f"{_CODEFORCES_PROBLEM_BASE_XPATH}/div[4]"),
     }
 
 
 def _fetch_codeforces_tree(problem_reference: str):
     """CF 문제 페이지 → (lxml 트리, url, contest_id, index). 실패는 예외 전파.
 
-    호출마다 새 트리를 만든다 — extract_codeforces_xpath_text 가 트리를 in-place 로 바꾸므로 공유할 수 없다.
+    호출마다 새 트리를 만든다 — _extract_codeforces_xpath_text 가 트리를 in-place 로 바꾸므로 공유할 수 없다.
     """
     contest_id, index = normalize_codeforces_problem_reference(problem_reference)
     url = f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
@@ -194,7 +195,10 @@ def _fetch_codeforces_tree(problem_reference: str):
 
 
 def get_codeforces_problem_sections(problem_reference: str) -> dict | None:
-    """실패 시 None — 호출부가 빈 섹션으로 착각해 기존 README 본문을 지우지 않도록 구분한다."""
+    """README 용 본문, 입력, 출력 섹션을 준다.
+
+    실패하면 None 이다 — 호출부가 빈 섹션으로 착각해 기존 README 본문을 지우지 않도록 구분한다.
+    """
     try:
         tree, _url, _contest_id, _index = _fetch_codeforces_tree(problem_reference)
         return _extract_codeforces_sections(tree)
@@ -217,7 +221,7 @@ def scrape_codeforces_problem(problem_reference: str) -> dict:
         full_text = " ".join(element.itertext()).strip()
         return full_text.replace(property_text, "", 1).strip()
 
-    note_text = extract_codeforces_xpath_text(tree, '//*[contains(@class,"note")]')
+    note_text = _extract_codeforces_xpath_text(tree, '//*[contains(@class,"note")]')
 
     sample_container = tree.xpath(f"{_CODEFORCES_PROBLEM_BASE_XPATH}/div[5]")
     samples = _extract_samples(sample_container[0]) if sample_container else []
@@ -225,7 +229,7 @@ def scrape_codeforces_problem(problem_reference: str) -> dict:
     sections = _extract_codeforces_sections(tree)
 
     return {
-        "title": extract_codeforces_xpath_text(tree, '//div[@class="title"]') or f"CF {problem_reference}",
+        "title": _extract_codeforces_xpath_text(tree, '//div[@class="title"]') or f"CF {problem_reference}",
         "time_limit": _extract_limit_value('//div[contains(@class,"time-limit")]'),
         "memory_limit": _extract_limit_value('//div[contains(@class,"memory-limit")]'),
         "statement": sections["description"],

@@ -11,19 +11,22 @@ logger = logging.getLogger("uvicorn.error")
 _REFRESH_COOLDOWN_SECONDS = 600
 
 
-class ProblemSnapshot[T]:
+class ProblemSnapshot[Problems]:
     """처음 쓸 때 한 번 받아 여러 스레드가 나눠 쓰는 문제 목록. 다시 받는 데 실패하면 받아 둔 목록을 그대로 쓴다."""
 
-    def __init__(self, platform_name: str, load: Callable[[], T], fetch: Callable[[], T]) -> None:
-        """load 는 첫 조회에, fetch 는 다시 받을 때 부른다. 둘 다 목록을 얻지 못하면 예외를 던진다."""
+    def __init__(self, platform_name: str, load: Callable[[], Problems], fetch: Callable[[], Problems]) -> None:
+        """목록을 받는 함수 둘을 정한다. load 는 첫 조회에, fetch 는 다시 받을 때 부른다.
+
+        둘 다 목록을 얻지 못하면 예외를 던진다.
+        """
         self._platform_name = platform_name
         self._load = load
         self._fetch = fetch
         self._lock = threading.Lock()
-        self._value: T | None = None
+        self._value: Problems | None = None
         self._refreshed_at = 0.0
 
-    def get(self) -> T:
+    def get(self) -> Problems:
         """받은 적이 없으면 받아 돌려준다. 받은 뒤에는 잠그지 않는다."""
         value = self._value
         if value is not None:

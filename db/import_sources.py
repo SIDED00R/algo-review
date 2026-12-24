@@ -1,7 +1,6 @@
-"""import_sources 테이블 CRUD — 앱을 열 때 하루 한 번 새 기록을 가져올 계정. 플랫폼마다 하나다.
+"""import_sources 테이블 CRUD — 앱을 열 때 하루 한 번 새 기록을 가져올 계정. 플랫폼마다 하나다."""
 
-계정 이름(핸들·사용자 이름·저장소)만 담는다. 키·토큰·세션 쿠키는 담지 않는다.
-"""
+import logging
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
@@ -9,6 +8,8 @@ from sqlalchemy.exc import IntegrityError
 from db.connection import open_session
 from db.tables import ImportSource
 from timestamps import get_utc_now_iso
+
+logger = logging.getLogger("uvicorn.error")
 
 
 def _merge_source(source: dict) -> None:
@@ -27,12 +28,13 @@ def save_import_source(platform: str, account: str, import_count: int = 0) -> No
     }
     try:
         _merge_source(source)
-    except IntegrityError:
-        # merge 는 SELECT 후 없으면 INSERT 다. 재시도 시점에는 행이 있어 UPDATE 가 된다.
+    except IntegrityError as e:
+        logger.warning("가져오기 계정 키 충돌, 다시 저장한다 (시도 1/2): %s", e)
         _merge_source(source)
 
 
 def get_import_sources() -> list[dict]:
+    """등록한 계정과 마지막 시도 결과."""
     with open_session() as session:
         sources = session.scalars(select(ImportSource).order_by(ImportSource.platform)).all()
         return [
@@ -67,11 +69,12 @@ def claim_import_source(platform: str, attempted_before: str) -> dict | None:
 
 
 def set_import_source_error(platform: str, message: str) -> None:
-    """마지막 자동 가져오기의 실패 이유. 성공했으면 빈 문자열이다."""
+    """마지막 자동 가져오기의 실패 이유를 저장한다. 성공했으면 빈 문자열을 넘긴다."""
     with open_session(commit=True) as session:
         session.execute(update(ImportSource).where(ImportSource.platform == platform).values(last_error=message))
 
 
 def delete_import_source(platform: str) -> None:
+    """자동 가져오기를 끈다. 가져온 기록은 남는다."""
     with open_session(commit=True) as session:
         session.execute(delete(ImportSource).where(ImportSource.platform == platform))

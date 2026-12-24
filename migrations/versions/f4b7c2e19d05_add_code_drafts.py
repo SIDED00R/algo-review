@@ -19,7 +19,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # 인스턴스 두 개가 동시에 올릴 수 있다 — baseline 과 같은 정신으로 방어한다.
+    # 인스턴스 둘이 동시에 올릴 수 있어 이미 있으면 건너뛴다.
     op.create_table(
         "code_drafts",
         sa.Column("draft_key", sa.Text(), nullable=False),

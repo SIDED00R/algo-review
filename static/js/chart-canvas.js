@@ -15,10 +15,10 @@ function readChartStyle() {
       family: readCssVariable('--font-ui'),
       size: readCssPixels(root, '--fs-label'),
     },
-    lineWidth: readCssPixels(root, '--bw-2'),
-    pointRadius: readCssPixels(root, '--chart-point'),
-    pointHoverRadius: readCssPixels(root, '--chart-point-hover'),
-    barRadius: readCssPixels(root, '--r-xs'),
+    lineWidthPixels: readCssPixels(root, '--bw-2'),
+    pointRadiusPixels: readCssPixels(root, '--chart-point'),
+    pointHoverRadiusPixels: readCssPixels(root, '--chart-point-hover'),
+    barRadiusPixels: readCssPixels(root, '--r-xs'),
   };
 }
 
@@ -30,8 +30,8 @@ function convertHexToRgba(hex, alpha) {
   return `rgba(${(color >> 16) & 255}, ${(color >> 8) & 255}, ${color & 255}, ${alpha})`;
 }
 
-/** 그래프가 하나의 계열만 그려 범례는 카드 제목이 대신한다. label 은 짚은 점의 설명을 만드는 함수다. */
-function buildChartOptions(style, scales, label) {
+/** 그래프가 하나의 계열만 그려 범례는 카드 제목이 대신한다. formatLabel 은 짚은 점의 설명을 만드는 함수다. */
+function buildChartOptions(style, scales, formatLabel) {
   const ticks = {color: style.textColor, font: style.font, maxRotation: 0};
   return {
     responsive: true,
@@ -45,7 +45,7 @@ function buildChartOptions(style, scales, label) {
         displayColors: false,
         titleFont: style.font,
         bodyFont: style.font,
-        callbacks: {label},
+        callbacks: {label: formatLabel},
       },
     },
     scales: {

@@ -1,8 +1,6 @@
 // 홈 탭 — 오늘 풀 문제, 사이트별 현황, 이어서 풀 임시 저장본, 최근 리뷰, 복습할 문제, 다시 풀어볼 문제, 제출 달력.
 // 칸마다 따로 조회한다. 한 칸이 늦거나 실패해도 나머지는 보인다.
-const HOME_LIST_SIZE = 5;
-// '모두 보기'로 펼친 목록의 id. 행 하나를 지워 목록을 다시 그려도 펼친 채로 둔다.
-const expandedHomeLists = new Set();
+const HOME_ROW_COUNT = 5;
 // 다시 풀어볼 문제로 고르는 최신 판정과 정렬(APPLICATION_METADATA 의 efficiencies·review_sorts 키).
 const RETRY_FILTERS = {efficiency: 'poor', sort: 'oldest'};
 
@@ -21,6 +19,9 @@ const TODAY_ART_HTML = `
       <text x="96" y="116">C</text><text x="164" y="54">D</text><text x="214" y="104">E</text>
     </g>
   </svg>`;
+
+// '모두 보기'로 펼친 목록의 id. 행 하나를 지워 목록을 다시 그려도 펼친 채로 둔다.
+const expandedHomeLists = new Set();
 
 // 세대 토큰 — 탭 전환과 뷰어 닫기가 겹치면 먼저 보낸 조회의 늦은 응답이 새 목록을 덮는다.
 let homeToken = 0;
@@ -46,13 +47,13 @@ function loadHome() {
   );
   loadHomeSection(
     'home-retry',
-    `/api/reviews/grouped?${buildListQuery({...RETRY_FILTERS, per_page: HOME_LIST_SIZE})}`,
+    `/api/reviews/grouped?${buildListQuery({...RETRY_FILTERS, per_page: HOME_ROW_COUNT})}`,
     renderRetryProblems,
     token
   );
   loadHomeSection(
     'home-recent',
-    `/api/reviews/grouped?${buildListQuery({per_page: HOME_LIST_SIZE})}`,
+    `/api/reviews/grouped?${buildListQuery({per_page: HOME_ROW_COUNT})}`,
     renderRecentReviews,
     token
   );
@@ -60,27 +61,29 @@ function loadHome() {
 
 /** 홈이 보이는 중이면 다시 불러온다. 홈 위에 뜬 창에서 기록이나 임시 저장본이 바뀐 뒤에 부른다. */
 function refreshHome() {
-  if (document.getElementById('tab-home').classList.contains('active'))
+  if (document.getElementById('tab-home').classList.contains('active')) {
     loadHome();
+  }
 }
 
 async function loadHomeSection(containerId, url, render, token) {
   const container = document.getElementById(containerId);
+  let data;
   try {
-    const data = await fetchJsonOk(url, undefined, '불러오지 못했습니다.');
-    if (token !== homeToken) return;
-    // 내용을 갈아 끼우면 포커스가 <body> 로 떨어진다 — 같은 행이 남아 있으면 되돌린다.
-    const focusedKey = container.contains(document.activeElement)
-      ? document.activeElement.dataset.key
-      : undefined;
-    render(container, data);
-    if (focusedKey)
-      container
-        .querySelector(`[data-key="${CSS.escape(focusedKey)}"]`)
-        ?.focus();
+    data = await fetchJsonOk(url, undefined, '불러오지 못했습니다.');
   } catch (e) {
     if (token !== homeToken) return;
     showError(container, e.message);
+    return;
+  }
+  if (token !== homeToken) return;
+  // 내용을 갈아 끼우면 포커스가 <body> 로 떨어진다 — 같은 행이 남아 있으면 되돌린다.
+  const focusedKey = container.contains(document.activeElement)
+    ? document.activeElement.dataset.key
+    : undefined;
+  render(container, data);
+  if (focusedKey) {
+    container.querySelector(`[data-key="${CSS.escape(focusedKey)}"]`)?.focus();
   }
 }
 
@@ -121,7 +124,7 @@ function buildTodayHtml({heading, note, actionsHtml}) {
       ${TODAY_ART_HTML}
       <div class="today-text">
         <h2>${escapeHtml(heading)}</h2>
-        <p class="desc">${escapeHtml(note)}</p>
+        <p class="description">${escapeHtml(note)}</p>
       </div>
       <div class="today-actions">${actionsHtml}</div>
     </div>`;
@@ -157,10 +160,10 @@ function showTodayProblem(container, choices, index) {
 function pickObjectParticle(title) {
   const HANGUL_FIRST = 0xac00;
   const HANGUL_LAST = 0xd7a3;
-  const FINAL_CONSONANTS = 28;
+  const FINAL_CONSONANT_COUNT = 28;
   const code = title.trim().slice(-1).charCodeAt(0);
   if (!(code >= HANGUL_FIRST && code <= HANGUL_LAST)) return '을(를)';
-  return (code - HANGUL_FIRST) % FINAL_CONSONANTS ? '을' : '를';
+  return (code - HANGUL_FIRST) % FINAL_CONSONANT_COUNT ? '을' : '를';
 }
 
 // ── 현황 ──
@@ -174,7 +177,7 @@ function buildSiteCardHtml(overview) {
     ? `${specification.averageLabel} ${overview.average_name}`
     : '';
   const efficiency = judgedCount
-    ? `효율적 ${goodPercent}%`
+    ? `${getEfficiencyLabel('good')} ${goodPercent}%`
     : '리뷰 기록이 없습니다';
   return `
     <div class="card site-card site-${escapeHtml(overview.platform)}">
@@ -206,12 +209,13 @@ function renderHomeActivity(data) {
   const heading = streakDays
     ? `${streakDays}일 연속으로 풀고 있습니다`
     : '오늘부터 다시 이어 가 보세요';
+  const weekText = `이번 주 ${countWeekSubmissions(countByDate, 0)}회, 지난주 ${countWeekSubmissions(countByDate, -1)}회`;
   container.innerHTML = `
     <div class="card home-activity">
       <div>
         <h2>${heading}</h2>
-        <p class="desc">이번 주 ${countWeekSubmissions(countByDate, 0)}회, 지난주 ${countWeekSubmissions(countByDate, -1)}회</p>
-        <p class="desc">${hasSubmittedToday ? '오늘 제출했습니다' : '오늘은 아직 제출하지 않았습니다'}</p>
+        <p class="description">${weekText}</p>
+        <p class="description">${hasSubmittedToday ? '오늘 제출했습니다' : '오늘은 아직 제출하지 않았습니다'}</p>
       </div>
       <div class="home-calendar">${buildActivityHtml(countByDate, data.activity_weeks)}</div>
     </div>`;
@@ -243,27 +247,27 @@ function buildReviewRowHtml(problem, note, sideHtml) {
 }
 
 /** 행을 그리고 누르면 activate(항목) 을 부르게 한다. 항목이 없으면 안내 문구를 보인다.
- *  HOME_LIST_SIZE 개까지 보이고 나머지는 '모두 보기'를 누르면 펼친다. */
+ *  HOME_ROW_COUNT 개까지 보이고 나머지는 '모두 보기'를 누르면 펼친다. */
 function renderHomeRows(container, items, buildRowHtml, activate, emptyText) {
   if (!items.length) {
     container.innerHTML = `<p class="empty-note">${escapeHtml(emptyText)}</p>`;
     return;
   }
   const isCollapsed =
-    items.length > HOME_LIST_SIZE && !expandedHomeLists.has(container.id);
+    items.length > HOME_ROW_COUNT && !expandedHomeLists.has(container.id);
   container.innerHTML = `
     <div class="item-list">${items.map(buildRowHtml).join('')}</div>
     ${isCollapsed ? `<div class="home-more"><button type="button" class="btn-ghost">${items.length}개 모두 보기</button></div>` : ''}`;
   const rows = container.querySelectorAll('.item');
   rows.forEach((row, i) => {
     makeRowActivatable(row, () => activate(items[i]));
-    row.classList.toggle('hidden', isCollapsed && i >= HOME_LIST_SIZE);
+    row.classList.toggle('hidden', isCollapsed && i >= HOME_ROW_COUNT);
   });
   container.querySelector('.home-more')?.addEventListener('click', event => {
     expandedHomeLists.add(container.id);
     event.currentTarget.remove();
     rows.forEach(row => row.classList.remove('hidden'));
-    rows[HOME_LIST_SIZE].focus();
+    rows[HOME_ROW_COUNT].focus();
   });
 }
 
@@ -321,11 +325,12 @@ async function deleteDraft(button) {
       {code: ''},
       '임시 저장본을 지우지 못했습니다.'
     );
-    refreshHome();
   } catch (e) {
     button.disabled = false;
     alert(e.message);
+    return;
   }
+  refreshHome();
 }
 
 function renderRepeats(container, data) {
@@ -364,11 +369,12 @@ async function finishRepeat(button, problem) {
       {method: 'POST'},
       '복습을 기록하지 못했습니다.'
     );
-    refreshHome();
   } catch (e) {
     button.disabled = false;
     alert(e.message);
+    return;
   }
+  refreshHome();
 }
 
 function renderRetryProblems(container, data) {
@@ -395,7 +401,7 @@ function renderRecentReviews(container, data) {
         [problem.complexity, formatLocalDate(problem.last_submitted)]
           .filter(Boolean)
           .join(', '),
-        buildEfficiencyHtml(problem.last_efficiency, 'eff-label')
+        buildEfficiencyHtml(problem.last_efficiency, 'efficiency-label')
       ),
     problem => openReviewModal(problem.platform, problem.problem_reference),
     '아직 리뷰 기록이 없습니다.'

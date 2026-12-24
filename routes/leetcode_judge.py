@@ -1,7 +1,6 @@
 """LeetCode 채점기 라우트 — 뷰어의 '예제 실행'(interpret_solution)과 'LeetCode 에 제출'(submit).
 
-둘 다 서버에 저장된 계정 하나(LEETCODE_SESSION)로 호출한다 — 개인용 앱이다. 요청자를 구분하지 않고
-프로세스 전역 분당 상한을 둔다(몰린 호출로 계정이 제한되는 것을 막는 몫). 요청자는 운영의 로그인 게이트가 한정한다.
+저장된 계정 하나로 호출하므로 요청자를 구분하지 않고 전역 분당 상한을 둔다.
 """
 
 import logging
@@ -41,18 +40,22 @@ def reset_rate_limit() -> None:
 
 
 def _resolve(problem_reference: str, language: str) -> tuple[str, str]:
-    """(slug, question_id). 형식 오류 400, 없는 문제 404, 채점기가 모르는 언어 400."""
+    """문제의 slug 와 채점기용 내부 번호를 찾는다.
+
+    Raises:
+        HTTPException: 언어나 형식이 틀리면 400, 없는 문제는 404, 상류 장애는 502.
+    """
     if language not in JUDGE_LANGUAGES:
         raise HTTPException(status_code=400, detail=f"LeetCode 채점기가 지원하지 않는 언어: {language}")
     try:
         slug = normalize_leetcode_problem_reference(problem_reference)
         raw = api_client.scrape_leetcode_problem(slug)
     except ProblemNotFoundError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from None
+        raise HTTPException(status_code=404, detail=str(e)) from e
     except UpstreamUnavailableError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from None
+        raise HTTPException(status_code=502, detail=str(e)) from e
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from None
+        raise HTTPException(status_code=400, detail=str(e)) from e
     if not raw.get("question_id"):
         raise HTTPException(status_code=502, detail="LeetCode 문제의 내부 번호를 받지 못했습니다.")
     return slug, raw["question_id"]
@@ -62,11 +65,11 @@ def _call_judge(action: str, call, *args) -> dict:
     try:
         return call(*args)
     except LeetCodeSessionError as e:
-        raise HTTPException(status_code=401, detail=str(e)) from None
+        raise HTTPException(status_code=401, detail=str(e)) from e
     except LeetCodeRateLimitedError as e:
-        raise HTTPException(status_code=429, detail=str(e)) from None
+        raise HTTPException(status_code=429, detail=str(e)) from e
     except UpstreamUnavailableError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from None
+        raise HTTPException(status_code=502, detail=str(e)) from e
     except Exception as e:
         # 쿠키를 실은 호출 경로다 — 예외 원문을 노출하지 않고 타입명만 노출한다.
         logger.warning("LeetCode %s 실패: %s", action, type(e).__name__)

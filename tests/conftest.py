@@ -138,22 +138,21 @@ def fresh_db(tmp_path, monkeypatch):
         dispose_engine()
 
 
+def _build_minimal_client(*routers, **kwargs):
+    application = FastAPI()
+    for router in routers:
+        application.include_router(router)
+    return TestClient(application, **kwargs)
+
+
 @pytest.fixture
 def minimal_application():
     """라우터만 얹은 최소 앱 팩토리 — `client` 와 **다른 것**임을 이름으로 구분한다.
 
     아래 `client` 는 server.application 전체라 전역 예외 핸들러가 걸려 있다(OperationalError
-    → 503, 미처리 예외 → 500 + 고정 문구). 최소 앱에는 그것이 없다. 두 픽스처가 같은
-    이름이면 테스트 본문만 보고는 어느 쪽인지 알 수 없다.
+    → 503, 미처리 예외 → 500 + 고정 문구). 최소 앱에는 그것이 없다.
     """
-
-    def _make(*routers, **kwargs):
-        application = FastAPI()
-        for router in routers:
-            application.include_router(router)
-        return TestClient(application, **kwargs)
-
-    return _make
+    return _build_minimal_client
 
 
 @pytest.fixture
@@ -165,13 +164,9 @@ def client():
 
 @pytest.fixture
 def at_time(monkeypatch):
-    """save_review·save_solved_problem 이 기록하는 created_at·imported_at 을 고정 시각으로 강제한다.
+    """`timestamps.get_utc_now_iso()` 가 주는 저장 시각을 고정한다.
 
-    created_at 은 현재 시각으로 찍히므로 연속 저장의 순서(→ 최신 판정)를 결정론적으로
-    제어하려면 필요하다. ISO 문자열은 사전순=시간순이므로 정렬 의미가 보존된다.
-
-    두 저장 경로가 timestamps.get_utc_now_iso() 하나를 쓰므로 고정할 지점도 하나다.
-    인자로 받는 iso 는 **UTC 벽시계**다(운영의 Cloud Run 컨테이너와 같다).
+    연속으로 저장한 회차의 순서(최신 판정)를 정하려면 필요하다. 인자 iso 는 UTC 벽시계다.
     """
 
     def _apply(iso: str):

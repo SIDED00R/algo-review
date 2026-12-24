@@ -18,8 +18,8 @@ async def get_codeforces_problem(problem_reference: str) -> dict:
     # 하면 항목이 셋으로 갈리고, 404 메시지도 입력에 따라 흔들린다.
     try:
         reference_key = "".join(str(part) for part in normalize_codeforces_problem_reference(problem_reference))
-    except ValueError:
-        raise HTTPException(status_code=400, detail="잘못된 문제 번호 형식 (예: 4A, 1234B)") from None
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail="잘못된 문제 번호 형식 (예: 4A, 1234B)") from e
     cache_key = f"codeforces:{reference_key}"
     return await viewer_cache.run_deduplicated(
         cache_key, lambda: _scrape_and_translate(cache_key, reference_key, problem_reference)
@@ -64,14 +64,11 @@ async def _scrape_and_translate(cache_key: str, reference_key: str, problem_refe
 
 async def _scrape(reference_key: str, problem_reference: str) -> dict:
     try:
-        # 동기 HTTP 호출(최대 10초)이라 이벤트 루프를 막지 않게 스레드로 뺀다.
+        # 동기 HTTP 호출이라 이벤트 루프를 막지 않게 스레드로 뺀다.
         return await asyncio.to_thread(api_client.scrape_codeforces_problem, problem_reference)
-    except ValueError as e:
-        raise HTTPException(400, "잘못된 문제 번호 형식 (예: 4A, 1234B)") from e
     except requests.HTTPError as e:
-        # 형식은 맞지만 없는 문제다 — 502 는 절대 성공하지 않을 재시도를 유도한다.
         if e.response is not None and e.response.status_code == 404:
-            raise HTTPException(404, f"Codeforces 에 없는 문제입니다: {reference_key}") from None
+            raise HTTPException(404, f"Codeforces 에 없는 문제입니다: {reference_key}") from e
         raise build_upstream_failure("CF 페이지 로딩 실패", e) from e
     except Exception as e:
         raise build_upstream_failure("CF 페이지 로딩 실패", e) from e

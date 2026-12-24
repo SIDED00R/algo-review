@@ -1,7 +1,7 @@
 // 즐겨찾기와 메모 — 회차가 아니라 문제에 남긴다(`/api/problem-marks`). 기록 창과 문제 풀이 창의 메모 탭이 함께 쓴다.
 
 // 마지막 메모 저장. 끝나기 전에 창을 다시 그리면 옛 메모를 읽어 그 위에 덮어쓰게 된다.
-let pendingNoteSave = null;
+let pendingNoteSave = Promise.resolve();
 
 function saveProblemMark(platform, reference, mark) {
   return postJson(
@@ -18,7 +18,7 @@ function buildFavoriteButtonHtml() {
 function buildNoteHtml(note) {
   return `
       <div>
-        <textarea rows="4" maxlength="${APPLICATION_METADATA.max_note_length}" aria-label="메모" data-note
+        <textarea rows="4" maxlength="${APPLICATION_METADATA.max_note_characters}" aria-label="메모" data-note
           placeholder="다음에 볼 때 기억할 것을 적어 두세요.">${escapeHtml(note)}</textarea>
         <div class="action-row">
           <button type="button" class="btn-secondary btn-sm" data-note-save
@@ -37,19 +37,21 @@ function bindFavoriteButton(button, platform, reference, isFavorite) {
   showFavorite(button, isFavorite);
   button.addEventListener('click', async () => {
     button.disabled = true;
+    let mark;
     try {
-      const mark = await saveProblemMark(platform, reference, {
+      mark = await saveProblemMark(platform, reference, {
         is_favorite: !isFavorite,
       });
-      isFavorite = mark.is_favorite;
-      showFavorite(button, isFavorite);
-      loadHistory({keepPage: true});
     } catch (e) {
       alert(e.message);
+      return;
     } finally {
       button.disabled = false;
       button.focus();
     }
+    isFavorite = mark.is_favorite;
+    showFavorite(button, isFavorite);
+    loadHistory({keepPage: true});
   });
 }
 
@@ -72,20 +74,20 @@ function bindNote(container, platform, reference, savedNote) {
   const saveNote = async () => {
     const note = input.value;
     setLoading(button, true);
+    let errorMessage = '';
     try {
       await saveProblemMark(platform, reference, {note});
-      savedNote = note;
-      showStatus('저장했습니다.', false);
-      loadHistory({keepPage: true});
     } catch (e) {
-      showStatus(e.message, true);
-      // 창을 닫으며 저장한 경우다 — 상태 글자는 보이지 않는다.
-      if (!button.offsetParent) alert(`메모 저장 실패: ${e.message}`);
-    } finally {
-      setLoading(button, false);
-      // 저장하는 사이 더 고쳤으면 다시 저장할 수 있게 둔다.
-      button.disabled = input.value === savedNote;
+      errorMessage = e.message;
     }
+    if (!errorMessage) savedNote = note;
+    setLoading(button, false);
+    // 저장하는 사이 더 고쳤으면 다시 저장할 수 있게 둔다.
+    button.disabled = input.value === savedNote;
+    showStatus(errorMessage || '저장했습니다.', Boolean(errorMessage));
+    if (!errorMessage) loadHistory({keepPage: true});
+    // 창을 닫으며 저장한 경우다 — 상태 글자는 보이지 않는다.
+    else if (!button.offsetParent) alert(`메모 저장 실패: ${errorMessage}`);
   };
   button.addEventListener('click', () => {
     pendingNoteSave = saveNote();

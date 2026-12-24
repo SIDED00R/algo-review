@@ -6,9 +6,10 @@ from definitions.platforms import build_unsupported_platform_error
 
 
 def get_average_difficulty(platform: str) -> tuple[float, str]:
-    """(평균 난이도, 화면에 보일 이름).
+    """플랫폼의 평균 난이도와 화면에 보일 이름을 구한다.
 
-    등급 있는 기록이 없으면 평균은 추천용 기본값이고 이름은 비어 있다.
+    Returns:
+        (평균, 이름). 등급 있는 기록이 없으면 평균은 추천용 기본값이고 이름은 빈 문자열이다.
     """
     if platform == "codeforces":
         average = db.get_average_codeforces_rating()

@@ -9,11 +9,11 @@ const SAMPLE_VERDICT_LABELS = {
   unavailable: '실행 불가',
 };
 
-// 예제 실행 세대. 실행 중 모달을 닫거나 다른 문제를 열면 결과 노드가 사라지므로,
-// 진행 중인 루프가 자기 세대가 지났는지 확인해 멈춘다.
+// 예제 실행 세대. 창을 닫거나 다른 문제를 열면 올라가고, 진행 중인 루프는 자기 세대가 지났으면 멈춘다.
+// 멈추지 않으면 앞 문제의 결과가 다음 문제의 결과 칸에 붙는다.
 let currentRunToken = 0;
 
-let customCaseCount = 0;
+let customCaseSequence = 0;
 
 function isSameOutput(actual, expected) {
   if (actual === expected) return true;
@@ -24,8 +24,8 @@ function isSameOutput(actual, expected) {
     const expectedLine = expectedLines[i];
     if (actualLine.trimEnd() === expectedLine.trimEnd()) return true;
     const decimalPattern = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
-    const actualText = actualLine.trim(),
-      expectedText = expectedLine.trim();
+    const actualText = actualLine.trim();
+    const expectedText = expectedLine.trim();
     return (
       decimalPattern.test(actualText) &&
       decimalPattern.test(expectedText) &&
@@ -55,12 +55,12 @@ function clearSampleResults() {
   document.getElementById('pm-test-results').innerHTML = '';
   showRunSummary(0, 0);
   document.getElementById('pm-custom-cases').innerHTML = '';
-  customCaseCount = 0;
+  customCaseSequence = 0;
   cancelSampleRun();
 }
 
 function addCustomCase() {
-  const id = ++customCaseCount;
+  const id = ++customCaseSequence;
   const caseElement = document.createElement('div');
   caseElement.className = 'pm-custom-case';
   caseElement.id = `pm-custom-${id}`;
@@ -115,18 +115,21 @@ function getSampleVerdict(result, matched) {
     if (
       errorOutput.startsWith('[시간 초과') ||
       errorOutput.startsWith('[컴파일 시간 초과')
-    )
+    ) {
       return 'timeout';
+    }
     if (
       errorOutput.startsWith('[Python 실행 환경을 찾을 수 없습니다]') ||
       errorOutput.startsWith('[g++ 컴파일러를 찾을 수 없습니다]') ||
       errorOutput.startsWith('[Go 컴파일러를 찾을 수 없습니다]') ||
       errorOutput.startsWith('[rustc 컴파일러를 찾을 수 없습니다]')
-    )
+    ) {
       return 'unavailable';
+    }
   }
-  if (result.exit_code !== 0)
+  if (result.exit_code !== 0) {
     return result.stage === 'compile' ? 'compile' : 'runtime';
+  }
   return matched ? 'pass' : 'mismatch';
 }
 
@@ -166,15 +169,15 @@ function renderSampleResult(sample, label, result) {
   return {passed, html};
 }
 
-/** 버튼 줄의 한 줄 요약 — 몇 개 통과했는지. total 이 0 이면 지운다. */
-function showRunSummary(passedCount, total) {
+/** 버튼 줄의 한 줄 요약 — 몇 개 통과했는지. totalCount 가 0 이면 지운다. */
+function showRunSummary(passedCount, totalCount) {
   const summary = document.getElementById('pm-run-summary');
-  const isAllPassed = passedCount === total;
+  const isAllPassed = passedCount === totalCount;
   summary.className = isAllPassed ? 'ok' : 'bad';
   const text = isAllPassed
-    ? `예제 ${total}개 통과`
-    : `예제 ${total}개 중 ${passedCount}개 통과`;
-  summary.innerHTML = total
+    ? `예제 ${totalCount}개 통과`
+    : `예제 ${totalCount}개 중 ${passedCount}개 통과`;
+  summary.innerHTML = totalCount
     ? `${buildIconHtml(isAllPassed ? 'check' : 'close')}${text}`
     : '';
 }
@@ -194,8 +197,9 @@ function collectRunCases() {
 
 // 예제 하나를 실행기로 돌려 결과 마크업을 만든다.
 async function runSampleCase(sample, label, code, language) {
+  let result;
   try {
-    const result = await fetchJsonOk(
+    result = await fetchJsonOk(
       '/api/execute',
       {
         method: 'POST',
@@ -209,13 +213,13 @@ async function runSampleCase(sample, label, code, language) {
       },
       '실행 실패'
     );
-    return renderSampleResult(sample, label, result);
   } catch (e) {
     return {
       passed: false,
       html: `<div class="test-case fail"><span class="tc-badge">실패</span>${label}: ${escapeHtml(e.message)}</div>`,
     };
   }
+  return renderSampleResult(sample, label, result);
 }
 
 // 예제를 차례로 실행하며 결과 칸을 채운다. 세대가 갈리면 null 을, 끝까지 돌면 전부 통과했는지를 돌려준다.
@@ -237,8 +241,7 @@ async function runCasesInOrder(allCases, code, language, runToken) {
     const rendered = await runSampleCase(sample, label, code, language);
     if (rendered.passed) passedCount++;
     if (runToken !== currentRunToken) return null;
-    // 노드가 사라졌을 수 있다. 확인 없이 쓰면 TypeError 가 함수를 탈출해
-    // 아래 버튼 복원에 도달하지 못하고 버튼이 진행 중 상태로 고착된다.
+    // 노드가 없으면 건너뛰고 남은 예제를 계속 돌린다.
     const caseElement = document.getElementById(caseElementId);
     if (caseElement) caseElement.outerHTML = rendered.html;
   }
@@ -274,8 +277,6 @@ async function runSamples() {
   resultsElement.innerHTML = '';
   setReviewOutcome(true);
 
-  // 이 실행이 아직 유효한지 판단하는 세대 토큰. 실행 중(케이스당 최대 5초) 모달을 닫고
-  // 다른 문제를 열면 결과 노드가 사라지므로, 갈렸으면 루프를 멈춘다.
   const runToken = ++currentRunToken;
   let allPassed;
   try {

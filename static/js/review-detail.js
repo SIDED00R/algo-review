@@ -18,14 +18,17 @@ function buildReviewSummaryHtml(review) {
       getEfficiencyClass(review.efficiency)
     ),
   ];
-  if (review.complexity)
+  if (review.complexity) {
     items.push(buildSummaryItemHtml('시간복잡도', review.complexity));
-  if (review.space_complexity)
+  }
+  if (review.space_complexity) {
     items.push(buildSummaryItemHtml('공간복잡도', review.space_complexity));
-  if (review.solve_seconds)
+  }
+  if (review.solve_seconds) {
     items.push(
       buildSummaryItemHtml('풀이 시간', formatDuration(review.solve_seconds))
     );
+  }
   return `<div class="summary-grid">${items.join('')}</div>`;
 }
 
@@ -65,15 +68,14 @@ function buildSimilarWeaknessHtml(group) {
 async function showSimilarWeaknesses(container, review) {
   if (!review.weaknesses?.length) return;
   const box = container.querySelector('[data-similar-weaknesses]');
-  let groups;
+  let data;
   try {
-    const data = await fetchJsonOk(
-      `/api/reviews/${review.id}/similar-weaknesses`
-    );
-    groups = data.weaknesses;
+    data = await fetchJsonOk(`/api/reviews/${review.id}/similar-weaknesses`);
   } catch {
+    // 곁들이는 정보라 없어도 리뷰는 그대로 읽을 수 있다.
     return;
   }
+  const groups = data.weaknesses;
   if (!groups.length) return;
   box.innerHTML = `<h3>전에도 받은 지적</h3>${groups.map(buildSimilarWeaknessHtml).join('')}`;
   box.classList.remove('hidden');

@@ -1,10 +1,4 @@
-"""백준 문제 뷰어 — 문제 페이지의 본문·제한·예제를 CF 뷰어와 같은 모양으로 돌려준다.
-
-한국어 본문은 원문 그대로 두고, 외국어 본문은 섹션마다 한국어로 번역한다. `statement_sections_html` 은 화면이
-정화해 그리는 HTML 이고, `statement_sections_ko` 는 같은 섹션의 텍스트판이다(질문 칸 문맥·GitHub README 본문).
-`translation_failed` 는 외국어 본문을 다 번역하지 못해 원문이 섞여 있다는 표시다. 예제는 번역하지 않으며
-이 앱의 실행기(stdin/stdout)로 채점한다.
-"""
+"""백준 문제 뷰어 — 본문·제한·예제를 CF 뷰어와 같은 모양으로 돌려주고, 외국어 본문만 섹션마다 한국어로 번역한다."""
 
 import asyncio
 
@@ -56,14 +50,17 @@ async def _scrape(problem_id: int) -> dict:
         # 동기 HTTP 호출(최대 10초)이라 이벤트 루프를 막지 않게 스레드로 뺀다.
         return await asyncio.to_thread(api_client.scrape_boj_problem, problem_id)
     except api_client.ProblemNotFoundError as e:
-        # 없는 문제다 — 502 는 절대 성공하지 않을 재시도를 유도한다.
-        raise HTTPException(status_code=404, detail=str(e)) from None
+        raise HTTPException(status_code=404, detail=str(e)) from e
     except Exception as e:
         raise build_upstream_failure("백준 문제 페이지 로딩 실패", e) from e
 
 
 async def _translate_sections(sections_html: dict[str, str], title: str) -> tuple[dict[str, str], bool]:
-    """(섹션별 본문, 전부 번역됐는지). 수식이나 숫자뿐인 섹션은 번역기에 보내지 않는다."""
+    """섹션 HTML 을 한국어로 번역한다. 수식이나 숫자뿐인 섹션은 보내지 않는다.
+
+    Returns:
+        (섹션별 본문, 전부 번역됐는지).
+    """
     keys = [key for key, html in sections_html.items() if has_prose(html)]
     results = await asyncio.gather(
         *(

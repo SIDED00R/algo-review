@@ -1,6 +1,6 @@
 // 왼쪽 메뉴와 화면 전환 — 고른 화면을 주소(#이름)에 남기고, 그 화면의 내용을 부른다.
 const DEFAULT_TAB = 'home';
-const sidebar = document.getElementById('sidebar');
+const sidebar = document.getElementById('main-sidebar');
 const menuToggle = document.getElementById('menu-toggle');
 const tabButtons = [...document.querySelectorAll('#main-nav [data-tab]')];
 
@@ -76,11 +76,11 @@ document.getElementById('main-nav').addEventListener('keydown', event => {
   if (currentIndex === -1) return;
 
   let nextIndex = null;
-  if (event.key in stepByKey)
+  if (event.key in stepByKey) {
     nextIndex =
       (currentIndex + stepByKey[event.key] + tabButtons.length) %
       tabButtons.length;
-  else if (event.key === 'Home') nextIndex = 0;
+  } else if (event.key === 'Home') nextIndex = 0;
   else if (event.key === 'End') nextIndex = tabButtons.length - 1;
   if (nextIndex === null) return;
 

@@ -1,8 +1,4 @@
-"""JS 정적 검사 — 구문, 최상위 선언 충돌, index.html 로드 누락.
-
-사용법: python scripts/check_js.py [JS 폴더] [HTML 파일] [CSS 폴더]
-하나라도 걸리면 1 로 끝난다.
-"""
+"""JS 정적 검사 — 구문, 최상위 선언 충돌, index.html 로드 누락. 하나라도 걸리면 1 로 끝난다."""
 
 import argparse
 import os
@@ -88,7 +84,7 @@ def _check_top_level_declarations(files: list[Path]) -> bool:
     lexical_duplicates = sorted({name for name in lexical if lexical.count(name) > 1})
     cross_conflicts = sorted(set(lexical) & hoisted)
     if lexical_duplicates:
-        print("  렉시컬 선언(let/const/class)이 중복됩니다 — 전체 스크립트가 SyntaxError 로 죽습니다:")
+        print("  렉시컬 선언(let/const/class)이 중복됩니다 — 나중에 읽은 파일이 통째로 실행되지 않습니다(SyntaxError):")
         for name in lexical_duplicates:
             print(f"    {name}")
     if cross_conflicts:

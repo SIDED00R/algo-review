@@ -2,12 +2,16 @@
 const platformSelect = document.getElementById('problem-platform');
 const problemIdInput = document.getElementById('problem-id');
 const problemIdHelp = document.getElementById('problem-id-help');
+const problemNameElement = document.getElementById('problem-id-name');
+const reviewLevelElement = document.getElementById('review-level');
+const reviewButton = document.getElementById('review-btn');
+const reviewSplit = document.getElementById('review-split');
 
 const CODE_CHANGED_CONFIRM =
   '리뷰를 받은 뒤 코드나 언어가 바뀌었습니다.\n' +
   'README 에는 리뷰받은 코드에 대한 내용이 들어갑니다. 지금 코드로 그대로 올릴까요?\n\n' +
   "취소하고 '리뷰 받기'를 다시 누르면 둘이 맞습니다.";
-// '자동 감지' 는 실패할 수 있다 — 어느 패턴에도 맞지 않는 코드와 PyPy3 는 '' 가 된다.
+// '자동 감지' 는 실패할 수 있다 — 어느 패턴에도 맞지 않는 코드는 '' 가 된다.
 // 서버가 빈 언어를 400 으로 막으므로 왕복 전에 정확한 이유로 안내한다.
 const LANGUAGE_UNKNOWN_MESSAGE =
   '코드에서 언어를 알아내지 못했습니다. 언어를 직접 골라 주세요.';
@@ -27,24 +31,24 @@ function syncProblemInputUi() {
 syncProblemInputUi();
 
 // ── 입력한 번호의 제목·난이도 ──
-const problemNameElement = document.getElementById('problem-id-name');
-const reviewLevelElement = document.getElementById('review-level');
 
 const lookUpReviewProblem = debounce(async () => {
   const token = problemNameToken;
   const reference = problemIdInput.value.trim();
   if (!reference) return;
+  let problem;
   try {
-    const problem = await lookupProblem(platformSelect.value, reference);
-    if (token !== problemNameToken) return;
-    problemNameElement.textContent = problem.title;
-    showReviewLevel(problem);
-    loadReviewRounds(problem.platform, problem.problem_reference);
+    problem = await lookupProblem(platformSelect.value, reference);
   } catch (e) {
     if (token !== problemNameToken) return;
     problemNameElement.textContent = e.message;
     problemNameElement.classList.add('hint-bad');
+    return;
   }
+  if (token !== problemNameToken) return;
+  problemNameElement.textContent = problem.title;
+  showReviewLevel(problem);
+  loadReviewRounds(problem.platform, problem.problem_reference);
 }, 600);
 
 function showReviewLevel(problem) {
@@ -99,11 +103,7 @@ function finishReviewedProblem(code, solveTime) {
   if (reviewSolveTime === solveTime) setReviewSolveTime(null);
 }
 
-const reviewButton = document.getElementById('review-btn');
-reviewButton.dataset.label = '리뷰 받기';
-reviewButton.dataset.loadingLabel = '리뷰하는 중...';
-
-// 코드 에디터 + 언어 선택 값 — 리뷰 요청과 GitHub push 가 함께 쓴다.
+// 코드 에디터 + 언어 선택 값.
 function readCodeAndLanguage() {
   const code = window.getEditorValue('code-input').trim();
   const languageSelect = document.getElementById('code-language');
@@ -113,7 +113,7 @@ function readCodeAndLanguage() {
   };
 }
 
-// 입력 폼 전체를 현재 값으로 읽어 요청 본문을 만든다 — 리뷰 요청과 대기 push 가 공유한다.
+// 입력 폼 전체를 현재 값으로 읽어 요청 본문을 만든다.
 function readReviewPayload() {
   const platform = platformSelect.value || 'boj';
   const specification = getPlatformSpecification(platform);
@@ -156,32 +156,50 @@ async function submitReview() {
 
   setLoading(reviewButton, true);
   startPendingReview();
+  let data;
   try {
-    const data = await postJson('/api/review', payload, '리뷰 실패');
-    // 기다리는 사이 문제를 바꿨으면 회차 탭은 그 문제의 것이다. 받은 리뷰는 보이기만 하고 탭에는 넣지 않는다.
-    const isSameProblem =
-      platformSelect.value === payload.platform &&
-      problemIdInput.value.trim() === problemId;
-    renderReview(result, data, payload);
-    finishPendingReview(isSameProblem ? result.firstElementChild : null);
-    finishReviewedProblem(payload.code, solveTime);
-    if (isSameProblem) loadReviewRounds(data.platform, data.problem_reference);
+    data = await postJson('/api/review', payload, '리뷰 실패');
   } catch (e) {
     finishPendingReview();
     // LLM 토큰이 없어 리뷰가 안 되는 경우가 있다 — 등록 자체가 막히지 않게 대기 push 경로를 준다.
     showError(result, e.message);
     renderPendingPushFallback(result);
+    return;
   } finally {
     setLoading(reviewButton, false);
   }
+  finishReviewedProblem(payload.code, solveTime);
+  // 기다리는 사이 문제를 바꿨으면 회차 탭은 그 문제의 것이다. 받은 리뷰는 보이기만 하고 탭에는 넣지 않는다.
+  const isSameProblem =
+    platformSelect.value === payload.platform &&
+    problemIdInput.value.trim() === problemId;
+  showReceivedReview(result, data, payload, isSameProblem);
+  if (isSameProblem) loadReviewRounds(data.platform, data.problem_reference);
 }
 
+/** 받은 리뷰를 그리고 기다리는 표시를 끝낸다. 서버에는 이미 저장됐으므로 그리지 못해도 리뷰 실패로 알리지 않는다. */
+function showReceivedReview(container, review, reviewed, isSameProblem) {
+  try {
+    renderReview(container, review, reviewed);
+  } catch (e) {
+    finishPendingReview();
+    showError(
+      container,
+      '리뷰는 저장했지만 화면에 그리지 못했습니다. 기록에서 볼 수 있습니다.'
+    );
+    throw e;
+  }
+  finishPendingReview(isSameProblem ? container.firstElementChild : null);
+}
+
+reviewButton.dataset.label = '리뷰 받기';
+reviewButton.dataset.loadingLabel = '리뷰하는 중...';
 reviewButton.addEventListener('click', submitReview);
 
 function buildPendingPushHtml() {
   return `
     <h3>리뷰 없이 먼저 올리기</h3>
-    <p class="desc">
+    <p class="description">
       코드와 문제 정보만 GitHub에 올립니다. 왼쪽에 적힌 문제와 코드를 그대로 올리니, 고쳤다면 고친 값이 올라갑니다.
       나중에 기록에서 AI 리뷰를 받으면 기록과 README가 함께 바뀝니다.
     </p>
@@ -207,22 +225,24 @@ async function pushPendingReview() {
     messageElement.classList.add('bad');
     return;
   }
+  let data;
   try {
-    const data = await postJson(
+    data = await postJson(
       '/api/review/pending',
       pendingPayload,
       '올리지 못했습니다.'
     );
-    button.disabled = true;
-    button.textContent = '올렸습니다';
-    messageElement.textContent = `${data.repository || 'GitHub'}에 올렸습니다. 리뷰는 기록에서 받을 수 있습니다.`;
-    messageElement.classList.add('ok');
-    finishReviewedProblem(pendingPayload.code, solveTime);
   } catch (e) {
     setLoading(button, false);
     messageElement.textContent = e.message;
     messageElement.classList.add('bad');
+    return;
   }
+  button.disabled = true;
+  button.textContent = '올렸습니다';
+  messageElement.textContent = `${data.repository || 'GitHub'}에 올렸습니다. 리뷰는 기록에서 받을 수 있습니다.`;
+  messageElement.classList.add('ok');
+  finishReviewedProblem(pendingPayload.code, solveTime);
 }
 
 function renderPendingPushFallback(container) {
@@ -289,21 +309,23 @@ async function pushReviewToGithub(review, reviewed) {
   setLoading(button, true);
   messageElement.textContent = '';
   messageElement.className = 'action-msg';
+  let data;
   try {
-    const data = await postJson(
+    data = await postJson(
       '/api/push-review',
       buildPushReviewBody(review, code, language),
       '올리지 못했습니다.'
     );
-    button.disabled = true;
-    button.textContent = '올렸습니다';
-    messageElement.textContent = `${data.repository || 'GitHub'}에 올렸습니다.`;
-    messageElement.classList.add('ok');
   } catch (e) {
     setLoading(button, false);
     messageElement.textContent = e.message;
     messageElement.classList.add('bad');
+    return;
   }
+  button.disabled = true;
+  button.textContent = '올렸습니다';
+  messageElement.textContent = `${data.repository || 'GitHub'}에 올렸습니다.`;
+  messageElement.classList.add('ok');
 }
 
 // reviewed 는 요청에 실은 코드·언어다 — 응답을 기다리는 사이 입력칸이 바뀔 수 있어, 올릴 때 지금 값과 비교한다.
@@ -316,8 +338,7 @@ function renderReview(container, review, reviewed) {
   showSimilarWeaknesses(container, review);
 }
 
-// ── 코드와 리뷰를 나누는 손잡이 ── 끌기 범위는 workspace.css 의 clamp() 와 같은 토큰이다.
-const reviewSplit = document.getElementById('review-split');
+// ── 코드와 리뷰를 나누는 손잡이 ──
 attachPaneSplitter({
   handle: document.getElementById('review-split-handle'),
   container: reviewSplit,

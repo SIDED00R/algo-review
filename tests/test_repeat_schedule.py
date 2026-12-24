@@ -1,36 +1,42 @@
 """복습 간격 계산(repeat_schedule) — 화면에는 결과만 나와 하루씩 어긋나도 눈에 띄지 않는다."""
 
-from datetime import date, datetime
+from datetime import datetime
 
 import pytest
 
 from services import repeat_schedule
 
 
+def _list_due(study_times, now, utc_offset_minutes=0):
+    problem = {"problem_reference": "1000", "study_times": study_times}
+    return repeat_schedule.list_due_repeats([problem], datetime.fromisoformat(now), utc_offset_minutes)
+
+
+def _list_due_on(today, study_days):
+    """study_days 의 UTC 자정마다 푼 문제를 today 의 UTC 자정에 조회한다."""
+    return _list_due([f"{day}T00:00:00+00:00" for day in study_days], f"{today}T00:00:00+00:00")
+
+
 @pytest.mark.parametrize(
-    ("study_days", "expected"),
+    ("study_days", "due_day", "interval_days"),
     [
-        ([1], (1, date(2026, 1, 2))),
-        ([1, 2], (7, date(2026, 1, 9))),
-        ([1, 2, 9], (30, date(2026, 2, 8))),
-        # 다시 볼 날이 되기 전에 또 푼 것은 복습이 아니다 — 7일 간격인 채로 그날부터 다시 센다.
-        ([1, 2, 5], (7, date(2026, 1, 12))),
-        ([1, 1], (1, date(2026, 1, 2))),
+        (["2026-01-01"], "2026-01-02", 1),
+        (["2026-01-01", "2026-01-02"], "2026-01-09", 7),
+        (["2026-01-01", "2026-01-02", "2026-01-09"], "2026-02-08", 30),
+        # 다시 볼 날(2026-01-09) 전에 또 풀었다.
+        (["2026-01-01", "2026-01-02", "2026-01-05"], "2026-01-12", 7),
+        (["2026-01-01", "2026-01-01"], "2026-01-02", 1),
     ],
 )
-def test_find_next_repeat_study_history_returns_interval_and_due_date(study_days, expected):
-    assert repeat_schedule.find_next_repeat([date(2026, 1, day) for day in study_days]) == expected
+def test_list_due_repeats_on_due_day_returns_interval_and_zero_overdue(study_days, due_day, interval_days):
+    [repeat] = _list_due_on(due_day, study_days)
+
+    assert (repeat["interval_days"], repeat["overdue_days"]) == (interval_days, 0)
 
 
-def test_find_next_repeat_all_three_repeats_done_returns_none():
-    studied = [date(2026, 1, 1), date(2026, 1, 2), date(2026, 1, 9), date(2026, 2, 8)]
-
-    assert repeat_schedule.find_next_repeat(studied) is None
-
-
-def _list_due(study_time, now, utc_offset_minutes=0):
-    problem = {"problem_reference": "1000", "study_times": [study_time]}
-    return repeat_schedule.list_due_repeats([problem], datetime.fromisoformat(now), utc_offset_minutes)
+def test_list_due_repeats_all_three_repeats_done_returns_empty():
+    # 30일 간격을 한 번 더 세면 2026-03-10 이 다시 볼 날이다.
+    assert _list_due_on("2026-03-10", ["2026-01-01", "2026-01-02", "2026-01-09", "2026-02-08"]) == []
 
 
 @pytest.mark.parametrize(
@@ -42,11 +48,13 @@ def _list_due(study_time, now, utc_offset_minutes=0):
         ("2026-01-01T03:00:00+00:00", "2026-01-01T16:00:00+00:00", False, True),
     ],
 )
-def test_list_due_repeats_counts_days_in_viewer_timezone(study_time, now, is_due_in_utc, is_due_in_korea):
-    assert bool(_list_due(study_time, now)) is is_due_in_utc
-    assert bool(_list_due(study_time, now, utc_offset_minutes=540)) is is_due_in_korea
+def test_list_due_repeats_study_near_midnight_counts_days_in_viewer_timezone(
+    study_time, now, is_due_in_utc, is_due_in_korea
+):
+    assert bool(_list_due([study_time], now)) is is_due_in_utc
+    assert bool(_list_due([study_time], now, utc_offset_minutes=540)) is is_due_in_korea
 
 
 @pytest.mark.parametrize(("today", "is_listed"), [("2026-01-01", False), ("2026-01-02", True), ("2026-02-02", False)])
-def test_list_due_repeats_lists_only_from_due_day_to_expiry(today, is_listed):
-    assert bool(_list_due("2026-01-01T00:00:00+00:00", f"{today}T00:00:00+00:00")) is is_listed
+def test_list_due_repeats_today_around_due_day_listed_only_until_expiry(today, is_listed):
+    assert bool(_list_due_on(today, ["2026-01-01"])) is is_listed

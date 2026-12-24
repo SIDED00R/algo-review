@@ -56,6 +56,7 @@ function createDocument() {
   return {
     getElementById: id => getElement(`#${id}`),
     querySelector: getElement,
+    querySelectorAll: () => [],
     createElement: () => new FakeElement(),
   };
 }

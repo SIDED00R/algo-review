@@ -1,9 +1,4 @@
-"""SQLAlchemy 엔진·세션 관리.
-
-- 엔진은 지연(lazy) 싱글턴이다 — import 시점에 연결하지 않으므로 온디맨드 DB 가 정지 상태여도
-  앱 기동을 막지 않는다.
-- pool_pre_ping 으로 Cloud SQL 온디맨드 재시작 후의 stale 커넥션을 자동 복구한다.
-"""
+"""SQLAlchemy 엔진·세션 관리. 엔진은 처음 쓸 때 만들어, 온디맨드 DB 가 정지 상태여도 앱이 뜬다."""
 
 import json
 import math
@@ -22,7 +17,7 @@ from config import Settings
 _engine_lock = threading.Lock()
 
 
-def get_engine() -> Engine:
+def _get_engine() -> Engine:
     with _engine_lock:
         return _create_engine()
 
@@ -31,6 +26,7 @@ def get_engine() -> Engine:
 def _create_engine() -> Engine:
     url = Settings().sqlalchemy_url  # 매 생성마다 환경변수를 새로 읽는다(테스트에서 URL 교체 가능).
     # 예외 문자열에 바인딩 값을 싣지 않는다 — GitHub 토큰과 LeetCode 세션 쿠키가 바인딩 값으로 저장된다.
+    # pool_pre_ping 은 Cloud SQL 온디맨드 재시작 뒤의 끊긴 커넥션을 다시 맺는다.
     kwargs = {"pool_pre_ping": True, "hide_parameters": True}
     if make_url(url).get_backend_name() == "sqlite":
         # FastAPI 동기 라우트는 스레드풀에서 돌고 커넥션이 스레드를 넘나든다.
@@ -62,7 +58,7 @@ def dispose_engine() -> None:
 @contextmanager
 def open_session(commit: bool = False) -> Iterator[Session]:
     """세션 수명을 관리한다. commit=True 면 정상 종료 시 커밋한다."""
-    with Session(get_engine(), expire_on_commit=False) as session:
+    with Session(_get_engine(), expire_on_commit=False) as session:
         yield session
         if commit:
             session.commit()

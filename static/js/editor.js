@@ -166,7 +166,10 @@
     APPLICATION_METADATA.review_languages,
     APPLICATION_METADATA.default_review_language
   );
-  const INDENT_WIDTH = 4;
+  const INDENT_COLUMN_COUNT = 4;
+  const problemModal = document.getElementById('problem-modal');
+
+  window.codeMirrorEditors = {};
 
   function createHintFunction(keywords) {
     return function (editor) {
@@ -184,12 +187,13 @@
         to: cursor,
       };
       // anyword는 문서 전체 단어를 반환하므로 prefix + 식별자 형태로 필터 (숫자 리터럴 제외)
-      const documentWords = anywordResult.list.filter(
-        word => word.startsWith(prefix) && !/^\d/.test(word)
+      const documentWords = new Set(
+        anywordResult.list.filter(
+          word => word.startsWith(prefix) && !/^\d/.test(word)
+        )
       );
-      const documentWordSet = new Set(documentWords);
       const keywordMatches = keywords.filter(
-        keyword => keyword.startsWith(prefix) && !documentWordSet.has(keyword)
+        keyword => keyword.startsWith(prefix) && !documentWords.has(keyword)
       );
       const list = [...keywordMatches, ...documentWords];
       return list.length
@@ -204,32 +208,34 @@
   const getRunMode = value =>
     getLanguageMode(APPLICATION_METADATA.run_languages, value) || DEFAULT_MODE;
 
-  window.codeMirrorEditors = {};
-
-  /** 선행 공백이 차지하는 칸 수. 탭은 다음 INDENT_WIDTH 배수 칸까지 채운다. */
+  /** 선행 공백이 차지하는 칸 수. 탭은 다음 INDENT_COLUMN_COUNT 배수 칸까지 채운다. */
   function getColumn(whitespace) {
     let column = 0;
-    for (const character of whitespace)
+    for (const character of whitespace) {
       column =
         character === '\t'
-          ? column + INDENT_WIDTH - (column % INDENT_WIDTH)
+          ? column + INDENT_COLUMN_COUNT - (column % INDENT_COLUMN_COUNT)
           : column + 1;
+    }
     return column;
   }
 
-  // 들여쓰기 단위는 탭 1칸이다. 선행 공백이 전부 INDENT_WIDTH 의 배수가 아니면 변환하지
+  // 들여쓰기 단위는 탭 1칸이다. 선행 공백이 전부 INDENT_COLUMN_COUNT 의 배수가 아니면 변환하지
   // 않는다 — 어중간한 폭을 탭/스페이스로 섞으면 파이썬이 TabError 로 거부한다.
   function tabifyIndent(code) {
     const indents = code.match(/^[ \t]+/gm) || [];
     if (
-      !indents.every(whitespace => getColumn(whitespace) % INDENT_WIDTH === 0)
-    )
+      !indents.every(
+        whitespace => getColumn(whitespace) % INDENT_COLUMN_COUNT === 0
+      )
+    ) {
       return code;
+    }
     return code.replace(/^[ \t]+/gm, whitespace => {
       const column = getColumn(whitespace);
       return (
-        '\t'.repeat(Math.floor(column / INDENT_WIDTH)) +
-        ' '.repeat(column % INDENT_WIDTH)
+        '\t'.repeat(Math.floor(column / INDENT_COLUMN_COUNT)) +
+        ' '.repeat(column % INDENT_COLUMN_COUNT)
       );
     });
   }
@@ -250,8 +256,9 @@
       if (
         cursor.line === 0 ||
         !mode.electricInput?.test(text.slice(0, cursor.ch))
-      )
+      ) {
         continue;
+      }
       const target = mode.indent(
         instance.getStateAfter(cursor.line - 1, true),
         text.trimStart(),
@@ -262,8 +269,9 @@
         null,
         instance.getOption('tabSize')
       );
-      if (typeof target === 'number' && target < current)
+      if (typeof target === 'number' && target < current) {
         instance.indentLine(cursor.line, target - current);
+      }
     }
   }
 
@@ -274,8 +282,8 @@
       lineNumbers: true,
       autoCloseBrackets: true,
       matchBrackets: true,
-      indentUnit: INDENT_WIDTH,
-      tabSize: INDENT_WIDTH,
+      indentUnit: INDENT_COLUMN_COUNT,
+      tabSize: INDENT_COLUMN_COUNT,
       indentWithTabs: true,
       electricChars: usesBuiltinElectric(mode || DEFAULT_MODE),
       lineWrapping: false,
@@ -334,8 +342,9 @@
         !instance.getOption('electricChars') &&
         change.origin !== 'paste' &&
         change.text.join('\n')
-      )
+      ) {
         dedentElectricLine(instance);
+      }
       if (!instance.state.completionActive && /\w/.test(change.text[0])) {
         CodeMirror.showHint(instance, instance.getHints, {
           completeSingle: false,
@@ -345,19 +354,21 @@
   }
 
   window.getEditorValue = id => window.codeMirrorEditors[id]?.getValue() ?? '';
+  /** 선행 들여쓰기를 탭으로 바꿔 넣는다. 다시 읽은 값이 넣은 값과 다를 수 있다. */
   window.setEditorValue = (id, value) => {
     const editor = window.codeMirrorEditors[id];
     if (!editor) return;
     editor.setValue(tabifyIndent(value ?? ''));
     setTimeout(() => editor.refresh(), 0);
   };
-  window.switchEditorLanguage = (id, mode) => {
+
+  function switchEditorLanguage(id, mode) {
     const editor = window.codeMirrorEditors[id];
     if (!editor) return;
     editor.setOption('mode', mode);
     editor.setOption('electricChars', usesBuiltinElectric(mode));
     editor.getHints = createHintFunction(MODE_WORDS[mode] || []);
-  };
+  }
 
   createEditor(
     'code-input',
@@ -375,30 +386,23 @@
   document
     .getElementById('code-language')
     ?.addEventListener('change', event => {
-      window.switchEditorLanguage(
-        'code-input',
-        getReviewMode(event.target.value)
-      );
+      switchEditorLanguage('code-input', getReviewMode(event.target.value));
     });
   document.getElementById('pm-language')?.addEventListener('change', event => {
-    window.switchEditorLanguage('pm-code', getRunMode(event.target.value));
+    switchEditorLanguage('pm-code', getRunMode(event.target.value));
   });
   // 연습장 언어 값은 뷰어와 같은 실행기 값이다.
   document
     .getElementById('scratch-language')
     ?.addEventListener('change', event => {
-      window.switchEditorLanguage(
-        'scratch-code',
-        getRunMode(event.target.value)
-      );
+      switchEditorLanguage('scratch-code', getRunMode(event.target.value));
     });
 
-  const modal = document.getElementById('problem-modal');
-  if (modal) {
+  if (problemModal) {
     new MutationObserver(() => {
-      if (!modal.classList.contains('hidden')) {
+      if (!problemModal.classList.contains('hidden')) {
         setTimeout(() => window.codeMirrorEditors['pm-code']?.refresh(), 50);
       }
-    }).observe(modal, {attributes: true, attributeFilter: ['class']});
+    }).observe(problemModal, {attributes: true, attributeFilter: ['class']});
   }
 })();

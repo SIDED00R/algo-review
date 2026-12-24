@@ -29,7 +29,7 @@ def build_readme(
     review: dict | None = None,
     submitted_at: str = "",
 ) -> str:
-    # 호출자가 입력/출력을 따로 주지 않았고 본문에 마커가 있으면 되쪼갠다.
+    """문제 README 본문을 만든다. 입력·출력 없이 description 에 마커가 있으면 절로 나누고, review 를 주면 리뷰 절을 붙인다."""
     if description and not (input_description or output_description):
         description, input_description, output_description = _split_statement_markers(description)
     submitted_date = _format_submitted_at(submitted_at)
@@ -94,8 +94,10 @@ def _format_submitted_at(submitted_at: str) -> str:
 
 
 def _format_kst(moment: datetime) -> str:
-    """KST 로 변환해 표기한다. tz 가 없는 값은 UTC 로 간주한다(timestamps.parse_stored 와
-    같은 규칙) — 오프셋 없이 저장된 옛 행은 전부 Cloud Run(UTC)이 쓴 것이다."""
+    """KST 로 변환해 표기한다.
+
+    tz 가 없는 값은 UTC 로 본다(timestamps.parse_stored 와 같은 규칙).
+    """
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
     moment = moment.astimezone(_KST)

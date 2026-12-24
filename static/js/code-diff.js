@@ -1,7 +1,7 @@
 // 두 코드의 줄 단위 차이 — 리뷰 기록 창에서 이전 회차와 비교할 때 쓴다.
 
 // 비교표 칸 수 상한. 넘으면 브라우저가 멈출 만큼 느려져 비교하지 않는다.
-const MAX_DIFF_CELLS = 4_000_000;
+const MAX_DIFF_CELL_COUNT = 4_000_000;
 
 const DIFF_MARKS = {same: ' ', removed: '-', added: '+'};
 
@@ -26,7 +26,7 @@ function buildCommonLengths(before, after) {
 function compareCodeLines(beforeCode, afterCode) {
   const before = splitCodeLines(beforeCode);
   const after = splitCodeLines(afterCode);
-  if (before.length * after.length > MAX_DIFF_CELLS) return null;
+  if (before.length * after.length > MAX_DIFF_CELL_COUNT) return null;
   const lengths = buildCommonLengths(before, after);
   const lines = [];
   let i = 0;
@@ -60,8 +60,9 @@ function splitCodeLines(code) {
 function buildCodeDiffHtml(beforeCode, afterCode) {
   const lines = compareCodeLines(beforeCode, afterCode);
   if (!lines) return '<div class="alert">코드가 길어 비교할 수 없습니다.</div>';
-  if (lines.every(line => line.kind === 'same'))
+  if (lines.every(line => line.kind === 'same')) {
     return '<div class="alert">이전 회차와 코드가 같습니다.</div>';
+  }
   const linesHtml = lines
     .map(
       line =>

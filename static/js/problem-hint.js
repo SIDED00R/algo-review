@@ -20,8 +20,9 @@ async function showProblemHints() {
   const problem = hintProblem;
   hintButton.disabled = true;
   renderHintButton();
+  let hints;
   try {
-    const {hints} = await fetchJsonOk(
+    ({hints} = await fetchJsonOk(
       buildProblemUrl(
         '/api/problem/hints',
         problem.platform,
@@ -29,14 +30,15 @@ async function showProblemHints() {
       ),
       undefined,
       '받은 힌트를 불러오지 못했습니다.'
-    );
-    if (hintProblem !== problem) return;
-    hints.forEach(hint => appendHint(hint, false));
-    hintButton.disabled = false;
+    ));
   } catch (e) {
     if (hintProblem !== problem) return;
     hintMessage.textContent = e.message;
+    return;
   }
+  if (hintProblem !== problem) return;
+  hints.forEach(hint => appendHint(hint, false));
+  hintButton.disabled = false;
 }
 
 function renderHintButton() {
@@ -65,8 +67,9 @@ async function revealNextHint() {
   const problem = hintProblem;
   hintMessage.textContent = '';
   setLoading(hintButton, true);
+  let hint;
   try {
-    const hint = await postJson(
+    hint = await postJson(
       '/api/problem/hints',
       {
         platform: problem.platform,
@@ -77,14 +80,15 @@ async function revealNextHint() {
       },
       '힌트를 받지 못했습니다.'
     );
-    if (hintProblem !== problem) return;
-    setLoading(hintButton, false);
-    appendHint(hint, true);
   } catch (e) {
     if (hintProblem !== problem) return;
     setLoading(hintButton, false);
     hintMessage.textContent = e.message;
+    return;
   }
+  if (hintProblem !== problem) return;
+  setLoading(hintButton, false);
+  appendHint(hint, true);
 }
 
 hintButton.addEventListener('click', revealNextHint);

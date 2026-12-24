@@ -1,8 +1,4 @@
-"""LeetCode 채점기 클라이언트 — 예제 실행(interpret_solution)·제출(submit)·결과 폴링.
-
-웹사이트가 쓰는 비공개 엔드포인트라 로그인 쿠키(LEETCODE_SESSION)와 csrftoken 이 필요하다. 세션
-쿠키는 요청마다 서버가 만료를 2주 뒤로 미룬 새 값을 내려 주므로, 받은 값을 api_cache 에 저장해
-다음 호출에 쓴다 — 2주 안에 한 번이라도 쓰면 수동 갱신 없이 이어진다.
+"""LeetCode 채점기(비공개 엔드포인트) 클라이언트 — 로그인 쿠키로 예제 실행·제출·결과 폴링을 한다.
 
 쿠키 값은 어떤 예외 메시지·로그에도 싣지 않는다.
 """
@@ -10,6 +6,8 @@
 import json
 import logging
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 import requests
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
@@ -23,11 +21,11 @@ from definitions.programming_languages import RUN_LANGUAGES
 
 logger = logging.getLogger("uvicorn.error")
 
-SESSION_CACHE_KEY = "leetcode:judge-session:v1"
+_SESSION_CACHE_KEY = "leetcode:judge-session:v1"
 # 뷰어 실행 언어(RUN_LANGUAGES)의 값이 곧 LeetCode langSlug 다.
 JUDGE_LANGUAGES = frozenset(value for value, *_ in RUN_LANGUAGES)
 
-_BASE = "https://leetcode.com"
+_LEETCODE_BASE = "https://leetcode.com"
 _TIMEOUT_SECONDS = 30
 _POLL_INTERVAL_SECONDS = 1.0
 _POLL_TIMEOUT_SECONDS = 40
@@ -38,7 +36,7 @@ class LeetCodeSessionError(ValueError):
 
 
 class LeetCodeRateLimitedError(UpstreamUnavailableError):
-    """LeetCode 가 429 를 줬다(연속 실행 몇 번이면 걸린다) — 라우터가 429 로 그대로 넘긴다."""
+    """LeetCode 가 429 를 줬다(연속 실행 몇 번이면 걸린다, 실측) — 라우터가 429 로 그대로 넘긴다."""
 
 
 class _LeetCodeChallengedError(UpstreamUnavailableError):
@@ -72,7 +70,7 @@ def _list_credentials() -> list[tuple[str, str]]:
     """
     candidates = []
     try:
-        stored = db.get_stale_cache(SESSION_CACHE_KEY)
+        stored = db.get_stale_cache(_SESSION_CACHE_KEY)
     except (OperationalError, SQLTimeoutError) as e:
         logger.warning("LeetCode 저장 세션을 읽지 못해 설정값만 쓴다: %s", type(e).__name__)
         stored = None
@@ -89,9 +87,12 @@ def _list_credentials() -> list[tuple[str, str]]:
 
 
 def _store_credentials(session: str, csrf: str) -> None:
-    """갱신된 세션 저장. 부수 효과라 실패해도 호출 결과는 그대로 돌려준다 — 쿠키를 쓰는 저장이라 예외는 타입명만 남긴다."""
+    """갱신된 세션 저장. 서버가 요청마다 만료를 2주 뒤로 미룬 쿠키를 주므로(실측) 2주 안에 한 번 쓰면 이어진다.
+
+    부수 효과라 실패해도 호출 결과는 그대로 돌려준다 — 쿠키를 쓰는 저장이라 예외는 타입명만 남긴다.
+    """
     try:
-        db.set_cache(SESSION_CACHE_KEY, {"session": session, "csrf": csrf})
+        db.set_cache(_SESSION_CACHE_KEY, {"session": session, "csrf": csrf})
     except SQLAlchemyError as e:
         logger.warning("LeetCode 갱신 세션 저장 실패: %s", type(e).__name__)
 
@@ -104,8 +105,8 @@ def _build_client(slug: str, session: str, csrf: str) -> requests.Session:
         {
             "User-Agent": BROWSER_USER_AGENT,
             "Content-Type": "application/json",
-            "Referer": f"{_BASE}/problems/{slug}/",
-            "Origin": _BASE,
+            "Referer": f"{_LEETCODE_BASE}/problems/{slug}/",
+            "Origin": _LEETCODE_BASE,
             "x-csrftoken": csrf,
         }
     )
@@ -135,41 +136,60 @@ def _parse_json_or_raise(response: requests.Response, what: str) -> dict:
     return payload
 
 
-def _post_with_credentials(slug: str, path: str, payload: dict) -> tuple[requests.Session, dict]:
-    """후보 자격증명을 차례로 시도한다. 성공하면 갱신된 세션 쿠키를 저장하고 (클라이언트, 응답) 을 준다."""
+@contextmanager
+def _post_with_credentials(slug: str, path: str, payload: dict) -> Iterator[tuple[requests.Session, dict]]:
+    """후보 자격증명을 차례로 시도한다. 성공하면 갱신된 세션 쿠키를 저장하고 (클라이언트, 응답) 을 준다.
+
+    클라이언트는 with 블록이 끝나면 닫힌다.
+    """
+    candidates = _list_credentials()
     last_error: Exception | None = None
-    for session, csrf in _list_credentials():
-        client = _build_client(slug, session, csrf)
-        try:
-            response = client.post(f"{_BASE}{path}", data=json.dumps(payload), timeout=_TIMEOUT_SECONDS)
-        except requests.RequestException as e:
-            raise UpstreamUnavailableError(f"LeetCode 연결 실패 ({type(e).__name__})") from None
-        try:
-            body = _parse_json_or_raise(response, "채점기")
-        except LeetCodeSessionError as e:
-            last_error = e
-            continue
-        # 이 응답이 준 쿠키만 본다. 세션 항아리(client.cookies)는 우리가 넣은 `leetcode.com` 쿠키와
-        # 서버가 준 `.leetcode.com` 쿠키를 따로 들고 있어 domain 으로 조회하면 옛 값이 나온다(실측).
-        refreshed = response.cookies.get("LEETCODE_SESSION")
-        if refreshed and refreshed != session:
-            _store_credentials(refreshed, csrf)
-        return client, body
+    for attempt, (session, csrf) in enumerate(candidates, start=1):
+        with _build_client(slug, session, csrf) as client:
+            try:
+                response = client.post(f"{_LEETCODE_BASE}{path}", data=json.dumps(payload), timeout=_TIMEOUT_SECONDS)
+            except requests.RequestException as e:
+                # 헤더에 넣을 수 없는 값이면 원래 예외 문구에 csrf 토큰이 그대로 실린다.
+                raise UpstreamUnavailableError(f"LeetCode 연결 실패 ({type(e).__name__})") from None
+            except ValueError:
+                # 쿠키에 줄바꿈이 있으면 http.client 가 쿠키 값을 문구에 적은 ValueError 를 던진다.
+                raise LeetCodeSessionError(
+                    "LeetCode 세션 쿠키 값이 올바르지 않습니다. 줄바꿈 없이 다시 복사해주세요."
+                ) from None
+            try:
+                body = _parse_json_or_raise(response, "채점기")
+            except LeetCodeSessionError as e:
+                last_error = e
+                logger.warning("LeetCode 세션 거절 (시도 %d/%d): %s", attempt, len(candidates), e)
+                continue
+            # 이 응답이 준 쿠키만 본다. 세션 항아리(client.cookies)는 우리가 넣은 `leetcode.com` 쿠키와
+            # 서버가 준 `.leetcode.com` 쿠키를 따로 들고 있어 domain 으로 조회하면 옛 값이 나온다(실측).
+            refreshed = response.cookies.get("LEETCODE_SESSION")
+            if refreshed and refreshed != session:
+                _store_credentials(refreshed, csrf)
+            # try 밖에서 넘긴다. 안에서 넘기면 블록에서 난 세션 오류가 다음 자격증명으로 다시 제출된다.
+            yield client, body
+            return
+    logger.error("LeetCode 세션 최종 거절: 후보 %d개 모두 실패 (%s)", len(candidates), last_error)
     raise last_error or LeetCodeSessionError("LeetCode 세션이 없습니다.")
 
 
 def _poll(client: requests.Session, submission_id: str) -> dict:
     deadline = time.time() + _POLL_TIMEOUT_SECONDS
-    while time.time() < deadline:
+    while True:
         try:
-            response = client.get(f"{_BASE}/submissions/detail/{submission_id}/check/", timeout=_TIMEOUT_SECONDS)
+            response = client.get(
+                f"{_LEETCODE_BASE}/submissions/detail/{submission_id}/check/", timeout=_TIMEOUT_SECONDS
+            )
         except requests.RequestException as e:
+            # 쿠키를 싣는 요청이라 원래 예외를 잇지 않고 타입명만 남긴다.
             raise UpstreamUnavailableError(f"LeetCode 연결 실패 ({type(e).__name__})") from None
         body = _parse_json_or_raise(response, "채점 결과")
         if body.get("state") == "SUCCESS":
             return body
+        if time.time() + _POLL_INTERVAL_SECONDS >= deadline:
+            raise UpstreamUnavailableError("LeetCode 채점 결과를 기다리다 시간이 초과됐습니다.")
         time.sleep(_POLL_INTERVAL_SECONDS)
-    raise UpstreamUnavailableError("LeetCode 채점 결과를 기다리다 시간이 초과됐습니다.")
 
 
 def _get_error_text(body: dict) -> str:
@@ -184,7 +204,7 @@ def _get_error_text(body: dict) -> str:
 
 def run_examples(slug: str, question_id: str, language: str, code: str, cases: list[str]) -> dict:
     """예제 실행. 제출 기록은 남지 않는다. 기대 출력은 LeetCode 가 정답 코드로 계산해 준다."""
-    client, body = _post_with_credentials(
+    with _post_with_credentials(
         slug,
         f"/problems/{slug}/interpret_solution/",
         {
@@ -193,8 +213,8 @@ def run_examples(slug: str, question_id: str, language: str, code: str, cases: l
             "typed_code": code,
             "data_input": "\n".join(cases),
         },
-    )
-    result = _poll(client, str(body["interpret_id"]))
+    ) as (client, body):
+        result = _poll(client, str(body["interpret_id"]))
     actual = result.get("code_answer") or []
     expected = result.get("expected_code_answer") or []
     compare = result.get("compare_result") or ""
@@ -228,7 +248,7 @@ def run_examples(slug: str, question_id: str, language: str, code: str, cases: l
 
 def submit_solution(slug: str, question_id: str, language: str, code: str) -> dict:
     """실제 제출. 계정의 제출 목록에 기록이 남는다."""
-    client, body = _post_with_credentials(
+    with _post_with_credentials(
         slug,
         f"/problems/{slug}/submit/",
         {
@@ -236,23 +256,24 @@ def submit_solution(slug: str, question_id: str, language: str, code: str) -> di
             "question_id": question_id,
             "typed_code": code,
         },
-    )
-    submission_id = str(body["submission_id"])
-    url = f"{_BASE}/submissions/detail/{submission_id}/"
-    try:
-        result = _poll(client, submission_id)
-    except (UpstreamUnavailableError, LeetCodeSessionError):
-        # 제출은 이미 접수됐다 — "다시 시도" 문구를 내면 중복 제출을 부른다.
-        raise UpstreamUnavailableError(
-            f"제출은 접수됐지만 채점 결과를 받지 못했습니다. 다시 제출하지 말고 제출 기록에서 확인해주세요: {url}"
-        ) from None
+    ) as (client, body):
+        submission_id = str(body["submission_id"])
+        url = f"{_LEETCODE_BASE}/submissions/detail/{submission_id}/"
+        try:
+            result = _poll(client, submission_id)
+        except (UpstreamUnavailableError, LeetCodeSessionError) as e:
+            logger.warning("LeetCode 채점 결과 조회 실패 (submission_id=%s): %s", submission_id, e)
+            # 제출은 이미 접수됐다 — "다시 시도" 문구를 내면 중복 제출을 부른다.
+            raise UpstreamUnavailableError(
+                f"제출은 접수됐지만 채점 결과를 받지 못했습니다. 다시 제출하지 말고 제출 기록에서 확인해주세요: {url}"
+            ) from e
     return {
         "submission_id": submission_id,
         "url": url,
         "status_message": result.get("status_msg") or "",
         "accepted": result.get("status_msg") == "Accepted",
-        "total_correct": result.get("total_correct"),
-        "total_testcases": result.get("total_testcases"),
+        "correct_count": result.get("total_correct"),
+        "testcase_count": result.get("total_testcases"),
         "runtime": result.get("status_runtime") or "",
         "memory": result.get("status_memory") or "",
         "error": _get_error_text(result),

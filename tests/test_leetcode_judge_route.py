@@ -1,4 +1,4 @@
-"""/api/leetcode/run · /api/leetcode/submit — 소유자 세션 쿠키가 응답에 새지 않는 것."""
+"""/api/leetcode/submit — 소유자 세션 쿠키가 응답에 새지 않는 것."""
 
 from requests.cookies import RequestsCookieJar
 
@@ -22,6 +22,12 @@ class _LeakySession:
     def __init__(self):
         self.cookies = RequestsCookieJar()
         self.headers = {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return None
 
     def post(self, url, data=None, timeout=None):
         raise RuntimeError("LEETCODE_SESSION=owner-session")

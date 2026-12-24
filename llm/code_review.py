@@ -13,17 +13,18 @@ logger = logging.getLogger("uvicorn.error")
 
 _MAX_TOKENS = settings.openai_max_tokens or 2048
 _MAX_STATEMENT_CHARACTERS = 2000
-# clients.solved_ac.get_problem_statement 가 붙이는 예제 머리. 라벨이 바뀌면 글자 단위로 자른다.
+# clients.boj_problem.get_boj_problem_statement 가 붙이는 예제 머리. 라벨이 바뀌면 글자 단위로 자른다.
 _SAMPLE_HEAD = "\n\n【예제 입력 "
 
 # 언어 select 값과 LeetCode 언어명(mysql·mssql·postgresql·oraclesql) 모두 "sql" 을 포함한다.
-_SQL_LANGUAGE_RE = re.compile(r"sql", re.I)
+_SQL_LANGUAGE = re.compile(r"sql", re.I)
 # 코드 펜스의 언어 힌트. 모르는 언어는 힌트 없이 보낸다.
 _FENCE_HINTS = (
     ("sql", "sql"),
     ("python", "python"),
     ("pypy", "python"),
     ("c++", "cpp"),
+    ("javascript", "javascript"),  # javascript 가 java 를 포함하므로 먼저 본다
     ("java", "java"),
     ("kotlin", "kotlin"),
     ("rust", "rust"),
@@ -99,7 +100,7 @@ _LIST_FIELDS = ("strengths", "weaknesses")
 
 
 def _is_sql_language(language: str) -> bool:
-    return bool(_SQL_LANGUAGE_RE.search(language or ""))
+    return bool(_SQL_LANGUAGE.search(language or ""))
 
 
 def _get_fence_hint(language: str) -> str:
@@ -116,25 +117,29 @@ def _escape_stray_backslashes(raw: str) -> str:
     return _ESCAPE_OR_STRAY_BACKSLASH.sub(lambda match: match.group(0) if len(match.group(0)) > 1 else "\\\\", raw)
 
 
-def parse_review_json(raw: str) -> dict:
+def _parse_review_json(raw: str) -> dict:
     """LLM 응답 본문을 dict 로 읽는다. 본문 전체를 감싼 코드 펜스는 벗긴다.
-    실패하면 백슬래시를 복구해 한 번 더 시도한다."""
+
+    실패하면 백슬래시를 복구해 한 번 더 시도한다. 그래도 못 읽거나 `[]`·`null` 처럼 객체가 아니면 ValueError.
+    """
     fenced = _WHOLE_CODE_FENCE.match(raw.strip())
     if fenced:
         raw = fenced.group(1)
     try:
-        return json.loads(raw)
+        parsed = json.loads(raw)
     except json.JSONDecodeError:
-        pass  # 백슬래시를 고쳐 아래에서 다시 읽는다
-    try:
-        return json.loads(_escape_stray_backslashes(raw))
-    except json.JSONDecodeError as e:
-        # JSONDecodeError 는 ValueError 의 서브클래스다. 라우터의 '사용자용 안내'
-        # 분기는 ValueError 메시지를 그대로 노출한다.
-        raise ValueError("AI 응답을 JSON 으로 해석하지 못했습니다. 모델 설정(OPENAI_MODEL)을 확인해주세요.") from e
+        try:
+            parsed = json.loads(_escape_stray_backslashes(raw))
+        except json.JSONDecodeError as e:
+            # JSONDecodeError 는 ValueError 의 서브클래스다. 라우터의 '사용자용 안내'
+            # 분기는 ValueError 메시지를 그대로 노출한다.
+            raise ValueError("AI 응답을 JSON 으로 해석하지 못했습니다. 모델 설정(OPENAI_MODEL)을 확인해주세요.") from e
+    if not isinstance(parsed, dict):
+        raise ValueError("AI 응답이 JSON 객체가 아닙니다. 모델 설정(OPENAI_MODEL)을 확인해주세요.")
+    return parsed
 
 
-def normalize_review_result(result: dict) -> dict:
+def _normalize_review_result(result: dict) -> dict:
     """LLM 응답을 저장 가능한 형태로 정규화한다(생산자 한 곳에서 끝낸다).
 
     `.get(key, default)` 는 키가 있고 값이 None 이면 default 를 적용하지 않는다 —
@@ -154,8 +159,10 @@ def normalize_review_result(result: dict) -> dict:
 
 
 def _shorten_statement(statement: str) -> str:
-    """본문을 상한까지 자르고 잘렸다고 적는다. 상한이 예제에 걸리면 그 예제 앞에서 자른다 —
-    값이 잘린 예제를 모델이 온전한 입출력으로 읽지 않게."""
+    """본문을 상한까지 자르고 잘렸다고 적는다.
+
+    상한이 예제에 걸리면 그 예제 앞에서 자른다 — 값이 잘린 예제를 모델이 온전한 입출력으로 읽지 않게.
+    """
     if len(statement) <= _MAX_STATEMENT_CHARACTERS:
         return statement
     # 머리가 상한을 걸쳐도 시작이 상한 안이면 잡는다.
@@ -168,7 +175,7 @@ def _shorten_statement(statement: str) -> str:
 def _build_review_prompts(
     problem_information: dict, problem_statement: str, code: str, language: str = ""
 ) -> tuple[str, str]:
-    """(system, user) 프롬프트. SQL 언어면 쿼리 리뷰 판을, 아니면 알고리즘 판을 쓴다 — JSON 키는 같다."""
+    """system 과 user 프롬프트를 만든다. SQL 언어면 쿼리 리뷰 판을, 아니면 알고리즘 판을 쓴다 — JSON 키는 같다."""
     tags_text = ", ".join(problem_information["tags"]) if problem_information["tags"] else "태그 없음"
     platform = (problem_information.get("platform") or "boj").lower()
     if platform not in PLATFORM_LABELS:
@@ -201,18 +208,20 @@ def _build_review_prompts(
 
 
 def analyze_code(problem_information: dict, problem_statement: str, code: str, language: str = "") -> dict:
+    """제출 코드를 분석해 저장 가능한 dict 로 준다.
+
+    답이 잘리거나 비거나 JSON 객체가 아니면 ValueError, API 실패는 예외 전파.
+    """
     system_prompt, user_prompt = _build_review_prompts(problem_information, problem_statement, code, language)
 
     claude_raw = ask_claude(system_prompt, user_prompt)
     if claude_raw is not None:
         try:
-            parsed = parse_review_json(claude_raw)
+            parsed = _parse_review_json(claude_raw)
         except ValueError:
-            parsed = None
-        # Claude 경로는 JSON 모드 없이 부르므로 `[]`·`null` 같은 객체 아닌 JSON 도 올 수 있다.
-        if isinstance(parsed, dict):
-            return normalize_review_result(parsed)
-        logger.warning("Claude 리뷰 응답을 JSON 객체로 읽지 못함 — OpenAI 호환 엔드포인트로 넘어간다")
+            logger.warning("Claude 리뷰 응답을 JSON 객체로 읽지 못함 — OpenAI 호환 엔드포인트로 넘어간다")
+        else:
+            return _normalize_review_result(parsed)
 
     client = get_client()
     response = client.chat.completions.create(
@@ -233,4 +242,4 @@ def analyze_code(problem_information: dict, problem_statement: str, code: str, l
     raw = get_choice_text(response)
     if not raw:
         raise ValueError("AI 가 빈 응답을 돌려줬습니다. 잠시 후 다시 시도해주세요.")
-    return normalize_review_result(parse_review_json(raw))
+    return _normalize_review_result(_parse_review_json(raw))

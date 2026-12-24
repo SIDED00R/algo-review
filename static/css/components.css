@@ -8,7 +8,7 @@
   justify-content: center;
   gap: var(--s-2);
   height: var(--h-control);
-  padding: 0 15px;
+  padding: 0 var(--pad-button-x);
   flex: none;
   border: var(--bw) solid var(--line);
   border-radius: var(--r);
@@ -26,7 +26,7 @@
   border-color: var(--line-strong);
   background: var(--surface-2);
 }
-/* 주 동작 — 화면에 하나. 아래로 2px 내려온 면이 눌리면 사라진다 */
+/* 주 동작. 아래로 2px 내려온 면이 눌리면 사라진다 */
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -44,12 +44,12 @@
 }
 .btn-sm {
   height: var(--h-sm);
-  padding: 0 13px;
+  padding: 0 var(--pad-button-x-sm);
   font-size: var(--fs-sm);
 }
 .btn-large {
-  height: 46px;
-  padding: 0 26px;
+  height: var(--h-lg);
+  padding: 0 var(--pad-button-x-lg);
   font-size: var(--fs-base);
 }
 .btn-primary:disabled,
@@ -113,7 +113,7 @@
   color: var(--accent-text);
 }
 
-/* 켜고 끄는 알약 — 태그 조건, 즐겨찾기 */
+/* 칩 — 기록 탭의 태그 조건, 문제 풀이 창의 저장한 풀이 언어 */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -143,7 +143,7 @@
 /* ═══ 탭 ═══ 화면 안에서 보는 대상을 바꾼다. 고른 것은 아래줄로 표시한다. */
 .tabs {
   display: flex;
-  gap: 24px;
+  gap: var(--gap-tabs);
   flex: none;
   overflow-x: auto;
   scrollbar-width: none;
@@ -181,7 +181,7 @@ textarea,
 select {
   width: 100%;
   min-height: var(--h-control);
-  padding: 0 13px;
+  padding: 0 var(--pad-control-x);
   background: var(--surface-1);
   color: var(--fg);
   border: var(--bw) solid var(--line);
@@ -201,11 +201,11 @@ textarea:focus {
   border-color: var(--accent);
 }
 textarea {
-  padding: var(--s-2) 13px;
+  padding: var(--s-2) var(--pad-control-x);
   line-height: 1.5;
   resize: vertical;
 }
-textarea.code-text {
+.code-text {
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
 }
@@ -218,7 +218,7 @@ textarea.code-text {
   input[type='text'],
   input[type='password'],
   textarea,
-  textarea.code-text,
+  .code-text,
   select {
     font-size: var(--fs-base);
   }
@@ -232,14 +232,14 @@ textarea.code-text {
 }
 .search-field .icon {
   position: absolute;
-  left: 13px;
+  left: var(--pad-control-x);
   top: 50%;
   transform: translateY(-50%);
   color: var(--fg-muted);
   pointer-events: none;
 }
 .search-field input {
-  padding-left: 38px;
+  padding-left: var(--pad-search-start);
 }
 
 input[type='checkbox'] {
@@ -248,18 +248,18 @@ input[type='checkbox'] {
   display: inline-grid;
   place-items: center;
   vertical-align: middle;
-  width: 18px;
-  height: 18px;
+  width: var(--w-checkbox);
+  height: var(--w-checkbox);
   cursor: pointer;
   background: var(--surface-1);
-  border: 1.5px solid var(--line-control);
+  border: var(--bw-checkbox) solid var(--line-control);
   border-radius: var(--r-sm);
 }
 input[type='checkbox']::after {
   content: '';
-  width: 9px;
-  height: 5px;
-  margin-top: -2px;
+  width: var(--w-checkbox-mark);
+  height: var(--h-checkbox-mark);
+  margin-top: calc(-1 * var(--s-0));
   transform: rotate(-45deg);
   border: solid transparent;
   border-width: 0 0 var(--bw-2) var(--bw-2);
@@ -353,7 +353,7 @@ input[type='checkbox'].switch:checked::after {
   gap: var(--s-2);
   width: 100%;
   min-height: var(--h-control);
-  padding: 0 10px 0 13px;
+  padding: 0 var(--pad-dropdown-end) 0 var(--pad-control-x);
   background: var(--surface-1);
   color: var(--fg);
   border: var(--bw) solid var(--line);
@@ -431,7 +431,7 @@ input[type='checkbox'].switch:checked::after {
   align-items: center;
   gap: var(--s-2);
   min-height: var(--h-sm);
-  padding: var(--s-1) 9px;
+  padding: var(--s-1) var(--pad-dropdown-item-x);
   border-radius: var(--r-sm);
   cursor: pointer;
 }
@@ -558,7 +558,7 @@ input[type='checkbox'].switch:checked::after {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--gap-toolbar);
 }
 .card > .toolbar {
   padding: var(--s-4) var(--s-5);
@@ -638,7 +638,7 @@ input[type='checkbox'].switch:checked::after {
 }
 .cell-title {
   font-weight: 600;
-  min-width: 160px;
+  min-width: var(--w-cell-title-min);
 }
 .cell-title a {
   text-decoration: none;
@@ -692,7 +692,7 @@ tr.is-clickable:hover .cell-link {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: var(--gap-tight);
 }
 .pager:empty {
   display: none;
@@ -700,7 +700,7 @@ tr.is-clickable:hover .cell-link {
 .page-btn {
   min-width: var(--h-sm);
   height: var(--h-sm);
-  padding: 0 11px;
+  padding: 0 var(--pad-pager-x);
   background: var(--surface-1);
   border: var(--bw) solid var(--line);
   border-radius: var(--r);
@@ -810,7 +810,7 @@ tr.is-clickable:hover .cell-link {
   align-items: center;
   justify-content: center;
   height: var(--h-badge);
-  min-width: 32px;
+  min-width: var(--w-badge-min);
   padding: 0 var(--s-2);
   border-radius: var(--r-sm);
   background: color-mix(
@@ -857,24 +857,24 @@ tr.is-clickable:hover .cell-link {
   --size: var(--hexagon-xl);
 }
 
-/* 판정 — 표에서는 굵은 글자, 목록에서는 옅은 칸(.eff-label) */
-.eff-good {
-  color: var(--eff-good);
+/* 판정 — 표에서는 굵은 글자, 목록에서는 옅은 칸(.efficiency-label) */
+.efficiency-good {
+  color: var(--efficiency-good);
 }
-.eff-ok {
-  color: var(--eff-ok);
+.efficiency-ok {
+  color: var(--efficiency-ok);
 }
-.eff-poor {
-  color: var(--eff-poor);
+.efficiency-poor {
+  color: var(--efficiency-poor);
 }
-.eff-pending {
+.efficiency-pending {
   color: var(--fg-muted);
 }
-.eff-text {
+.efficiency-text {
   font-weight: 700;
   white-space: nowrap;
 }
-.eff-label {
+.efficiency-label {
   display: inline-flex;
   align-items: center;
   height: var(--h-badge);
@@ -890,7 +890,7 @@ tr.is-clickable:hover .cell-link {
 .tag-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--gap-tight);
 }
 .tag {
   display: inline-flex;
@@ -914,9 +914,9 @@ tr.is-clickable:hover .cell-link {
 .item {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 69px;
-  padding: 10px 0;
+  gap: var(--gap-item);
+  min-height: var(--h-item);
+  padding: var(--pad-item-y) 0;
   border-top: var(--bw) solid var(--line);
 }
 .item:first-child {
@@ -937,7 +937,7 @@ tr.is-clickable:hover .cell-link {
 }
 .item-title {
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--fs-item-title);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1014,7 +1014,7 @@ tr.is-clickable:hover .cell-link {
   border-top-color: currentColor;
   border-radius: 50%;
   animation: spin var(--dur-spin) linear infinite;
-  vertical-align: -2px;
+  vertical-align: var(--icon-baseline);
 }
 .spinner-sm {
   width: var(--spinner-sm);
@@ -1142,18 +1142,18 @@ tr.is-clickable:hover .cell-link {
   text-align: left;
 }
 
-/* ═══ 회차 목록 ═══ 기록 창과 언어별 풀이가 쓴다 */
+/* ═══ 회차 목록 ═══ 기록 표, 기록 창, 문제 풀이 창의 지난 제출, 언어별 풀이가 쓴다 */
 .ledger {
   display: flex;
   flex-direction: column;
 }
 .ledger-row {
   display: grid;
-  grid-template-columns: var(--w-ledger-seq) var(--w-ledger-date) 1fr auto;
+  grid-template-columns: var(--w-ledger-sequence) var(--w-ledger-date) 1fr auto;
   align-items: center;
   gap: var(--s-3);
   width: 100%;
-  min-height: 38px;
+  min-height: var(--h-ledger-row);
   padding: var(--s-1) var(--s-3);
   background: none;
   border: none;
@@ -1163,16 +1163,16 @@ tr.is-clickable:hover .cell-link {
   font-variant-numeric: tabular-nums;
   text-align: left;
 }
-button.ledger-row {
+.ledger-row.is-clickable {
   cursor: pointer;
 }
-button.ledger-row:hover {
+.ledger-row.is-clickable:hover {
   background: var(--neutral-muted);
 }
 .ledger-row.active {
   background: var(--accent-weak);
 }
-.ledger-seq {
+.ledger-sequence {
   font-weight: 700;
 }
 .ledger-meta {
@@ -1201,7 +1201,7 @@ button.ledger-row:hover {
 }
 @media (max-width: 560px) {
   .ledger-row {
-    grid-template-columns: var(--w-ledger-seq) 1fr auto;
+    grid-template-columns: var(--w-ledger-sequence) 1fr auto;
   }
   .ledger-row .ledger-meta {
     display: none;
@@ -1248,7 +1248,7 @@ button.ledger-row:hover {
 }
 .tc-detail {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--w-test-case-min), 1fr));
   gap: var(--s-2) var(--s-3);
   margin-top: var(--s-2);
 }
@@ -1281,8 +1281,8 @@ summary::-webkit-details-marker {
 summary::before {
   content: '';
   flex: none;
-  width: 7px;
-  height: 7px;
+  width: var(--w-summary-mark);
+  height: var(--w-summary-mark);
   margin: 0 var(--s-1) 0 var(--s-0);
   transform: rotate(-45deg);
   border: solid var(--fg-muted);

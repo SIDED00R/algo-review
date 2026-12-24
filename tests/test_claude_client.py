@@ -1,10 +1,8 @@
 """Claude 구독 원샷 호출 — CLI 에 도구를 주지 않는 옵션과, 쓸 수 없는 답을 ClaudeUnavailableError 로 가르는 것(CLI 를 띄우지 않는다)."""
 
+import anyio
 import pytest
-from claude_agent_sdk import AssistantMessage, ResultMessage
-
-# SDK 가 옵션을 CLI 인자로 옮기는 공개 API 가 없어 내부 transport 로 확인한다.
-from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
+from claude_agent_sdk import AssistantMessage, CLIConnectionError, ResultMessage
 
 from llm import claude_client
 from llm.claude_client import ClaudeUnavailableError
@@ -55,6 +53,21 @@ def test_complete_sdk_options_send_prompt_verbatim(sent_options):
     assert sent_options.verbatim_prompts is True
 
 
+@pytest.fixture
+def cli_command(monkeypatch):
+    """SDK 가 띄우려던 CLI 명령. 프로세스 실행 경계에서 막아 실제로 띄우지 않는다."""
+    commands = []
+
+    async def refuse_to_spawn(command, **_):
+        commands.append(command)
+        raise OSError("CLI 를 띄우지 않는다")
+
+    monkeypatch.setattr(anyio, "open_process", refuse_to_spawn)
+    with pytest.raises(CLIConnectionError):
+        claude_client.complete("시스템", "질문")
+    return commands[0]
+
+
 def _get_flag_value(command: list[str], flag: str) -> str:
     """CLI 인자에서 flag 의 값. SDK 버전에 따라 `--flag=값` 한 인자이거나 `--flag 값` 두 인자다."""
     for index, argument in enumerate(command):
@@ -65,14 +78,11 @@ def _get_flag_value(command: list[str], flag: str) -> str:
     raise AssertionError(f"{flag} 가 CLI 인자에 없다")
 
 
-def test_complete_sdk_options_become_cli_flags_without_tools(sent_options):
+def test_complete_sdk_options_become_cli_flags_without_tools(cli_command):
     """SDK 가 `tools=[]` 를 CLI 인자로 옮기는 방식이 바뀌면(예: 빈 목록을 생략) 도구가 기본값으로 돌아온다."""
-    transport = SubprocessCLITransport(prompt="x", options=sent_options)
-    transport._cli_path = "claude"
-    command = transport._build_command()
-    assert _get_flag_value(command, "--tools") == ""
-    assert _get_flag_value(command, "--setting-sources") == ""
-    assert "--strict-mcp-config" in command
+    assert _get_flag_value(cli_command, "--tools") == ""
+    assert _get_flag_value(cli_command, "--setting-sources") == ""
+    assert "--strict-mcp-config" in cli_command
 
 
 @pytest.mark.parametrize(

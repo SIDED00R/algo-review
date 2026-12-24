@@ -16,7 +16,7 @@
   position: relative;
   width: 100%;
   max-width: var(--w-modal);
-  padding: 26px;
+  padding: var(--pad-modal);
   background: var(--surface-1);
   border-radius: var(--r-xl);
   box-shadow: var(--shadow-overlay);
@@ -88,7 +88,7 @@
   gap: var(--s-3);
   flex: none;
   height: var(--h-finder-input);
-  padding: 0 var(--s-4) 0 22px;
+  padding: 0 var(--s-4) 0 var(--pad-finder-x);
 }
 .finder-head > .icon {
   width: var(--icon-menu);
@@ -108,7 +108,7 @@
 }
 .finder-box > .tabs {
   flex: none;
-  padding: 0 22px;
+  padding: 0 var(--pad-finder-x);
 }
 .finder-list {
   flex: 1;
@@ -121,7 +121,7 @@
   display: none;
 }
 .finder-group {
-  padding: var(--s-3) 14px var(--s-1);
+  padding: var(--s-3) var(--pad-finder-item-x) var(--s-1);
   color: var(--fg-muted);
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -131,7 +131,7 @@
   align-items: center;
   gap: var(--s-3);
   min-height: var(--h-finder-row);
-  padding: var(--s-1) 14px;
+  padding: var(--s-1) var(--pad-finder-item-x);
   border-radius: var(--r);
   cursor: pointer;
 }
@@ -146,7 +146,7 @@
 .finder-item-main {
   display: flex;
   align-items: baseline;
-  gap: 14px;
+  gap: var(--gap-item);
   flex: 1;
   min-width: 0;
 }
@@ -169,7 +169,7 @@
   font-size: var(--fs-sm);
 }
 .finder-notice {
-  padding: var(--s-3) 22px var(--s-4);
+  padding: var(--s-3) var(--pad-finder-x) var(--s-4);
   color: var(--fg-muted);
 }
 .finder-foot {
@@ -178,7 +178,7 @@
   justify-content: space-between;
   gap: var(--s-1) var(--s-4);
   flex: none;
-  padding: var(--s-3) 22px;
+  padding: var(--s-3) var(--pad-finder-x);
   border-top: var(--bw) solid var(--line);
   color: var(--fg-muted);
   font-size: var(--fs-sm);

@@ -1,9 +1,6 @@
 // 문제 뷰어 질문 — 열린 문제의 본문과 질문(앞선 대화 포함)을 /api/problem/ask 로 보내 답을 쌓는다.
 // 대화는 문제를 열 때마다 새로 시작한다. 서버는 대화를 저장하지 않아 앞선 문답을 매번 함께 보낸다.
 
-// 서버 상한(routes/api_schemas.py 의 _MAX_ASK_TURN_COUNT·_MAX_ANSWER_LENGTH)과 같다.
-const ASK_HISTORY_TURNS = 5;
-const ASK_ANSWER_MAX_LENGTH = 20000;
 const ASK_SECTION_LABELS = {
   statement: '문제',
   input: '입력',
@@ -46,10 +43,10 @@ function appendAskTurn(question) {
   const turnElement = document.createElement('div');
   turnElement.className = 'pm-ask-turn';
   turnElement.innerHTML = `
-    <div class="pm-ask-q">${escapeHtml(question)}</div>
-    <div class="pm-ask-a"><span class="spinner spinner-sm"></span> 답을 기다리는 중...</div>`;
+    <div class="pm-ask-question">${escapeHtml(question)}</div>
+    <div class="pm-ask-answer"><span class="spinner spinner-sm"></span> 답을 기다리는 중...</div>`;
   document.getElementById('pm-ask-thread').appendChild(turnElement);
-  return turnElement.querySelector('.pm-ask-a');
+  return turnElement.querySelector('.pm-ask-answer');
 }
 
 function buildAskRequestBody(problem, question) {
@@ -62,10 +59,15 @@ function buildAskRequestBody(problem, question) {
     code: document.getElementById('pm-ask-with-code').checked
       ? window.getEditorValue('pm-code')
       : '',
-    history: askTurns.slice(-ASK_HISTORY_TURNS).map(turn => ({
-      question: turn.question,
-      answer: turn.answer.slice(0, ASK_ANSWER_MAX_LENGTH),
-    })),
+    history: askTurns
+      .slice(-APPLICATION_METADATA.max_ask_turn_count)
+      .map(turn => ({
+        question: turn.question,
+        answer: turn.answer.slice(
+          0,
+          APPLICATION_METADATA.max_answer_characters
+        ),
+      })),
   });
 }
 
@@ -87,8 +89,9 @@ async function askAboutProblem() {
   const answerElement = appendAskTurn(question);
   setLoading(askButton, true);
 
+  let data;
   try {
-    const data = await fetchJsonOk(
+    data = await fetchJsonOk(
       '/api/problem/ask',
       {
         method: 'POST',
@@ -97,17 +100,18 @@ async function askAboutProblem() {
       },
       '질문 답변 실패'
     );
-    // 기다리는 사이 다른 문제를 열었으면 그 대화에 끼우지 않는다.
-    if (askProblem !== problem) return;
-    askTurns.push({question, answer: data.answer});
-    questionInput.value = '';
-    renderAskAnswer(answerElement, data);
   } catch (e) {
     if (askProblem !== problem) return;
     answerElement.innerHTML = `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
+    return;
   } finally {
     if (askProblem === problem) setLoading(askButton, false);
   }
+  // 기다리는 사이 다른 문제를 열었으면 그 대화에 끼우지 않는다.
+  if (askProblem !== problem) return;
+  askTurns.push({question, answer: data.answer});
+  questionInput.value = '';
+  renderAskAnswer(answerElement, data);
 }
 
 document

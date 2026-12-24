@@ -5,10 +5,9 @@ import {setImmediate as waitTick} from 'node:timers/promises';
 
 import {loadPage, stubFunctions} from './browser-page.mjs';
 
-test('GitHub push with code edited while waiting for review asks before sending', async () => {
-  const requestedUrls = [];
+/** 문제 번호와 코드 'reviewed' 를 넣은 리뷰 화면. 확인 창에는 늘 취소를 누르고, 물은 문구를 confirmMessages 에 남긴다. */
+function loadReviewPage(postJson) {
   const confirmMessages = [];
-  const review = Promise.withResolvers();
   const {document, editor} = loadPage(['review.js'], 'code-input', {
     ...stubFunctions([
       'askDifficulty',
@@ -35,13 +34,20 @@ test('GitHub push with code edited while waiting for review asks before sending'
       confirmMessages.push(message);
       return false;
     },
-    postJson: url => {
-      requestedUrls.push(url);
-      return review.promise;
-    },
+    postJson,
   });
   document.getElementById('problem-id').value = '1000';
   editor.setValue('reviewed');
+  return {document, editor, confirmMessages};
+}
+
+test('GitHub push with code edited while waiting for review asks before sending', async () => {
+  const requestedUrls = [];
+  const review = Promise.withResolvers();
+  const {document, editor, confirmMessages} = loadReviewPage(url => {
+    requestedUrls.push(url);
+    return review.promise;
+  });
   document.getElementById('review-btn').dispatchEvent(new Event('click'));
   editor.setValue('edited');
   review.resolve({platform: 'boj', problem_reference: '1000'});

@@ -6,20 +6,6 @@ let viewerSolutionMode = null;
 // 모드에 들어오기 직전의 언어 선택 — 일반 모드로 돌아갈 때 되돌린다.
 let languageBeforeSolutionMode = '';
 
-function getRunLanguageLabel(value) {
-  return (
-    APPLICATION_METADATA.run_languages.find(
-      language => language.value === value
-    )?.label || value
-  );
-}
-
-function isSqlRunLanguage(value) {
-  return APPLICATION_METADATA.run_languages.some(
-    language => language.value === value && language.sql_only
-  );
-}
-
 function buildLanguageSolutionsUrl(platform, reference) {
   return `/api/language-solutions/${encodeURIComponent(platform)}/${encodeURIComponent(reference)}`;
 }
@@ -48,7 +34,7 @@ function buildLanguageSolutionRowsHtml(solutions) {
       const language = escapeHtml(solution.language);
       return `
       <div class="ledger-row">
-        <span class="ledger-seq">${escapeHtml(getRunLanguageLabel(solution.language))}</span>
+        <span class="ledger-sequence">${escapeHtml(getRunLanguageLabel(solution.language))}</span>
         <span>${escapeHtml(formatLocalMonthDayTime(solution.updated_at))} 저장</span>
         <span class="language-solution-actions">
           <button type="button" class="btn-ghost" data-solution-action="view" aria-expanded="false">코드 보기</button>
@@ -77,7 +63,7 @@ function buildLanguageSolutionsHtml(data) {
       </div>
       ${rowsHtml}
       <div class="action-row">
-        <select class="select" data-options="exec-languages" aria-label="다시 풀 언어"></select>
+        <select data-options="run-languages-without-sql" aria-label="다시 풀 언어"></select>
         <button type="button" class="btn-secondary" data-solution-action="start">이 언어로 풀기</button>
         <span class="action-msg" aria-live="polite"></span>
       </div>`;
@@ -86,11 +72,13 @@ function buildLanguageSolutionsHtml(data) {
 // 원래 풀이 언어는 고를 수 없다 — 저장소에서 리뷰한 코드와 같은 파일이 된다.
 function fillSolutionLanguageChoices(select, originalRunLanguage) {
   fillDataOptions(select.parentElement);
-  for (const option of select.options)
+  for (const option of select.options) {
     option.hidden = option.value === originalRunLanguage;
-  if (select.selectedOptions[0]?.hidden)
+  }
+  if (select.selectedOptions[0]?.hidden) {
     select.value =
       [...select.options].find(option => !option.hidden)?.value ?? '';
+  }
 }
 
 function toggleSolutionCode(button) {
@@ -125,21 +113,23 @@ async function pushSolutionFromReviewModal(container, review, button) {
   for (const pushButton of pushButtons) pushButton.disabled = true;
   messageElement.textContent = '';
   messageElement.className = 'action-msg';
+  let data;
   try {
-    const data = await pushLanguageSolution(
+    data = await pushLanguageSolution(
       review.platform,
       review.problem_reference,
       button.dataset.language
     );
-    messageElement.textContent = `GitHub에 올렸습니다: ${data.path}`;
-    messageElement.classList.add('ok');
   } catch (e) {
     messageElement.textContent = e.message;
     messageElement.classList.add('bad');
+    return;
   } finally {
     setLoading(button, false);
     for (const pushButton of pushButtons) pushButton.disabled = false;
   }
+  messageElement.textContent = `GitHub에 올렸습니다: ${data.path}`;
+  messageElement.classList.add('ok');
 }
 
 function handleLanguageSolutionsClick(event, container, review) {
@@ -215,8 +205,9 @@ function setViewerSolutionUiVisible(visible) {
     'pm-solution-save-btn',
     'pm-solution-push-btn',
     'pm-solution-status',
-  ])
+  ]) {
     document.getElementById(id).classList.toggle('hidden', !visible);
+  }
   // 이 모드의 주 동작은 풀이 저장이다 — 리뷰 진행은 보조 버튼으로 내린다.
   const reviewButton = document.getElementById('pm-review-btn');
   reviewButton.classList.toggle('btn-primary', !visible);
@@ -262,20 +253,22 @@ function renderViewerSolutionChips(mode) {
 }
 
 async function loadViewerSolutions(mode) {
+  let data;
   try {
-    const data = await fetchLanguageSolutions(
+    data = await fetchLanguageSolutions(
       mode.problem.platform,
       mode.problem.reference
     );
-    if (viewerSolutionMode !== mode) return;
-    mode.data = data;
-    renderViewerSolutionChips(mode);
-    const saved = findSavedSolution(mode);
-    if (saved) showSavedSolutionStatus(mode.language, saved.updated_at);
   } catch (e) {
     if (viewerSolutionMode !== mode) return;
     setSolutionStatus(`저장된 풀이를 불러오지 못했습니다: ${e.message}`, true);
+    return;
   }
+  if (viewerSolutionMode !== mode) return;
+  mode.data = data;
+  renderViewerSolutionChips(mode);
+  const saved = findSavedSolution(mode);
+  if (saved) showSavedSolutionStatus(mode.language, saved.updated_at);
 }
 
 /**
@@ -287,8 +280,9 @@ function startViewerSolutionMode(problem, tierName, language) {
     stopViewerSolutionMode();
     return Promise.resolve();
   }
-  if (!viewerSolutionMode)
+  if (!viewerSolutionMode) {
     languageBeforeSolutionMode = document.getElementById('pm-language').value;
+  }
   const mode = {problem, tierName, language, data: null};
   viewerSolutionMode = mode;
   setViewerLanguage(language, true);
@@ -311,12 +305,13 @@ function stopViewerSolutionMode() {
 /** 임시 저장본이 없어 에디터가 비었으면 저장된 풀이를 채운다. 손대지 않은 채로는 임시 저장하지 않는다. */
 function fillSavedSolution(problem) {
   const mode = viewerSolutionMode;
-  if (mode?.problem !== problem || window.getEditorValue('pm-code').trim())
+  if (mode?.problem !== problem || window.getEditorValue('pm-code').trim()) {
     return;
+  }
   const saved = findSavedSolution(mode);
   if (!saved) return;
   window.setEditorValue('pm-code', saved.code);
-  // setEditorValue 는 들여쓰기를 바꾸므로 기준은 에디터에서 다시 읽는다.
+  // 기준은 에디터에서 다시 읽는다.
   window.setDraftBlank('pm-code', window.getEditorValue('pm-code'));
 }
 
@@ -350,25 +345,17 @@ async function saveViewerSolution() {
   const pushWasLocked = pushButton.disabled;
   setLoading(button, true);
   pushButton.disabled = true;
+  let data;
   try {
-    const data = await fetchJsonOk(
+    data = await postJson(
       buildLanguageSolutionsUrl(mode.problem.platform, mode.problem.reference),
-      {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({language: mode.language, code}),
-      },
+      {language: mode.language, code},
       '풀이 저장 실패'
     );
-    if (viewerSolutionMode !== mode) return null;
-    // 저장한 코드는 손대지 않은 내용으로 본다 — 남은 작업본은 다음 자동 저장(닫을 때 포함)에서 지워진다.
-    window.setDraftBlank('pm-code', code);
-    recordSavedSolution(mode, code, data.updated_at);
-    showSavedSolutionStatus(mode.language, data.updated_at);
-    return data;
   } catch (e) {
-    if (viewerSolutionMode === mode)
+    if (viewerSolutionMode === mode) {
       setSolutionStatus(`풀이 저장 실패: ${e.message}`, true);
+    }
     return null;
   } finally {
     if (viewerSolutionMode === mode) {
@@ -376,6 +363,12 @@ async function saveViewerSolution() {
       if (!pushWasLocked) pushButton.disabled = false;
     }
   }
+  if (viewerSolutionMode !== mode) return null;
+  // 저장한 코드는 손대지 않은 내용으로 본다 — 남은 작업본은 다음 자동 저장(닫을 때 포함)에서 지워진다.
+  window.setDraftBlank('pm-code', code);
+  recordSavedSolution(mode, code, data.updated_at);
+  showSavedSolutionStatus(mode.language, data.updated_at);
+  return data;
 }
 
 // 화면의 코드를 먼저 저장하고 올린다 — 서버는 저장된 풀이를 올린다.
@@ -385,24 +378,28 @@ async function pushViewerSolution() {
   const button = document.getElementById('pm-solution-push-btn');
   const saveButton = document.getElementById('pm-solution-save-btn');
   setLoading(button, true);
+  let data;
   try {
     if (!(await saveViewerSolution())) return;
     saveButton.disabled = true;
-    const data = await pushLanguageSolution(
+    data = await pushLanguageSolution(
       mode.problem.platform,
       mode.problem.reference,
       mode.language
     );
-    if (viewerSolutionMode === mode)
-      setSolutionStatus(`GitHub에 올렸습니다: ${data.path}`);
   } catch (e) {
-    if (viewerSolutionMode === mode)
+    if (viewerSolutionMode === mode) {
       setSolutionStatus(`GitHub에 올리지 못했습니다: ${e.message}`, true);
+    }
+    return;
   } finally {
     if (viewerSolutionMode === mode) {
       setLoading(button, false);
       saveButton.disabled = false;
     }
+  }
+  if (viewerSolutionMode === mode) {
+    setSolutionStatus(`GitHub에 올렸습니다: ${data.path}`);
   }
 }
 

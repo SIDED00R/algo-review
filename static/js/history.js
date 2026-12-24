@@ -1,13 +1,15 @@
 // 기록 탭 — 문제마다 한 줄로 접은 리뷰 기록 표. 여러 번 낸 문제는 줄을 펼치면 회차가 나온다.
 
+const HISTORY_PER_PAGE = APPLICATION_METADATA.page_sizes.default;
+const FAVORITES_VIEW = 'favorites';
+const HISTORY_COLUMN_COUNT = 8;
+const historyRows = document.getElementById('history-rows');
+
 // 세대 토큰 — 탭 전환·재리뷰 성공·메모 저장·필터 입력이 모두 목록을 다시 부른다.
 let historyToken = 0;
 // 현재 페이지·전체 개수. 목록은 서버가 걸러 주므로 클라이언트가 들고 있지 않는다.
 let historyPage = 1;
 let historyTotalCount = 0;
-const HISTORY_PER_PAGE = APPLICATION_METADATA.page_sizes.default;
-const FAVORITES_VIEW = 'favorites';
-const HISTORY_COLUMN_COUNT = 8;
 // 보고 있는 탭 — 판정 키, FAVORITES_VIEW, 전체면 ''.
 let historyView = '';
 // 통계의 태그 표에서 넘어온 태그 조건. 선택칸이 아니라 칩으로 보인다.
@@ -15,20 +17,18 @@ let historyTag = '';
 // 펼쳐 둔 문제의 `platform:reference`. 메모를 저장해 목록을 다시 그려도 펼친 채로 둔다.
 const expandedProblems = new Set();
 
-const historyRows = document.getElementById('h-rows');
-
 function buildHistoryQuery() {
-  const tierKey = document.getElementById('h-tier').value;
+  const tierKey = document.getElementById('history-tier').value;
   return buildListQuery({
-    query: document.getElementById('h-search').value,
-    platform: document.getElementById('h-platform').value,
+    query: document.getElementById('history-search').value,
+    platform: document.getElementById('history-platform').value,
     efficiency: historyView === FAVORITES_VIEW ? '' : historyView,
     favorites_only: historyView === FAVORITES_VIEW || '',
     tag: historyTag,
-    sort: document.getElementById('h-sort').value,
+    sort: document.getElementById('history-sort').value,
     page: historyPage,
     per_page: HISTORY_PER_PAGE,
-    // 난이도 그룹은 백준 전용이라 고르면 플랫폼도 백준으로 덮는다.
+    // 이 결과의 platform 이 위의 platform 을 덮어야 해 맨 뒤에 편다.
     ...getTierGroupParameters(tierKey),
   });
 }
@@ -41,10 +41,10 @@ function openHistoryTab({
   tag = '',
   query = '',
 } = {}) {
-  document.getElementById('h-search').value = query;
-  document.getElementById('h-platform').value = platform;
-  document.getElementById('h-tier').value = '';
-  document.getElementById('h-sort').value = sort;
+  document.getElementById('history-search').value = query;
+  document.getElementById('history-platform').value = platform;
+  document.getElementById('history-tier').value = '';
+  document.getElementById('history-sort').value = sort;
   historyView = efficiency;
   setHistoryTag(tag);
   activateTab('history');
@@ -52,7 +52,7 @@ function openHistoryTab({
 
 function setHistoryTag(tag) {
   historyTag = tag;
-  const chip = document.getElementById('h-tag');
+  const chip = document.getElementById('history-tag');
   chip.innerHTML = `${escapeHtml(tag)}${buildIconHtml('close')}`;
   chip.setAttribute('aria-label', `태그 조건 ${tag} 지우기`);
   chip.classList.toggle('hidden', !tag);
@@ -60,12 +60,12 @@ function setHistoryTag(tag) {
 
 /** 판정 탭. 개수는 판정과 즐겨찾기를 뺀 나머지 조건에 맞는 문제 수다. */
 function renderHistoryViews(counts = {}) {
-  const total = APPLICATION_METADATA.efficiencies.reduce(
+  const totalCount = APPLICATION_METADATA.efficiencies.reduce(
     (sum, efficiency) => sum + (counts[efficiency.key] || 0),
     0
   );
   const views = [
-    {key: '', label: '전체', count: total},
+    {key: '', label: '전체', count: totalCount},
     ...APPLICATION_METADATA.efficiencies.map(({key, label}) => ({
       key,
       label,
@@ -94,6 +94,7 @@ function renderHistoryViews(counts = {}) {
   if (hadFocus) activeButton.focus();
 }
 
+/** 목록을 다시 부른다. keepPage 가 아니면 첫 쪽부터 받는다. */
 async function loadHistory({keepPage = false} = {}) {
   const token = ++historyToken;
   if (!keepPage) {
@@ -102,45 +103,44 @@ async function loadHistory({keepPage = false} = {}) {
       '<div class="empty-note"><span class="spinner"></span> 불러오는 중...</div>';
   }
 
+  let data;
   try {
-    const data = await fetchJsonOk(
+    data = await fetchJsonOk(
       `/api/reviews/grouped?${buildHistoryQuery()}`,
       undefined,
       '기록을 불러오지 못했습니다.'
     );
-    if (token !== historyToken) return;
-    historyTotalCount = data.total || 0;
-    const lastPage = Math.max(
-      1,
-      Math.ceil(historyTotalCount / HISTORY_PER_PAGE)
-    );
-    // 마지막 페이지의 하나 남은 문제가 목록에서 빠지면 보던 페이지가 없어진다.
-    if (historyPage > lastPage) {
-      historyPage = lastPage;
-      return loadHistory({keepPage: true});
-    }
-    renderHistoryViews(data.counts);
-    renderHistoryTable(data.problems || []);
-    renderPager(
-      document.getElementById('h-pager'),
-      historyPage,
-      lastPage,
-      page => {
-        historyPage = page;
-        loadHistory({keepPage: true});
-      }
-    );
   } catch (e) {
     if (token !== historyToken) return;
     showError(historyRows, e.message);
+    return;
   }
+  if (token !== historyToken) return;
+  historyTotalCount = data.total || 0;
+  const lastPage = Math.max(1, Math.ceil(historyTotalCount / HISTORY_PER_PAGE));
+  // 마지막 페이지의 하나 남은 문제가 목록에서 빠지면 보던 페이지가 없어진다.
+  if (historyPage > lastPage) {
+    historyPage = lastPage;
+    return loadHistory({keepPage: true});
+  }
+  renderHistoryViews(data.counts);
+  renderHistoryTable(data.problems || []);
+  renderPager(
+    document.getElementById('history-pager'),
+    historyPage,
+    lastPage,
+    page => {
+      historyPage = page;
+      loadHistory({keepPage: true});
+    }
+  );
 }
 
 /** 조건이 하나라도 걸려 있는지 — "기록 없음" 과 "찾은 것 없음" 을 가른다. */
 function hasHistoryFilter() {
   return (
     Boolean(historyTag || historyView) ||
-    ['h-search', 'h-platform', 'h-tier'].some(
+    ['history-search', 'history-platform', 'history-tier'].some(
       id => document.getElementById(id).value
     )
   );
@@ -206,8 +206,9 @@ function renderHistoryTable(problems) {
       else openReviewModal(problem.platform, problem.problem_reference);
     });
     if (row.dataset.key === focusedKey) row.querySelector('.cell-link').focus();
-    if (problem.submission_count > 1 && expandedProblems.has(row.dataset.key))
+    if (problem.submission_count > 1 && expandedProblems.has(row.dataset.key)) {
       toggleHistoryRounds(row, problem);
+    }
   });
 }
 
@@ -227,8 +228,9 @@ async function toggleHistoryRounds(row, problem) {
   detailRow.innerHTML = `<td colspan="${HISTORY_COLUMN_COUNT}"><p class="hint">불러오는 중...</p></td>`;
   row.after(detailRow);
   const cell = detailRow.firstElementChild;
+  let reviews;
   try {
-    const {reviews} = await fetchJsonOk(
+    ({reviews} = await fetchJsonOk(
       buildProblemUrl(
         '/api/reviews/problem',
         problem.platform,
@@ -236,16 +238,17 @@ async function toggleHistoryRounds(row, problem) {
       ),
       undefined,
       '회차를 불러오지 못했습니다.'
-    );
-    cell.innerHTML = `<div class="ledger">${buildLedgerHtml(reviews, -1)}</div>`;
-    cell.querySelectorAll('.ledger-row').forEach((button, i) => {
-      button.addEventListener('click', () =>
-        openReviewModal(problem.platform, problem.problem_reference, i)
-      );
-    });
+    ));
   } catch (e) {
     showError(cell, e.message);
+    return;
   }
+  cell.innerHTML = `<div class="ledger">${buildLedgerHtml(reviews, -1)}</div>`;
+  cell.querySelectorAll('.ledger-row').forEach((button, i) => {
+    button.addEventListener('click', () =>
+      openReviewModal(problem.platform, problem.problem_reference, i)
+    );
+  });
 }
 
 // 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
@@ -253,21 +256,21 @@ const reloadFirstHistoryPage = debounce(() => {
   historyPage = 1;
   loadHistory({keepPage: true});
 });
-['h-search', 'h-platform', 'h-tier', 'h-sort'].forEach(id => {
-  document.getElementById(id).addEventListener('input', reloadFirstHistoryPage);
-});
-document.getElementById('h-tag').addEventListener('click', () => {
+['history-search', 'history-platform', 'history-tier', 'history-sort'].forEach(
+  id => {
+    document
+      .getElementById(id)
+      .addEventListener('input', reloadFirstHistoryPage);
+  }
+);
+document.getElementById('history-tag').addEventListener('click', () => {
   setHistoryTag('');
   // 칩이 사라지며 포커스가 <body> 로 떨어진다 — 검색칸으로 옮긴다.
-  document.getElementById('h-search').focus();
+  document.getElementById('history-search').focus();
   reloadFirstHistoryPage();
 });
-// 난이도 그룹은 백준 전용이다 — 다른 플랫폼을 고르면 풀고, 그룹을 고르면 플랫폼을 백준으로 맞춘다.
-document.getElementById('h-platform').addEventListener('change', event => {
-  if (event.target.value !== 'boj')
-    document.getElementById('h-tier').value = '';
-});
-document.getElementById('h-tier').addEventListener('change', event => {
-  if (event.target.value) document.getElementById('h-platform').value = 'boj';
-});
+linkTierFilter(
+  document.getElementById('history-platform'),
+  document.getElementById('history-tier')
+);
 renderHistoryViews();

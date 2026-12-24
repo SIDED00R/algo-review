@@ -61,6 +61,13 @@ from db.reports import (
     get_reports,
     save_report,
 )
+from db.review_levels import (
+    get_average_codeforces_rating,
+    get_average_tier,
+    get_tier_history,
+    has_codeforces_rating,
+    has_graded_tier,
+)
 from db.reviewed_problems import (
     count_problems_by_efficiency,
     get_problems_grouped,
@@ -78,43 +85,34 @@ from db.saved_problems import (
     get_saved_problems,
     save_problem_for_later,
 )
-from db.solve_statistics import (
-    get_solved_levels,
-    get_submission_times,
-)
-from db.solved import (
+from db.solved_history import (
     claim_solved_problem,
     clear_solved_history,
     fill_missing_solved_values,
-    get_cached_problem_information,
     get_solved_history,
     get_solved_problem,
+    save_solved_problem,
+)
+from db.solved_problems import (
+    get_cached_problem_information,
+    get_solved_levels,
     get_solved_problem_ids,
     get_solved_problem_keys,
     get_solved_references,
-    save_solved_problem,
+    get_submission_times,
 )
 from db.tag_statistics import (
     get_platform_tag_statistics,
     get_tag_statistics,
     reset_tag_statistics_cooldown,
 )
-from db.tier_history import (
-    get_average_codeforces_rating,
-    get_average_tier,
-    get_tier_history,
-    has_codeforces_rating,
-    has_graded_tier,
-)
+from db.tag_weaknesses import get_tag_weakness_data
 from db.weakness_embeddings import (
     find_similar_weaknesses,
     get_reviews_without_embeddings,
     save_weakness_embeddings,
 )
-from db.weaknesses import (
-    get_tag_weakness_data,
-    get_weaknesses,
-)
+from db.weaknesses import get_weaknesses
 
 __all__ = [
     "run_migrations",

@@ -37,7 +37,7 @@ def save_weakness_embeddings(model: str, embeddings: list[tuple[int, int, list[f
                         WeaknessEmbedding(review_id=review_id, position=position, model=model, embedding=embedding)
                     )
         except IntegrityError:
-            # merge 는 SELECT 뒤 INSERT 라 같은 회차를 동시에 채우면 늦은 쪽이 키에 걸린다. 같은 벡터라 버려도 된다.
+            # 같은 회차를 동시에 채우면 늦은 쪽이 키에 걸린다. 같은 벡터라 버려도 된다.
             logger.info("약점 임베딩 동시 쓰기 충돌 — 다른 요청이 먼저 채웠다: 회차 %d", review_id)
 
 

@@ -1,10 +1,11 @@
 // 리포트 탭 — 리포트를 만들어 저장하고, 왼쪽 목록에서 골라 읽거나 둘을 나란히 비교한다.
 const reportButton = document.getElementById('report-btn');
-reportButton.dataset.label = '새로 만들기';
-reportButton.dataset.loadingLabel = '만드는 중...';
 const reportStatus = document.getElementById('report-status');
 const reportList = document.getElementById('report-list');
 const reportCompareSelect = document.getElementById('report-compare');
+const reportPlatformButtons = [
+  ...document.querySelectorAll('[data-report-platform]'),
+];
 
 // 요청 세대 토큰 — 플랫폼을 바꾸면 늦게 온 이전 플랫폼 응답이 새 목록을 덮는다.
 let reportToken = 0;
@@ -26,18 +27,20 @@ async function loadReports() {
   showReportStatus(
     '<div class="empty-note"><span class="spinner"></span> 불러오는 중...</div>'
   );
+  let data;
   try {
-    const data = await fetchJsonOk(
+    data = await fetchJsonOk(
       `/api/reports?platform=${selectedReportPlatform}`,
       undefined,
       '리포트를 불러오지 못했습니다.'
     );
-    if (token !== reportToken) return;
-    showReports(data.reports);
   } catch (e) {
     if (token !== reportToken) return;
     showError(reportStatus, e.message);
+    return;
   }
+  if (token !== reportToken) return;
+  showReports(data.reports);
 }
 
 async function createReport() {
@@ -153,12 +156,12 @@ function buildReportCardHtml(report) {
 function renderSelectedReports() {
   const selectedIds = [selectedReportId, reportCompareSelect.value];
   // 목록은 최근 것부터다 — 비교할 때는 지난 것을 왼쪽에 둔다.
-  const selected = reports
+  const selectedReports = reports
     .filter(report => selectedIds.includes(String(report.id)))
     .reverse();
   const result = document.getElementById('report-result');
-  result.className = selected.length > 1 ? 'columns' : '';
-  result.innerHTML = selected.map(buildReportCardHtml).join('');
+  result.className = selectedReports.length > 1 ? 'columns' : '';
+  result.innerHTML = selectedReports.map(buildReportCardHtml).join('');
   renderTextMath(result);
   result.querySelectorAll('[data-delete-report]').forEach(button => {
     button.addEventListener('click', () => deleteReport(button));
@@ -180,16 +183,14 @@ async function deleteReport(button) {
       {method: 'DELETE'},
       '리포트를 지우지 못했습니다.'
     );
-    showReports(reports.filter(report => String(report.id) !== id));
   } catch (e) {
     button.disabled = false;
     alert(e.message);
+    return;
   }
+  showReports(reports.filter(report => String(report.id) !== id));
 }
 
-const reportPlatformButtons = [
-  ...document.querySelectorAll('[data-report-platform]'),
-];
 reportPlatformButtons.forEach(button => {
   button.addEventListener('click', () => {
     if (button.dataset.reportPlatform === selectedReportPlatform) return;
@@ -204,5 +205,7 @@ reportPlatformButtons.forEach(button => {
   });
 });
 
+reportButton.dataset.label = '새로 만들기';
+reportButton.dataset.loadingLabel = '만드는 중...';
 reportButton.addEventListener('click', createReport);
 reportCompareSelect.addEventListener('change', renderSelectedReports);

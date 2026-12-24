@@ -6,6 +6,7 @@ CI 의 postgres 다리(`.github/workflows/deploy.yml` 의 dialect 매트릭스)�
 """
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from conftest import IS_POSTGRES
@@ -25,24 +26,15 @@ pytestmark = pytest.mark.skipif(
 def _run_concurrently(call, count):
     """barrier 로 정렬해 동시에 출발시킨다. (결과, 예외) 목록을 돌려준다."""
     barrier = threading.Barrier(count)
-    results, errors = [], []
-    lock = threading.Lock()
 
     def run_worker(i):
-        barrier.wait()
-        try:
-            value = call(i)
-            with lock:
-                results.append(value)
-        except Exception as e:  # noqa: BLE001 — 무엇이 새는지 보는 것이 목적이다
-            with lock:
-                errors.append(e)
+        barrier.wait(timeout=60)
+        return call(i)
 
-    threads = [threading.Thread(target=run_worker, args=(i,)) for i in range(count)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=60)
+    with ThreadPoolExecutor(max_workers=count) as executor:
+        futures = [executor.submit(run_worker, i) for i in range(count)]
+    errors = [future.exception() for future in futures if future.exception()]
+    results = [future.result() for future in futures if not future.exception()]
     return results, errors
 
 
@@ -60,17 +52,17 @@ def two_aligned_tag_inserts():
     event.remove(Session, "before_flush", wait_for_other_insert)
 
 
+def _save_review_with_new_tag(problem_id):
+    db.save_review(problem_id, "문제", 5, ["동시성_새태그"], "print(1)", "fb", "good", tier_name="Silver I")
+
+
 @pytest.mark.usefixtures("two_aligned_tag_inserts")
 def test_save_review_same_new_tag_from_two_transactions_saves_both():
     """둘 다 "없음" 을 본 뒤 INSERT 하면 뒤엣것이 PK 중복으로 진다.
 
     그 예외가 `save_review` 를 빠져나가면 이미 과금된 리뷰 행까지 롤백된다.
     """
-
-    def save(problem_id):
-        db.save_review(problem_id, "문제", 5, ["동시성_새태그"], "print(1)", "fb", "good", tier_name="Silver I")
-
-    _, errors = _run_concurrently(save, 2)
+    _, errors = _run_concurrently(_save_review_with_new_tag, 2)
     assert errors == []
 
     with open_session() as session:
@@ -78,8 +70,11 @@ def test_save_review_same_new_tag_from_two_transactions_saves_both():
     assert statistic.total_count == 2
 
 
+def _claim_problem(_i):
+    return db.claim_solved_problem("boj", "4000") is not None
+
+
 def test_claim_solved_problem_concurrent_claims_only_one_succeeds():
-    """선점이 원자적이지 않으면 여러 요청이 전부 조회를 통과해 각자 유료 LLM 리뷰를 돌리고 리뷰 행을 남긴다."""
     db.save_solved_problem(
         4000,
         "t",
@@ -92,10 +87,7 @@ def test_claim_solved_problem_concurrent_claims_only_one_succeeds():
         tier_name="Silver I",
     )
 
-    def claim(_i):
-        return db.claim_solved_problem("boj", "4000") is not None
-
-    results, errors = _run_concurrently(claim, 4)
+    results, errors = _run_concurrently(_claim_problem, 4)
     assert errors == []
     assert sorted(results) == [False, False, False, True]
 

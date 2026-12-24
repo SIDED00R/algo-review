@@ -34,7 +34,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     existing = _get_column_names()
-    # batch 모드로 감싼다 — 구 SQLite(3.35 미만)는 DROP COLUMN 을 지원하지 않는다.
     with op.batch_alter_table("code_drafts") as batch_operations:
         for name in _NEW_COLUMNS:
             if name in existing:

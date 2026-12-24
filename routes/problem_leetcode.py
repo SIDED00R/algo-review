@@ -1,10 +1,4 @@
-"""LeetCode 문제 뷰어 — 본문 HTML 을 받아 한국어로 번역해 돌려준다.
-
-예제 실행·제출은 LeetCode 채점기가 한다(`routes/leetcode_judge.py`). 응답의 `samples` 는 공식 예제의
-입력만 담고(`{"input": ...}`), 기대 출력은 채점기가 계산해 준다. `judge: "leetcode"` 가 프런트에
-그 경로를 알린다. `code_snippets` 는 뷰어 언어별 공식 코드 스텁이고,
-`statement_text_ko` 는 번역 본문의 텍스트판(GitHub README 용)이다.
-"""
+"""LeetCode 문제 뷰어 — 본문 HTML 을 한국어로 번역해 돌려준다. 예제 실행과 제출은 `routes/leetcode_judge.py` 가 한다."""
 
 import asyncio
 
@@ -25,7 +19,7 @@ async def get_leetcode_problem(problem_reference: str) -> dict:
     try:
         slug = normalize_leetcode_problem_reference(problem_reference)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from None
+        raise HTTPException(status_code=400, detail=str(e)) from e
     cache_key = f"leetcode:{slug}"
     return await viewer_cache.run_deduplicated(cache_key, lambda: _fetch_and_translate(cache_key, slug))
 
@@ -45,8 +39,8 @@ async def _fetch_and_translate(cache_key: str, slug: str) -> dict:
         "is_paid_only": raw["is_paid_only"],
         "tags": raw["tags"],
         "content_html_ko": content_ko,
-        # GitHub push 의 README 본문. 프런트가 push 요청의 description 으로 보낸다 — 없으면 서버가
-        # 영문 원문을 새로 긁어 넣는다(CF 의 statement_sections_ko 와 같은 역할).
+        # GitHub push 의 README 본문(CF 의 statement_sections_ko 와 같은 역할). 프런트가 push 요청의 description 으로
+        # 보낸다. 없으면 서버가 저장된 본문을, 그것도 없으면 새로 긁은 영문 원문을 넣는다.
         "statement_text_ko": convert_leetcode_html_to_text(content_ko) if content_ko else "",
         "url": raw["url"],
         "translated": translated,
@@ -69,11 +63,10 @@ async def _fetch(slug: str) -> dict:
         # 동기 HTTP 호출이라 이벤트 루프를 막지 않게 스레드로 뺀다.
         return await asyncio.to_thread(api_client.scrape_leetcode_problem, slug)
     except api_client.ProblemNotFoundError as e:
-        # 형식은 맞지만 없는 문제다 — 502 는 절대 성공하지 않을 재시도를 유도한다.
-        raise HTTPException(status_code=404, detail=str(e)) from None
+        raise HTTPException(status_code=404, detail=str(e)) from e
     except api_client.UpstreamUnavailableError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from None
+        raise HTTPException(status_code=502, detail=str(e)) from e
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from None
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
         raise build_upstream_failure("LeetCode 문제 로딩 실패", e) from e

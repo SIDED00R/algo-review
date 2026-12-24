@@ -24,21 +24,21 @@ def import_leetcode_history(request: LeetcodeImportRequest) -> dict:
     new_submissions = [
         submission for submission in submissions if ("leetcode", submission["problem_reference"]) not in existing_keys
     ]
-    skipped = len(submissions) - len(new_submissions)
+    skipped_count = len(submissions) - len(new_submissions)
 
     github_repository, github_token = merge_github_target(request.github_repository or "", request.github_token or "")
     db.fill_missing_solved_values("leetcode", submissions)
-    github_pushed = _save_and_push_submissions(new_submissions, github_repository, github_token)
+    github_pushed_count = _save_and_push_submissions(new_submissions, github_repository, github_token)
     if request.is_automatic:
         db.save_import_source("leetcode", request.username, request.count)
 
     return {
         "username": request.username,
-        "total_found": len(submissions),
-        "imported": len(new_submissions),
-        "skipped": skipped,
+        "found_count": len(submissions),
+        "imported_count": len(new_submissions),
+        "skipped_count": skipped_count,
         "has_source": any(bool(submission.get("code")) for submission in submissions),
-        "github_pushed": github_pushed,
+        "github_pushed_count": github_pushed_count,
         "github_repository": github_repository or "",
     }
 
@@ -48,7 +48,6 @@ def _fetch_leetcode_history(username: str, count: int, session: str | None) -> l
     try:
         return api_client.get_leetcode_user_submissions(username, count=count, session=session)
     except UpstreamUnavailableError as e:
-        # 상류 장애다 — 400 으로 주면 사용자가 자기 입력을 고치려 한다.
         raise HTTPException(status_code=502, detail=str(e)) from e
     except ValueError as e:
         # ValueError 는 clients.leetcode 가 직접 만든 안전한 메시지만 담는다.
@@ -56,13 +55,13 @@ def _fetch_leetcode_history(username: str, count: int, session: str | None) -> l
     except Exception as e:
         # 쿠키를 실은 호출 경로다 — 예외 원문을 노출하지 않고 타입명만 노출한다.
         logger.exception("LeetCode 기록 조회 실패")
-        raise HTTPException(status_code=502, detail=f"LeetCode 기록 조회 실패 ({type(e).__name__})") from None
+        raise HTTPException(status_code=502, detail=f"LeetCode 기록 조회 실패 ({type(e).__name__})") from e
 
 
 def _save_and_push_submissions(new_submissions: list[dict], github_repository: str, github_token: str) -> int:
     """새 제출을 저장하고, 저장소가 연결돼 있으면 코드가 있는 제출을 push 한다. push 성공 수를 돌려준다."""
     github_push_enabled = bool(github_repository and github_token)
-    github_pushed = 0
+    github_pushed_count = 0
 
     for submission in new_submissions:
         db.save_solved_problem(
@@ -93,5 +92,5 @@ def _save_and_push_submissions(new_submissions: list[dict], github_repository: s
             if push_solution(
                 github_repository, github_token, folder, reference, extension, submission["code"], readme, message
             ):
-                github_pushed += 1
-    return github_pushed
+                github_pushed_count += 1
+    return github_pushed_count

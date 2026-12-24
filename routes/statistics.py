@@ -64,7 +64,6 @@ def get_statistics(platform: str | None = "boj") -> dict:
             {"level": level, "count": count}
             for level, count in sorted(Counter(problem["level"] for problem in solved).items())
         ],
-        # 날짜별로 묶지 않고 시각을 그대로 준다 — 월·주의 경계는 보는 사람의 시간대라 화면이 정한다.
         "solved_times": sorted(problem["solved_at"] for problem in solved if problem["solved_at"]),
         "tag_statistics": (db.get_tag_statistics() if platform == "boj" else db.get_platform_tag_statistics(platform)),
     }

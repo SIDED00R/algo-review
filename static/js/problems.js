@@ -64,40 +64,46 @@ function openProblemsTab({query = '', platform = '', tag = ''} = {}) {
 async function loadProblems() {
   const token = ++problemsToken;
   const conditions = readProblemConditions();
-  if (!problemsResult.children.length)
+  if (!problemsResult.children.length) {
     problemsResult.innerHTML =
       '<p class="empty-note"><span class="spinner"></span> 불러오는 중...</p>';
+  }
+  let data;
   try {
-    const data = await fetchJsonOk(
+    data = await fetchJsonOk(
       `/api/problems?${buildListQuery({...conditions, page: problemsPage, per_page: PROBLEMS_PER_PAGE})}`,
       undefined,
       '문제를 불러오지 못했습니다.'
     );
-    if (token !== problemsToken) return;
-    const lastPage = Math.max(1, Math.ceil(data.total / PROBLEMS_PER_PAGE));
-    // 마지막 쪽의 하나 남은 문제가 조건에서 빠지면 보던 쪽이 없어진다.
-    if (problemsPage > lastPage) {
-      problemsPage = lastPage;
-      return loadProblems();
-    }
-    getProblemsField('count').textContent = buildProblemsCountText(data);
-    renderProblemsTable(data.problems, Object.values(conditions).some(Boolean));
-    renderPager(getProblemsField('pager'), problemsPage, lastPage, page => {
-      problemsPage = page;
-      loadProblems();
-      window.scrollTo(0, 0);
-    });
   } catch (e) {
     if (token !== problemsToken) return;
     showError(problemsResult, e.message);
+    return;
   }
+  if (token !== problemsToken) return;
+  const lastPage = Math.max(1, Math.ceil(data.total / PROBLEMS_PER_PAGE));
+  // 마지막 쪽의 하나 남은 문제가 조건에서 빠지면 보던 쪽이 없어진다.
+  if (problemsPage > lastPage) {
+    problemsPage = lastPage;
+    return loadProblems();
+  }
+  getProblemsField('count').textContent = buildProblemsCountText(data);
+  renderProblemsTable(data.problems, Object.values(conditions).some(Boolean));
+  renderPager(getProblemsField('pager'), problemsPage, lastPage, page => {
+    problemsPage = page;
+    loadProblems();
+    window.scrollTo(0, 0);
+  });
 }
 
-function buildProblemsCountText({total, solved_total: solvedTotal}) {
-  const solvedText = solvedTotal
-    ? `, 그중 ${solvedTotal.toLocaleString()}문제 풂`
+function buildProblemsCountText({
+  total: totalCount,
+  solved_total: solvedCount,
+}) {
+  const solvedText = solvedCount
+    ? `, 그중 ${solvedCount.toLocaleString()}문제 풂`
     : '';
-  return `${total.toLocaleString()}문제${solvedText}`;
+  return `${totalCount.toLocaleString()}문제${solvedText}`;
 }
 
 /** 내 기록 칸 — 리뷰한 문제는 최근 판정, 가져오기만 한 문제는 푼 문제로 보인다. */
@@ -160,43 +166,49 @@ function reloadProblems() {
 
 async function openRandomProblem() {
   setLoading(randomProblemButton, true);
+  let problem;
   try {
-    const problem = await fetchJsonOk(
+    problem = await fetchJsonOk(
       `/api/problems/random?${buildListQuery(readProblemConditions())}`,
       undefined,
       '문제를 뽑지 못했습니다.'
     );
-    // 기다리는 사이 다른 문제를 열었거나 다른 화면으로 옮겼으면 버린다.
-    if (
-      !document.getElementById('tab-problems').classList.contains('active') ||
-      !document.getElementById('problem-modal').classList.contains('hidden')
-    )
-      return;
-    openProblemModal(
-      problem.platform,
-      problem.problem_reference,
-      problem.title,
-      problem.tier_name
-    );
   } catch (e) {
     alert(e.message);
+    return;
   } finally {
     setLoading(randomProblemButton, false);
   }
+  // 기다리는 사이 다른 문제를 열었거나 다른 화면으로 옮겼으면 버린다.
+  if (
+    !document.getElementById('tab-problems').classList.contains('active') ||
+    !document.getElementById('problem-modal').classList.contains('hidden')
+  ) {
+    return;
+  }
+  openProblemModal(
+    problem.platform,
+    problem.problem_reference,
+    problem.title,
+    problem.tier_name
+  );
 }
 
 /** 확인한 지 일주일이 지난 사이트의 새 문제를 서버가 읽어 온다. 앱을 열 때 한 번 부른다. */
 async function updateProblemCatalog() {
+  let data;
   try {
-    const {added} = await postJson('/api/problems/update', {}, '');
-    const hasNewProblem = Object.values(added).some(Boolean);
-    if (
-      hasNewProblem &&
-      document.getElementById('tab-problems').classList.contains('active')
-    )
-      loadProblems();
+    data = await postJson('/api/problems/update', {}, '');
   } catch {
     // 지금 가진 목록으로 그대로 쓸 수 있다. 서버가 십 분 뒤부터 다시 읽는다.
+    return;
+  }
+  const hasNewProblem = Object.values(data.added_counts).some(Boolean);
+  if (
+    hasNewProblem &&
+    document.getElementById('tab-problems').classList.contains('active')
+  ) {
+    loadProblems();
   }
 }
 

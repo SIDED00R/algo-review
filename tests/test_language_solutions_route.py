@@ -42,7 +42,7 @@ def _capture_pushed_files(monkeypatch) -> list:
     return pushed
 
 
-def test_push_language_solution_commits_only_code_file_in_review_folder(minimal_client, monkeypatch):
+def test_push_language_solution_with_boj_review_commits_only_code_file_in_review_folder(minimal_client, monkeypatch):
     """README 를 다시 만들면 올라가 있던 문제 설명과 리뷰가 바뀐다 — 리뷰를 올린 폴더에 코드 파일 하나만 올린다."""
     _save_python_review()
     db.save_language_solution("boj", "1260", "cpp", "int main() {}")

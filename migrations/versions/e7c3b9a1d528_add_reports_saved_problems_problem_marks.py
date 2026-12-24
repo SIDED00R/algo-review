@@ -122,7 +122,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     for table, column in _build_new_columns():
         if column.name in _get_column_names(table):
-            # batch 모드로 감싼다 — 구 SQLite(3.35 미만)는 DROP COLUMN 을 지원하지 않는다.
             with op.batch_alter_table(table) as batch_operations:
                 batch_operations.drop_column(column.name)
     for table in _NEW_TABLES:

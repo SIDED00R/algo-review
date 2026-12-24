@@ -1,7 +1,6 @@
 """LLM 리뷰 없이 풀이를 GitHub 에 올리고 '리뷰 대기'로 기록한다.
 
-토큰이 없어 /api/review 가 실패할 때 쓰는 경로다. 나중에 /api/rereview 가 이 기록을 채우고
-저장소 문서를 갱신한다.
+토큰이 없어 /api/review 가 실패할 때 쓰고, 나중에 /api/rereview 가 채운다.
 """
 
 from fastapi import APIRouter, HTTPException

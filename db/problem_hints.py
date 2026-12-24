@@ -35,5 +35,5 @@ def save_problem_hint(platform: str, problem_reference: str, step: int, content:
         try:
             session.commit()
         except IntegrityError:
-            session.rollback()
+            session.rollback()  # 다른 요청이 같은 단계를 먼저 저장했다. 아래에서 그 내용을 읽는다
         return session.get(ProblemHint, key).content

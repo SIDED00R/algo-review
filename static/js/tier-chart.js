@@ -11,6 +11,12 @@ const RATING_TIERS = [
   {min: 0, label: 'Unrated'},
 ];
 const TREND_WINDOW = 10;
+// 가장 넓은 등급의 폭. 맨 위 등급은 끝이 없어 뺀다.
+const WIDEST_CODEFORCES_GROUP = Math.max(
+  ...getLevelGroups('codeforces')
+    .filter(({high}) => high !== null)
+    .map(({low, high}) => high - low + 1)
+);
 // 플랫폼마다 그리는 값이 다르다. minimum 은 세로축 바닥이고, getMaximum 은 가장 높은 점을 받아 세로축 꼭대기를 정한다.
 const CHART_SPECIFICATIONS = {
   boj: {
@@ -29,8 +35,8 @@ const CHART_SPECIFICATIONS = {
     calculate: calculateRecentAverage,
     ticks: buildLevelTicks('codeforces'),
     minimum: getLevels('codeforces')[0].value,
-    // 가장 넓은 등급(Newbie 800~1199)만큼 띄워 다음 등급 경계가 늘 보이게 한다.
-    getMaximum: highest => highest + 400,
+    // 가장 넓은 등급만큼 띄워 다음 등급 경계가 늘 보이게 한다.
+    getMaximum: highest => highest + WIDEST_CODEFORCES_GROUP,
     formatValue: value => `평균 레이팅 ${Math.round(value)}`,
   },
   leetcode: {
@@ -41,7 +47,9 @@ const CHART_SPECIFICATIONS = {
     minimum: getLevels('leetcode')[0].value,
     getMaximum: () => getLevels('leetcode').at(-1).value,
     formatValue: value =>
-      `평균 난이도 ${value.toFixed(1)} (Easy 1, Medium 2, Hard 3)`,
+      `평균 난이도 ${value.toFixed(1)} (${getLevels('leetcode')
+        .map(level => `${level.label} ${level.value}`)
+        .join(', ')})`,
   },
 };
 
@@ -65,8 +73,8 @@ function showChartMessage(text) {
 }
 
 function insertDescending(sortedTiers, tier) {
-  let low = 0,
-    high = sortedTiers.length;
+  let low = 0;
+  let high = sortedTiers.length;
   while (low < high) {
     const middle = (low + high) >> 1;
     if (sortedTiers[middle] >= tier) low = middle + 1;
@@ -103,7 +111,7 @@ function calculateRecentAverage(sortedLevels, recentLevels) {
   );
 }
 
-/** 날짜마다 그날까지의 값 한 점({x: 날짜, y: 값}). calculate 는 (내림차순 난이도 전부, 최근 10문제) 로 값을 낸다. */
+/** 날짜마다 그날까지의 값 한 점({x: 날짜, y: 값}). calculate 는 (내림차순 난이도 전부, 최근 TREND_WINDOW 문제) 로 값을 낸다. */
 function computeChartPoints(history, calculate) {
   // 서버가 문제당 첫 등장 한 점씩, created_at 오름차순으로 준다(db.get_tier_history).
   // 여기서 다시 거르지 않는다 — 같은 규칙을 두 곳에 두면 한쪽만 바뀌어 갈린다.
@@ -115,7 +123,7 @@ function computeChartPoints(history, calculate) {
   });
 
   const sortedLevels = []; // 내림차순 정렬, 상위 20% 계산용
-  const recentLevels = []; // 최근 10문제 큐
+  const recentLevels = []; // 최근 TREND_WINDOW 문제 큐
   const points = [];
   for (const date of Object.keys(reviewsByDate).sort()) {
     for (const review of reviewsByDate[date]) {
@@ -144,8 +152,9 @@ function keepSpacedTicks(scale, ticks) {
   const tickValues = ticks.map(tick => tick.min);
   for (const value of tickValues.sort((first, second) => first - second)) {
     if (value > scale.max) continue;
-    if (keptTicks.length && value - keptTicks[keptTicks.length - 1] < minGap)
+    if (keptTicks.length && value - keptTicks[keptTicks.length - 1] < minGap) {
       continue;
+    }
     keptTicks.push(value);
   }
   scale.ticks = keptTicks.map(value => ({value}));
@@ -180,9 +189,9 @@ function buildTierChartConfig(specification, points, style) {
     data: points,
     borderColor: style.lineColor,
     backgroundColor: convertHexToRgba(style.lineColor, 0.12),
-    borderWidth: style.lineWidth,
-    pointRadius: style.pointRadius,
-    pointHoverRadius: style.pointHoverRadius,
+    borderWidth: style.lineWidthPixels,
+    pointRadius: style.pointRadiusPixels,
+    pointHoverRadius: style.pointHoverRadiusPixels,
     fill: true,
     stepped: 'after',
   };
@@ -203,27 +212,27 @@ async function loadTierChart(platform) {
   document.getElementById('tier-chart-title').textContent = specification.title;
   document.getElementById('tier-chart-description').textContent =
     specification.description;
+  let data;
   try {
-    // fetchJsonOk 를 쓴다 — res.ok 를 안 보면 503(온디맨드 DB 정지)이 빈 배열로 흘러
-    // "기록이 없습니다"로 표시되고 사용자가 장애를 알 수 없다.
-    const {history} = await fetchJsonOk(
+    data = await fetchJsonOk(
       `/api/tier-history?platform=${platform}`,
       undefined,
       '난이도 변화를 불러오지 못했습니다.'
     );
-    if (token !== chartToken) return;
-    if (!history.length) {
-      destroyChart('tier-chart');
-      showChartMessage('난이도를 아는 문제를 리뷰받으면 그래프가 보입니다.');
-      return;
-    }
-    showChartMessage('');
-    const points = computeChartPoints(history, specification.calculate);
-    drawChart('tier-chart', style =>
-      buildTierChartConfig(specification, points, style)
-    );
   } catch (e) {
     if (token !== chartToken) return;
     showChartMessage(e.message);
+    return;
   }
+  if (token !== chartToken) return;
+  if (!data.history.length) {
+    destroyChart('tier-chart');
+    showChartMessage('난이도를 아는 문제를 리뷰받으면 그래프가 보입니다.');
+    return;
+  }
+  showChartMessage('');
+  const points = computeChartPoints(data.history, specification.calculate);
+  drawChart('tier-chart', style =>
+    buildTierChartConfig(specification, points, style)
+  );
 }

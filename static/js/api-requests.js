@@ -1,5 +1,6 @@
 // 서버 API 호출 골격 — JSON 응답 읽기와 목록 조회 쿼리스트링.
 
+/** 응답 JSON 을 읽는다. 실패 상태면 서버의 detail, 없으면 fallbackMessage 로 던진다. */
 async function fetchJsonOk(url, options, fallbackMessage) {
   const response = await fetch(url, options);
   const text = await response.text();
@@ -47,11 +48,12 @@ function lookupProblem(platform, reference) {
 
 function getErrorDetail(data) {
   const detail = data && data.detail;
-  if (Array.isArray(detail))
+  if (Array.isArray(detail)) {
     return detail
       .map(item => (item && item.msg) || '')
       .filter(Boolean)
       .join(' / ');
+  }
   return typeof detail === 'string' ? detail : '';
 }
 
@@ -59,8 +61,9 @@ function getErrorDetail(data) {
 function buildListQuery(parameters) {
   const searchParameters = new URLSearchParams();
   Object.entries(parameters).forEach(([key, value]) => {
-    if (value !== '' && value !== null && value !== undefined)
+    if (value !== '' && value !== null && value !== undefined) {
       searchParameters.set(key, String(value));
+    }
   });
   return searchParameters.toString();
 }

@@ -3,7 +3,7 @@
 import asyncio
 import logging
 
-from llm.statement_translator import MAX_TRANSLATE_LENGTH, translate_statement
+from llm.statement_translator import MAX_TRANSLATE_CHARACTERS, translate_statement
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -11,10 +11,16 @@ logger = logging.getLogger("uvicorn.error")
 async def translate_or_keep_original(
     text: str, title: str, *, source: str, html: bool = False, latex: bool = False
 ) -> tuple[str, bool]:
-    """(보여 줄 본문, 번역 성공 여부). 번역할 글이 없으면 성공으로 본다. 인자는 translate_statement 와 같다."""
+    """본문을 한국어로 번역하고, 너무 길거나 실패하면 원문을 돌려준다.
+
+    인자는 translate_statement 와 같다.
+
+    Returns:
+        (보여 줄 본문, 번역 성공 여부). 번역할 글이 없으면 성공이다.
+    """
     if not text:
         return "", True
-    if len(text) > MAX_TRANSLATE_LENGTH:
+    if len(text) > MAX_TRANSLATE_CHARACTERS:
         # 유료 호출이다 — 상한이 없으면 긴 본문을 순회하는 것만으로 과금이 늘어난다.
         return text, False
     try:

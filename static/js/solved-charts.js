@@ -14,7 +14,7 @@ const WEEK_COUNT = 12;
 /** 등급마다 이름, 푼 문제 수, 단계별 개수. 푼 문제가 없는 등급은 뺀다. levels 는 [{level, count}] 다. */
 function countSolvedByGroup(platform, levels) {
   const groups = getLevelGroups(platform).map(group => {
-    const inGroup = levels.filter(
+    const groupLevels = levels.filter(
       ({level}) => findLevelGroup(platform, level)?.key === group.key
     );
     return {
@@ -22,11 +22,12 @@ function countSolvedByGroup(platform, levels) {
       name: group.label,
       levelClass:
         getPlatformSpecification(platform).levelClassPrefix + group.key,
-      count: sumCounts(inGroup),
+      count: sumCounts(groupLevels),
       stepCounts: getLevels(platform)
         .filter(level => level.group === group.key)
         .map(
-          ({value}) => inGroup.find(({level}) => level === value)?.count || 0
+          ({value}) =>
+            groupLevels.find(({level}) => level === value)?.count || 0
         ),
     };
   });
@@ -39,7 +40,7 @@ function countSolvedByGroup(platform, levels) {
   return groups.filter(({count}) => count);
 }
 
-const sumCounts = levels => levels.reduce((total, {count}) => total + count, 0);
+const sumCounts = levels => levels.reduce((sum, {count}) => sum + count, 0);
 
 function buildDonutHtml(groups, totalCount) {
   let turn = 0;
@@ -120,7 +121,7 @@ function countSolvedByMonth(countByDate) {
     const prefix = getDateKey(month).slice(0, 7);
     const count = [...countByDate]
       .filter(([date]) => date.startsWith(prefix))
-      .reduce((total, [, dayCount]) => total + dayCount, 0);
+      .reduce((sum, [, dayCount]) => sum + dayCount, 0);
     const label = `${month.getMonth() + 1}월`;
     return {label, title: `${month.getFullYear()}년 ${label}`, count};
   });
@@ -145,15 +146,15 @@ function buildCountChartConfig(type, periods, style) {
     type === 'bar'
       ? {
           backgroundColor: style.lineColor,
-          borderRadius: style.barRadius,
+          borderRadius: style.barRadiusPixels,
           maxBarThickness: 24,
         }
       : {
           borderColor: style.lineColor,
           backgroundColor: convertHexToRgba(style.lineColor, 0.12),
-          borderWidth: style.lineWidth,
-          pointRadius: style.pointRadius,
-          pointHoverRadius: style.pointHoverRadius,
+          borderWidth: style.lineWidthPixels,
+          pointRadius: style.pointRadiusPixels,
+          pointHoverRadius: style.pointHoverRadiusPixels,
           pointBackgroundColor: style.lineColor,
           fill: true,
         };
@@ -184,15 +185,15 @@ function renderSolvedPeriods({
 }) {
   const countByDate = countSubmissionsByDate(solvedTimes);
   const unknownCount = totalCount - solvedTimes.length;
-  document.getElementById('stats-months-note').textContent = unknownCount
+  document.getElementById('statistics-months-note').textContent = unknownCount
     ? `푼 날을 모르는 ${unknownCount.toLocaleString()}문제는 뺐습니다`
     : '';
-  document.getElementById('stats-weeks-note').textContent =
+  document.getElementById('statistics-weeks-note').textContent =
     `최근 ${WEEK_COUNT}주`;
-  drawChart('stats-months', style =>
+  drawChart('statistics-months', style =>
     buildCountChartConfig('bar', countSolvedByMonth(countByDate), style)
   );
-  drawChart('stats-weeks', style =>
+  drawChart('statistics-weeks', style =>
     buildCountChartConfig('line', countSolvedByWeek(countByDate), style)
   );
 }

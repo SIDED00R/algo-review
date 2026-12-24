@@ -89,19 +89,20 @@ def test_find_similar_weaknesses_other_model_vector_ignored_until_replaced(at_ti
     assert [match["review_id"] for match in db.find_similar_weaknesses(review_id, "new-model", 0.1)] == [past_id]
 
 
+def _fail_to_embed(**_):
+    raise APIConnectionError(request=None)
+
+
 def test_find_similar_weaknesses_api_failure_uses_stored_vectors(embedding_api, at_time):
     at_time("2026-08-21T00:00:00")
     _save_review(1000, "맨 앞 원소를 직접 삭제")
     at_time("2026-09-03T00:00:00")
     review_id = _save_review(2000, "큐를 리스트로 구현")
-    similar_weaknesses.embed_missing_weaknesses()
+    similar_weaknesses.find_similar_weaknesses(review_id)
     at_time("2026-09-04T00:00:00")
     unembedded_id = _save_review(3000, "큐를 리스트로 구현")
 
-    def fail(**_):
-        raise APIConnectionError(request=None)
-
-    embedding_api.create = fail
+    embedding_api.create = _fail_to_embed
 
     assert similar_weaknesses.find_similar_weaknesses(review_id)[0]["problem_count"] == 1
     assert similar_weaknesses.find_similar_weaknesses(unembedded_id) == []

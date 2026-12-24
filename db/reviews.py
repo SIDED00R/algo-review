@@ -106,7 +106,7 @@ def update_pending_review(platform: str, problem_reference: str, result: dict, *
     efficiency = result["efficiency"]
     with open_session(commit=True) as session:
         # UPDATE 보다 먼저 센다 — 뒤면 방금 채운 자기 행이 포함된다.
-        reviewed_before = _count_judged_reviews(session, platform, problem_reference)
+        judged_review_count = _count_judged_reviews(session, platform, problem_reference)
 
         claimed = session.execute(
             update(Review)
@@ -133,7 +133,7 @@ def update_pending_review(platform: str, problem_reference: str, result: dict, *
         if not claimed:
             return False
 
-        if platform == "boj" and reviewed_before == 0:
+        if platform == "boj" and judged_review_count == 0:
             tags = session.scalar(select(Review.tags).where(Review.id == review_id))
             bump_tag_statistics(session, json.loads(tags), efficiency)
         return True
@@ -185,6 +185,7 @@ def get_stored_problem_statement(platform: str, problem_reference: str) -> str:
 
 
 def get_review_history(limit: int = 10, platform: str | None = None) -> list:
+    """최근 리뷰부터 limit 개. 코드와 피드백은 싣지 않는다."""
     with open_session() as session:
         select_statement = select(
             Review.id,

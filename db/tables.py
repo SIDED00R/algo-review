@@ -1,6 +1,6 @@
 """SQLAlchemy 2.0 ORM 모델 — 운영 스키마와 컬럼·기본값·인덱스명이 일치한다.
 
-날짜 컬럼(created_at 등)은 ISO 문자열을 담는 Text 다 — 사전순이 곧 시간순이라 그대로 정렬한다.
+날짜 컬럼(created_at 등)은 ISO 문자열을 담는 Text 다(규약은 timestamps.py).
 """
 
 from pgvector.sqlalchemy import VECTOR
@@ -191,7 +191,7 @@ class ImportSource(Base):
     __tablename__ = "import_sources"
 
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
-    # Codeforces 핸들, LeetCode 사용자 이름, BaekjoonHub 저장소(owner/repo). 키·토큰은 담지 않는다.
+    # Codeforces 핸들, LeetCode 사용자 이름, BaekjoonHub 저장소(owner/repo). 키·토큰·세션 쿠키는 담지 않는다.
     account: Mapped[str] = mapped_column(Text, nullable=False)
     import_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     attempted_at: Mapped[str] = mapped_column(Text, nullable=False)
@@ -201,7 +201,6 @@ class ImportSource(Base):
 class LanguageSolution(Base):
     __tablename__ = "language_solutions"
 
-    # 리뷰한 문제를 다른 언어로 다시 푼 풀이다. 문제·언어마다 최신 하나만 둔다.
     platform: Mapped[str] = mapped_column(Text, primary_key=True)
     problem_reference: Mapped[str] = mapped_column(Text, primary_key=True)
     # 인앱 실행 언어 값(definitions.programming_languages.RUN_LANGUAGES 각 항목의 첫 값)이다.
@@ -219,7 +218,7 @@ class Problem(Base):
     # 백준과 LeetCode 의 문제 번호. Codeforces 는 번호가 따로 없어 0 이다.
     problem_id: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     title: Mapped[str] = mapped_column(Text, nullable=False)
-    # 백준 티어, Codeforces 레이팅, LeetCode 난이도(1~3). 0 은 난이도 없음이다.
+    # 백준 티어(1~30), Codeforces 레이팅, LeetCode 난이도(1~3). 0 은 난이도 없음이다.
     level: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     # 화면에 보일 태그 이름과, 조건으로 거를 때 쓰는 태그 키의 JSON 배열.
     tags: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'[]'"))

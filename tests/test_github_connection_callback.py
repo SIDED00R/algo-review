@@ -9,7 +9,7 @@ from conftest import IS_POSTGRES
 from sqlalchemy import event
 
 import db
-from db.connection import get_engine
+from db.connection import open_session
 from routes import github_connection
 
 
@@ -31,7 +31,8 @@ def test_github_callback_database_write_failure_token_not_logged(minimal_client,
         github_connection.api_client, "exchange_github_code", lambda code, client_id, client_secret: "gho_secret-token"
     )
     monkeypatch.setattr(github_connection.api_client, "get_github_user", lambda token: {"login": "bob"})
-    event.listen(get_engine(), "connect", _make_connection_read_only)
+    with open_session() as session:
+        event.listen(session.get_bind(), "connect", _make_connection_read_only)
     start = minimal_client.get("/auth/github", follow_redirects=False)
     state = parse_qs(urlparse(start.headers["location"]).query)["state"][0]
 

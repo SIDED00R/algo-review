@@ -24,18 +24,18 @@ def import_from_github(request: GithubImportRequest) -> dict:
 
     existing_ids = db.get_solved_problem_ids()
     new_problems = [problem for problem in problems if problem["problem_id"] not in existing_ids]
-    skipped = len(problems) - len(new_problems)
-    imported, failed = 0, []
+    skipped_count = len(problems) - len(new_problems)
+    imported_count, failed = 0, []
 
     if new_problems:
-        imported, failed = _import_problems(repository, request.token, new_problems)
+        imported_count, failed = _import_problems(repository, request.token, new_problems)
     if request.is_automatic:
         db.save_import_source("boj", repository)
 
     return {
-        "total_found": len(problems),
-        "imported": imported,
-        "skipped": skipped,
+        "found_count": len(problems),
+        "imported_count": imported_count,
+        "skipped_count": skipped_count,
         "failed": failed,
     }
 
@@ -51,23 +51,28 @@ def _fetch_baekjoonhub_problems(repository: str, token: str | None) -> list[dict
                 status_code=404, detail="저장소를 찾을 수 없습니다. owner/repo 형식과 철자를 확인하세요."
             ) from e
         if status == 401:
-            # 400 이다 — 이 API 자체에는 인증 체계가 없고 WWW-Authenticate 도 없다.
-            # 거절된 것은 요청 본문에 담겨 온 GitHub 토큰이므로 요청자 입력 오류다.
+            # 401 로 내면 로그인 게이트의 '로그인 필요'(login_gate.py)와 섞이므로 400 으로 낸다.
             raise HTTPException(status_code=400, detail="GitHub 토큰이 유효하지 않습니다.") from e
-        raise HTTPException(status_code=502, detail=f"GitHub API 오류 ({type(e).__name__})") from None
+        raise build_upstream_failure("GitHub API 오류", e) from e
+    except requests.RequestException as e:
+        # JSON 이 아닌 응답의 JSONDecodeError 는 ValueError 이기도 해서 아래 400 보다 먼저 거른다.
+        raise build_upstream_failure("GitHub API 오류", e) from e
     except ValueError as e:
-        # clients.github 가 만든 사용자용 안내는 그대로 보여준다 — 상류 장애가 아니라
-        # 요청 대상의 한도 초과라 대처법이 다르다.
+        # clients.github 가 만든 안내(잘린 트리, 헤더에 넣을 수 없는 토큰)는 요청자가 고칠 수 있어 그대로 보여준다.
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
         raise build_upstream_failure("GitHub API 오류", e) from e
 
 
 def _import_problems(repository: str, token: str | None, new_problems: list[dict]) -> tuple[int, list[int]]:
-    """새 문제의 메타와 코드를 받아 저장한다. (저장한 수, 실패한 문제 번호 목록)."""
-    imported, failed = 0, []
+    """새 문제의 메타와 코드를 받아 저장한다.
+
+    Returns:
+        (저장한 수, 실패한 문제 번호 목록).
+    """
+    imported_count, failed = 0, []
     new_ids = [problem["problem_id"] for problem in new_problems]
-    information_by_id = api_client.get_problems_bulk(new_ids)
+    information_by_id = api_client.get_boj_problems_bulk(new_ids)
 
     for problem in new_problems:
         problem_id = problem["problem_id"]
@@ -94,5 +99,5 @@ def _import_problems(repository: str, token: str | None, new_problems: list[dict
             platform="boj",
             problem_reference=str(problem_id),
         )
-        imported += 1
-    return imported, failed
+        imported_count += 1
+    return imported_count, failed

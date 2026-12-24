@@ -79,7 +79,7 @@ def test_get_boj_problem_translation_survives_restart(open_problem):
 def test_get_boj_problem_incomplete_translation_is_not_stored(open_problem, monkeypatch, answer, translation_failed):
     """온전하지 않은 번역을 DB 에 남기면 그 문제는 저장 기간 내내 그 상태로 나온다."""
     with monkeypatch.context() as patch:
-        patch.setattr(statement_translator, "ask_claude", lambda system_prompt, user_prompt: answer)
+        patch.setattr(claude_client, "complete", lambda system_prompt, user_prompt: answer)
         first, _ = open_problem(_FOREIGN)
     viewer_cache.clear()
     second, sent_count = open_problem(_FOREIGN)

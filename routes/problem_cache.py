@@ -1,7 +1,6 @@
 """문제 뷰어 응답의 캐시(프로세스 메모리 + DB) + 같은 키의 동시 요청 병합.
 
-`/api/problem/{codeforces,leetcode,boj}/…` 가 쓴다. 캐시 키는 라우터가 플랫폼 접두사를 붙여 만든다
-(`codeforces:4A`·`leetcode:two-sum`·`boj:1000`).
+캐시 키는 라우터가 플랫폼 접두사를 붙여 만든다(`codeforces:4A`).
 """
 
 import asyncio
@@ -28,7 +27,7 @@ _STORED_TTL_SECONDS = 90 * 24 * 60 * 60  # 원래 사이트가 본문·예제를
 _STORE_TIMEOUT_SECONDS = 3
 
 
-class ProblemCache:
+class _ProblemCache:
     """응답은 메모리에 두고, 번역까지 끝난 것은 DB(`api_cache`)에도 남긴다.
 
     메모리 쪽은 인스턴스 로컬이다 — 다른 인스턴스로 라우팅된 요청은 DB 저장본이 없으면 각자 수집한다.
@@ -48,7 +47,7 @@ class ProblemCache:
             return None
         result, expires_at = entry
         if expires_at is not None and time.time() > expires_at:
-            del self._entries[key]
+            self._entries.pop(key, None)
             return None
         return result
 
@@ -117,4 +116,4 @@ async def _call_store(function: Callable, *args):
 
 
 # 뷰어 라우터들과 예제 라우터가 함께 쓰는 캐시.
-viewer_cache = ProblemCache()
+viewer_cache = _ProblemCache()

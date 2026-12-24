@@ -1,7 +1,6 @@
 """LeetCode 클라이언트 — 공개 GraphQL 로 문제 목록·본문·태그를, 로그인 세션 쿠키로 내 제출을 읽는다.
 
 문제 식별자는 titleSlug("two-sum")다. 번호(questionFrontendId)는 스냅샷으로 slug 에 대응한다.
-문제 목록 스냅샷은 questionList 를 100개씩 넘겨 받고(상한이 100 이다), 프로세스 캐시 외에 api_cache 에 하루 동안 저장한다.
 """
 
 import json
@@ -12,6 +11,7 @@ from dataclasses import dataclass
 
 import requests
 from bs4 import BeautifulSoup
+from sqlalchemy.exc import SQLAlchemyError
 
 import db
 from clients.errors import ProblemNotFoundError, UpstreamUnavailableError
@@ -29,20 +29,21 @@ _LEETCODE_HEADERS = {
     "Referer": "https://leetcode.com",
 }
 _TIMEOUT_SECONDS = 30
-_PAGE_SIZE = 100  # questionList 가 한 번에 주는 최대 개수
+_PAGE_SIZE = 100  # questionList 가 한 번에 주는 최대 개수(실측)
 _REQUEST_DELAY_SECONDS = 0.3  # 연속 호출 사이 예절 간격
 
-_DIFFICULTY_TIER = {"Easy": 1, "Medium": 2, "Hard": 3}
+_TIER_BY_DIFFICULTY = {"Easy": 1, "Medium": 2, "Hard": 3}
 
-SNAPSHOT_CACHE_KEY = "leetcode:problemset:v2"
-SNAPSHOT_TTL_SECONDS = 24 * 3600
+_SNAPSHOT_CACHE_KEY = "leetcode:problemset:v2"
+_SNAPSHOT_TTL_SECONDS = 24 * 3600
 
 _MAX_CACHED_QUESTION_COUNT = 300
 
-_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-_URL_RE = re.compile(r"^https?://(?:www\.)?leetcode\.(?:com|cn)/problems/([^/?#]+)", re.I)
+_SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+_PROBLEM_URL = re.compile(r"^https?://(?:www\.)?leetcode\.(?:com|cn)/problems/([^/?#]+)", re.I)
 
-# LeetCode langSlug → 앱의 언어 select 값. 없는 슬러그는 원문 그대로 둔다(확장자는 get_file_extension 이 정한다).
+# LeetCode langSlug → 기록에 저장하는 언어 이름. 앱의 언어 선택칸에 없는 이름도 있다.
+# 없는 슬러그는 원문 그대로 둔다(확장자는 get_file_extension 이 정한다).
 _LEETCODE_LANGUAGE_NAMES = {
     "cpp": "GNU C++17",
     "python3": "Python 3",
@@ -111,17 +112,18 @@ _STATEMENT_FAILURE = "문제 설명 자동 수집에 실패했습니다. 제목,
 def normalize_leetcode_problem_reference(problem_reference: str) -> str:
     """slug 또는 문제 URL → 소문자 slug. 번호는 여기서 받지 않는다(스냅샷이 필요하다)."""
     value = (problem_reference or "").strip()
-    match = _URL_RE.match(value)
+    match = _PROBLEM_URL.match(value)
     if match:
         value = match.group(1)
     value = value.strip("/").lower()
-    # slug 는 숫자만으로 이뤄지지 않는다 — 번호는 get_leetcode_problem_information 가 스냅샷으로 푼다.
-    if value.isdigit() or not _SLUG_RE.match(value):
+    # slug 는 숫자만으로 이뤄지지 않는다.
+    if value.isdigit() or not _SLUG.match(value):
         raise ValueError("LeetCode 문제는 번호, slug, 문제 URL 로 입력해주세요. 예: 175 또는 two-sum")
     return value
 
 
 def build_leetcode_problem_url(problem_reference: str) -> str:
+    """문제 페이지 URL 을 만든다. 형식이 다르면 ValueError."""
     return f"https://leetcode.com/problems/{normalize_leetcode_problem_reference(problem_reference)}/"
 
 
@@ -136,7 +138,11 @@ def _request_leetcode_graphql(query: str, variables: dict | None = None, *, cook
             timeout=_TIMEOUT_SECONDS,
         )
     except requests.RequestException as e:
+        # 쿠키를 싣는 요청이라 원래 예외를 잇지 않고 타입명만 남긴다.
         raise UpstreamUnavailableError(f"LeetCode API 연결 실패 ({type(e).__name__})") from None
+    except ValueError:
+        # 쿠키에 줄바꿈이 있으면 http.client 가 쿠키 값을 문구에 적은 ValueError 를 던진다.
+        raise ValueError("LeetCode 세션 쿠키 값이 올바르지 않습니다. 줄바꿈 없이 다시 복사해주세요.") from None
     if response.status_code >= 500 or response.status_code in (403, 429):
         raise UpstreamUnavailableError(f"LeetCode API 오류 (HTTP {response.status_code})")
     try:
@@ -147,7 +153,7 @@ def _request_leetcode_graphql(query: str, variables: dict | None = None, *, cook
         raise UpstreamUnavailableError("LeetCode API 응답을 해석할 수 없습니다.")
     if payload.get("errors"):
         message = (payload["errors"][0] or {}).get("message") or "알 수 없는 오류"
-        raise ValueError(f"LeetCode API 오류: {message}")
+        raise UpstreamUnavailableError(f"LeetCode API 오류: {message}")
     return payload.get("data") or {}
 
 
@@ -157,7 +163,7 @@ def _build_snapshot_item(question: dict) -> dict | None:
         problem_id = int(question.get("questionFrontendId"))
     except (TypeError, ValueError):
         return None
-    tier = _DIFFICULTY_TIER.get(question.get("difficulty"))
+    tier = _TIER_BY_DIFFICULTY.get(question.get("difficulty"))
     if not tier or not question.get("titleSlug"):
         return None
     tags = question.get("topicTags") or []
@@ -179,8 +185,8 @@ def _fetch_leetcode_problemset() -> list[dict]:
     """전체 문제 목록 다운로드. 페이지 하나라도 실패하면 통째로 raise — 부분 스냅샷은 설치하지 않는다."""
     items: list[dict] = []
     skip = 0
-    total = None
-    while total is None or skip < total:
+    total_count = None
+    while total_count is None or skip < total_count:
         data = _request_leetcode_graphql(
             _QUESTION_LIST_QUERY, {"categorySlug": "", "limit": _PAGE_SIZE, "skip": skip, "filters": {}}
         )
@@ -188,15 +194,15 @@ def _fetch_leetcode_problemset() -> list[dict]:
         rows = page.get("data")
         if rows is None:
             raise UpstreamUnavailableError("LeetCode 문제 목록 응답에 목록이 없습니다.")
-        if total is None:
-            total = int(page.get("totalNum") or 0)
+        if total_count is None:
+            total_count = int(page.get("totalNum") or 0)
         items.extend(item for item in map(_build_snapshot_item, rows) if item)
         if len(rows) < _PAGE_SIZE:
             break
         skip += _PAGE_SIZE
         time.sleep(_REQUEST_DELAY_SECONDS)
     if not items:
-        raise ValueError("LeetCode 문제 목록 응답이 비어 있습니다.")
+        raise UpstreamUnavailableError("LeetCode 문제 목록 응답이 비어 있습니다.")
     return items
 
 
@@ -216,25 +222,33 @@ def _load_problemset() -> _Problemset:
 
     목록 하나에 요청이 수십 번이라, 인스턴스마다 반복하지 않으려고 api_cache 를 쓴다.
     """
-    cached = db.get_cache(SNAPSHOT_CACHE_KEY, SNAPSHOT_TTL_SECONDS)
+    cached = db.get_cache(_SNAPSHOT_CACHE_KEY, _SNAPSHOT_TTL_SECONDS)
     if cached:
         return _build_problemset(cached)
     try:
         fresh = _fetch_leetcode_problemset()
-    except Exception as e:
-        stale = db.get_stale_cache(SNAPSHOT_CACHE_KEY)
+    except (ValueError, AttributeError, KeyError, TypeError) as e:
+        stale = db.get_stale_cache(_SNAPSHOT_CACHE_KEY)
         if stale:
             logger.warning("LeetCode 문제 목록 갱신 실패 — 만료 캐시를 쓴다: %s", e)
             return _build_problemset(stale)
         raise
-    db.set_cache(SNAPSHOT_CACHE_KEY, fresh)
+    _store_problemset(fresh)
     return _build_problemset(fresh)
 
 
 def _refetch_problemset() -> _Problemset:
     items = _fetch_leetcode_problemset()
-    db.set_cache(SNAPSHOT_CACHE_KEY, items)
+    _store_problemset(items)
     return _build_problemset(items)
+
+
+def _store_problemset(items: list[dict]) -> None:
+    """받은 목록을 api_cache 에 저장한다. 저장하지 못해도 받은 목록은 쓸 수 있으므로 경고만 남긴다."""
+    try:
+        db.set_cache(_SNAPSHOT_CACHE_KEY, items)
+    except SQLAlchemyError as e:
+        logger.warning("LeetCode 문제 목록 저장 실패: %s", type(e).__name__)
 
 
 class _QuestionCache:
@@ -312,7 +326,9 @@ def _fetch_leetcode_question(slug: str) -> dict | None:
 
 def convert_leetcode_html_to_text(html: str) -> str:
     """본문 HTML → LLM·README 용 텍스트. <pre>(표·예제) 줄바꿈을 지키고 <sup> 앞에 ^ 를 둔다.
-    번역된 HTML 에도 그대로 쓴다(routes/problem_leetcode.py)."""
+
+    번역된 HTML 에도 그대로 쓴다(routes/problem_leetcode.py).
+    """
     soup = BeautifulSoup(html or "", "html.parser")
     for superscript in soup.find_all("sup"):
         superscript.insert_before("^")
@@ -355,7 +371,7 @@ def scrape_leetcode_problem(problem_reference: str) -> dict:
     question = _fetch_leetcode_question(slug)
     if question is None:
         raise ProblemNotFoundError(f"LeetCode 에 없는 문제입니다: {slug}")
-    tier = _DIFFICULTY_TIER.get(question.get("difficulty"), 0)
+    tier = _TIER_BY_DIFFICULTY.get(question.get("difficulty"), 0)
     return {
         "title": question.get("title") or slug,
         "problem_id": int(question.get("questionFrontendId") or 0),
@@ -420,8 +436,8 @@ def get_leetcode_user_submissions(username: str, count: int = 20, session: str |
 
 
 def _fetch_recent_accepted_submissions(username: str, count: int) -> dict[str, dict]:
-    """공개 API 의 최근 AC 목록(최대 20, 코드 없음)."""
-    latest: dict[str, dict] = {}  # slug → 제출(최신 순으로 처음 본 것)
+    """공개 API 로 읽은 최근 AC 제출."""
+    latest: dict[str, dict] = {}
     data = _request_leetcode_graphql(_RECENT_ACCEPTED_QUERY, {"username": username, "limit": min(max(count, 1), 20)})
     rows = data.get("recentAcSubmissionList")
     if rows is None:
@@ -433,7 +449,7 @@ def _fetch_recent_accepted_submissions(username: str, count: int) -> dict[str, d
 
 def _fetch_session_accepted_submissions(username: str, count: int, session: str) -> dict[str, dict]:
     """로그인 세션으로 읽은 AC 제출과 그 코드."""
-    latest: dict[str, dict] = {}  # slug → 제출(최신 순으로 처음 본 것)
+    latest: dict[str, dict] = {}
     cookies = {"LEETCODE_SESSION": session}
     status = _request_leetcode_graphql(_USER_STATUS_QUERY, cookies=cookies).get("userStatus") or {}
     if not status.get("isSignedIn"):
@@ -463,6 +479,7 @@ def _fetch_session_accepted_submissions(username: str, count: int, session: str)
 
 
 def _build_submission_rows(latest: dict[str, dict], count: int) -> list[dict]:
+    """latest(slug → 그 문제의 최신 제출)를 응답 행으로 바꾼다."""
     submissions = []
     for slug, row in list(latest.items())[:count]:
         metadata = _get_submission_metadata(slug)

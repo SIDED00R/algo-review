@@ -1,12 +1,15 @@
+"""solved_history 테이블 CRUD — 다른 사이트에서 가져온 풀이 기록."""
+
 import json
 
 from sqlalchemy import case, delete, func, inspect, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from db.connection import open_session
-from db.normalize import normalize_common_row, resolve_tier_name
-from db.paging import DEFAULT_PAGE_SIZE, build_search_filter, clamp_paging_bounds
-from db.tables import Review, SolvedHistory
+from db.normalize import normalize_common_row
+from db.paging import DEFAULT_PAGE_SIZE, clamp_paging_bounds
+from db.search_filter import build_search_filter
+from db.tables import SolvedHistory
 from timestamps import get_utc_now_iso
 
 
@@ -27,6 +30,7 @@ def save_solved_problem(
     imported_at: str = "",
     solved_at: str = "",
 ) -> None:
+    """가져온 기록 하나를 넣는다. 이미 있으면 먼저 저장된 값을 그대로 둔다. imported_at 이 비면 지금 시각이다."""
     platform = (platform or "boj").strip().lower()
     problem_reference = (problem_reference or str(problem_id)).strip()
     with open_session() as session:
@@ -101,40 +105,13 @@ def claim_solved_problem(platform: str, problem_reference: str) -> dict | None:
 
 
 def clear_solved_history() -> None:
+    """가져온 기록을 모두 지운다. 리뷰는 남는다."""
     with open_session(commit=True) as session:
         session.execute(delete(SolvedHistory))
 
 
-def get_cached_problem_information(problem_id: int) -> dict | None:
-    with open_session() as session:
-        row = session.execute(
-            select(Review.title, Review.tier, Review.tier_name, Review.tags)
-            .where(Review.platform == "boj", Review.problem_id == problem_id)
-            .order_by(Review.created_at.desc())
-            .limit(1)
-        ).first()
-        if row is None:
-            row = session.execute(
-                select(SolvedHistory.title, SolvedHistory.tier, SolvedHistory.tier_name, SolvedHistory.tags)
-                .where(SolvedHistory.platform == "boj", SolvedHistory.problem_id == problem_id)
-                .limit(1)
-            ).first()
-
-    if row is None:
-        return None
-
-    title, tier, tier_name, tags_json = row
-    tags = json.loads(tags_json) if tags_json else []
-    return {
-        "id": problem_id,
-        "title": title,
-        "tier": tier,
-        "tier_name": resolve_tier_name(tier, tier_name),
-        "tags": tags,
-    }
-
-
 def get_solved_problem(platform: str, problem_reference: str) -> dict | None:
+    """코드까지 담은 한 행. 없으면 None."""
     with open_session() as session:
         solved = session.get(SolvedHistory, {"platform": platform, "problem_reference": problem_reference})
         if solved is None:
@@ -160,8 +137,6 @@ def get_solved_history(
     page, per_page = clamp_paging_bounds(page, per_page)
     select_statement = _filter_solved_history(query, platform, tier_min, tier_max)
     order = {
-        # 번호순은 problem_id(정수)로 센다 — problem_reference 는 문자열이라 `1000` 이 `999`
-        # 보다 앞선다(`get_problems_grouped` 의 problem_id_asc 와 같은 규약).
         "id-asc": (SolvedHistory.problem_id.asc(), SolvedHistory.problem_reference.asc()),
         "id-desc": (SolvedHistory.problem_id.desc(), SolvedHistory.problem_reference.desc()),
         "tier-desc": (SolvedHistory.tier.desc(), SolvedHistory.problem_reference.asc()),
@@ -212,41 +187,3 @@ def _filter_solved_history(query: str, platform: str, tier_min: int | None, tier
             build_search_filter((SolvedHistory.title, SolvedHistory.problem_reference, SolvedHistory.tags), query)
         )
     return select_statement
-
-
-def get_solved_references(platform: str) -> set:
-    """리뷰·가져온 기록에 있는 그 플랫폼의 problem_reference 집합."""
-    with open_session() as session:
-        references = set(
-            session.scalars(select(Review.problem_reference).where(Review.platform == platform).distinct()).all()
-        )
-        references |= set(
-            session.scalars(select(SolvedHistory.problem_reference).where(SolvedHistory.platform == platform)).all()
-        )
-    return references
-
-
-def get_solved_problem_ids() -> set:
-    with open_session() as session:
-        # BOJ 전용이다 — 호출처가 전부 "이미 푼 BOJ 문제 번호 제외" 용도다.
-        # CF 행의 problem_id 에 실제 값이 들어가면 그 번호의 BOJ 문제가 조용히 제외된다.
-        ids = set(session.scalars(select(Review.problem_id).where(Review.platform == "boj").distinct()).all())
-        ids |= set(session.scalars(select(SolvedHistory.problem_id).where(SolvedHistory.platform == "boj")).all())
-    return ids
-
-
-def get_solved_problem_keys() -> set[tuple[str, str]]:
-    with open_session() as session:
-        keys = {
-            (platform, str(reference))
-            for platform, reference in session.execute(
-                select(Review.platform, Review.problem_reference).distinct()
-            ).all()
-        }
-        keys |= {
-            (platform, str(reference))
-            for platform, reference in session.execute(
-                select(SolvedHistory.platform, SolvedHistory.problem_reference)
-            ).all()
-        }
-    return keys

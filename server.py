@@ -73,7 +73,7 @@ _INDEX_HTML = (
 
 
 @asynccontextmanager
-async def manage_lifespan(application: FastAPI) -> AsyncIterator[None]:
+async def _manage_lifespan(application: FastAPI) -> AsyncIterator[None]:
     try:
         db.run_migrations()
     except OperationalError as e:
@@ -83,7 +83,7 @@ async def manage_lifespan(application: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-application = FastAPI(title="알고리즘 코드 리뷰 & 문제 추천", lifespan=manage_lifespan)
+application = FastAPI(title="알고리즘 코드 리뷰 & 문제 추천", lifespan=_manage_lifespan)
 
 
 # 커넥션 풀 고갈은 OperationalError 가 아니라 sqlalchemy.exc.TimeoutError 다 — 같은
@@ -173,9 +173,10 @@ def get_health() -> dict[str, str]:
     try:
         with open_session() as session:
             session.execute(text("SELECT 1"))
-        db_status = "ok"
     except (SQLAlchemyError, ValueError, ImportError):
         db_status = "unavailable"
+    else:
+        db_status = "ok"
     return {"status": "ok", "db": db_status}
 
 

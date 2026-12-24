@@ -8,6 +8,7 @@ const PROBLEM_SECTIONS = [
   {key: 'note', label: '노트'},
   {key: 'hint', label: '힌트'},
 ];
+const problemModalBody = document.querySelector('#problem-modal .pm-body');
 
 let currentProblem = null;
 
@@ -20,7 +21,7 @@ function restoreFormulaImages(html) {
   );
 }
 
-// 예제 실행 영역(실행 버튼·결과·커스텀 예제). samples 가 있는 응답에서만 보인다.
+// 예제 실행 영역(실행 버튼·결과·커스텀 예제)을 보이거나 숨긴다.
 function setSampleUiVisible(visible) {
   for (const selector of [
     '#pm-run-btn',
@@ -30,7 +31,7 @@ function setSampleUiVisible(visible) {
   ]) {
     document.querySelector(selector).classList.toggle('hidden', !visible);
   }
-  // 예제가 없으면 아래 패널·손잡이가 사라지므로 에디터 패널이 열을 채운다(.pm-editor-only).
+  // 숨기면 아래 패널·손잡이가 사라지므로 에디터 패널이 열을 채운다(.pm-editor-only).
   document
     .querySelector('#problem-modal .pm-right')
     .classList.toggle('pm-editor-only', !visible);
@@ -61,8 +62,8 @@ function renderHtmlStatement(data) {
 }
 
 // 선택 언어의 기본 코드(LeetCode 공식 스텁)를 에디터에 채운다. 사용자가 쓴 코드는
-// 덮지 않는다 — 비어 있거나, 직전에 이 함수가 채운 스텁 그대로일 때만 바꾼다. 문제 응답과 임시
-// 저장본 조회가 둘 다 끝난 뒤에만 동작한다(임시 저장본이 스텁보다 우선이다).
+// 덮지 않는다 — 비어 있거나, 직전에 이 함수가 채운 스텁 그대로일 때만 바꾼다. 문제 응답이 오고
+// draftChecked 가 선 뒤에만 동작한다(먼저 채우면 저장본 복원이 막힌다).
 function fillCodeSnippet() {
   const problem = currentProblem;
   if (!problem || !problem.snippets || !problem.draftChecked) return;
@@ -71,9 +72,9 @@ function fillCodeSnippet() {
   const snippet =
     problem.snippets[document.getElementById('pm-language').value] || '';
   window.setEditorValue('pm-code', snippet);
-  // setEditorValue 는 들여쓰기를 바꾸므로 비교 기준은 에디터에서 다시 읽는다.
+  // 기준은 에디터에서 다시 읽는다.
   problem.appliedSnippet = window.getEditorValue('pm-code');
-  // 손대지 않은 스텁은 빈 코드로 취급한다 — 임시 저장하지 않고, 지운 저장본은 지워진다.
+  // 손대지 않은 스텁은 빈 코드로 취급한다.
   window.setDraftBlank('pm-code', problem.appliedSnippet);
 }
 
@@ -129,20 +130,20 @@ function resetProblemModal(problem) {
   document.getElementById('pm-statement').classList.add('hidden');
   document.getElementById('pm-statement').innerHTML = '';
   clearSampleResults();
-  // 응답을 받기 전에는 예제 실행 영역을 숨긴다 — 예제가 없는 플랫폼에서 버튼이 잠깐 보였다 사라진다.
+  // 예제와 채점기는 응답이 와야 정해진다. 그 전에는 실행 영역을 숨긴다.
   setSampleUiVisible(false);
   document.getElementById('pm-submit-btn').classList.add('hidden');
   setReviewOutcome(true);
 }
 
 function applyProblemData(data) {
-  // 예제는 CF·백준(stdin/stdout, 이 앱의 실행기)과 LeetCode(judge: 'leetcode', LeetCode 채점기)에 있다.
-  // 없는 응답은 실행 영역을 숨긴 채 둔다. 제출 버튼은 채점기가 있는 플랫폼에만 보인다.
+  // CF·백준 예제는 이 앱의 실행기(stdin/stdout)가, LeetCode 예제는 LeetCode 채점기(judge: 'leetcode')가 돌린다.
+  // 제출 버튼은 채점기가 있는 플랫폼에만 보인다.
   const hasSamples = Array.isArray(data.samples);
   currentProblem.samples = hasSamples ? data.samples : [];
   currentProblem.judge = data.judge || null;
   // sections 는 GitHub push 의 README 본문이 된다(review.js). LeetCode 는 본문이 HTML 한 덩어리라
-  // 서버가 텍스트판(statement_text_ko)을 따로 준다 — 없으면 push 서버가 영문 원문을 긁어 넣는다.
+  // 서버가 텍스트판(statement_text_ko)을 따로 준다.
   currentProblem.sections =
     data.statement_sections_ko ||
     (data.statement_text_ko ? {statement: data.statement_text_ko} : {});
@@ -160,17 +161,19 @@ function applyViewerLanguage(specification, category) {
     .filter(language => language.sql_only)
     .map(language => language.value);
   for (const option of languageSelect.options) {
-    if (sqlValues.includes(option.value))
+    if (sqlValues.includes(option.value)) {
       option.hidden = !specification.supportsSql;
+    }
   }
   // 언어별 풀이 모드는 고른 언어 그대로다(language-solutions.js).
   const solutionLanguage = getViewerSolutionLanguage();
   if (solutionLanguage) languageSelect.value = solutionLanguage;
   else if (category === 'Database') languageSelect.value = sqlValues[0];
-  else if (sqlValues.includes(languageSelect.value))
+  else if (sqlValues.includes(languageSelect.value)) {
     languageSelect.value = APPLICATION_METADATA.run_languages.find(
       language => !language.sql_only
     ).value;
+  }
   // editor.js 가 CodeMirror 모드를 바꾸고, 아래 change 리스너가 기본 코드를 채운다.
   languageSelect.dispatchEvent(new Event('change'));
 }
@@ -260,8 +263,8 @@ function renderProblemStatement(data) {
   renderStatementMath(statementElement, Boolean(data.statement_sections_html));
 }
 
-// snippets 는 응답이 오면 언어 → 기본 코드 사전이 된다(없는 플랫폼은 빈 사전). draftChecked 는
-// 임시 저장본 조회가 끝나면 선다. appliedSnippet 은 fillCodeSnippet 이 마지막에 채운 값이다.
+// snippets 는 응답이 오면 언어 → 기본 코드 사전이 된다(없는 플랫폼은 빈 사전). draftChecked 는 임시 저장본과
+// 저장된 풀이의 조회가 모두 끝나면 선다. appliedSnippet 은 fillCodeSnippet 이 마지막에 채운 값이다.
 function createViewerProblem(platform, reference, title, tierName) {
   return {
     platform,
@@ -307,8 +310,7 @@ async function openProblemModal(
     solutionLanguage
   );
   window.setEditorValue('pm-code', '');
-  // 임시 저장 키는 문제마다(언어별 풀이 모드는 언어마다) 다르다. bindDraft 는 에디터를 비운 뒤에 부른다.
-  // 조회가 끝난 뒤에야 기본 코드를 채울 수 있다 — 먼저 채우면 저장본 복원이 "이미 내용 있음"으로 막힌다.
+  // bindDraft 는 에디터를 비운 뒤에 부른다.
   const draftKey = solutionLanguage
     ? `${platform}:${reference}:${solutionLanguage}`
     : `${platform}:${reference}`;
@@ -327,35 +329,36 @@ async function openProblemModal(
 
 /** 문제 본문을 받아 그린다. 실패하면 로딩 자리에 안내를 띄운다. */
 async function loadViewerProblem(problem, specification) {
+  let data;
   try {
-    const data = await fetchJsonOk(
+    data = await fetchJsonOk(
       specification.getViewerUrl(problem.reference),
       undefined,
       '문제 로딩 실패'
     );
-
-    // 응답이 아직 유효한지 확인한다 — /api/problem/codeforces 는 수 초~십수 초라, 늦은 응답이
-    // 나중에 연 문제의 본문·samples·sections 를 덮는다.
-    if (currentProblem !== problem) return;
-
-    applyProblemData(data);
-    applyViewerLanguage(specification, data.category);
-    problem.title = data.title;
-    renderProblemHeader(problem, data, [
-      data.time_limit,
-      data.memory_limit,
-      data.category,
-    ]);
-    document.getElementById('pm-loading').classList.add('hidden');
-    renderProblemStatement(data);
-    unlockStatementPanels();
-    showProblemHints();
   } catch (e) {
     // 성공 경로와 같은 세대 가드 — 없으면 늦게 도착한 실패가 다른 모달에 그려진다.
     if (currentProblem !== problem) return;
     document.getElementById('pm-loading').innerHTML =
       `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
+    return;
   }
+
+  // 늦게 온 응답이 나중에 연 문제의 본문·samples·sections 를 덮지 않게 한다.
+  if (currentProblem !== problem) return;
+
+  document.getElementById('pm-loading').classList.add('hidden');
+  applyProblemData(data);
+  applyViewerLanguage(specification, data.category);
+  problem.title = data.title;
+  renderProblemHeader(problem, data, [
+    data.time_limit,
+    data.memory_limit,
+    data.category,
+  ]);
+  renderProblemStatement(data);
+  unlockStatementPanels();
+  showProblemHints();
 }
 
 function closeProblemModal() {
@@ -408,8 +411,6 @@ document
   .addEventListener('change', fillCodeSnippet);
 
 // ── 분할 손잡이 ── 비율(%)은 localStorage 에 남는다.
-// 끌기 범위는 CSS clamp() 와 같은 토큰(tokens.css 의 --pm-*)에서 읽는다 — 두 곳에 숫자를 따로 두지 않는다.
-const problemModalBody = document.querySelector('#problem-modal .pm-body');
 const readProblemModalPixels = name => readCssPixels(problemModalBody, name);
 attachPaneSplitter({
   handle: document.getElementById('pm-split-v'),
@@ -438,9 +439,7 @@ attachPaneSplitter({
     readProblemModalPixels('--h-viewer-actions'),
   handleResize: refreshViewerEditor,
 });
-// Esc·포커스 트랩·초기 포커스는 공통 모듈이 담당한다. Esc 리스너는 모달 루트에 걸려야
-// 한다 — document 레벨이면 위에 열린 찾기 창과 함께 닫힌다.
-// 이 모달은 코드 에디터를 담고 있어 Esc 로 닫지 않는다 — 닫기는 ✕ 버튼이다(전체 화면이라 바깥이 없다).
+
 registerModal('problem-modal', closeProblemModal, {
   initialFocus: '#pm-title',
   escapeCloses: false,

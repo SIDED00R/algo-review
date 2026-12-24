@@ -9,8 +9,8 @@ _REPEAT_DAYS = (1, 7, 30)
 _EXPIRE_DAYS = 30
 
 
-def find_next_repeat(study_dates: list[date]) -> tuple[int, date] | None:
-    """(이번 간격 일수, 다시 볼 날). 세 번을 다 복습했으면 None.
+def _find_next_repeat(study_dates: list[date]) -> tuple[int, date] | None:
+    """이번 간격 일수와 다시 볼 날을 정한다. 세 번을 다 복습했으면 None.
 
     다시 볼 날이 되기 전에 또 푼 것은 복습으로 치지 않고, 간격만 그날부터 다시 센다.
     """
@@ -35,7 +35,7 @@ def list_due_repeats(problems: list[dict], now: datetime, utc_offset_minutes: in
     due = []
     for problem in problems:
         study_dates = [parse_stored(moment).astimezone(viewer_timezone).date() for moment in problem["study_times"]]
-        next_repeat = find_next_repeat(study_dates)
+        next_repeat = _find_next_repeat(study_dates)
         if next_repeat is None:
             continue
         interval_days, due_date = next_repeat

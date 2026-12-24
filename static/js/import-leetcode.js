@@ -43,20 +43,22 @@ async function importFromLeetcode() {
   result.innerHTML =
     '<div class="alert"><span class="spinner"></span> 제출 기록을 읽고 있습니다.</div>';
 
+  let data;
   try {
-    const data = await postJson(
+    data = await postJson(
       '/api/import-leetcode',
       request,
       '가져오지 못했습니다.'
     );
-    result.innerHTML = buildLeetcodeImportResultHtml(data);
-    loadImportSources();
-    loadImportedHistory();
   } catch (e) {
     showError(result, e.message);
+    return;
   } finally {
     setLoading(leetcodeImportButton, false);
   }
+  result.innerHTML = buildLeetcodeImportResultHtml(data);
+  loadImportSources();
+  loadImportedHistory();
 }
 
 leetcodeImportButton.addEventListener('click', importFromLeetcode);

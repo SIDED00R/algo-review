@@ -1,11 +1,9 @@
 import logging
 
 import requests
-from bs4 import BeautifulSoup, ParserRejectedMarkup
 
-from clients.boj_problem import extract_samples, fetch_boj_soup, get_section_text, is_special_judge
 from clients.errors import ProblemNotFoundError
-from clients.http_headers import BROWSER_USER_AGENT
+from clients.http_headers import BROWSER_USER_AGENT, require_header_value
 from config import settings
 from definitions.difficulty_levels import TIER_NAMES
 
@@ -14,17 +12,23 @@ logger = logging.getLogger("uvicorn.error")
 _SOLVED_AC_BASE = "https://solved.ac/api/v4"
 
 # 사용자 토큰 없는 검색(이 앱의 모든 검색)은 8항·100자까지다 — 넘으면 401 SIGN_IN_REQUIRED.
-# 묶음 조회는 `id:A|id:B|…` 로 8개씩 묻는다(6자리 번호 8개여도 79자).
+# v4 에는 묶음 조회가 없어 `id:A|id:B|…` 검색으로 8개씩 묻는다(6자리 번호 8개여도 79자).
 _IDS_PER_SEARCH = 8
 
 
 def _build_headers() -> dict:
-    """v4 는 모든 요청에 앱 자격증명을 요구한다. settings 는 호출 시점에 읽는다."""
+    """앱 자격증명을 실은 요청 헤더를 만든다. 자격증명이 비었거나 헤더에 넣을 수 없으면 ValueError.
+
+    v4 는 모든 요청에 자격증명을 요구한다. settings 는 호출 시점에 읽는다.
+    """
+    client_id, client_secret = settings.solved_ac_client_id, settings.solved_ac_client_secret
+    if not client_id or not client_secret:
+        raise ValueError("solved.ac 자격증명이 없습니다. SOLVED_AC_CLIENT_ID·SOLVED_AC_CLIENT_SECRET 을 넣어주세요.")
     return {
         "User-Agent": BROWSER_USER_AGENT,
         "Accept": "application/json",
-        "x-client-id": settings.solved_ac_client_id,
-        "x-client-secret": settings.solved_ac_client_secret,
+        "x-client-id": require_header_value("SOLVED_AC_CLIENT_ID", client_id),
+        "x-client-secret": require_header_value("SOLVED_AC_CLIENT_SECRET", client_secret),
     }
 
 
@@ -101,10 +105,8 @@ def _build_problem_metadata(data: dict, problem_id: int) -> dict:
     }
 
 
-def get_problems_bulk(problem_ids: list[int]) -> dict[int, dict]:
-    """번호 → 메타. 실패한 묶음은 건너뛴다(결과에 그 번호가 빠진다).
-
-    v4 엔 묶음 조회가 없어 검색으로 8개씩 묻는다. 검색 1회는 호출 한도 3 단위, 번호별 조회는 1 단위다."""
+def get_boj_problems_bulk(problem_ids: list[int]) -> dict[int, dict]:
+    """번호 → 메타. 실패한 묶음은 건너뛴다(결과에 그 번호가 빠진다)."""
     result = {}
     for i in range(0, len(problem_ids), _IDS_PER_SEARCH):
         batch = problem_ids[i : i + _IDS_PER_SEARCH]
@@ -131,81 +133,18 @@ def get_problems_bulk(problem_ids: list[int]) -> dict[int, dict]:
     return result
 
 
-def get_problem_information(problem_id: int) -> dict:
-    """없는 문제는 404 HTTPError, 다른 OJ(정올 등)에만 있는 번호는 ProblemNotFoundError, 그 밖의 실패도 예외 전파.
+def get_boj_problem_information(problem_id: int) -> dict:
+    """문제 메타를 solved.ac 에서 읽는다.
 
-    v4 는 다른 OJ 문제(번호 100022~)도 200 으로 돌려준다 — 걸러내지 않으면 그 문제의 메타가 백준 문제로 저장된다."""
+    없는 문제는 404 HTTPError, 다른 OJ(정올 등)에만 있는 번호는 ProblemNotFoundError, 그 밖의 실패도 예외 전파.
+    v4 는 다른 OJ 문제(번호 100022~)도 200 으로 돌려준다 — 걸러내지 않으면 그 문제의 메타가 백준 문제로 저장된다.
+    """
     response = requests.get(f"{_SOLVED_AC_BASE}/problems/{problem_id}", headers=_build_headers(), timeout=10)
     response.raise_for_status()
     data = response.json()
     if not any(judge.get("ojId") == "boj" for judge in data.get("judgeIds") or []):
         raise ProblemNotFoundError(f"백준에 없는 문제입니다: {problem_id}")
     return _build_problem_metadata(data, problem_id)
-
-
-def _read_boj_sections(soup: BeautifulSoup) -> dict:
-    """BOJ 문제 페이지의 세 섹션 텍스트판(뷰어와 같다 — 첨자는 `2^{31}` 로 접힌다). 페이지에 없는 섹션은 값이 None 이다."""
-
-    def _get_text(element_id):
-        return get_section_text(soup, element_id) if soup.find(id=element_id) else None
-
-    return {
-        "description": _get_text("problem_description"),
-        "input": _get_text("problem_input"),
-        "output": _get_text("problem_output"),
-    }
-
-
-def get_problem_statement(problem_id: int) -> str:
-    """LLM 리뷰용 본문. 예제를 붙이고, 스페셜 저지면 맨 앞에 알린다 — 본문은 길면 뒤가 잘린다."""
-    try:
-        soup = fetch_boj_soup(problem_id)
-    except (requests.RequestException, ProblemNotFoundError, ParserRejectedMarkup) as e:
-        return f"크롤링 실패: {e}"
-
-    sections = _read_boj_sections(soup)
-    parts = []
-    if sections["description"] is not None:
-        parts.append("【문제】\n" + sections["description"])
-    if sections["input"] is not None:
-        parts.append("【입력】\n" + sections["input"])
-    if sections["output"] is not None:
-        parts.append("【출력】\n" + sections["output"])
-    if not parts:
-        return "문제 설명을 가져올 수 없습니다."
-
-    if is_special_judge(soup):
-        parts.insert(
-            0,
-            "【채점】\n스페셜 저지 문제다. 정답으로 인정하는 출력이 여럿일 수 있어"
-            "(답이 여러 개, 실수 오차 허용 등) 예제 출력과 달라도 맞을 수 있다.",
-        )
-    for number, sample in enumerate(extract_samples(soup), start=1):
-        parts.append(f"【예제 입력 {number}】\n{sample['input']}")
-        if sample["output"]:
-            parts.append(f"【예제 출력 {number}】\n{sample['output']}")
-    return "\n\n".join(parts)
-
-
-def get_boj_problem_sections(problem_id: int) -> dict | None:
-    """실패 시 None — get_codeforces_problem_sections 와 같은 계약이다.
-
-    호출부(push_review_bundle)가 "수집 실패" 와 "본문이 비어 있음" 을 구분해야 한다.
-    구분하지 못하면 본문 없는 README 로 덮어써 이미 올라간 문제 설명을 지운다.
-    200 응답인데 세 섹션이 모두 없는 경우(페이지 구조 변경)도 실패로 본다."""
-    try:
-        sections = _read_boj_sections(fetch_boj_soup(problem_id))
-    except (requests.RequestException, ProblemNotFoundError, ParserRejectedMarkup) as e:
-        logger.warning("BOJ 문제 섹션 수집 실패 (problem_id=%s): %s", problem_id, e)
-        return None
-    if not any(sections.values()):
-        logger.warning("BOJ 문제 섹션이 비어 있음 — 페이지 구조 변경 가능 (problem_id=%s)", problem_id)
-        return None
-    return {
-        "description": sections["description"] or "",
-        "input": sections["input"] or "",
-        "output": sections["output"] or "",
-    }
 
 
 def list_boj_problems_after(problem_id: int) -> list[dict]:

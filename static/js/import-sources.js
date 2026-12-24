@@ -18,45 +18,50 @@ function loadImportSources() {
 
 async function loadImportSummary(platform) {
   const element = document.querySelector(`[data-import-summary="${platform}"]`);
+  let data;
   try {
-    const {total, problems} = await fetchJsonOk(
+    data = await fetchJsonOk(
       `/api/solved-history?${buildListQuery({platform, per_page: 1})}`,
       undefined,
       '가져온 문제 수를 읽지 못했습니다.'
     );
-    element.textContent = total
-      ? `${total.toLocaleString()}문제, 마지막 ${formatLocalDate(problems[0].imported_at)}`
-      : '아직 가져온 문제가 없습니다';
   } catch (e) {
     element.textContent = e.message;
+    return;
   }
+  const {total: totalCount, problems} = data;
+  element.textContent = totalCount
+    ? `${totalCount.toLocaleString()}문제, 마지막 ${formatLocalDate(problems[0].imported_at)}`
+    : '아직 가져온 문제가 없습니다';
 }
 
 /** 가져온 결과 한 문장. 세 사이트의 응답이 같은 개수 필드를 갖는다. */
 function buildImportCountText(data) {
-  return `${data.total_found}개를 찾아 ${data.imported}개를 새로 저장했습니다. ${data.skipped}개는 이미 있습니다.`;
+  return `${data.found_count}개를 찾아 ${data.imported_count}개를 새로 저장했습니다. ${data.skipped_count}개는 이미 있습니다.`;
 }
 
 /** 가져온 풀이를 GitHub 에 올렸을 때 덧붙이는 문장. 올리지 않았으면 비어 있다. */
 function buildGithubPushText(data, folder) {
-  return data.github_pushed > 0
-    ? ` ${escapeHtml(data.github_repository)}의 ${folder} 폴더에 ${data.github_pushed}개를 올렸습니다.`
+  return data.github_pushed_count > 0
+    ? ` ${escapeHtml(data.github_repository)}의 ${folder} 폴더에 ${data.github_pushed_count}개를 올렸습니다.`
     : '';
 }
 
 async function loadAutomaticImports() {
   const container = document.getElementById('import-sources');
+  let sources;
   try {
-    const {sources} = await fetchJsonOk(
+    ({sources} = await fetchJsonOk(
       '/api/import-sources',
       undefined,
       '자동으로 가져올 계정을 불러오지 못했습니다.'
-    );
-    showAutomaticImports(sources);
-    renderImportErrors(container, sources);
+    ));
   } catch (e) {
     showError(container, e.message);
+    return;
   }
+  showAutomaticImports(sources);
+  renderImportErrors(container, sources);
 }
 
 /** 등록된 계정을 카드의 스위치와 입력칸에 보인다. 사용자가 이미 적은 계정은 덮지 않는다. */
@@ -66,8 +71,9 @@ function showAutomaticImports(sources) {
     const switchInput = document.getElementById(inputs.switchId);
     if (!source) {
       // 등록이 풀린 사이트만 끈다. 아직 등록하지 않은 스위치는 사용자가 켜 둔 대로 둔다.
-      if (automaticImportPlatforms.delete(platform))
+      if (automaticImportPlatforms.delete(platform)) {
         switchInput.checked = false;
+      }
       continue;
     }
     switchInput.checked = true;
@@ -98,13 +104,14 @@ async function stopAutomaticImport(platform, switchInput) {
       {method: 'DELETE'},
       '자동 가져오기를 끄지 못했습니다.'
     );
-    loadAutomaticImports();
   } catch (e) {
     switchInput.checked = true;
     alert(e.message);
+    return;
   } finally {
     switchInput.disabled = false;
   }
+  loadAutomaticImports();
 }
 
 /** 하루가 지난 계정만 서버가 가져온다. 새 기록이 있으면 보고 있는 홈이나 목록을 새로 그린다. */
@@ -131,8 +138,9 @@ async function runAutomaticImports() {
 for (const [platform, inputs] of Object.entries(AUTOMATIC_IMPORT_INPUTS)) {
   const switchInput = document.getElementById(inputs.switchId);
   switchInput.addEventListener('change', () => {
-    if (!switchInput.checked && automaticImportPlatforms.has(platform))
+    if (!switchInput.checked && automaticImportPlatforms.has(platform)) {
       stopAutomaticImport(platform, switchInput);
+    }
   });
 }
 window.addEventListener('load', runAutomaticImports);
