@@ -1,4 +1,4 @@
-"""프로세스에 하나 두는 문제 목록. 처음 쓸 때 받고, 목록에 없는 문제를 만나면 다시 받는다."""
+"""프로세스에 하나 두는 문제 목록. 처음 쓸 때 받고, 쓰는 쪽이 요청하면 다시 받는다."""
 
 import logging
 import threading
@@ -14,13 +14,9 @@ _REFRESH_COOLDOWN_SECONDS = 600
 class ProblemSnapshot[Problems]:
     """처음 쓸 때 한 번 받아 여러 스레드가 나눠 쓰는 문제 목록. 다시 받는 데 실패하면 받아 둔 목록을 그대로 쓴다."""
 
-    def __init__(self, platform_name: str, load: Callable[[], Problems], fetch: Callable[[], Problems]) -> None:
-        """목록을 받는 함수 둘을 정한다. load 는 첫 조회에, fetch 는 다시 받을 때 부른다.
-
-        둘 다 목록을 얻지 못하면 예외를 던진다.
-        """
+    def __init__(self, platform_name: str, fetch: Callable[[], Problems]) -> None:
+        """fetch 는 목록을 받는 함수다. 얻지 못하면 예외를 던진다."""
         self._platform_name = platform_name
-        self._load = load
         self._fetch = fetch
         self._lock = threading.Lock()
         self._value: Problems | None = None
@@ -34,7 +30,7 @@ class ProblemSnapshot[Problems]:
         with self._lock:
             # 기다리는 동안 다른 스레드가 이미 채웠으면 그대로 쓴다.
             if self._value is None:
-                self._value = self._load()
+                self._value = self._fetch()
             return self._value
 
     def try_refresh(self) -> bool:

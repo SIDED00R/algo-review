@@ -1,6 +1,6 @@
 """LeetCode 클라이언트 — 공개 GraphQL 로 문제 목록·본문·태그를, 로그인 세션 쿠키로 내 제출을 읽는다.
 
-문제 식별자는 titleSlug("two-sum")다. 번호(questionFrontendId)는 스냅샷으로 slug 에 대응한다.
+문제 식별자는 titleSlug("two-sum")다. 번호(questionFrontendId)는 목록 검색으로 slug 에 대응한다.
 """
 
 import json
@@ -110,7 +110,7 @@ _STATEMENT_FAILURE = "문제 설명 자동 수집에 실패했습니다. 제목,
 
 
 def normalize_leetcode_problem_reference(problem_reference: str) -> str:
-    """slug 또는 문제 URL → 소문자 slug. 번호는 여기서 받지 않는다(스냅샷이 필요하다)."""
+    """slug 또는 문제 URL → 소문자 slug. 번호는 여기서 받지 않는다(LeetCode 에 물어야 한다)."""
     value = (problem_reference or "").strip()
     match = _PROBLEM_URL.match(value)
     if match:
@@ -181,19 +181,25 @@ def _build_snapshot_item(question: dict) -> dict | None:
     }
 
 
+def _fetch_question_list_page(skip: int, filters: dict) -> dict:
+    """questionList 한 쪽. 목록이 없는 응답은 UpstreamUnavailableError."""
+    data = _request_leetcode_graphql(
+        _QUESTION_LIST_QUERY, {"categorySlug": "", "limit": _PAGE_SIZE, "skip": skip, "filters": filters}
+    )
+    page = data.get("questionList") or {}
+    if page.get("data") is None:
+        raise UpstreamUnavailableError("LeetCode 문제 목록 응답에 목록이 없습니다.")
+    return page
+
+
 def _fetch_leetcode_problemset() -> list[dict]:
     """전체 문제 목록 다운로드. 페이지 하나라도 실패하면 통째로 raise — 부분 스냅샷은 설치하지 않는다."""
     items: list[dict] = []
     skip = 0
     total_count = None
     while total_count is None or skip < total_count:
-        data = _request_leetcode_graphql(
-            _QUESTION_LIST_QUERY, {"categorySlug": "", "limit": _PAGE_SIZE, "skip": skip, "filters": {}}
-        )
-        page = data.get("questionList") or {}
-        rows = page.get("data")
-        if rows is None:
-            raise UpstreamUnavailableError("LeetCode 문제 목록 응답에 목록이 없습니다.")
+        page = _fetch_question_list_page(skip, {})
+        rows = page["data"]
         if total_count is None:
             total_count = int(page.get("totalNum") or 0)
         items.extend(item for item in map(_build_snapshot_item, rows) if item)
@@ -210,11 +216,10 @@ def _fetch_leetcode_problemset() -> list[dict]:
 class _Problemset:
     items: list[dict]
     item_by_slug: dict[str, dict]
-    item_by_id: dict[int, dict]
 
 
 def _build_problemset(items: list[dict]) -> _Problemset:
-    return _Problemset(items, {item["slug"]: item for item in items}, {item["id"]: item for item in items})
+    return _Problemset(items, {item["slug"]: item for item in items})
 
 
 def _load_problemset() -> _Problemset:
@@ -270,22 +275,26 @@ class _QuestionCache:
         self._question_by_slug.clear()
 
 
-_snapshot = ProblemSnapshot("LeetCode", load=_load_problemset, fetch=_refetch_problemset)
+_snapshot = ProblemSnapshot("LeetCode", _load_problemset)
 _question_cache = _QuestionCache()
 
 
 def reset_leetcode_caches() -> None:
-    """스냅샷·갱신 쿨다운·문제 응답 캐시를 기동 직후로 되돌린다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
+    """스냅샷과 문제 응답 캐시를 기동 직후로 되돌린다. 테스트에서 앱을 새로 띄운 상태로 시작할 때 쓴다."""
     _snapshot.clear()
     _question_cache.clear()
 
 
-def _find_snapshot_item(reference: str) -> dict | None:
-    """번호나 slug 로 찾는다. 형식 오류는 ValueError."""
-    problemset = _snapshot.get()
-    if reference.strip().isdigit():
-        return problemset.item_by_id.get(int(reference))
-    return problemset.item_by_slug.get(normalize_leetcode_problem_reference(reference))
+def _fetch_problem_item(problem_reference: str) -> dict | None:
+    """번호·slug·URL 로 문제 하나를 요청 한 번에 찾는다. 없으면 None, 형식 오류는 ValueError."""
+    reference = problem_reference.strip()
+    if not reference.isdigit():
+        question = _fetch_leetcode_question(normalize_leetcode_problem_reference(reference))
+        return _build_snapshot_item(question) if question else None
+    # 제목에 그 숫자가 든 다른 문제도 섞여 온다(실측: "7" 을 찾으면 504번 Base 7 도 온다).
+    rows = _fetch_question_list_page(0, {"searchKeywords": reference})["data"]
+    items = [item for item in map(_build_snapshot_item, rows) if item]
+    return next((item for item in items if item["id"] == int(reference)), None)
 
 
 def _build_problem_information(item: dict) -> dict:
@@ -303,9 +312,7 @@ def _build_problem_information(item: dict) -> dict:
 
 def get_leetcode_problem_information(problem_reference: str) -> dict:
     """번호·slug·URL 어느 형식이든 받아 문제 메타를 돌려준다. 없으면 ValueError."""
-    item = _find_snapshot_item(problem_reference)
-    if item is None and _snapshot.try_refresh():
-        item = _find_snapshot_item(problem_reference)
+    item = _fetch_problem_item(problem_reference)
     if item is None:
         raise ValueError(f"LeetCode 문제를 찾을 수 없습니다: {problem_reference.strip()}")
     return _build_problem_information(item)
