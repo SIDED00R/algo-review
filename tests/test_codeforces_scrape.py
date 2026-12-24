@@ -1,6 +1,9 @@
-"""CF 문제 페이지 추출: 수식 구분자 정규화, 구형 수식 마크업, 수식 이미지 마커, 섹션과 예제."""
+"""CF 문제 페이지 추출: 수식 구분자 정규화, 구형 수식 마크업, 수식 이미지 마커, 섹션과 예제, 없는 문제."""
+
+import pytest
 
 from clients import codeforces_problem
+from clients.errors import ProblemNotFoundError
 
 
 def _build_problem_page(
@@ -23,11 +26,21 @@ def _build_problem_page(
 
 
 class _PageResponse:
-    def __init__(self, content: bytes):
+    status_code = 200
+
+    def __init__(self, content: bytes, url: str = "https://codeforces.com/contest/4/problem/A"):
         self.content = content
+        self.text = content.decode()
+        self.url = url
 
     def raise_for_status(self):
         return None
+
+
+# 없는 문제의 응답. requests 는 302 를 따라가 첫 화면의 200 을 돌려준다.
+_HOME_PAGE_RESPONSE = _PageResponse(
+    b'<html><body><div class="title">Codeforces Round 1</div></body></html>', url="https://codeforces.com/"
+)
 
 
 def _scrape(monkeypatch, **sections: str) -> dict:
@@ -116,7 +129,7 @@ def test_scrape_codeforces_problem_problem_page_returns_limits_sections_and_samp
         "output": "Print YES or NO.",
         "note": "",
         "samples": [{"input": "8", "output": "YES"}],
-        "url": "https://codeforces.com/problemset/problem/4/A",
+        "url": "https://codeforces.com/contest/4/problem/A",
         "contest_id": "4",
         "index": "A",
     }
@@ -133,3 +146,28 @@ def test_scrape_codeforces_problem_sample_without_output_returns_empty_output(mo
         {"input": "1", "output": "ok"},
         {"input": "2", "output": ""},
     ]
+
+
+def test_scrape_codeforces_problem_redirected_to_home_raises_problem_not_found(monkeypatch):
+    monkeypatch.setattr(codeforces_problem.requests, "get", lambda *args, **kwargs: _HOME_PAGE_RESPONSE)
+
+    with pytest.raises(ProblemNotFoundError, match="4Z"):
+        codeforces_problem.scrape_codeforces_problem("4Z")
+
+
+def test_get_codeforces_problem_statement_gym_only_problem_returns_statement(monkeypatch):
+    """본문을 못 얻으면 AI 리뷰가 문제 설명 없이 나가고 화면에는 드러나지 않는다."""
+    gym_url = "https://codeforces.com/gym/104288/problem/H"
+    page = _PageResponse(_build_problem_page(statement="Sort the tablets."), url=gym_url)
+    monkeypatch.setattr(
+        codeforces_problem.requests, "get", lambda url, **kwargs: page if url == gym_url else _HOME_PAGE_RESPONSE
+    )
+
+    assert "Sort the tablets." in codeforces_problem.get_codeforces_problem_statement("104288H")
+
+
+def test_get_codeforces_problem_sections_redirected_to_home_returns_none(monkeypatch):
+    """예외가 새면 README 올리기가 500 으로 끝난다."""
+    monkeypatch.setattr(codeforces_problem.requests, "get", lambda *args, **kwargs: _HOME_PAGE_RESPONSE)
+
+    assert codeforces_problem.get_codeforces_problem_sections("4Z") is None

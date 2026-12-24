@@ -3,13 +3,18 @@
 import logging
 import re
 from itertools import zip_longest
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import requests
 from bs4 import BeautifulSoup
 from lxml import etree
 
-from clients.codeforces import CODEFORCES_HEADERS, normalize_codeforces_problem_reference
+from clients.codeforces import (
+    CODEFORCES_HEADERS,
+    build_codeforces_problem_url,
+    normalize_codeforces_problem_reference,
+)
+from clients.errors import ProblemNotFoundError
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -36,7 +41,7 @@ def get_codeforces_problem_statement(problem_reference: str) -> str:
     contest_id, index = normalize_codeforces_problem_reference(problem_reference)
     urls = [
         f"https://codeforces.com/problemset/problem/{contest_id}/{index}",
-        f"https://codeforces.com/contest/{contest_id}/problem/{index}",
+        build_codeforces_problem_url(problem_reference),
     ]
 
     for attempt, url in enumerate(urls, start=1):
@@ -183,13 +188,16 @@ def _extract_codeforces_sections(tree) -> dict:
 
 
 def _fetch_codeforces_tree(problem_reference: str):
-    """CF 문제 페이지 → (lxml 트리, url, contest_id, index). 실패는 예외 전파.
+    """CF 문제 페이지 → (lxml 트리, url, contest_id, index). 없는 문제는 ProblemNotFoundError, 그 밖의 실패는 예외 전파.
 
     호출마다 새 트리를 만든다 — _extract_codeforces_xpath_text 가 트리를 in-place 로 바꾸므로 공유할 수 없다.
     """
     contest_id, index = normalize_codeforces_problem_reference(problem_reference)
-    url = f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
+    url = build_codeforces_problem_url(problem_reference)
     response = requests.get(url, headers=CODEFORCES_HEADERS, timeout=15)
+    # CF 는 없는 문제에 404 가 아니라 첫 화면으로 가는 302 를 준다(실측).
+    if response.status_code == 404 or urlsplit(response.url).path == "/":
+        raise ProblemNotFoundError(f"Codeforces 에 없는 문제입니다: {contest_id}{index}")
     response.raise_for_status()
     return etree.fromstring(response.content, etree.HTMLParser()), url, contest_id, index
 
@@ -202,13 +210,16 @@ def get_codeforces_problem_sections(problem_reference: str) -> dict | None:
     try:
         tree, _url, _contest_id, _index = _fetch_codeforces_tree(problem_reference)
         return _extract_codeforces_sections(tree)
-    except (ValueError, requests.RequestException, AttributeError, etree.LxmlError) as e:
+    except (ValueError, requests.RequestException, ProblemNotFoundError, AttributeError, etree.LxmlError) as e:
         logger.warning("CF 문제 섹션 수집 실패 (%s): %s", problem_reference, e)
         return None
 
 
 def scrape_codeforces_problem(problem_reference: str) -> dict:
-    """CF 문제 페이지에서 제목/제한/본문/예제/노트를 raw(미번역)로 추출. 형식 오류 시 ValueError."""
+    """CF 문제 페이지에서 제목/제한/본문/예제/노트를 raw(미번역)로 추출.
+
+    형식 오류는 ValueError, 없는 문제는 ProblemNotFoundError, 요청 실패는 예외 전파.
+    """
     tree, url, contest_id, index = _fetch_codeforces_tree(problem_reference)
 
     def _extract_limit_value(expression: str) -> str:

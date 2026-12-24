@@ -1,6 +1,5 @@
 import asyncio
 
-import requests
 from fastapi import APIRouter, HTTPException
 
 import clients as api_client
@@ -14,20 +13,17 @@ router = APIRouter()
 
 @router.get("/api/problem/codeforces/{problem_reference}", response_model=None)
 async def get_codeforces_problem(problem_reference: str) -> dict:
-    # 정규화한 형태를 캐시 키로 쓴다 — `4A`·`4/A`·`4-A` 는 같은 문제인데 대문자화만
-    # 하면 항목이 셋으로 갈리고, 404 메시지도 입력에 따라 흔들린다.
+    # 정규화한 형태를 캐시 키로 쓴다 — `4A`·`4/A`·`4-A` 는 같은 문제인데 대문자화만 하면 항목이 셋으로 갈린다.
     try:
         reference_key = "".join(str(part) for part in normalize_codeforces_problem_reference(problem_reference))
     except ValueError as e:
         raise HTTPException(status_code=400, detail="잘못된 문제 번호 형식 (예: 4A, 1234B)") from e
     cache_key = f"codeforces:{reference_key}"
-    return await viewer_cache.run_deduplicated(
-        cache_key, lambda: _scrape_and_translate(cache_key, reference_key, problem_reference)
-    )
+    return await viewer_cache.run_deduplicated(cache_key, lambda: _scrape_and_translate(cache_key, problem_reference))
 
 
-async def _scrape_and_translate(cache_key: str, reference_key: str, problem_reference: str) -> dict:
-    raw = await _scrape(reference_key, problem_reference)
+async def _scrape_and_translate(cache_key: str, problem_reference: str) -> dict:
+    raw = await _scrape(problem_reference)
     title = raw["title"]
     (
         (statement_ko, statement_ok),
@@ -62,13 +58,11 @@ async def _scrape_and_translate(cache_key: str, reference_key: str, problem_refe
     return result
 
 
-async def _scrape(reference_key: str, problem_reference: str) -> dict:
+async def _scrape(problem_reference: str) -> dict:
     try:
         # 동기 HTTP 호출이라 이벤트 루프를 막지 않게 스레드로 뺀다.
         return await asyncio.to_thread(api_client.scrape_codeforces_problem, problem_reference)
-    except requests.HTTPError as e:
-        if e.response is not None and e.response.status_code == 404:
-            raise HTTPException(404, f"Codeforces 에 없는 문제입니다: {reference_key}") from e
-        raise build_upstream_failure("CF 페이지 로딩 실패", e) from e
+    except api_client.ProblemNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
     except Exception as e:
         raise build_upstream_failure("CF 페이지 로딩 실패", e) from e

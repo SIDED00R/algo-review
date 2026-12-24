@@ -5,6 +5,9 @@
 const LONG_LEVEL_CHARACTERS = 4;
 const UNKNOWN_LEVEL_TEXT = '–';
 
+// clients/codeforces.py 의 _FIRST_GYM_CONTEST_ID 와 함께 바꾼다.
+const FIRST_GYM_CONTEST_ID = 100_001;
+
 // 리뷰 없이 등록한 행의 마커. 효율 판정 키와 이름은 서버 표(APPLICATION_METADATA.efficiencies)에서 온다.
 const PENDING_EFFICIENCY = APPLICATION_METADATA.pending_efficiency;
 
@@ -187,9 +190,10 @@ function getCodeforcesProblemUrl(reference) {
   const match = String(reference || '')
     .replace(/[^0-9A-Za-z]/g, '')
     .match(/^(\d+)([A-Za-z][A-Za-z0-9]*)$/);
-  return match
-    ? `https://codeforces.com/problemset/problem/${match[1]}/${match[2].toUpperCase()}`
-    : '';
+  if (!match) return '';
+  const [, contestId, index] = match;
+  const section = Number(contestId) >= FIRST_GYM_CONTEST_ID ? 'gym' : 'contest';
+  return `https://codeforces.com/${section}/${contestId}/problem/${index.toUpperCase()}`;
 }
 
 function getProblemUrl(problem) {

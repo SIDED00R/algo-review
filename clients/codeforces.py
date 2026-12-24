@@ -18,6 +18,9 @@ from timestamps import convert_epoch_to_iso
 
 _CODEFORCES_API_BASE = "https://codeforces.com/api"
 
+# 이 번호부터는 gym 대회다(실측). static/js/problem-display.js 의 FIRST_GYM_CONTEST_ID 와 함께 바꾼다.
+_FIRST_GYM_CONTEST_ID = 100_001
+
 CODEFORCES_HEADERS = {
     "User-Agent": BROWSER_USER_AGENT,
     "Accept-Language": "en-US,en;q=0.9",
@@ -35,9 +38,13 @@ def normalize_codeforces_problem_reference(problem_reference: str) -> tuple[int,
 
 
 def build_codeforces_problem_url(problem_reference: str) -> str:
-    """문제 페이지 URL 을 만든다. 형식이 다르면 ValueError."""
+    """문제 페이지 URL 을 만든다. 형식이 다르면 ValueError.
+
+    문제집(/problemset) 주소는 대회나 gym 에만 있는 문제를 열지 못한다(실측).
+    """
     contest_id, index = normalize_codeforces_problem_reference(problem_reference)
-    return f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
+    section = "gym" if contest_id >= _FIRST_GYM_CONTEST_ID else "contest"
+    return f"https://codeforces.com/{section}/{contest_id}/problem/{index}"
 
 
 def get_codeforces_problem_information(problem_reference: str) -> dict:
