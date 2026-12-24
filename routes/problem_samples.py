@@ -3,7 +3,6 @@
 문제 뷰어 응답(`/api/problem/...`)은 본문 번역(AI 호출)을 함께 해 예제만 필요한 화면이 쓰기에 무겁다.
 """
 
-import requests
 from fastapi import APIRouter, HTTPException
 
 import clients as api_client
@@ -35,10 +34,6 @@ def _fetch_samples(platform: str, reference: str) -> list[dict]:
         raise
     except api_client.ProblemNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
-    except requests.HTTPError as e:
-        if e.response is not None and e.response.status_code == 404:
-            raise HTTPException(status_code=404, detail=f"없는 문제입니다: {reference}") from e
-        raise build_upstream_failure("예제 조회 실패", e) from e
     except Exception as e:
         raise build_upstream_failure("예제 조회 실패", e) from e
 

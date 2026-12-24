@@ -185,13 +185,13 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 |------|----------|
 | `clients/solved_ac.py` | solved.ac API v4(`SOLVED_AC_CLIENT_ID`·`SOLVED_AC_CLIENT_SECRET`) — 문제 메타, 태그 이름, 묶음 조회, 문제 목록(`list_boj_problems_after`) |
 | `clients/boj_problem.py` | 백준 문제 페이지 수집 — 뷰어용 추출(`scrape_boj_problem` — 제목·시간/메모리 제한·섹션 HTML(그림·링크 절대 URL)·텍스트판(첨자는 `2^{31}`)·예제), 리뷰용 본문(`get_boj_problem_statement`), README 섹션(`get_boj_problem_sections`). 404 는 `ProblemNotFoundError` |
-| `clients/codeforces.py` | Codeforces API — 문제 메타와 목록, 유저 정보와 제출 |
-| `clients/codeforces_problem.py` | Codeforces 문제 페이지 수집 — 제목·제한·본문·예제를 긁고 수식을 화면(KaTeX)과 README 가 쓰는 모양으로 바꾼다(`convert_tex_markers_to_markdown`). 첫 화면으로 이동하거나 404 면 `ProblemNotFoundError` |
+| `clients/codeforces.py` | Codeforces API — 문제집 목록, 유저 정보와 제출 |
+| `clients/codeforces_problem.py` | Codeforces 문제 메타(`get_codeforces_problem_information` — 문제집 목록에 없으면 문제 페이지에서 읽는다)와 문제 페이지 수집 — 제목·제한·본문·예제를 긁고 수식을 화면(KaTeX)과 README 가 쓰는 모양으로 바꾼다(`convert_tex_markers_to_markdown`). 없는 문제는 `ProblemNotFoundError` |
 | `clients/leetcode.py` | LeetCode 공개 GraphQL(문제 목록·본문) + 세션 쿠키로 내 제출 코드 |
 | `clients/problem_snapshot.py` | 프로세스에 한 번 받아 두는 문제 목록(`ProblemSnapshot`). Codeforces·LeetCode 가 공유 |
 | `clients/github.py` | GitHub OAuth, 파일 push, BaekjoonHub import, 저장소 트리 조회(`_fetch_repository_tree`) |
 | `clients/leetcode_judge.py` | LeetCode 채점기 클라이언트 — 예제 실행(`run_examples`)·제출(`submit_solution`)·결과 폴링. 세션 쿠키는 `api_cache`(`leetcode:judge-session:v1`)의 갱신값, 설정값 순으로 쓴다 |
-| `clients/problem_urls.py` · `clients/file_extensions.py` · `clients/http_headers.py` · `clients/errors.py` | `get_problem_url()`(`problem_urls`), 파일 확장자 매핑(`get_file_extension` — SQL 계열은 `.sql`, `file_extensions`), 브라우저 UA 단일 출처(`BROWSER_USER_AGENT` — 백준·solved.ac·CF·LeetCode 헤더가 공유)와 헤더에 넣을 키 검사(`require_header_value` — GitHub·solved.ac·OpenAI, `http_headers`), 예외 두 종(`errors`) — `UpstreamUnavailableError`(외부 서비스에서 **쓸 수 있는 답을 받지 못함**. 입력 오류와 구분) · `ProblemNotFoundError`(형식은 맞지만 없는 문제 → 404, 번호 찾기만 400) |
+| `clients/problem_urls.py` · `clients/file_extensions.py` · `clients/http_headers.py` · `clients/errors.py` | `get_problem_url()`(`problem_urls`), 파일 확장자 매핑(`get_file_extension` — SQL 계열은 `.sql`, `file_extensions`), 브라우저 UA 단일 출처(`BROWSER_USER_AGENT` — 백준·solved.ac·CF·LeetCode 헤더가 공유)와 헤더에 넣을 키 검사(`require_header_value` — GitHub·solved.ac·OpenAI, `http_headers`), 예외 두 종(`errors`) — `UpstreamUnavailableError`(외부 서비스에서 **쓸 수 있는 답을 받지 못함**. 입력 오류와 구분) · `ProblemNotFoundError`(형식은 맞지만 없는 문제 → 404, 번호 찾기와 Codeforces 리뷰는 400) |
 | `clients/__init__.py` | 패키지 외부(라우터·서비스)에서 사용하는 함수 re-export |
 
 ### API 라우터 (`routes/`)
@@ -204,7 +204,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/rereview.py` | `POST /api/rereview/{platform}/{reference}` | 대기 행을 AI 리뷰로 채우고(회차 증가 없음) README 갱신 |
 | `routes/github_push.py` | `POST /api/push-review` | GitHub 저장소에 코드+README push (최신 리뷰 내용 포함) |
 | `routes/problem_resolve.py` | — | 문제 식별자 → 문제 메타/본문 해석 (라우터 공용). 수집 실패 문자열을 걸러 LLM 프롬프트에 들어가지 않게 한다 |
-| `routes/problem_codeforces.py` | `GET /api/problem/codeforces/{problem_reference}` | CF 문제 조회 라우트 (스크래핑 + 번역). 형식 오류 400, 없는 문제 404, 상류 502 |
+| `routes/problem_codeforces.py` | `GET /api/problem/codeforces/{problem_reference}` | CF 문제 조회 라우트 (스크래핑 + 번역). 형식 오류 400, 없는 문제와 본문이 PDF 뿐인 문제 404, 상류 502 |
 | `routes/problem_leetcode.py` | `GET /api/problem/leetcode/{slug}` | LeetCode 문제 조회 라우트 — 본문 HTML 을 태그 보존 번역. `samples`, `judge: "leetcode"`, `code_snippets`, `statement_text_ko` 를 함께 준다. 유료 문제는 본문 없이 |
 | `routes/problem_boj.py` | `GET /api/problem/boj/{번호}` | 백준 문제 조회 라우트 — 외국어 본문만 섹션별로 번역한다. 본문은 `statement_sections_html` 과 그 텍스트판 `statement_sections_ko`(질문 칸 문맥·GitHub README 본문)이고, 키는 `statement`·`input`·`output`·`limit`·`hint` 다. 다 번역하지 못했으면 `translation_failed`. `samples` 는 번역하지 않고 이 앱의 실행기로 채점한다. 숫자 아닌 번호 400, 없는 문제 404, 상류 502 |
 | `routes/problem_lookup.py` | `GET /api/problem/lookup?platform=&reference=` | 문제 번호·slug·URL → 뷰어가 여는 정규 식별자 + 제목·난이도 라벨. 미지원 플랫폼·빈 입력·형식 오류·없는 문제 400, 상류 502 |
@@ -365,7 +365,7 @@ CodeMirror CSS 를 먼저 걸고 앱 CSS 를 뒤에 두어야 오버라이드가
 | `home.js` | `GET /api/recommend` · `GET /api/overview` · `GET /api/repeats` · `GET /api/drafts` · `GET /api/reviews/grouped` | 오늘 풀 문제 / 홈 현황 / 복습할 문제 / 이어서 풀기 / 다시 풀어볼 문제·최근 리뷰 |
 | `home.js` | `POST /api/repeats/{platform}/{reference}` | 복습했다고 남기기 |
 | `home.js` | `POST /api/drafts/{key}` | 이어서 풀기의 '지우기'(빈 코드 저장) |
-| `routes/problem_lookup.py` | `routes.problem_resolve.resolve_problem_information` | CF·LeetCode 문제 메타 조회(스냅샷) |
+| `routes/problem_lookup.py` | `routes.problem_resolve.resolve_problem_information` | CF·LeetCode 문제 메타 조회(스냅샷, CF 는 없으면 문제 페이지) |
 | `routes/problem_lookup.py` | `clients.get_boj_problem_information` | 백준 문제 메타 조회(solved.ac) |
 | `leetcode-judge.js` | `POST /api/leetcode/run` · `POST /api/leetcode/submit` | LeetCode 채점기 예제 실행·제출 |
 | `review.js` | `POST /api/review` | AI 코드 리뷰 요청 |

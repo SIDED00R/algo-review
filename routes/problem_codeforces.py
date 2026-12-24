@@ -13,7 +13,7 @@ router = APIRouter()
 
 @router.get("/api/problem/codeforces/{problem_reference}", response_model=None)
 async def get_codeforces_problem(problem_reference: str) -> dict:
-    # 정규화한 형태를 캐시 키로 쓴다 — `4A`·`4/A`·`4-A` 는 같은 문제인데 대문자화만 하면 항목이 셋으로 갈린다.
+    # 정규화한 형태를 캐시 키로 쓴다 — `4A`·`4 A`·`4-A` 는 같은 문제인데 대문자화만 하면 항목이 셋으로 갈린다.
     try:
         reference_key = "".join(str(part) for part in normalize_codeforces_problem_reference(problem_reference))
     except ValueError as e:

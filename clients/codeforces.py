@@ -1,4 +1,4 @@
-"""Codeforces API 클라이언트 — 문제 메타와 목록, 유저 정보와 제출을 읽는다. 문제 페이지 수집은 codeforces_problem 이다."""
+"""Codeforces API 클라이언트 — 문제집 목록, 유저 정보와 제출을 읽는다. 문제 페이지와 문제 메타는 codeforces_problem 이다."""
 
 import base64
 import hashlib
@@ -38,37 +38,31 @@ def normalize_codeforces_problem_reference(problem_reference: str) -> tuple[int,
 
 
 def build_codeforces_problem_url(problem_reference: str) -> str:
-    """문제 페이지 URL 을 만든다. 형식이 다르면 ValueError.
+    """문제 페이지 URL 을 만든다.
 
     문제집(/problemset) 주소는 대회나 gym 에만 있는 문제를 열지 못한다(실측).
+
+    Raises:
+        ValueError: 문제 번호 형식이 다르다.
     """
     contest_id, index = normalize_codeforces_problem_reference(problem_reference)
     section = "gym" if contest_id >= _FIRST_GYM_CONTEST_ID else "contest"
     return f"https://codeforces.com/{section}/{contest_id}/problem/{index}"
 
 
-def get_codeforces_problem_information(problem_reference: str) -> dict:
-    """문제 메타를 준다. 형식 오류와 없는 문제는 ValueError, 연결 실패와 상류 장애는 UpstreamUnavailableError."""
-    contest_id, index = normalize_codeforces_problem_reference(problem_reference)
+def find_problemset_problem(contest_id: int, index: str) -> dict | None:
+    """문제집 목록에서 공식 API 의 문제 항목을 찾는다.
+
+    두 디비전이 함께 쓰는 문제는 한쪽 번호만, 대회나 gym 에만 있는 문제는 아예 목록에 없다(실측).
+
+    Raises:
+        UpstreamUnavailableError: 목록을 받지 못했다.
+    """
     problem = _snapshot.get().problem_by_key.get((contest_id, index))
     # 스냅샷을 받은 뒤 새로 열린 대회의 문제일 수 있다.
     if not problem and _snapshot.try_refresh():
         problem = _snapshot.get().problem_by_key.get((contest_id, index))
-    if not problem:
-        raise ValueError(f"Codeforces 문제를 찾을 수 없습니다: {contest_id}{index}")
-
-    rating = problem.get("rating")
-    rating_label = get_codeforces_rating_label(rating)
-    return {
-        "id": 0,
-        "platform": "codeforces",
-        "problem_reference": f"{contest_id}{index}",
-        "title": problem.get("name", f"Problem {contest_id}{index}"),
-        "tier": 0,
-        "tier_name": rating_label,
-        "tags": problem.get("tags", []),
-        "url": build_codeforces_problem_url(f"{contest_id}{index}"),
-    }
+    return problem
 
 
 def _request_codeforces_api(

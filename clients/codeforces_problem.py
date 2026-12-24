@@ -1,4 +1,4 @@
-"""Codeforces 문제 페이지 수집 — 제목·제한·본문·예제를 긁고 수식을 화면(KaTeX)과 README 가 쓰는 모양으로 바꾼다."""
+"""Codeforces 문제 메타와 페이지 수집 — 제목·제한·본문·예제를 긁고 수식을 화면(KaTeX)과 README 가 쓰는 모양으로 바꾼다."""
 
 import logging
 import re
@@ -12,11 +12,16 @@ from lxml import etree
 from clients.codeforces import (
     CODEFORCES_HEADERS,
     build_codeforces_problem_url,
+    find_problemset_problem,
     normalize_codeforces_problem_reference,
 )
-from clients.errors import ProblemNotFoundError
+from clients.errors import ProblemNotFoundError, UpstreamUnavailableError
+from definitions.difficulty_levels import get_codeforces_rating_label
 
 logger = logging.getLogger("uvicorn.error")
+
+# 본문이 PDF 로만 있는 gym 문제는 문제 페이지 대신 첨부 목록으로 이동한다(실측).
+_PDF_ONLY_PATH_SUFFIX = "/attachments"
 
 # CF 문제 페이지 본문 컨테이너 xpath — 섹션(div[2~4])과 예제(div[5]) 추출이 공용
 _CODEFORCES_PROBLEM_BASE_XPATH = '//*[@id="pageContent"]/div[3]/div[2]/div'
@@ -188,18 +193,61 @@ def _extract_codeforces_sections(tree) -> dict:
 
 
 def _fetch_codeforces_tree(problem_reference: str):
-    """CF 문제 페이지 → (lxml 트리, url, contest_id, index). 없는 문제는 ProblemNotFoundError, 그 밖의 실패는 예외 전파.
+    """CF 문제 페이지 → (lxml 트리, 이동한 뒤의 url, contest_id, index).
 
     호출마다 새 트리를 만든다 — _extract_codeforces_xpath_text 가 트리를 in-place 로 바꾸므로 공유할 수 없다.
+
+    Raises:
+        ValueError: 문제 번호 형식이 다르다.
+        ProblemNotFoundError: 없는 문제다.
+        requests.RequestException: 요청이 실패했다.
     """
     contest_id, index = normalize_codeforces_problem_reference(problem_reference)
     url = build_codeforces_problem_url(problem_reference)
     response = requests.get(url, headers=CODEFORCES_HEADERS, timeout=15)
     # CF 는 없는 문제에 404 가 아니라 첫 화면으로 가는 302 를 준다(실측).
-    if response.status_code == 404 or urlsplit(response.url).path == "/":
+    if urlsplit(response.url).path == "/":
         raise ProblemNotFoundError(f"Codeforces 에 없는 문제입니다: {contest_id}{index}")
     response.raise_for_status()
-    return etree.fromstring(response.content, etree.HTMLParser()), url, contest_id, index
+    return etree.fromstring(response.content, etree.HTMLParser()), response.url, contest_id, index
+
+
+def _read_problem_page(problem_reference: str) -> dict:
+    """문제 페이지에서 제목, 난이도, 태그를 공식 API 의 문제 항목과 같은 키로 읽는다. PDF 문제는 제목이 비어 있다."""
+    tree, url, _contest_id, index = _fetch_codeforces_tree(problem_reference)
+    title = _extract_codeforces_xpath_text(tree, '//*[contains(@class,"problem-statement")]//div[@class="title"]')
+    if not title and not url.endswith(_PDF_ONLY_PATH_SUFFIX):
+        # 점검 화면처럼 문제가 없는 200 페이지다. 넘기면 자리표시 제목과 빈 태그가 리뷰 기록에 남는다.
+        raise UpstreamUnavailableError("Codeforces 문제 페이지를 해석할 수 없습니다.")
+    labels = [" ".join(node.itertext()).strip() for node in tree.xpath('//*[contains(@class,"tag-box")]')]
+    return {
+        "name": title.removeprefix(f"{index}. "),
+        "rating": next((int(label[1:]) for label in labels if re.fullmatch(r"\*\d+", label)), None),
+        "tags": [label for label in labels if not label.startswith("*")],
+    }
+
+
+def get_codeforces_problem_information(problem_reference: str) -> dict:
+    """문제 메타를 준다. 문제집 목록에 없는 문제는 문제 페이지에서 읽는다.
+
+    Raises:
+        ValueError: 문제 번호 형식이 다르다.
+        ProblemNotFoundError: 없는 문제다.
+        UpstreamUnavailableError: 문제집 목록을 받지 못했거나 문제 페이지를 해석하지 못했다.
+        requests.RequestException: 문제 페이지 요청이 실패했다.
+    """
+    contest_id, index = normalize_codeforces_problem_reference(problem_reference)
+    problem = find_problemset_problem(contest_id, index) or _read_problem_page(problem_reference)
+    return {
+        "id": 0,
+        "platform": "codeforces",
+        "problem_reference": f"{contest_id}{index}",
+        "title": problem.get("name") or f"Problem {contest_id}{index}",
+        "tier": 0,
+        "tier_name": get_codeforces_rating_label(problem.get("rating")),
+        "tags": problem.get("tags", []),
+        "url": build_codeforces_problem_url(problem_reference),
+    }
 
 
 def get_codeforces_problem_sections(problem_reference: str) -> dict | None:
@@ -218,9 +266,17 @@ def get_codeforces_problem_sections(problem_reference: str) -> dict | None:
 def scrape_codeforces_problem(problem_reference: str) -> dict:
     """CF 문제 페이지에서 제목/제한/본문/예제/노트를 raw(미번역)로 추출.
 
-    형식 오류는 ValueError, 없는 문제는 ProblemNotFoundError, 요청 실패는 예외 전파.
+    Raises:
+        ValueError: 문제 번호 형식이 다르다.
+        ProblemNotFoundError: 없는 문제이거나 본문이 PDF 로만 있다.
+        requests.RequestException: 요청이 실패했다.
     """
     tree, url, contest_id, index = _fetch_codeforces_tree(problem_reference)
+    if url.endswith(_PDF_ONLY_PATH_SUFFIX):
+        raise ProblemNotFoundError(
+            f"Codeforces 문제 {contest_id}{index} 는 본문이 PDF 로만 있어 여기서 볼 수 없습니다. "
+            "원래 사이트에서 열어 주세요."
+        )
 
     def _extract_limit_value(expression: str) -> str:
         nodes = tree.xpath(expression)
