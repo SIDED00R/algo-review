@@ -47,7 +47,7 @@ def count_level_shift(platform: str, feedbacks: list[dict]) -> int:
 
 
 def shift_average(platform: str, average: float, level_shift: int) -> float:
-    """난이도 반응만큼 옮긴 평균 난이도. 플랫폼의 난이도 한계 안에 둔다."""
+    """난이도 평가만큼 옮긴 평균 난이도. 플랫폼의 난이도 한계 안에 둔다."""
     low, high = LEVEL_LIMITS[platform]
     return max(low, min(high, average + level_shift * _LEVEL_SHIFT_SIZE[platform]))
 
