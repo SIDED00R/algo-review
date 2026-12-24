@@ -1,8 +1,6 @@
-"""문제 번호 → 뷰어가 열 수 있는 정규 식별자 + 메타. 찾기 창과 코드 리뷰가 쓴다.
+"""문제 번호·slug·URL 을 뷰어가 여는 정규 식별자와 메타로 바꾼다. 찾기 창과 코드 리뷰가 쓴다.
 
-뷰어(`openProblemModal`)는 정규 식별자(`1000`·`1530D`·`two-sum`)를 전제한다 — 임시 저장 키·LeetCode 채점기·
-push 본문 매칭이 그 값으로 맞춰진다. 문제 목록(DB)에서 먼저 찾고, 없는 번호(방금 나온 문제·유료 문제)만
-원래 사이트에 묻는다. LLM 은 부르지 않는다.
+문제 목록(DB)에서 먼저 찾고, 없는 번호만 원래 사이트에 묻는다.
 """
 
 import requests
@@ -37,13 +35,13 @@ def _look_up_boj(reference: str) -> dict:
     """백준 번호 → solved.ac 메타. 없는 문제는 400, solved.ac 장애는 502."""
     reference = require_problem_reference("boj", reference)
     try:
-        information = api_client.get_problem_information(int(reference))
-    except api_client.ProblemNotFoundError:
+        information = api_client.get_boj_problem_information(int(reference))
+    except api_client.ProblemNotFoundError as e:
         # solved.ac 에는 있지만 다른 OJ(정올 등)에만 있는 번호다.
-        raise HTTPException(status_code=400, detail=f"백준에 없는 문제입니다: {reference}") from None
+        raise HTTPException(status_code=400, detail=f"백준에 없는 문제입니다: {reference}") from e
     except requests.HTTPError as e:
         if e.response is not None and e.response.status_code == 404:
-            raise HTTPException(status_code=400, detail=f"백준에 없는 문제입니다: {reference}") from None
+            raise HTTPException(status_code=400, detail=f"백준에 없는 문제입니다: {reference}") from e
         raise build_upstream_failure("solved.ac 문제 조회 실패", e) from e
     except Exception as e:
         raise build_upstream_failure("solved.ac 문제 조회 실패", e) from e
@@ -56,7 +54,11 @@ def _look_up_boj(reference: str) -> dict:
 
 @router.get("/api/problem/lookup", response_model=None)
 def look_up_problem(platform: str, reference: str = "") -> dict:
-    """빈 입력·형식 오류·없는 문제는 400, 원래 사이트 장애는 502 다."""
+    """문제 번호·slug·URL 을 정규 식별자와 메타로 바꾼다.
+
+    Raises:
+        HTTPException: 빈 입력·형식 오류·없는 문제는 400, 원래 사이트 장애는 502.
+    """
     platform = require_platform(platform)
     information = _look_up_stored(platform, reference)
     if information is None and platform == "boj":

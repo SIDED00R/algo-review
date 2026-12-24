@@ -1,8 +1,4 @@
-"""push_files_to_github 의 기본 브랜치 결정.
-
-GET 으로 알아낸 브랜치를 마지막 PATCH 까지 그대로 쓴다. PATCH 에서 다시 추측하면 없는 ref 에
-대한 PATCH 가 404 로 실패하고, 그 시점엔 tree·commit 객체가 이미 만들어져 고아로 남는다.
-"""
+"""push_files_to_github 의 기본 브랜치 결정."""
 
 import pytest
 
@@ -24,11 +20,17 @@ class _Response:
             raise AssertionError(f"raise_for_status: {self.status_code}")
 
 
+def _accept_post(url, **kwargs):
+    return _Response(201, {"sha": "newsha"})
+
+
 def _install_fake_github(monkeypatch, default_branch: str) -> list[str]:
     """default_branch 만 존재하는 저장소를 흉내낸다. PATCH 한 URL 목록을 돌려준다."""
     patched_urls = []
 
     def _get(url, **kwargs):
+        if url == "https://api.github.com/repos/u/r":
+            return _Response(200, {"default_branch": default_branch})
         if "/git/ref/heads/" in url:
             branch = url.rsplit("/", 1)[1]
             if branch != default_branch:
@@ -36,16 +38,13 @@ def _install_fake_github(monkeypatch, default_branch: str) -> list[str]:
             return _Response(200, {"object": {"sha": "headsha"}})
         return _Response(200, {"tree": {"sha": "treesha"}})
 
-    def _post(url, **kwargs):
-        return _Response(201, {"sha": "newsha"})
-
     def _patch(url, **kwargs):
         patched_urls.append(url)
         branch = url.rsplit("/", 1)[1]
         return _Response(200 if branch == default_branch else 404)
 
     monkeypatch.setattr(github.requests, "get", _get)
-    monkeypatch.setattr(github.requests, "post", _post)
+    monkeypatch.setattr(github.requests, "post", _accept_post)
     monkeypatch.setattr(github.requests, "patch", _patch)
     return patched_urls
 
@@ -54,11 +53,13 @@ def _install_fake_github(monkeypatch, default_branch: str) -> list[str]:
     "default_branch,expected_patch_url",
     [
         ("main", "https://api.github.com/repos/u/r/git/refs/heads/main"),
-        ("master", "https://api.github.com/repos/u/r/git/refs/heads/master"),
+        ("develop", "https://api.github.com/repos/u/r/git/refs/heads/develop"),
     ],
-    ids=["main", "master"],
+    ids=["main", "develop"],
 )
-def test_push_files_to_github_patches_only_the_found_default_branch(monkeypatch, default_branch, expected_patch_url):
+def test_push_files_to_github_default_branch_main_or_develop_patches_that_branch(
+    monkeypatch, default_branch, expected_patch_url
+):
     patched_urls = _install_fake_github(monkeypatch, default_branch)
 
     assert github.push_files_to_github("u/r", "tok", _FILES, "msg") is True

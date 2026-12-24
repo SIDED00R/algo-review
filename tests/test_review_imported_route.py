@@ -56,9 +56,9 @@ def _capture_llm_prompts(monkeypatch):
 
 
 def test_review_imported_scrape_failure_string_kept_out_of_llm_prompt(minimal_client, monkeypatch):
-    """수집 함수는 예외 대신 실패 문자열을 돌려준다. 그 문자열이 문제 설명 자리에 들어가면 리뷰가 그 위에서 나간다."""
+    """실패 문자열이 문제 설명 자리에 들어가면 모델이 그것을 문제로 읽고 리뷰한다."""
     monkeypatch.setattr(
-        clients, "get_problem_statement", lambda problem_id: "크롤링 실패: 404 Client Error: Not Found for url: ..."
+        clients, "get_boj_problem_statement", lambda problem_id: "크롤링 실패: 404 Client Error: Not Found for url: ..."
     )
     prompts = _capture_llm_prompts(monkeypatch)
     db.save_solved_problem(**_SOLVED_BOJ)
@@ -70,7 +70,7 @@ def test_review_imported_scrape_failure_string_kept_out_of_llm_prompt(minimal_cl
 
 def test_review_imported_code_over_50000_characters_returns_400_without_llm_call(minimal_client, monkeypatch):
     """가져온 코드는 요청 검증 없이 저장된다. 막지 않으면 큰 소스가 그대로 유료 LLM 프롬프트가 된다."""
-    monkeypatch.setattr(clients, "get_problem_statement", lambda problem_id: "본문")
+    monkeypatch.setattr(clients, "get_boj_problem_statement", lambda problem_id: "본문")
     prompts = _capture_llm_prompts(monkeypatch)
     db.save_solved_problem(**{**_SOLVED_BOJ, "code": "x" * 50_001})
 
@@ -80,14 +80,14 @@ def test_review_imported_code_over_50000_characters_returns_400_without_llm_call
     assert prompts == {}
 
 
+def _import_while_reviewing(system_prompt, user_prompt):
+    db.save_solved_problem(**_SOLVED_BOJ)
+    return _LLM_ANSWER
+
+
 def test_review_imported_import_during_review_leaves_no_duplicate_row(minimal_client, monkeypatch):
     """리뷰가 도는 동안 가져오기가 돌면 그 문제는 어느 표에도 없어 새 문제로 다시 들어온다."""
-    monkeypatch.setattr(clients, "get_problem_statement", lambda problem_id: "본문")
-
-    def _import_while_reviewing(system_prompt, user_prompt):
-        db.save_solved_problem(**_SOLVED_BOJ)
-        return _LLM_ANSWER
-
+    monkeypatch.setattr(clients, "get_boj_problem_statement", lambda problem_id: "본문")
     monkeypatch.setattr(claude_client, "is_configured", lambda: True)
     monkeypatch.setattr(claude_client, "complete", _import_while_reviewing)
     db.save_solved_problem(**_SOLVED_BOJ)

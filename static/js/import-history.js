@@ -1,5 +1,9 @@
 // 가져온 문제 표 — 찾기, 코드 보기, 하나씩 또는 골라서 한꺼번에 AI 리뷰받기.
 
+// 리뷰 하나가 오래 걸려 한꺼번에 고를 수 있는 개수를 막는다.
+const BULK_REVIEW_LIMIT = 5;
+const IMPORT_COLUMN_COUNT = 7;
+
 // 요청 세대 토큰 — 탭 전환과 가져오기 3종 완료에서 불려 겹쳐 실행된다.
 let importToken = 0;
 
@@ -7,12 +11,9 @@ let importToken = 0;
 // 페이지 이동이 목록을 innerHTML 로 교체할 때 사라져, 같은 문제에 유료 호출이 두 번 나간다.
 const reviewingKeys = new Set();
 
-// 한꺼번에 AI 리뷰할 문제의 `platform-reference`. 페이지를 넘겨도 남는다. 리뷰 하나가 10~20초라 개수를 막는다.
-const BULK_REVIEW_LIMIT = 5;
+// 한꺼번에 AI 리뷰할 문제의 `platform-reference`. 페이지를 넘겨도 남는다.
 const selectedImportKeys = new Set();
 let isBulkReviewing = false;
-
-const IMPORT_COLUMN_COUNT = 7;
 
 // 거르기·정렬·쪽 나누기는 서버가 한다. 화면은 보고 있는 쪽만 받는다.
 let importPage = 1;
@@ -29,7 +30,7 @@ function buildImportQuery() {
     sort: document.getElementById('import-sort').value,
     page: importPage,
     per_page: getImportPageSize(),
-    // 난이도 그룹은 백준 전용이라 고르면 플랫폼도 백준으로 덮는다.
+    // 이 결과의 platform 이 위의 platform 을 덮어야 해 맨 뒤에 편다.
     ...getTierGroupParameters(tierKey),
   });
 }
@@ -40,6 +41,7 @@ function hasImportFilter() {
   );
 }
 
+/** 목록을 첫 쪽부터 받는다. */
 async function loadImportedHistory() {
   importPage = 1;
   renderImportShell(document.getElementById('import-history-list'));
@@ -68,11 +70,18 @@ function renderImportShell(list) {
     </div>
     <div id="import-pager" class="pager"></div>`;
   fillDataOptions(list);
+  linkTierFilter(
+    document.getElementById('import-platform-filter'),
+    document.getElementById('import-tier-filter')
+  );
   document
     .getElementById('import-bulk-btn')
     .addEventListener('click', reviewSelectedProblems);
+  bindImportFilterReload();
+}
 
-  // 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
+// 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
+function bindImportFilterReload() {
   const reloadFirstPage = debounce(() => {
     importPage = 1;
     refreshImportList();
@@ -88,6 +97,7 @@ function renderImportShell(list) {
   );
 }
 
+/** 보던 쪽을 다시 받는다. 목록 자리가 없으면 아무것도 하지 않는다. */
 async function refreshImportList() {
   const token = ++importToken;
   const container = document.getElementById('import-rows');
@@ -240,7 +250,6 @@ async function reviewSelectedProblems() {
     syncBulkReviewControls();
     try {
       await reviewImportedProblem(key);
-      selectedImportKeys.delete(key);
     } catch (e) {
       failures.push(`${splitImportKey(key)[1]}: ${e.message}`);
     }
@@ -268,19 +277,21 @@ async function toggleImportedCode(row, key, button) {
   detailRow.innerHTML = `<td colspan="${IMPORT_COLUMN_COUNT}"><p class="hint">불러오는 중...</p></td>`;
   row.after(detailRow);
   const cell = detailRow.firstElementChild;
+  let code;
   try {
-    const {code} = await fetchJsonOk(
+    ({code} = await fetchJsonOk(
       buildProblemUrl('/api/solved-history', ...splitImportKey(key)),
       undefined,
       '코드를 불러오지 못했습니다.'
-    );
-    cell.innerHTML = `<pre class="code-block">${escapeHtml(code)}</pre>`;
+    ));
   } catch (e) {
     showError(cell, e.message);
+    return;
   }
+  cell.innerHTML = `<pre class="code-block">${escapeHtml(code)}</pre>`;
 }
 
-/** 가져온 기록 하나를 리뷰한다. 이미 리뷰 중이면 오류로 알린다. */
+/** 가져온 기록 하나를 리뷰한다. 성공하면 고른 표시도 지운다. 이미 리뷰 중이면 오류로 알린다. */
 async function reviewImportedProblem(key) {
   if (reviewingKeys.has(key)) throw new Error('이미 리뷰 중입니다.');
   reviewingKeys.add(key);
@@ -293,6 +304,7 @@ async function reviewImportedProblem(key) {
   } finally {
     reviewingKeys.delete(key);
   }
+  selectedImportKeys.delete(key);
 }
 
 /** 줄의 'AI 리뷰' 버튼. 끝나면 보고 있는 쪽을 서버에서 다시 받아 목록과 개수를 맞춘다. */
@@ -302,7 +314,6 @@ async function requestImportedReview(button, key) {
   let errorMessage = '';
   try {
     await reviewImportedProblem(key);
-    selectedImportKeys.delete(key);
   } catch (e) {
     errorMessage = e.message;
   }

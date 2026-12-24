@@ -94,7 +94,7 @@ def _review_claimed_problem(platform: str, problem_reference: str, problem: dict
 
 def _build_imported_problem_information(platform: str, problem_reference: str, problem: dict) -> dict:
     if platform in ("codeforces", "leetcode"):
-        # 조회 실패를 400/500 으로 매핑하는 공용 해석기를 쓴다(직접 호출하면 ValueError 가 500 으로만 샌다).
+        # 조회 실패를 400·502 로 바꾸는 공용 해석기를 쓴다. 직접 호출하면 ValueError 가 500 으로 샌다.
         return resolve_problem_information(platform, None, problem_reference)
     if platform == "boj":
         problem_id = problem["problem_id"]
@@ -121,7 +121,7 @@ def get_solved_history_detail(platform: str, problem_reference: str) -> dict[str
     platform = require_platform(platform)
     problem = db.get_solved_problem(platform, problem_reference)
     if not problem:
-        raise HTTPException(status_code=404, detail="없음")
+        raise HTTPException(status_code=404, detail="가져온 기록에서 해당 문제를 찾을 수 없습니다.")
     return {"code": problem.get("code", "")}
 
 

@@ -8,6 +8,9 @@
     'textarea:not([disabled])',
     '[tabindex]:not([tabindex="-1"])',
   ].join(',');
+  const previousFocusByModal = new WeakMap();
+  // 창 루트 → 닫기 함수.
+  const closeByModal = new Map();
 
   /** 컨테이너 안에서 실제로 보이는 포커스 가능 요소. */
   function findFocusableElements(root) {
@@ -15,10 +18,6 @@
       element => !element.closest('.hidden') && element.offsetParent !== null
     );
   }
-
-  const previousFocusByModal = new WeakMap();
-  // 창 루트 → 닫기 함수.
-  const closeByModal = new Map();
 
   /** 모달이 열릴 때 — 여는 쪽의 포커스를 기억하고 첫 컨트롤로 옮긴다. */
   function handleOpen(root, initialSelector) {
@@ -36,8 +35,9 @@
     // handleOpen 전이면(장부가 비어 있다) 아무것도 하지 않는다 — MutationObserver 가
     // 마이크로태스크라, 그 사이 포커스를 옮기면 handleOpen 이 모달 안의 요소를 기억한다.
     if (!previousFocusByModal.has(root)) return;
-    if (document.activeElement && document.activeElement !== document.body)
+    if (document.activeElement && document.activeElement !== document.body) {
       return;
+    }
     (findFocusableElements(root)[0] || root).focus();
   }
 
@@ -45,16 +45,17 @@
   function handleClose(root) {
     const previousFocus = previousFocusByModal.get(root);
     previousFocusByModal.delete(root);
-    if (previousFocus && document.contains(previousFocus))
+    if (previousFocus && document.contains(previousFocus)) {
       previousFocus.focus();
+    }
   }
 
   /** 포커스를 모달 안에 가둔다 — Tab 이 끝에서 처음으로, Shift-Tab 이 처음에서 끝으로 돈다. */
   function trapTabFocus(root, event) {
     const items = findFocusableElements(root);
     if (!items.length) return;
-    const first = items[0],
-      last = items[items.length - 1];
+    const first = items[0];
+    const last = items[items.length - 1];
     // 첫 요소보다 앞에 있는 제목이나 창 자신에 포커스가 있을 때도 끝으로 돌린다.
     const isAtStart =
       document.activeElement === first ||
@@ -125,8 +126,9 @@
   /** 뒤 화면을 막는 창(aria-modal)을 모두 닫는다. 코드 연습장은 뒤 화면과 함께 쓰는 창이라 남긴다. */
   function closeOpenModals() {
     closeByModal.forEach((close, root) => {
-      if (root.ariaModal === 'true' && !root.classList.contains('hidden'))
+      if (root.ariaModal === 'true' && !root.classList.contains('hidden')) {
         close();
+      }
     });
   }
 

@@ -34,18 +34,18 @@
       const rectangle = this.container.getBoundingClientRect();
       const style = getComputedStyle(this.container);
       if (this.isVertical) {
-        const paddingStart = parseFloat(style.paddingLeft) || 0;
-        const paddingEnd = parseFloat(style.paddingRight) || 0;
+        const paddingStartPixels = parseFloat(style.paddingLeft) || 0;
+        const paddingEndPixels = parseFloat(style.paddingRight) || 0;
         return {
-          startPixels: rectangle.left + paddingStart,
-          sizePixels: rectangle.width - paddingStart - paddingEnd,
+          startPixels: rectangle.left + paddingStartPixels,
+          sizePixels: rectangle.width - paddingStartPixels - paddingEndPixels,
         };
       }
-      const paddingStart = parseFloat(style.paddingTop) || 0;
-      const paddingEnd = parseFloat(style.paddingBottom) || 0;
+      const paddingStartPixels = parseFloat(style.paddingTop) || 0;
+      const paddingEndPixels = parseFloat(style.paddingBottom) || 0;
       return {
-        startPixels: rectangle.top + paddingStart,
-        sizePixels: rectangle.height - paddingStart - paddingEnd,
+        startPixels: rectangle.top + paddingStartPixels,
+        sizePixels: rectangle.height - paddingStartPixels - paddingEndPixels,
       };
     }
 
@@ -101,9 +101,9 @@
       // 텍스트 선택 시작과 호환 마우스 이벤트를 막는다 — 대신 포커스는 직접 준다.
       event.preventDefault();
       const {startPixels, sizePixels} = this.measureContainer();
-      const position = this.isVertical ? event.clientX : event.clientY;
+      const pointerPixels = this.isVertical ? event.clientX : event.clientY;
       this.grabOffsetPixels =
-        position -
+        pointerPixels -
         (startPixels +
           (this.clampPercent(this.percent, sizePixels) / 100) * sizePixels);
       this.handle.setPointerCapture(event.pointerId);
@@ -115,9 +115,10 @@
     handlePointerMove(event) {
       if (!this.handle.hasPointerCapture(event.pointerId)) return;
       const {startPixels, sizePixels} = this.measureContainer();
-      const position = this.isVertical ? event.clientX : event.clientY;
+      const pointerPixels = this.isVertical ? event.clientX : event.clientY;
       this.pendingPercent = this.clampPercent(
-        ((position - this.grabOffsetPixels - startPixels) / sizePixels) * 100,
+        ((pointerPixels - this.grabOffsetPixels - startPixels) / sizePixels) *
+          100,
         sizePixels
       );
       if (!this.animationFrameId) {
@@ -169,6 +170,7 @@
   }
 
   /**
+   * 손잡이를 끌거나 키로 움직여 두 패널의 비율을 바꾸게 한다.
    * @param {object} options
    * @param {HTMLElement} options.handle        role="separator", tabindex=0
    * @param {HTMLElement} options.container     비율의 기준(content-box)이자 CSS 변수를 받는 요소
@@ -179,10 +181,9 @@
    * @param {number} options.minPixels          첫 패널 최소 px — CSS clamp() 의 첫 인자와 같다
    * @param {number} options.minRemainingPixels 둘째 패널 최소 px(손잡이·gap 포함) — clamp() 의 calc 와 같다
    * @param {function} [options.handleResize]   비율을 적용한 뒤(드래그 중 프레임당 1회)
-   * @returns {{get: function(): number, set: function(number): void}|null}
    */
   function attachPaneSplitter(options) {
-    if (!options.handle || !options.container) return null;
+    if (!options.handle || !options.container) return;
     const splitter = new PaneSplitter(options);
     splitter.handle.setAttribute('aria-valuemin', '0');
     splitter.handle.setAttribute('aria-valuemax', '100');
@@ -192,11 +193,6 @@
       false
     );
     splitter.bindEvents();
-    return {
-      get: () => splitter.percent,
-      set: value =>
-        splitter.applyPercent(splitter.clampToContainer(value), true),
-    };
   }
 
   window.attachPaneSplitter = attachPaneSplitter;

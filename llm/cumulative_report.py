@@ -11,6 +11,7 @@ _EXAMPLE_CHARACTERS = 200
 
 
 def get_cumulative_analysis(tag_statistics: list[dict], review_history: list[dict], weaknesses: list[dict]) -> str:
+    """누적 기록으로 학습 방향을 분석한 글을 준다. 답이 잘리거나 비면 ValueError."""
     # 빈 입력 안내는 라우터(routes/report.py)가 400 으로 낸다.
 
     prompt = _build_cumulative_prompt(tag_statistics, review_history, weaknesses)
@@ -78,7 +79,6 @@ def _ask_cumulative_report(prompt: str) -> str:
         max_tokens=_MAX_TOKENS,
     )
 
-    # 인덱싱보다 먼저 확인한다. 순서가 바뀌면 빈 응답에서 IndexError 가 난다.
     require_choice(response)
     if response.choices[0].finish_reason == "length":
         # max_tokens 에 걸려 리포트가 중간에서 잘렸다. 사람이 읽을 수 있는 에러로 분기한다.

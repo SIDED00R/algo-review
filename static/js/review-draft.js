@@ -50,20 +50,23 @@ async function saveReviewDraft(keepalive = false) {
   if (
     draft.code === settledReviewCode &&
     (!storedReviewDraft || serialized === storedReviewDraft)
-  )
+  ) {
     return;
+  }
+  let data;
   try {
-    const data = await postReviewDraft(draft, keepalive);
-    settledReviewCode = draft.code;
-    storedReviewDraft = data.updated_at ? serialized : '';
-    showReviewDraftStatus(
-      data.updated_at
-        ? `임시 저장됨 ${formatLocalMonthDayTime(data.updated_at)}`
-        : ''
-    );
+    data = await postReviewDraft(draft, keepalive);
   } catch (e) {
     showReviewDraftStatus(`임시 저장 실패: ${e.message}`, true);
+    return;
   }
+  settledReviewCode = draft.code;
+  storedReviewDraft = data.updated_at ? serialized : '';
+  showReviewDraftStatus(
+    data.updated_at
+      ? `임시 저장됨 ${formatLocalMonthDayTime(data.updated_at)}`
+      : ''
+  );
 }
 
 function scheduleReviewDraftSave() {
@@ -88,10 +91,11 @@ async function finishReviewDraft(reviewedCode) {
   if (offeredReviewDraft || !canSaveReviewDraft) return;
   try {
     await postReviewDraft({code: ''});
-    showReviewDraftStatus('');
   } catch {
     // 저장본이 남아 다음에 '불러오기'가 한 번 더 보일 뿐이다.
+    return;
   }
+  showReviewDraftStatus('');
 }
 
 function showReviewDraftOffer(draft) {
@@ -108,20 +112,22 @@ function showReviewDraftOffer(draft) {
 
 async function loadReviewDraft() {
   if (!window.codeMirrorEditors?.['code-input']) return;
+  let draft;
   try {
-    const draft = await fetchJsonOk(
+    draft = await fetchJsonOk(
       REVIEW_DRAFT_URL,
       undefined,
       '임시 저장본 조회 실패'
     );
-    showReviewDraftOffer(draft.code ? draft : null);
-    if (canSaveReviewDraft) saveReviewDraft();
   } catch (e) {
     showReviewDraftStatus(
       `임시 저장본을 불러오지 못해 자동 저장을 껐습니다: ${e.message}`,
       true
     );
+    return;
   }
+  showReviewDraftOffer(draft.code ? draft : null);
+  if (canSaveReviewDraft) saveReviewDraft();
 }
 
 function restoreReviewDraft() {
@@ -150,14 +156,15 @@ async function discardReviewDraft(button) {
   button.disabled = true;
   try {
     await postReviewDraft({code: ''});
-    showReviewDraftOffer(null);
-    // 정하기 전에 새로 쓴 코드가 있으면 이제 저장한다.
-    saveReviewDraft();
   } catch (e) {
     alert(e.message);
+    return;
   } finally {
     button.disabled = false;
   }
+  showReviewDraftOffer(null);
+  // 정하기 전에 새로 쓴 코드가 있으면 이제 저장한다.
+  saveReviewDraft();
 }
 
 document

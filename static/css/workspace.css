@@ -1,6 +1,5 @@
 /* ── 코드를 쓰는 화면 — 문제 풀이 창과 코드 리뷰 ──
-   머리줄 아래를 좌우로 나누고, 왼쪽 폭은 손잡이(pane-splitter.js)가 --split-left(%)로 정한다. 최소 폭은 끌기 범위와
-   같아야 해서 problem-modal.js 와 review.js 가 같은 토큰을 읽는다. */
+   머리줄 아래를 좌우로 나누고, 왼쪽 폭은 손잡이(pane-splitter.js)가 --split-left(%)로 정한다. */
 
 /* ═══ 좌우 분할 ═══ */
 .split {
@@ -85,12 +84,12 @@
   gap: var(--s-1) var(--s-3);
   flex: none;
   min-height: calc(var(--h-tab) + var(--bw));
-  padding: var(--s-1) 18px var(--s-1) 10px;
+  padding: var(--s-1) var(--pad-editor-x) var(--s-1) var(--pad-editor-bar-start);
   border-bottom: var(--bw) solid var(--line);
 }
 .editor-notice {
   flex: none;
-  padding: var(--s-2) 18px;
+  padding: var(--s-2) var(--pad-editor-x);
   background: var(--surface-2);
   border-bottom: var(--bw) solid var(--line);
   font-size: var(--fs-sm);
@@ -102,7 +101,7 @@
   flex: none;
   max-height: 45%;
   overflow-y: auto;
-  padding: var(--s-3) 18px;
+  padding: var(--s-3) var(--pad-editor-x);
   border-top: var(--bw) solid var(--line);
 }
 .editor-output:empty {
@@ -110,7 +109,7 @@
 }
 .editor-details {
   flex: none;
-  padding: var(--s-3) 18px;
+  padding: var(--s-3) var(--pad-editor-x);
   border-top: var(--bw) solid var(--line);
 }
 .editor-details > summary {
@@ -206,7 +205,7 @@ div.CodeMirror span.CodeMirror-matchingbracket {
   width: auto;
   flex: none;
 }
-input.review-reference[type='text'] {
+.work-head .review-reference {
   width: var(--w-review-reference);
   flex: none;
 }
@@ -228,7 +227,7 @@ input.review-reference[type='text'] {
   flex-direction: column;
 }
 .review-side {
-  padding: 0 22px var(--pad-page-y);
+  padding: 0 var(--pad-work-x) var(--pad-page-y);
 }
 #review-result {
   padding-top: var(--s-5);
@@ -291,7 +290,7 @@ input.review-reference[type='text'] {
   margin-right: var(--s-2);
 }
 .pm-left {
-  padding: 0 22px var(--pad-page-y);
+  padding: 0 var(--pad-work-x) var(--pad-page-y);
 }
 .pm-left > .tabs,
 .review-side > .tabs {
@@ -343,7 +342,7 @@ input.review-reference[type='text'] {
   gap: var(--s-2);
   flex: none;
   min-height: var(--h-viewer-actions);
-  padding: var(--s-2) 18px;
+  padding: var(--s-2) var(--pad-editor-x);
 }
 .viewer-actions > :is(#pm-run-summary, #pm-solution-status) {
   margin-right: auto;
@@ -364,7 +363,7 @@ input.review-reference[type='text'] {
   flex: 1 1 0;
   min-height: var(--pm-bottom-min);
   overflow-y: auto;
-  padding: 0 18px var(--s-3);
+  padding: 0 var(--pad-editor-x) var(--s-3);
 }
 
 /* 직접 입력 */
@@ -374,7 +373,7 @@ input.review-reference[type='text'] {
 }
 .pm-custom-case-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--w-test-case-min), 1fr));
   gap: var(--s-2) var(--s-3);
 }
 .pm-custom-case textarea {
@@ -425,13 +424,13 @@ input.review-reference[type='text'] {
 }
 .pm-formula-img {
   max-width: 100%;
-  max-height: 2.8em;
+  max-height: var(--h-formula-max);
   vertical-align: middle;
   filter: var(--formula-image-filter);
 }
 .pm-sample {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--w-sample-min), 1fr));
   gap: var(--s-3);
 }
 
@@ -453,7 +452,7 @@ input.review-reference[type='text'] {
   flex-direction: column;
   gap: var(--s-2);
 }
-.pm-ask-q {
+.pm-ask-question {
   align-self: flex-end;
   max-width: 90%;
   padding: var(--s-2) var(--s-3);
@@ -462,7 +461,7 @@ input.review-reference[type='text'] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.pm-ask-a {
+.pm-ask-answer {
   padding: var(--s-3) var(--s-4);
   border: var(--bw) solid var(--line);
   border-radius: var(--r);

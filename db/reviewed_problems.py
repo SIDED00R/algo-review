@@ -6,7 +6,8 @@ from sqlalchemy import and_, distinct, func, select
 
 from db.connection import open_session
 from db.normalize import normalize_common_row
-from db.paging import DEFAULT_PAGE_SIZE, build_search_filter, clamp_paging_bounds
+from db.paging import DEFAULT_PAGE_SIZE, clamp_paging_bounds
+from db.search_filter import build_search_filter
 from db.tables import ProblemMark, Review
 
 
@@ -76,10 +77,11 @@ def count_problems_by_efficiency(
             )
         ).all()
     counts = {efficiency: count for efficiency, count, _ in rows}
-    return {**counts, "favorites": int(sum(favorites for _, _, favorites in rows))}
+    return {**counts, "favorites": int(sum(favorite_count for _, _, favorite_count in rows))}
 
 
 def get_reviews_by_problem(platform: str, problem_reference: str) -> list:
+    """한 문제의 모든 회차를 최근 것부터. 코드와 본문까지 담는다."""
     with open_session() as session:
         rows = (
             session.execute(
@@ -122,7 +124,7 @@ def _build_ranked_reviews():
     # (platform, problem_reference) 로 묶는다 — 재제출 사이 제목/태그가 바뀌어도 한 문제다.
     partition = (Review.platform, Review.problem_reference)
     latest = func.row_number().over(partition_by=partition, order_by=Review.created_at.desc()).label("round_rank")
-    total_rounds = func.count().over(partition_by=partition).label("submission_count")
+    round_count = func.count().over(partition_by=partition).label("submission_count")
     last_at = func.max(Review.created_at).over(partition_by=partition).label("last_submitted")
 
     return select(
@@ -136,7 +138,7 @@ def _build_ranked_reviews():
         Review.efficiency.label("last_efficiency"),
         Review.complexity,
         latest,
-        total_rounds,
+        round_count,
         last_at,
     ).subquery()
 

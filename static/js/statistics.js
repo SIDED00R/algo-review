@@ -1,16 +1,13 @@
-// 통계 탭 — 자주 막히는 태그, 난이도별 푼 문제, 제출 달력, 달·주 그래프, 반복되는 약점을 사이트마다 보인다.
+// 통계 탭 — 자주 막히는 태그, 난이도별 푼 문제, 달·주 그래프, 반복되는 약점은 사이트마다, 제출 달력은 세 사이트를 합쳐 보인다.
 // 난이도 변화 그래프는 tier-chart.js, 푼 문제 그림은 solved-charts.js 가 그린다.
-let selectedStatisticsPlatform =
-  APPLICATION_METADATA.default_statistics_platform;
-const statisticsStatus = document.getElementById('stats-status');
-const statisticsBody = document.getElementById('stats-body');
-
-// 요청 세대 토큰 — 플랫폼을 연속으로 바꾸면 늦게 도착한 이전 플랫폼 응답이
-// 새 탭 상태와 함께 렌더된다(fetch 시작 시점의 platform 으로 조회되므로).
-let statisticsToken = 0;
+const statisticsStatus = document.getElementById('statistics-status');
+const statisticsBody = document.getElementById('statistics-body');
+const statisticsPlatformButtons = [
+  ...document.querySelectorAll('#tab-stats [data-platform]'),
+];
 
 // 통계 달력의 주 수. 반쪽 너비의 카드에 가로 스크롤 없이 들어간다.
-const STATISTICS_CALENDAR_WEEKS = 34;
+const STATISTICS_CALENDAR_WEEK_COUNT = 34;
 
 // 이보다 적게 푼 태그는 한두 번의 판정이 비율을 뒤집는다 — 약점으로 읽히지 않게 따로 묶는다.
 const MIN_TAG_SOLVE_COUNT = 5;
@@ -18,35 +15,41 @@ const TAG_ROW_LIMIT = 12;
 
 const WEAKNESS_ITEM_LIMIT = 20;
 
+let selectedStatisticsPlatform =
+  APPLICATION_METADATA.default_statistics_platform;
+
+// 요청 세대 토큰 — 플랫폼을 연속으로 바꾸면 늦게 도착한 이전 플랫폼 응답이
+// 새 탭 상태와 함께 렌더된다(fetch 시작 시점의 platform 으로 조회되므로).
+let statisticsToken = 0;
+
 async function loadStatistics() {
   const platform = selectedStatisticsPlatform;
   const token = ++statisticsToken;
+  let data;
   try {
-    const data = await fetchJsonOk(
+    data = await fetchJsonOk(
       `/api/stats?platform=${platform}`,
       undefined,
       '통계를 불러오지 못했습니다.'
     );
-    if (token !== statisticsToken) return;
-    statisticsStatus.classList.add('hidden');
-    // 그래프와 달력은 보이는 자리에 그려야 크기를 잰다.
-    statisticsBody.classList.remove('hidden');
-    renderTagStatistics(document.getElementById('stats-tags'), data);
-    renderSolvedLevels(document.getElementById('stats-levels'), data);
-    renderSolvedPeriods(data);
-    loadActivity(token);
-    loadTierChart(platform);
-    loadWeaknesses(platform, token);
   } catch (e) {
     if (token !== statisticsToken) return;
     statisticsBody.classList.add('hidden');
     showError(statisticsStatus, e.message);
+    return;
   }
+  if (token !== statisticsToken) return;
+  statisticsStatus.classList.add('hidden');
+  // 그래프와 달력은 보이는 자리에 그려야 크기를 잰다.
+  statisticsBody.classList.remove('hidden');
+  renderTagStatistics(document.getElementById('statistics-tags'), data);
+  renderSolvedLevels(document.getElementById('statistics-levels'), data);
+  renderSolvedPeriods(data);
+  loadActivity(token);
+  loadTierChart(platform);
+  loadWeaknesses(platform, token);
 }
 
-const statisticsPlatformButtons = [
-  ...document.querySelectorAll('#tab-stats [data-platform]'),
-];
 statisticsPlatformButtons.forEach(button => {
   button.addEventListener('click', () => {
     if (button.dataset.platform === selectedStatisticsPlatform) return;
@@ -57,23 +60,25 @@ statisticsPlatformButtons.forEach(button => {
 });
 
 async function loadActivity(token) {
-  const container = document.getElementById('stats-activity');
+  const container = document.getElementById('statistics-activity');
+  let data;
   try {
-    const {submission_times: submissionTimes} = await fetchJsonOk(
+    data = await fetchJsonOk(
       '/api/overview',
       undefined,
       '제출 기록을 불러오지 못했습니다.'
     );
-    if (token !== statisticsToken) return;
-    container.innerHTML = buildActivityHtml(
-      countSubmissionsByDate(submissionTimes),
-      STATISTICS_CALENDAR_WEEKS
-    );
-    bindActivityCaption(container);
   } catch (e) {
     if (token !== statisticsToken) return;
     showError(container, e.message);
+    return;
   }
+  if (token !== statisticsToken) return;
+  container.innerHTML = buildActivityHtml(
+    countSubmissionsByDate(data.submission_times),
+    STATISTICS_CALENDAR_WEEK_COUNT
+  );
+  bindActivityCaption(container);
 }
 
 // ── 자주 막히는 태그 ──
@@ -82,6 +87,8 @@ const getPoorRatio = tagStatistic =>
   tagStatistic.total_count
     ? tagStatistic.poor_count / tagStatistic.total_count
     : 0;
+
+const hasEnoughSolves = ({total_count: count}) => count >= MIN_TAG_SOLVE_COUNT;
 
 /** 그 태그로 추천받을 때의 검색 키. 추천은 핵심 태그만 다뤄 나머지는 없다. */
 function findRecommendTag(platform, tag) {
@@ -135,16 +142,15 @@ function renderTagStatistics(container, {platform, tag_statistics: tags}) {
       '<p class="empty-note">리뷰를 받으면 태그마다 막힌 비율이 보입니다.</p>';
     return;
   }
-  const isEnough = ({total_count: count}) => count >= MIN_TAG_SOLVE_COUNT;
-  const enough = tags.filter(isEnough);
-  const few = tags.filter(tag => !isEnough(tag));
-  const enoughHtml = enough.length
-    ? buildTagTableHtml(platform, enough)
+  const enoughTags = tags.filter(hasEnoughSolves);
+  const fewTags = tags.filter(tag => !hasEnoughSolves(tag));
+  const enoughHtml = enoughTags.length
+    ? buildTagTableHtml(platform, enoughTags)
     : `<p class="empty-note">${MIN_TAG_SOLVE_COUNT}번 이상 리뷰받은 태그가 아직 없습니다.</p>`;
-  const fewHtml = few.length
-    ? `<details class="few-tags"${enough.length ? '' : ' open'}>
+  const fewHtml = fewTags.length
+    ? `<details class="few-tags"${enoughTags.length ? '' : ' open'}>
         <summary>리뷰가 ${MIN_TAG_SOLVE_COUNT}번보다 적어 비율이 정확하지 않은 태그</summary>
-        ${buildTagTableHtml(platform, few)}
+        ${buildTagTableHtml(platform, fewTags)}
       </details>`
     : '';
   container.innerHTML = enoughHtml + fewHtml;
@@ -163,19 +169,21 @@ function renderTagStatistics(container, {platform, tag_statistics: tags}) {
 // ── 반복되는 약점 ── 리뷰의 '개선할 점'을 서버가 유형으로 묶어 준다.
 
 async function loadWeaknesses(platform, token) {
-  const container = document.getElementById('stats-weaknesses');
+  const container = document.getElementById('statistics-weaknesses');
+  let data;
   try {
-    const data = await fetchJsonOk(
+    data = await fetchJsonOk(
       `/api/weaknesses?platform=${platform}`,
       undefined,
       '약점을 불러오지 못했습니다.'
     );
-    if (token !== statisticsToken) return;
-    renderWeaknesses(container, data.weaknesses);
   } catch (e) {
     if (token !== statisticsToken) return;
     showError(container, e.message);
+    return;
   }
+  if (token !== statisticsToken) return;
+  renderWeaknesses(container, data.weaknesses);
 }
 
 function buildWeaknessItemHtml(item) {

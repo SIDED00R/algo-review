@@ -67,4 +67,4 @@ def pick_random_problem(conditions: _Conditions) -> dict:
 @router.post("/api/problems/update", response_model=None)
 def update_problems() -> dict[str, dict[str, int]]:
     """확인한 지 일주일이 지난 사이트만 새 문제를 읽어 온다."""
-    return {"added": problem_catalog.update_due_catalogs()}
+    return {"added_counts": problem_catalog.update_due_catalogs()}

@@ -29,13 +29,13 @@ _COMPILED_TYPES = tuple((key, label, re.compile(pattern, re.I)) for key, label, 
 _OTHER_TYPE = ("other", "기타")
 
 # '별다른 단점을 찾을 수 없음'처럼 약점이 없다고 적은 문장은 세지 않는다.
-_NO_WEAKNESS_RE = re.compile(
+_NO_WEAKNESS = re.compile(
     r"(단점|부족한 점|문제점|개선할 점|개선점|약점|아쉬운 점)[^.]*(없|찾기 어렵|보이지 않|발견되지 않)"
 )
 
 
 def _is_weakness(text: object) -> bool:
-    return isinstance(text, str) and bool(text.strip()) and not _NO_WEAKNESS_RE.search(text)
+    return isinstance(text, str) and bool(text.strip()) and not _NO_WEAKNESS.search(text)
 
 
 def _classify(text: str) -> tuple[str, str]:

@@ -24,7 +24,7 @@
         loaded: false, // 저장본을 읽었거나 버튼으로 저장했는지. 그때만 자동 저장한다
         timer: null,
         dirtySinceMilliseconds: 0,
-        blankCode: '', // 빈 코드로 취급하는 내용(프로그램이 채운 문제 스텁)
+        blankCode: '', // setDraftBlank 로 받은 코드
         problem: null, // 저장본에 담을 title·tierName 을 든 객체. 제목이 나중에 바뀌어 저장할 때 읽는다
         pendingSave: null, // 자리를 떠나며 보낸 저장. 이것이 끝난 뒤에 저장본을 읽는다
       };
@@ -109,39 +109,41 @@
     // 저장본을 읽지 못한 자리는 자동으로 쓰지 않는다.
     if (!state.loaded && !manual) return;
     let code = window.getEditorValue(editorId);
-    // 손대지 않은 스텁은 빈 코드다 — 서버가 비어 있으면 건너뛰고, 저장본이 있으면 지운다.
     if (state.blankCode && code === state.blankCode) code = '';
     if (code === state.savedCode && !manual) return;
     const key = state.key;
     const token = state.token;
     setDraftStatus(editorId, '임시 저장 중...');
+    let data;
     try {
-      const data = await fetchJsonOk(
+      data = await fetchJsonOk(
         `/api/drafts/${encodeURIComponent(key)}`,
         buildSaveRequest(editorId, state.problem, code, keepalive),
         '임시 저장 실패'
       );
-      if (token !== state.token) return; // 그 사이 다른 자리로 옮겼다
-      state.savedCode = code;
-      state.loaded = true;
-      // updated_at 이 없으면 서버가 빈 코드를 받아 저장본을 지운 것이다.
-      setDraftStatus(
-        editorId,
-        data.updated_at
-          ? `임시 저장됨 ${formatDraftTime(data.updated_at)}`
-          : '저장할 코드가 없어 임시 저장본을 지웠습니다'
-      );
     } catch (e) {
       if (token !== state.token) return;
       setDraftStatus(editorId, `임시 저장 실패: ${e.message}`, true);
+      return;
     }
+    if (token !== state.token) return; // 그 사이 다른 자리로 옮겼다
+    state.savedCode = code;
+    state.loaded = true;
+    // updated_at 이 없으면 서버가 빈 코드를 받아 저장본을 지운 것이다.
+    setDraftStatus(
+      editorId,
+      data.updated_at
+        ? `임시 저장됨 ${formatDraftTime(data.updated_at)}`
+        : '저장할 코드가 없어 임시 저장본을 지웠습니다'
+    );
   }
 
   function scheduleDraftSave(editorId) {
     const state = getDraftState(editorId);
     if (!state.key) return;
-    if (!state.dirtySinceMilliseconds)
+    if (!state.dirtySinceMilliseconds) {
       state.dirtySinceMilliseconds = Date.now();
+    }
     clearTimeout(state.timer);
     if (Date.now() - state.dirtySinceMilliseconds >= MAX_WAIT_MILLISECONDS) {
       saveDraft(editorId, false);

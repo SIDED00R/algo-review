@@ -26,7 +26,6 @@ def list_reports(platform: str = "boj") -> dict[str, list[dict]]:
 def create_report(platform: str = "boj") -> dict:
     """리포트를 새로 만들어 저장하고 돌려준다."""
     # 입력 검증이 환경 검사보다 앞이다 — 반대면 키 없는 서버에서 잘못된 platform 이 500 이 된다.
-    # 플랫폼은 statistics.py 와 같이 명시 파라미터로 받는다.
     platform = require_platform(platform)
     require_openai_key()
 
@@ -39,7 +38,6 @@ def create_report(platform: str = "boj") -> dict:
     else:
         raise build_unsupported_platform_response(platform)
     if not tag_statistics:
-        # 자료 없음을 400 으로 낸다 — 프론트(report.js)가 이 코드를 안내 문구 조건으로 쓴다.
         raise HTTPException(status_code=400, detail="아직 저장된 기록이 없습니다.")
 
     # 대기 행은 판정이 없어 프롬프트에 '→ pending' 으로 새어 나간다 — 리포트에서는 제외한다.

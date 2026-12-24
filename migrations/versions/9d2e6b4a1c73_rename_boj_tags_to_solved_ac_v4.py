@@ -4,11 +4,8 @@ Revision ID: 9d2e6b4a1c73
 Revises: f4b7c2e19d05
 Create Date: 2026-12-03 23:00:00.000000
 
-solved.ac API v4 에서 태그 한국어 이름 일부가 바뀌었다. v3 시절 저장된 BOJ 행(reviews·solved_history)의
-태그 이름을 v4 이름으로 바꾼다 — 안 바꾸면 추천의 이름→key 변환이 실패해 그 태그의 추천이 빠지고,
-새로 저장되는 v4 이름과 태그 통계가 갈린다.
-
-tag_stats 는 reviews 의 캐시라 건드리지 않는다 — 기동 후 첫 get_tag_statistics() 가 전면 재계산한다.
+solved.ac API v4 에서 태그 한국어 이름 일부가 바뀌어, 저장된 BOJ 행(reviews·solved_history)을 v4 이름으로 바꾼다.
+안 바꾸면 추천의 이름→key 변환이 실패하고 태그 통계가 갈린다. tag_stats 는 첫 조회가 다시 계산한다.
 """
 
 import json

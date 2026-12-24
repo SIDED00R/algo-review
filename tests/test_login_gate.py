@@ -3,7 +3,7 @@
 import pytest
 
 import login_gate
-from login_gate import get_session_email, make_session
+from login_gate import SESSION_COOKIE, make_session
 
 _EMAIL = "me@gmail.com"
 
@@ -16,30 +16,41 @@ def login_on(monkeypatch):
     monkeypatch.setattr(login_gate.settings, "application_url", "https://app.example")
 
 
-@pytest.mark.parametrize("value", ["a.b", "메일.1.서명"], ids=["malformed", "non_ascii"])
-def test_get_session_email_invalid_value_returns_none(login_on, value):
+def _get_status_with_session(client, session: str) -> int:
+    """그 세션 쿠키로 로그인이 필요한 경로를 연 상태 코드. 비ASCII 값도 실으려고 헤더를 bytes 로 보낸다."""
+    cookie = f"{SESSION_COOKIE}={session}".encode()
+    return client.get("/auth/github/status", headers={"cookie": cookie}).status_code
+
+
+def test_login_gate_valid_session_opens_protected_path(client, login_on):
+    assert _get_status_with_session(client, make_session(_EMAIL)) == 200
+
+
+@pytest.mark.parametrize("session", ["a.b", "메일.1.서명"], ids=["malformed", "non_ascii"])
+def test_login_gate_invalid_session_value_returns_401(client, login_on, session):
     """비ASCII 값이 compare_digest 에 닿으면 TypeError 가 500 으로 샌다."""
-    assert get_session_email(value) is None
+    assert _get_status_with_session(client, session) == 401
 
 
-def test_get_session_email_forged_expiry_returns_none(login_on):
+def test_login_gate_forged_expiry_returns_401(client, login_on):
     encoded, _, signature = make_session(_EMAIL).split(".")
 
-    assert get_session_email(f"{encoded}.9999999999.{signature}") is None
+    assert _get_status_with_session(client, f"{encoded}.9999999999.{signature}") == 401
 
 
-def test_get_session_email_past_expiry_returns_none(login_on, monkeypatch):
-    session = make_session(_EMAIL)
-    monkeypatch.setattr(login_gate.time, "time", lambda: 10**12)
+def test_login_gate_past_expiry_returns_401(client, login_on, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(login_gate.time, "time", lambda: 0)
+        session = make_session(_EMAIL)
 
-    assert get_session_email(session) is None
+    assert _get_status_with_session(client, session) == 401
 
 
-def test_get_session_email_email_removed_from_allow_list_returns_none(login_on, monkeypatch):
+def test_login_gate_email_removed_from_allow_list_returns_401(client, login_on, monkeypatch):
     session = make_session(_EMAIL)
     monkeypatch.setattr(login_gate.settings, "login_allowed_emails", "other@gmail.com")
 
-    assert get_session_email(session) is None
+    assert _get_status_with_session(client, session) == 401
 
 
 def _disable_redirects(client):

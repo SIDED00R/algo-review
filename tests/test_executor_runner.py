@@ -6,10 +6,8 @@
 
 import io
 import os
-import pathlib
 import signal
 import subprocess
-import tempfile
 import time
 
 import pytest
@@ -32,13 +30,13 @@ def test_run_code_infinite_loop_returns_timeout_exit_code():
 
 
 @pytest.mark.skipif(os.name != "posix", reason="프로세스 그룹 종료는 POSIX 경로다")
-def test_run_code_orphaned_grandchild_is_killed_with_the_group():
+def test_run_code_orphaned_grandchild_is_killed_with_the_group(tmp_path):
     """자식이 손자를 남기고 먼저 끝나도 손자가 살아남으면 안 된다.
 
     직접 자식만 kill 하면 손자는 인스턴스 수명 동안 CPU 를 계속 쓴다 — 공개 엔드포인트에서는
     그 자체가 남용 경로다.
     """
-    marker = pathlib.Path(tempfile.mkdtemp()) / "grandchild-was-alive"
+    marker = tmp_path / "grandchild-was-alive"
     code = (
         "import subprocess, sys\n"
         f"subprocess.Popen([sys.executable, '-c', \"import time, pathlib; time.sleep(2);\"\n"
@@ -72,11 +70,14 @@ def test_run_code_as_container_init_kills_every_other_process(kills_as_container
     assert set(kills_as_container_init) == {(-1, signal.SIGKILL)}
 
 
+def _fail_to_start(thread):
+    raise RuntimeError("can't start new thread")
+
+
 @pytest.mark.skipif(os.name != "posix", reason="모든 프로세스 종료는 POSIX 경로다")
 def test_run_code_worker_thread_fails_to_start_kills_before_removing_temporary_directory(
     monkeypatch, kills_as_container_init, tmp_path
 ):
-    """제출 코드가 살아서 파일을 계속 만들면 임시 폴더 삭제가 끝나지 않아 종료에 닿지 못한다."""
     temporary_root = tmp_path / "executor"
     temporary_root.mkdir()
     directories_at_kill = []
@@ -86,12 +87,9 @@ def test_run_code_worker_thread_fails_to_start_kills_before_removing_temporary_d
         directories_at_kill.append(os.listdir(temporary_root))
         record_kill(pid, signal_number)
 
-    def fail_to_start(thread):
-        raise RuntimeError("can't start new thread")
-
     monkeypatch.setattr(runner.tempfile, "tempdir", str(temporary_root))
     monkeypatch.setattr(runner.os, "kill", kill)
-    monkeypatch.setattr(runner.threading.Thread, "start", fail_to_start)
+    monkeypatch.setattr(runner.threading.Thread, "start", _fail_to_start)
 
     with pytest.raises(RuntimeError):
         run_code("Python 3", "print('done')", "", 5)
@@ -103,14 +101,10 @@ def test_run_code_worker_thread_fails_to_start_kills_before_removing_temporary_d
 @pytest.mark.skipif(os.name != "posix", reason="자원 상한은 POSIX 에만 있다")
 def test_run_code_changed_limits_stops_the_container_and_refuses_next_run(monkeypatch, kills_as_container_init):
     """제출 코드가 실행기의 CPU 상한을 낮추면 다음 요청의 정답 코드가 중간에 죽는다."""
-    run_python = runner._run_python
-
-    def run_python_then_change_limits(*arguments):
-        result = run_python(*arguments)
-        monkeypatch.setattr(runner, "_INITIAL_LIMITS", [])
-        return result
-
-    monkeypatch.setattr(runner, "_run_python", run_python_then_change_limits)
+    read_limit = runner.resource.getrlimit
+    monkeypatch.setattr(
+        runner.resource, "getrlimit", lambda limit: (0, 0) if kills_as_container_init else read_limit(limit)
+    )
 
     result = run_code("Python 3", "print('done')", "", 5)
 

@@ -33,6 +33,5 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     if _has_space_complexity_column():
-        # batch 모드로 감싼다 — 구 SQLite(3.35 미만)는 DROP COLUMN 을 지원하지 않는다.
         with op.batch_alter_table("reviews") as batch_operations:
             batch_operations.drop_column("space_complexity")

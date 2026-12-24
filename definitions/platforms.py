@@ -1,4 +1,4 @@
-"""플랫폼 목록과 이름. 여러 층이 함께 쓰므로 db·clients 를 import 하지 않는 순수 값만 둔다."""
+"""플랫폼 목록과 이름, 이름의 정규화와 검사."""
 
 PLATFORMS = ("codeforces", "boj", "leetcode")
 
@@ -7,17 +7,22 @@ PLATFORM_LABELS = {"boj": "백준", "codeforces": "Codeforces", "leetcode": "Lee
 
 
 def normalize_platform(value: str, default: str = "boj") -> str:
-    """소문자로 정규화한다. 화이트리스트 검증은 하지 않는다. 호출부마다 실패 방식이
-    다르다(pydantic 은 ValueError, 라우터는 HTTPException 400)."""
+    """소문자로 정규화한다. 화이트리스트 검증은 하지 않는다.
+
+    호출부마다 실패 방식이 다르다(pydantic 은 ValueError, 라우터는 HTTPException 400).
+    """
     return (value or default).strip().lower()
 
 
 def is_supported_platform(value: str) -> bool:
+    """지원하는 플랫폼인지 본다. 정규화한 이름을 받는다."""
     return value in PLATFORMS
 
 
 def build_unsupported_platform_error(value: str) -> ValueError:
-    """플랫폼 분기의 else 가 던지는 예외. 분기가 2갈래 else 로 남으면 새 플랫폼이
-    에러 없이 다른 플랫폼 경로로 처리되므로, 모든 분기는 이것으로 끝난다."""
+    """플랫폼마다 할 일이 다른 분기의 else 가 던질 예외를 만든다.
+
+    이것으로 끝내지 않으면 새 플랫폼이 에러 없이 다른 플랫폼 경로로 처리된다.
+    """
     allowed = ", ".join(f"'{platform}'" for platform in PLATFORMS)
     return ValueError(f"지원하지 않는 플랫폼입니다: {value!r}. {allowed} 만 가능합니다.")

@@ -54,6 +54,10 @@ def _return_readme_sha(repository, path, token):
     return "sha123"
 
 
+def _fail_sha_lookup(repository, path, token):
+    raise requests.ConnectionError("network")
+
+
 @pytest.mark.parametrize(
     "arguments,fetcher,failure_value",
     [
@@ -77,10 +81,6 @@ def test_push_review_bundle_scrape_failure_with_existing_readme_raises_502_witho
 
 def test_push_review_bundle_readme_check_failure_raises_502_without_push(monkeypatch):
     """확인 자체가 실패하면 '있다'로 본다 — 불확실할 때 덮어쓰면 지켜야 할 문서를 지운다."""
-
-    def _fail_sha_lookup(repository, path, token):
-        raise requests.ConnectionError("network")
-
     monkeypatch.setattr(repository_upload.api_client, "get_boj_problem_sections", lambda *args, **kwargs: None)
     pushed = _install_github_doubles(monkeypatch, _fail_sha_lookup)
 
@@ -108,10 +108,7 @@ def test_api_push_review_blank_description_with_existing_readme_returns_502_with
 
 
 def test_push_review_bundle_stored_statement_markers_restore_three_readme_sections(monkeypatch):
-    """재푸시는 problem_statement 하나만 갖고 있어서, 쪼개지 않으면 ## 입력·## 출력 이 사라진다.
-
-    백필로 채운 백준 본문은 【문제】/【입력】/【출력】 을 한 덩어리로 묶고 있다.
-    """
+    """백필로 채운 백준 본문은 【문제】/【입력】/【출력】 을 한 덩어리로 묶고 있다."""
     stored = "【문제】\n두 정수 A와 B.\n\n【입력】\n첫 줄에 A와 B.\n\n【출력】\nA+B."
     monkeypatch.setattr(repository_upload.api_client, "get_boj_problem_sections", lambda *args, **kwargs: None)
     pushed = _install_github_doubles(monkeypatch, _return_readme_sha)

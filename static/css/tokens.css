@@ -38,7 +38,7 @@
   --neutral-muted: rgba(24, 36, 51, 0.05); /* 호버 칸 */
   --track: #e4eefa; /* 막대 빈 자리 */
 
-  /* 강조색 — 주 버튼·현재 메뉴·고른 탭·포커스에만 쓴다 */
+  /* 강조색 — 주 버튼, 고른 항목, 포커스, 막대와 그래프에 쓴다 */
   --accent: #066fd1;
   --accent-hover: #0562ba;
   --accent-deep: #07509a; /* 주 버튼 아래 면 */
@@ -61,7 +61,7 @@
   --s-6: 32px;
   --s-7: 48px;
 
-  /* 모서리 — 태그·인라인 코드 5 · 버튼·입력칸·메뉴 9 · 카드 12 · 떠 있는 창 16 */
+  /* 모서리 — xs 달력 칸·그래프 막대, sm 태그·인라인 코드, 기본 버튼·입력칸·메뉴, lg 카드·연습장·펼친 목록, xl 기록 창·찾기 창·오늘 풀 문제 */
   --r-xs: 3px;
   --r-sm: 5px;
   --r: 9px;
@@ -73,12 +73,16 @@
   --bw: 1px;
   --bw-2: 2px;
   --bw-3: 3px; /* 고른 탭의 아래줄 */
+  --bw-checkbox: 1.5px;
+  --bw-route: 5px; /* 오늘 풀 문제 그림의 이어진 길 */
+  --bw-donut: 26px;
   --ring-offset: 2px;
   --underline-offset: 3px;
 
   /* 높이 */
   --h-sm: 34px; /* 작은 버튼·페이지 버튼 */
   --h-control: 40px; /* 버튼·입력칸·드롭다운 */
+  --h-lg: 46px; /* 큰 버튼 */
   --h-badge: 22px;
   --h-tab: 42px; /* 메뉴 항목·탭 */
   --h-row: 46px; /* 표의 줄 */
@@ -91,10 +95,11 @@
   --icon-sm: 14px;
   --icon: 18px;
   --icon-menu: 19px;
+  --icon-baseline: -2px; /* 글줄 안의 아이콘을 글자 높이에 맞춘다 */
   --spinner: 14px;
   --spinner-sm: 11px;
 
-  /* 육각형 난이도 배지 — 폭. 높이는 폭의 1.1 배, 글자는 0.3 배(네 글자부터 0.24 배) */
+  /* 육각형 난이도 배지의 폭. 높이와 글자 크기는 components.css 가 폭에서 구한다 */
   --hexagon-sm: 36px;
   --hexagon: 44px;
   --hexagon-lg: 52px;
@@ -106,12 +111,54 @@
   --w-page: 1240px;
   --pad-page-y: 26px;
   --pad-page-x: 34px;
+  --pad-work-x: 22px; /* 코드를 쓰는 화면의 머리줄과 문제·리뷰 칸 */
+  --pad-editor-x: 18px;
+  --pad-editor-bar-start: 10px;
+  --h-mobile-bar: 54px;
 
-  /* 부품 하나에서만 쓰는 치수. 이름이 쓰는 곳이다 */
+  /* 메뉴 */
+  --pad-sidebar-x: 14px;
+  --pad-sidebar-folded-x: 10px;
+  --pad-brand-x: 10px;
+  --h-sidebar-search: 38px;
+  --w-menu-folded: 44px;
+  --w-key-min: 20px;
+  --gap-icon: 11px;
+  --gap-icon-sm: 9px;
+
+  /* 버튼·입력칸·드롭다운 */
+  --pad-button-x: 15px;
+  --pad-button-x-sm: 13px;
+  --pad-button-x-lg: 26px;
+  --pad-pager-x: 11px;
+  --pad-control-x: 13px;
+  --pad-search-start: 38px; /* 돋보기 자리 */
+  --pad-dropdown-end: 10px;
+  --pad-dropdown-item-x: 9px;
+  --w-checkbox: 18px;
+  --w-checkbox-mark: 9px;
+  --h-checkbox-mark: 5px;
+
+  /* 줄과 묶음 */
+  --gap-tight: 6px;
+  --gap-toolbar: 10px;
+  --gap-tabs: 24px;
+  --gap-item: 14px;
+  --h-item: 69px;
+  --pad-item-y: 10px;
+  --h-ledger-row: 38px;
+  --w-badge-min: 32px;
+  --w-cell-title-min: 160px;
+  --w-summary-mark: 7px; /* 접는 칸의 화살표 */
+
+  /* 부품 치수. 이름이 쓰는 곳이다 */
   --w-filter: 200px;
   --w-popover: 280px;
   --w-modal: 900px;
+  --pad-modal: 26px;
   --w-finder: 760px;
+  --pad-finder-x: 22px;
+  --pad-finder-item-x: 14px;
   --h-finder-input: 64px;
   --finder-top: 11vh;
   --h-finder-max: 68vh;
@@ -123,9 +170,19 @@
   --w-problem-card: 306px; /* 추천 카드의 최소 폭 */
   --w-summary-min: 170px;
   --w-report-list: 190px;
+  --pad-report-list: 10px;
+  --pad-report-card-y: 26px;
   --w-donut: 158px;
+  --gap-level-summary: 22px;
+  --h-level-table-head: 30px;
+  --h-level-table-row: 44px;
+  --w-level-mark: 11px;
+  --gap-level-mark: 7px;
   --w-share: 180px; /* 태그 표의 비율 막대 */
+  --w-share-min: 36px;
   --h-today: 146px;
+  --pad-today-x: 28px;
+  --gap-today-actions: 28px;
   --w-today-art: 176px;
   --w-switch: 36px;
   --h-switch: 20px;
@@ -137,7 +194,10 @@
   --h-hint-max: 220px;
   --h-textarea-sm: 64px;
   --h-editor-mobile: 340px;
-  --w-ledger-seq: 3rem;
+  --h-formula-max: 2.8em;
+  --w-sample-min: 200px;
+  --w-test-case-min: 150px;
+  --w-ledger-sequence: 3rem;
   --w-ledger-date: 6.5rem;
   --w-ledger-language: 9rem;
   --w-activity-cell: 11px;
@@ -147,7 +207,7 @@
   --chart-point: 3px; /* chart-canvas.js 가 읽는다 */
   --chart-point-hover: 5px;
 
-  /* 좌우 분할 — 손잡이 폭과 칸의 최소 크기. problem-modal.js·review.js 가 끌기 범위로 읽는다 */
+  /* 좌우·상하 분할 — 손잡이 폭과 칸의 최소 크기. problem-modal.js·review.js 가 끌기 범위로 읽는다 */
   --pm-split-w: 9px;
   --pm-left-min: 300px;
   --pm-right-min: 380px;
@@ -164,6 +224,7 @@
   --h-scratch-result-min: 72px;
 
   /* 움직임 */
+  --dur-none: 0.001ms; /* 움직임 줄이기 설정 */
   --dur: 120ms;
   --dur-slow: 220ms;
   --dur-spin: 600ms;
@@ -188,11 +249,14 @@
   --fs-xs: 12.5px;
   --fs-sm: 13.5px;
   --fs-md: 14px;
+  --fs-item-title: 15px; /* 줄 목록의 제목 */
   --fs-base: 16px; /* 카드 제목 */
   --fs-lg: 18px;
   --fs-xl: 20px;
   --fs-title: 26px; /* 화면 제목 */
+  --fs-donut-total: 30px;
   --fs-code-inline: 90%;
+  --letter-spacing-title: -0.01em;
 }
 
 /* ══ 데이터 색 ══ 난이도·사이트·판정·상태·차트. 이름 하나가 글자·육각형·표 배지에 함께 쓰인다. */
@@ -220,13 +284,13 @@
   --site-codeforces: #c93a2c;
   --site-leetcode: #a86200;
 
-  --eff-good: #12804a;
-  --eff-ok: #96660a;
-  --eff-poor: #c93a2c;
+  --efficiency-good: #12804a;
+  --efficiency-ok: #96660a;
+  --efficiency-poor: #c93a2c;
 
   /* 상태(성공·위험) — 판정과 값이 같아도 뜻이 달라 이름을 나눈다 */
-  --status-ok: var(--eff-good);
-  --status-danger: var(--eff-poor);
+  --status-ok: var(--efficiency-good);
+  --status-danger: var(--efficiency-poor);
 
   /* 통계 도넛 — 넓은 면이라 글자용 색보다 밝다. 이웃한 등급은 색약이어도 구분되는 색이다 */
   --chart-bronze: #b5652b;
@@ -310,9 +374,9 @@
   --site-codeforces: #f79a92;
   --site-leetcode: #efb877;
 
-  --eff-good: #7dd6a4;
-  --eff-ok: #ecc36f;
-  --eff-poor: #f79a92;
+  --efficiency-good: #7dd6a4;
+  --efficiency-ok: #ecc36f;
+  --efficiency-poor: #f79a92;
 
   --chart-bronze: #c97b42;
   --chart-silver: #8ba3bd;
@@ -339,4 +403,14 @@
   --code-comment: #9fb0c4;
 
   --formula-image-filter: invert(1);
+}
+
+/* 좁은 화면에서 줄어드는 값 */
+@media (max-width: 860px) {
+  :root {
+    --pad-page-y: 16px;
+    --pad-page-x: 14px;
+    --fs-title: 22px;
+    --s-5: 16px;
+  }
 }

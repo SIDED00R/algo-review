@@ -4,7 +4,7 @@ import pytest
 
 import db
 from config import settings
-from llm import problem_tutor
+from llm import claude_client
 from routes import problem_hint
 
 
@@ -23,8 +23,9 @@ def _save_review(reference):
 
 
 def test_save_review_saved_problem_removes_only_reviewed_one():
-    for platform, reference in (("boj", "1000"), ("boj", "1001"), ("codeforces", "1000A")):
-        db.save_problem_for_later(platform, reference, 0, "제목", "")
+    db.save_problem_for_later("boj", "1000", 0, "제목", "")
+    db.save_problem_for_later("boj", "1001", 0, "제목", "")
+    db.save_problem_for_later("codeforces", "1000A", 0, "제목", "")
 
     _save_review("1000")
 
@@ -44,11 +45,12 @@ def hint_client(minimal_application, monkeypatch):
     monkeypatch.setattr(settings, "openai_api_key", "test")
     calls = []
 
-    def write_hint(*arguments):
-        calls.append(arguments)
+    def complete(system_prompt, user_prompt):
+        calls.append(user_prompt)
         return f"{len(calls)}번째 호출"
 
-    monkeypatch.setattr(problem_tutor, "write_hint", write_hint)
+    monkeypatch.setattr(claude_client, "is_configured", lambda: True)
+    monkeypatch.setattr(claude_client, "complete", complete)
     application = minimal_application(problem_hint.router)
 
     def reveal(step):

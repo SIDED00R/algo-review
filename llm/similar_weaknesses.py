@@ -18,10 +18,10 @@ _TASK_PREFIX = "task: sentence similarity | query: "
 _MAX_DISTANCE = 0.10
 # 한 요청에 임베딩할 문장 수. Gemini 무료 등급은 문장 하나를 요청 1건으로 세고 분당 100건, 하루 1,000건을 받는다(실측).
 _BATCH_SIZE = 25
-_SHOWN_PROBLEMS = 3
+_SHOWN_PROBLEM_COUNT = 3
 
 
-def embed_missing_weaknesses(first_review_id: int | None = None) -> int:
+def _embed_missing_weaknesses(first_review_id: int | None = None) -> int:
     """벡터가 없는 회차를 최근 것부터 한 요청 분량만 임베딩하고 그 문장 수를 돌려준다.
 
     first_review_id 회차가 남아 있으면 그것부터 한다. 한 회차의 문장은 나누지 않는다.
@@ -59,14 +59,14 @@ def embed_missing_weaknesses(first_review_id: int | None = None) -> int:
 def find_similar_weaknesses(review_id: int) -> list[dict]:
     """그 회차의 지적 가운데 지난 문제에서도 받은 것을 [{weakness, problem_count, items}] 로 돌려준다.
 
-    items 는 문제마다 가장 가까운 지적 하나씩, 가까운 것부터 _SHOWN_PROBLEMS 개다.
+    items 는 문제마다 가장 가까운 지적 하나씩, 가까운 것부터 _SHOWN_PROBLEM_COUNT 개다.
     임베딩하지 못하면 이미 저장된 벡터만으로 찾는다. 임베딩 모델을 정하지 않았으면 빈 목록이다.
     """
     model = settings.openai_embedding_model
     if not model:
         return []
     try:
-        embed_missing_weaknesses(review_id)
+        _embed_missing_weaknesses(review_id)
     except (OpenAIError, ValueError) as e:
         logger.warning("약점 임베딩 실패, 저장된 것만으로 찾는다: %s: %s", type(e).__name__, e)
 
@@ -75,6 +75,6 @@ def find_similar_weaknesses(review_id: int) -> list[dict]:
         problems = groups.setdefault(match.pop("weakness"), {})
         problems.setdefault((match["platform"], match["problem_reference"]), match)
     return [
-        {"weakness": weakness, "problem_count": len(problems), "items": list(problems.values())[:_SHOWN_PROBLEMS]}
+        {"weakness": weakness, "problem_count": len(problems), "items": list(problems.values())[:_SHOWN_PROBLEM_COUNT]}
         for weakness, problems in groups.items()
     ]

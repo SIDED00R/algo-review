@@ -57,14 +57,21 @@ def test_api_execute_with_executor_sends_identity_token_for_executor_audience(mo
 
     assert response.json() == _RUN_RESULT
     # audience 가 실행 서비스 URL 이 아니면 실행 서비스가 401 을 준다.
-    assert sent == [(f"{_URL}/run", _REQUEST, {"Authorization": f"Bearer tok:{_URL}"})]
+    assert sent == [
+        (
+            "https://executor.example.run.app/run",
+            _REQUEST,
+            {"Authorization": "Bearer tok:https://executor.example.run.app"},
+        )
+    ]
+
+
+def _refuse_connection(*args, **kwargs):
+    raise requests.ConnectionError(f"failed to connect to {_URL} with Bearer tok")
 
 
 def test_api_execute_unreachable_executor_detail_omits_url_and_token(monkeypatch, executor_up, client):
-    def fake_post(*args, **kwargs):
-        raise requests.ConnectionError(f"failed to connect to {_URL} with Bearer tok")
-
-    monkeypatch.setattr(execute_route.requests, "post", fake_post)
+    monkeypatch.setattr(execute_route.requests, "post", _refuse_connection)
 
     response = client.post("/api/execute", json=_REQUEST)
 

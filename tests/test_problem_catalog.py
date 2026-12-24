@@ -1,4 +1,4 @@
-"""문제 목록 — 새 문제만 더하는 수집, 찾기 조건, 검색어 해석."""
+"""문제 목록 — 새 문제를 더하고 늦게 붙는 난이도를 채우는 수집, 찾기 조건, 검색어 해석."""
 
 from datetime import datetime
 from types import SimpleNamespace
@@ -51,13 +51,15 @@ def set_now(monkeypatch):
     return _apply
 
 
-def test_update_catalog_boj_many_new_problems_still_refreshes_earlier_level(boj_site):
+def test_update_due_catalogs_boj_many_new_problems_still_refreshes_earlier_level(boj_site, set_now):
     """새 백준 문제는 난이도가 며칠 뒤에 붙는다. 그 사이 새 문제가 많이 올라와도 다음 확인이 채운다."""
-    assert problem_catalog.update_catalog("boj") == (3, True)
+    set_now("2026-01-01T00:00:00+00:00")
+    assert problem_catalog.update_due_catalogs() == {"boj": 3, "codeforces": 0, "leetcode": 0}
     boj_site[2] = _build_problem(1002, level=12)
     boj_site.extend(_build_problem(number, level=0) for number in range(1003, 1303))
 
-    assert problem_catalog.update_catalog("boj") == (300, True)
+    set_now("2026-01-08T00:00:00+00:00")
+    assert problem_catalog.update_due_catalogs() == {"boj": 300, "codeforces": 0, "leetcode": 0}
 
     assert db.get_problem("boj", "1002")["tier"] == 12
     assert db.get_problem("boj", "1302")["tier"] == 0
@@ -75,13 +77,14 @@ def test_update_due_catalogs_within_a_week_does_not_read_sites_again(boj_site, s
     assert problem_catalog.update_due_catalogs() == {"boj": 1, "codeforces": 0, "leetcode": 0}
 
 
-def test_update_due_catalogs_boj_failed_reads_only_boj_again_after_ten_minutes(boj_site, set_now, monkeypatch):
-    def _refuse(number):
-        raise requests.HTTPError(response=SimpleNamespace(status_code=403))
+def _refuse_request(number):
+    raise requests.HTTPError(response=SimpleNamespace(status_code=403))
 
+
+def test_update_due_catalogs_boj_failed_reads_only_boj_again_after_ten_minutes(boj_site, set_now, monkeypatch):
     set_now("2026-01-01T00:00:00+00:00")
     with monkeypatch.context() as outage:
-        outage.setattr(problem_catalog.api_client, "list_boj_problems_after", _refuse)
+        outage.setattr(problem_catalog.api_client, "list_boj_problems_after", _refuse_request)
         assert problem_catalog.update_due_catalogs() == {"codeforces": 0, "leetcode": 0}
 
     set_now("2026-01-01T00:10:00+00:00")
@@ -136,5 +139,5 @@ def test_search_problems_unsolved_in_level_range_excludes_solved_problem(three_p
         ("골드", "codeforces", ProblemQuery("codeforces", None, None, ["골드"])),
     ],
 )
-def test_parse_problem_query_splits_level_from_words(text, platform, expected):
+def test_parse_problem_query_level_mixed_with_words_splits_level_from_words(text, platform, expected):
     assert parse_problem_query(text, platform) == expected

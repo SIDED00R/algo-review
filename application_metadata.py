@@ -1,7 +1,6 @@
 """화면이 쓰는 선택지·등급표·난이도 범위 — 서버의 원본에서 만들어 페이지에 실어 보낸다.
 
-화면(HTML·JS)은 이 목록을 다시 적지 않는다. 서버가 검증하는 값(가져오기 개수 상한·페이지 크기·난이도 범위)은
-검증하는 쪽의 상수를 그대로 읽는다.
+화면(HTML·JS)은 이 목록을 다시 적지 않고, 서버가 검증하는 상한·범위는 검증하는 쪽의 상수를 그대로 읽는다.
 """
 
 import json
@@ -27,7 +26,9 @@ from routes.api_schemas import (
     CODEFORCES_IMPORT_DEFAULT,
     LEETCODE_IMPORT_COUNTS,
     LEETCODE_IMPORT_DEFAULT,
-    MAX_NOTE_LENGTH,
+    MAX_ANSWER_CHARACTERS,
+    MAX_ASK_TURN_COUNT,
+    MAX_NOTE_CHARACTERS,
 )
 from services.recommender import DIFFICULTY_RATINGS, DISLIKE
 
@@ -64,19 +65,19 @@ _PROBLEM_STATUSES = (
 
 
 def _build_boj_levels() -> tuple[list[dict], list[dict]]:
-    steps = len(TIER_STEPS)
+    step_count = len(TIER_STEPS)
     groups, levels = [], []
     for group_index, (key, name, label, letter) in enumerate(TIER_GROUPS):
-        low = group_index * steps + 1
-        groups.append({"key": key, "name": name, "label": label, "low": low, "high": low + steps - 1})
-        for step_index in range(steps):
+        low = group_index * step_count + 1
+        groups.append({"key": key, "name": name, "label": label, "low": low, "high": low + step_count - 1})
+        for step_index in range(step_count):
             tier = low + step_index
             levels.append(
                 {
                     "value": tier,
                     "name": TIER_NAMES[tier],
                     "label": TIER_LABELS[tier],
-                    "short": f"{letter}{steps - step_index}",
+                    "short": f"{letter}{step_count - step_index}",
                     "group": key,
                 }
             )
@@ -119,7 +120,7 @@ def _build_leetcode_levels() -> tuple[list[dict], list[dict]]:
 
 
 def _build_platform_levels() -> tuple[dict, dict]:
-    """플랫폼별 (등급 묶음, 난이도 목록)."""
+    """플랫폼별 (등급 묶음, 난이도 목록)을 만든다."""
     level_groups, levels = {}, {}
     level_builders = (
         ("boj", _build_boj_levels),
@@ -164,8 +165,10 @@ def _build_application_metadata() -> dict:
         "difficulty_ratings": [{"key": key, "label": label} for key, label in DIFFICULTY_RATINGS],
         "recommend_dislike": {"key": DISLIKE[0], "label": DISLIKE[1]},
         "hint_steps": [name for name, _scope in HINT_STEPS],
-        "max_note_length": MAX_NOTE_LENGTH,
-        # 기록 탭 난이도 필터의 '난이도 없음' 그룹(백준 티어 0).
+        "max_note_characters": MAX_NOTE_CHARACTERS,
+        "max_answer_characters": MAX_ANSWER_CHARACTERS,
+        "max_ask_turn_count": MAX_ASK_TURN_COUNT,
+        # 기록 탭과 가져온 문제 표의 난이도 필터가 쓰는 '난이도 없음' 그룹(백준 티어 0).
         "unrated_group": {"key": "unrated", "name": TIER_NAMES[0], "label": TIER_NAMES[0], "low": 0, "high": 0},
     }
 

@@ -49,7 +49,7 @@ async function toggleSavedProblem(button) {
   button.disabled = true;
   try {
     if (isSaved) await removeSavedProblem(platform, reference);
-    else
+    else {
       await postJson(
         '/api/saved-problems',
         {
@@ -61,17 +61,19 @@ async function toggleSavedProblem(button) {
         },
         '저장하지 못했습니다.'
       );
-    savedProblemsToken++;
-    if (isSaved) savedProblemKeys.delete(key);
-    else savedProblemKeys.add(key);
-    syncSaveButtons();
-    // 추천 탭의 '저장한 문제' 개수와 목록이 듣는다.
-    document.dispatchEvent(new CustomEvent('saved-problems-changed'));
+    }
   } catch (e) {
     alert(e.message);
+    return;
   } finally {
     button.disabled = false;
   }
+  savedProblemsToken++;
+  if (isSaved) savedProblemKeys.delete(key);
+  else savedProblemKeys.add(key);
+  syncSaveButtons();
+  // 추천 탭의 '저장한 문제' 개수와 목록이 듣는다.
+  document.dispatchEvent(new CustomEvent('saved-problems-changed'));
 }
 
 function removeSavedProblem(platform, reference) {
@@ -90,10 +92,12 @@ async function bindSaveButtons(container) {
     button.addEventListener('click', () => toggleSavedProblem(button));
   });
   const token = savedProblemsToken;
+  let data;
   try {
-    const data = await fetchJsonOk('/api/saved-problems', undefined, '');
-    if (token === savedProblemsToken) rememberSavedProblems(data.problems);
+    data = await fetchJsonOk('/api/saved-problems', undefined, '');
   } catch {
     // 저장된 표시만 비어 보인다. 누르면 저장은 그대로 동작한다.
+    return;
   }
+  if (token === savedProblemsToken) rememberSavedProblems(data.problems);
 }

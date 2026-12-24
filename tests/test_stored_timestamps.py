@@ -36,7 +36,6 @@ def _index_by_search_tag(candidates):
 
 
 def test_parse_stored_bare_timestamp_returns_utc():
-    """오프셋 없이 저장된 옛 행은 전부 Cloud Run(UTC)이 쓴 것이다."""
     assert parse_stored("2026-08-21T23:00:00") == datetime(2026, 8, 21, 23, tzinfo=UTC)
 
 

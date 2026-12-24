@@ -1,9 +1,6 @@
-"""code_drafts 테이블 CRUD — 에디터 임시 저장본.
+"""code_drafts 테이블 CRUD — 에디터 임시 저장본. 키 형식은 db/tables.py 의 CodeDraft 에 있다."""
 
-키 하나가 에디터 자리 하나다(문제 뷰어 `{platform}:{reference}`, 언어별 풀이 모드
-`{platform}:{reference}:{language}`, 코드 리뷰 탭 `review`).
-빈 코드는 저장하지 않고 행을 지운다.
-"""
+import logging
 
 from sqlalchemy import exists, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -14,8 +11,11 @@ from definitions.difficulty_levels import build_level_name
 from definitions.platforms import PLATFORMS
 from timestamps import get_utc_now_iso
 
+logger = logging.getLogger("uvicorn.error")
+
 
 def get_draft(draft_key: str) -> dict | None:
+    """저장본 하나. 없으면 None."""
     with open_session() as session:
         draft = session.get(CodeDraft, draft_key)
         if draft is None:
@@ -34,7 +34,9 @@ def get_unfinished_drafts(limit: int) -> list[dict]:
 
     저장본은 문제를 끝낸 뒤에도 남는다. 일반 모드는 리뷰, 언어별 풀이 모드는 그 언어의 풀이 저장이 끝이고,
     그 뒤로 고치지 않은 저장본은 뺀다.
-    `solution_language` 는 언어별 풀이 모드의 언어이고 일반 모드면 빈 문자열이다.
+
+    Returns:
+        저장본 목록. `solution_language` 는 언어별 풀이 모드의 언어이고 일반 모드면 빈 문자열이다.
     """
     problem_key = Review.platform + ":" + Review.problem_reference
     solution_key = (
@@ -89,8 +91,8 @@ def save_draft(
     }
     try:
         _merge_draft(draft)
-    except IntegrityError:
-        # merge 는 SELECT 후 없으면 INSERT 다. 재시도 시점에는 행이 있어 UPDATE 가 된다.
+    except IntegrityError as e:
+        logger.warning("임시 저장 키 충돌, 다시 저장한다 (시도 1/2): %s", e)
         _merge_draft(draft)
     return now
 

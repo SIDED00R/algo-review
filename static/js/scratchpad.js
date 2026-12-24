@@ -10,24 +10,24 @@
   const resultElement = document.getElementById('scratch-result');
   // 처음 열 때 오른쪽 아래에 둔다. 그 뒤로는 사용자가 옮긴 자리를 유지한다.
   const EDGE_GAP_PIXELS = 16;
-  let isPlaced = false;
-  let dragOffset = null;
-
   // 판정은 예제 실행과 같다(viewer-samples.js). 비교할 기대 출력이 없어 exit 0 은 '통과'가 아니라 '정상 종료'다.
   const VERDICT_LABELS = {...SAMPLE_VERDICT_LABELS, pass: '정상 종료'};
 
+  let isPlaced = false;
+  let dragOffset = null;
+
   // 창 전체가 뷰포트 안에 남도록 자리를 누른다. 창이 뷰포트보다 크면(max-width/height 가 막는다) 0 이다.
-  function moveTo(left, top) {
-    const maxLeft = Math.max(
+  function moveTo(leftPixels, topPixels) {
+    const maxLeftPixels = Math.max(
       0,
       document.documentElement.clientWidth - scratchWindow.offsetWidth
     );
-    const maxTop = Math.max(
+    const maxTopPixels = Math.max(
       0,
       document.documentElement.clientHeight - scratchWindow.offsetHeight
     );
-    scratchWindow.style.left = `${Math.min(Math.max(0, left), maxLeft)}px`;
-    scratchWindow.style.top = `${Math.min(Math.max(0, top), maxTop)}px`;
+    scratchWindow.style.left = `${Math.min(Math.max(0, leftPixels), maxLeftPixels)}px`;
+    scratchWindow.style.top = `${Math.min(Math.max(0, topPixels), maxTopPixels)}px`;
   }
 
   function keepInView() {
@@ -96,14 +96,16 @@
       return;
     }
     // 포커스를 가진 버튼을 막으면 포커스가 body 로 떨어진다 — 먼저 에디터로 옮긴다.
-    if (document.activeElement === runButton)
+    if (document.activeElement === runButton) {
       window.codeMirrorEditors['scratch-code']?.focus();
+    }
     runButton.disabled = true;
     runButton.textContent = '실행 중...';
     resultElement.innerHTML =
       '<div class="test-case pending"><span class="spinner spinner-sm"></span> 실행 중...</div>';
+    let result;
     try {
-      const result = await fetchJsonOk(
+      result = await fetchJsonOk(
         '/api/execute',
         {
           method: 'POST',
@@ -117,13 +119,14 @@
         },
         '실행 실패'
       );
-      resultElement.innerHTML = renderResult(result);
     } catch (e) {
       resultElement.innerHTML = `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
+      return;
     } finally {
       runButton.disabled = false;
       runButton.textContent = '실행';
     }
+    resultElement.innerHTML = renderResult(result);
   }
 
   // ── 끌어서 옮기기 ── 포인터 캡처라 커서가 창 밖으로 빨리 나가도 놓치지 않는다.
@@ -166,7 +169,6 @@
     .addEventListener('click', closeScratchWindow);
   runButton.addEventListener('click', runScratchCode);
 
-  // 포커스 트랩·초기 포커스·닫을 때 복원은 공통 모듈이 맡는다. 에디터가 든 창이라 Esc 로 닫지 않는다(닫기는 ✕ 버튼).
   registerModal('scratch-window', closeScratchWindow, {
     initialFocus: '#scratch-code textarea',
     escapeCloses: false,

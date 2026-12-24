@@ -31,19 +31,20 @@ function setStatementPanelsLocked(isLocked) {
 
 /** openProblemModal 이 문제를 열 때 부른다. 앞 문제의 저장하지 않은 메모를 저장하고 새 문제의 기록을 읽는다. */
 function resetProblemPanels(problem) {
-  flushProblemNote();
+  const noteSaved = flushProblemNote();
   panelProblem = problem;
   showViewerPanel(STATEMENT_PANEL);
   setStatementPanelsLocked(true);
   document.getElementById('pm-past-count').textContent = '';
-  loadProblemRecord(problem);
+  loadProblemRecord(problem, noteSaved);
 }
 
 /** 풀이 창이 열려 있으면 그 문제의 메모와 지난 제출을 다시 읽는다. 기록 창에서 바꾼 뒤에 부른다. */
 function refreshProblemPanels() {
   const viewer = document.getElementById('problem-modal');
-  if (panelProblem && !viewer.classList.contains('hidden'))
+  if (panelProblem && !viewer.classList.contains('hidden')) {
     loadProblemRecord(panelProblem);
+  }
 }
 
 /** 본문을 그린 뒤 부른다. */
@@ -51,14 +52,16 @@ function unlockStatementPanels() {
   setStatementPanelsLocked(false);
 }
 
-/** 그 문제의 메모·즐겨찾기와 지난 제출을 읽어 두 탭을 채운다. */
-async function loadProblemRecord(problem) {
+/** 그 문제의 메모·즐겨찾기와 지난 제출을 읽어 두 탭을 채운다. noteSaved 는 먼저 끝나야 하는 메모 저장이다. */
+async function loadProblemRecord(problem, noteSaved = null) {
   const noteContainer = document.getElementById('pm-note');
   const pastContainer = document.getElementById('pm-past');
   noteContainer.innerHTML = '<p class="hint">불러오는 중...</p>';
   pastContainer.innerHTML = noteContainer.innerHTML;
+  await noteSaved;
+  let data;
   try {
-    const data = await fetchJsonOk(
+    data = await fetchJsonOk(
       buildProblemUrl(
         '/api/reviews/problem',
         problem.platform,
@@ -67,20 +70,21 @@ async function loadProblemRecord(problem) {
       undefined,
       '지난 기록을 불러오지 못했습니다.'
     );
-    if (panelProblem !== problem) return;
-    noteContainer.innerHTML = `${buildNoteHtml(data.mark.note)}${buildFavoriteButtonHtml()}`;
-    bindProblemMark(
-      noteContainer,
-      problem.platform,
-      problem.reference,
-      data.mark
-    );
-    renderPastSubmissions(pastContainer, problem, data.reviews);
   } catch (e) {
     if (panelProblem !== problem) return;
     showErrorIn(noteContainer, e.message);
     showErrorIn(pastContainer, e.message);
+    return;
   }
+  if (panelProblem !== problem) return;
+  noteContainer.innerHTML = `${buildNoteHtml(data.mark.note)}${buildFavoriteButtonHtml()}`;
+  bindProblemMark(
+    noteContainer,
+    problem.platform,
+    problem.reference,
+    data.mark
+  );
+  renderPastSubmissions(pastContainer, problem, data.reviews);
 }
 
 /** 숨은 탭에 오류를 넣는다. showError 는 컨테이너를 보이게 해 고르지 않은 탭이 함께 뜬다. */
@@ -101,8 +105,8 @@ function renderPastSubmissions(container, problem, reviews) {
   container.innerHTML = `<div class="ledger">${reviews
     .map(
       (review, i) => `
-      <button type="button" class="ledger-row">
-        <span class="ledger-seq">${reviews.length - i}차</span>
+      <button type="button" class="ledger-row is-clickable">
+        <span class="ledger-sequence">${reviews.length - i}차</span>
         <span>${escapeHtml(formatLocalDate(review.created_at))}</span>
         <span class="ledger-meta">${escapeHtml([review.language, review.complexity].filter(Boolean).join(', '))}</span>
         ${buildEfficiencyHtml(review.efficiency)}

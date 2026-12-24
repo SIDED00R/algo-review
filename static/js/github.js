@@ -34,27 +34,27 @@ function showConnectedGithubUi(
 }
 
 async function loadGithubRepositories(repositorySelect, targetRepository) {
+  let repositoryData;
   try {
-    const repositoryData = await fetchJsonOk(
+    repositoryData = await fetchJsonOk(
       '/auth/github/repos',
       undefined,
       '저장소 목록 로딩 실패'
     );
-    const repositories = (repositoryData.repositories || []).map(
-      repository => ({
-        value: repository.full_name,
-        label: `${repository.full_name}${repository.private ? ' (비공개)' : ''}`,
-      })
-    );
-    fillSelect(
-      repositorySelect,
-      [{value: '', label: '저장소 선택...'}].concat(repositories),
-      targetRepository || ''
-    );
   } catch (e) {
     // 실패 이유를 option 으로 보인다 — 삼키면 빈 select 만 남아 원인을 알 수 없다.
     fillSelect(repositorySelect, [{value: '', label: e.message}]);
+    return;
   }
+  const repositories = (repositoryData.repositories || []).map(repository => ({
+    value: repository.full_name,
+    label: `${repository.full_name}${repository.private ? ' (비공개)' : ''}`,
+  }));
+  fillSelect(
+    repositorySelect,
+    [{value: '', label: '저장소 선택...'}].concat(repositories),
+    targetRepository || ''
+  );
 }
 
 async function saveGithubRepository(repository) {
@@ -69,15 +69,16 @@ async function saveGithubRepository(repository) {
       },
       '저장소 변경 실패'
     );
-    if (messageElement) {
-      messageElement.textContent = '저장소를 저장했습니다.';
-      messageElement.className = 'action-msg ok';
-    }
   } catch (e) {
     if (messageElement) {
       messageElement.textContent = e.message;
       messageElement.className = 'action-msg bad';
     }
+    return;
+  }
+  if (messageElement) {
+    messageElement.textContent = '저장소를 저장했습니다.';
+    messageElement.className = 'action-msg ok';
   }
 }
 
@@ -85,31 +86,30 @@ async function loadGithubStatus() {
   const iconButton = document.getElementById('github-icon-btn');
   const statusBadge = document.getElementById('github-status-badge');
   const connectInner = document.getElementById('github-connect-inner');
+  let data;
   try {
-    const data = await fetchJsonOk(
+    data = await fetchJsonOk(
       '/auth/github/status',
       undefined,
       'GitHub 상태 조회 실패'
     );
-    if (!data.connected) {
-      showDisconnectedGithubUi(iconButton, statusBadge, connectInner);
-      return;
-    }
-    showConnectedGithubUi(iconButton, statusBadge, connectInner, data.username);
-    const repositorySelect = document.getElementById(
-      'github-repository-select'
-    );
-    await loadGithubRepositories(repositorySelect, data.target_repository);
-    if (!repositorySelect.dataset.bound) {
-      // 데이터 로딩 함수 안에서 리스너를 걸면 재호출 시 누적된다.
-      repositorySelect.dataset.bound = '1';
-      repositorySelect.addEventListener('change', () => {
-        if (repositorySelect.value)
-          saveGithubRepository(repositorySelect.value);
-      });
-    }
   } catch (e) {
     showGithubStatusError(iconButton, statusBadge, connectInner, e.message);
+    return;
+  }
+  if (!data.connected) {
+    showDisconnectedGithubUi(iconButton, statusBadge, connectInner);
+    return;
+  }
+  showConnectedGithubUi(iconButton, statusBadge, connectInner, data.username);
+  const repositorySelect = document.getElementById('github-repository-select');
+  await loadGithubRepositories(repositorySelect, data.target_repository);
+  if (!repositorySelect.dataset.bound) {
+    // 데이터 로딩 함수 안에서 리스너를 걸면 재호출 시 누적된다.
+    repositorySelect.dataset.bound = '1';
+    repositorySelect.addEventListener('change', () => {
+      if (repositorySelect.value) saveGithubRepository(repositorySelect.value);
+    });
   }
 }
 

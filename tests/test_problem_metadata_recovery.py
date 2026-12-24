@@ -1,8 +1,4 @@
-"""solved.ac 일시 장애 중 저장된 자리표시 메타(제목 "문제 N", 티어 0, 태그 없음)가 굳지 않는지.
-
-`db.get_cached_problem_information` 는 가장 최근 리뷰 행을 캐시로 쓴다 — 자리표시를 캐시로 인정하면 solved.ac 가
-복구돼도 다시 조회하지 않고, 그 문제는 태그 통계·평균 티어에서 계속 빠진다.
-"""
+"""solved.ac 일시 장애 중 저장된 자리표시 메타(제목 "문제 N", 티어 0, 태그 없음)가 굳지 않는지."""
 
 from unittest.mock import patch
 
@@ -40,12 +36,12 @@ def _save(information, efficiency="poor"):
 
 
 def _resolve_while_solved_ac_down():
-    with patch.object(clients, "get_problem_information", side_effect=requests.HTTPError("503")):
+    with patch.object(clients, "get_boj_problem_information", side_effect=requests.HTTPError("503")):
         return resolve_problem_information("boj", 1000, None)
 
 
 def _resolve_while_solved_ac_up():
-    with patch.object(clients, "get_problem_information", return_value=dict(_REAL)):
+    with patch.object(clients, "get_boj_problem_information", return_value=dict(_REAL)):
         return resolve_problem_information("boj", 1000, None)
 
 
@@ -58,7 +54,6 @@ def test_resolve_problem_information_placeholder_saved_during_outage_refetched_a
 
 
 def test_resolve_problem_information_after_recovery_repairs_saved_row_metadata_only():
-    """제목·티어·태그는 문제의 속성이라 고치지만, 제출 코드·판정은 제출의 속성이라 건드리지 않는다."""
     _save(_resolve_while_solved_ac_down(), efficiency="good")
 
     _resolve_while_solved_ac_up()

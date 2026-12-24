@@ -1,7 +1,7 @@
 // 기록 창 — 문제 하나의 모든 회차, 메모와 즐겨찾기, 언어별 풀이, 제출 코드 비교, AI 리뷰 다시 받기.
 
 // 요청 세대 — 목록의 행을 연달아 누르면 먼저 누른 문제의 늦은 응답이
-// 나중에 연 창의 내용을 덮는다(problem-modal.js 와 같은 규약).
+// 나중에 연 창의 내용을 덮는다.
 let reviewModalToken = 0;
 
 /** 회차 목록. reviews 는 최신 회차가 앞이다. */
@@ -9,8 +9,8 @@ function buildLedgerHtml(reviews, activeIndex) {
   return reviews
     .map(
       (review, i) => `
-      <button type="button" class="ledger-row ${i === activeIndex ? 'active' : ''}" ${i === activeIndex ? 'aria-current="true"' : ''} data-index="${i}">
-        <span class="ledger-seq">${reviews.length - i}차</span>
+      <button type="button" class="ledger-row is-clickable ${i === activeIndex ? 'active' : ''}" ${i === activeIndex ? 'aria-current="true"' : ''} data-index="${i}">
+        <span class="ledger-sequence">${reviews.length - i}차</span>
         <span>${escapeHtml(formatLocalDate(review.created_at))}</span>
         <span class="ledger-meta">${escapeHtml([review.complexity, review.language].filter(Boolean).join(', '))}</span>
         ${buildEfficiencyHtml(review.efficiency)}
@@ -29,7 +29,7 @@ function buildReviewModalHtml(reviews, mark, activeIndex) {
         ${buildHexagonHtml(first.platform, first)}
         <div class="item-main">
           <h2><a href="${escapeHtml(getProblemUrl(first))}" target="_blank" rel="noopener noreferrer">${escapeHtml(first.title)}</a></h2>
-          <p class="desc">${escapeHtml(getProblemName(first))}, ${reviews.length}번 제출</p>
+          <p class="description">${escapeHtml(getProblemName(first))}, ${reviews.length}번 제출</p>
         </div>
         ${buildFavoriteButtonHtml()}
       </div>
@@ -73,33 +73,44 @@ async function openReviewModal(
     '<div class="empty-note"><span class="spinner"></span> 불러오는 중...</div>';
   recoverModalFocus(modal);
 
+  let data;
   try {
     await noteSaved;
-    const data = await fetchJsonOk(
+    data = await fetchJsonOk(
       buildProblemUrl('/api/reviews/problem', platform, problemReference),
       undefined,
       '기록을 불러오지 못했습니다.'
     );
-    if (token !== reviewModalToken) return;
-    const reviews = data.reviews;
-    if (!reviews.length) throw new Error('기록이 없습니다.');
-    const foundIndex = reviews.findIndex(review => review.id === reviewId);
-    const shownIndex =
-      foundIndex >= 0 ? foundIndex : Math.min(index, reviews.length - 1);
-    content.innerHTML = buildReviewModalHtml(reviews, data.mark, shownIndex);
-    bindProblemMark(content, platform, problemReference, data.mark);
-    bindLedgerRows(content, reviews);
-    renderReviewDetail(reviews, shownIndex);
-    // 언어별 풀이는 따로 조회한다 — 늦거나 실패해도 리뷰 기록은 먼저 보인다.
-    renderLanguageSolutionsBox(
-      document.getElementById('language-solutions-area'),
-      reviews[0],
-      () => token === reviewModalToken
-    );
   } catch (e) {
     if (token !== reviewModalToken) return;
     showError(content, e.message);
+    return;
   }
+  if (token !== reviewModalToken) return;
+  if (!data.reviews.length) {
+    showError(content, '기록이 없습니다.');
+    return;
+  }
+  renderReviewModal(content, data, index, reviewId);
+}
+
+/** 조회한 기록으로 창을 채운다. reviews 는 한 회차 이상이고, index 와 reviewId 는 openReviewModal 의 것이다. */
+function renderReviewModal(content, {reviews, mark}, index, reviewId) {
+  const token = reviewModalToken;
+  const {platform, problem_reference: problemReference} = reviews[0];
+  const foundIndex = reviews.findIndex(review => review.id === reviewId);
+  const shownIndex =
+    foundIndex >= 0 ? foundIndex : Math.min(index, reviews.length - 1);
+  content.innerHTML = buildReviewModalHtml(reviews, mark, shownIndex);
+  bindProblemMark(content, platform, problemReference, mark);
+  bindLedgerRows(content, reviews);
+  renderReviewDetail(reviews, shownIndex);
+  // 언어별 풀이는 따로 조회한다 — 늦거나 실패해도 리뷰 기록은 먼저 보인다.
+  renderLanguageSolutionsBox(
+    document.getElementById('language-solutions-area'),
+    reviews[0],
+    () => token === reviewModalToken
+  );
 }
 
 function buildReviewDetailHtml(review, isPending, actionHtml, hasPrevious) {
@@ -136,7 +147,6 @@ function toggleCodeDiff(button, review, previous) {
 function renderReviewDetail(reviews, index) {
   const review = reviews[index];
   const isPending = review.efficiency === PENDING_EFFICIENCY;
-  // index 0 이 최신 회차 — 서버의 재리뷰/재푸시는 문제의 최신 회차를 대상으로 동작한다.
   const actionHtml = buildRereviewActionHtml(review, isPending, index === 0);
   const previous = reviews[index + 1];
   const detailArea = document.getElementById('submission-detail-area');
@@ -159,8 +169,7 @@ function renderReviewDetail(reviews, index) {
   document
     .getElementById('rereview-btn')
     ?.addEventListener('click', runRereview);
-  // 모든 회차에 준다 — 재리뷰는 서버가 최신 회차만 다루지만 불러오기는
-  // 순수 클라이언트 동작이라 과거 회차에도 유효하다.
+  // 고른 회차의 코드를 그대로 쓰므로 과거 회차에도 준다.
   document.getElementById('reuse-code-btn').addEventListener('click', () => {
     if (!confirmEditorOverwrite()) return;
     closeReviewModal();
@@ -168,12 +177,12 @@ function renderReviewDetail(reviews, index) {
   });
 }
 
-// 재리뷰 / 문서 재업로드 액션 영역. 서버는 문제의 최신 회차를 대상으로 동작하므로
-// 버튼도 최신 회차에서만 준다 — 과거 회차에 버튼을 두면 눌러도 아무 일이 없다.
+// 재리뷰 / 문서 재업로드 액션 영역. 서버는 누른 회차가 아니라 문제의 최신 회차를 처리하므로
+// 최신 회차에서만 버튼을 준다.
 function buildRereviewActionHtml(review, isPending, isLatest) {
   if (!isLatest) {
     return isPending
-      ? '<div class="alert">리뷰를 받지 않은 회차입니다. 뒤 회차에 리뷰가 있어 이대로 남습니다.</div>'
+      ? '<div class="alert">리뷰를 받지 않은 회차입니다. AI 리뷰는 최신 회차만 받을 수 있어 이대로 남습니다.</div>'
       : '';
   }
 
@@ -200,34 +209,35 @@ async function runRereview(event) {
   messageElement.textContent = '';
   messageElement.className = 'action-msg';
 
+  let data;
   try {
-    const data = await fetchJsonOk(
+    data = await fetchJsonOk(
       buildProblemUrl('/api/rereview', platform, problemReference),
       {method: 'POST'},
       '리뷰를 받지 못했습니다.'
     );
-    if (!data.pushed) {
-      alert(
-        `${data.detail || 'GitHub 갱신에 실패했습니다.'}\n\n` +
-          "최신 회차의 'GitHub 문서 다시 올리기'를 누르면 업로드만 다시 합니다. 리뷰는 다시 받지 않습니다."
-      );
-    }
-    // 이 재리뷰를 시작한 창이 그대로일 때만 다시 그린다 — 재리뷰는 10~20초라 그 사이
-    // 사용자가 닫거나 다른 문제를 열 수 있다.
-    if (
-      modalToken === reviewModalToken &&
-      !document.getElementById('review-modal').classList.contains('hidden')
-    ) {
-      await openReviewModal(platform, problemReference);
-    }
-    loadHistory();
-    refreshHome();
-    refreshWaitingRound(platform, problemReference);
   } catch (e) {
     setLoading(button, false);
     messageElement.textContent = e.message;
     messageElement.classList.add('bad');
+    return;
   }
+  if (!data.pushed) {
+    alert(
+      `${data.detail || 'GitHub 갱신에 실패했습니다.'}\n\n` +
+        "최신 회차의 'GitHub 문서 다시 올리기'를 누르면 업로드만 다시 합니다. 리뷰는 다시 받지 않습니다."
+    );
+  }
+  // 이 재리뷰를 시작한 창이 그대로일 때만 다시 그린다. 기다리는 사이 닫거나 다른 문제를 열 수 있다.
+  if (
+    modalToken === reviewModalToken &&
+    !document.getElementById('review-modal').classList.contains('hidden')
+  ) {
+    await openReviewModal(platform, problemReference);
+  }
+  loadHistory();
+  refreshHome();
+  refreshWaitingRound(platform, problemReference);
 }
 
 // 닫기 경로를 한 곳으로 모은다 — 세대 토큰 무효화와 .hidden 부여가 항상 함께 일어나야
@@ -237,13 +247,12 @@ function closeReviewModal() {
   reviewModalToken++;
   document.getElementById('review-modal').classList.add('hidden');
   // 문제 풀이 창 위에서 열었으면 그 창의 메모가 옛 내용이다.
-  Promise.resolve(noteSaved).then(refreshProblemPanels);
+  noteSaved.then(refreshProblemPanels);
 }
 
 document
   .getElementById('modal-close')
   .addEventListener('click', closeReviewModal);
-// Esc·포커스 트랩·초기 포커스는 공통 모듈이 담당한다.
 registerModal('review-modal', closeReviewModal, {
   initialFocus: '#modal-close',
 });

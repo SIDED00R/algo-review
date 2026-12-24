@@ -10,6 +10,12 @@ from llm import claude_client, statement_translator
 _URL_A = "https://espresso.codeforces.com/a7487d7e62f90136b78ae3fbf0a008396f146e13.png"
 _URL_B = "https://espresso.codeforces.com/488158367221f441ba94b9475c03436069df2a7e.png"
 
+# 수식 안에 꾸밈 태그가 있어도(`$ <b>k</b>$`) 수식 하나로 묶여야 뒤따르는 `$` 짝이 밀리지 않는다.
+_LATEX_HTML = (
+    "<p>There are $N$ <code>#</code> cells and $ <b>k</b>$. Each $1 \\le N$.</p>"
+    '<pre>a $x$ b</pre><p><img src="a.png"/> Print $N$.</p>'
+)
+
 
 def test_translate_statement_reordered_markers_restore_their_own_urls(monkeypatch):
     # 번역문은 어순이 바뀌어 마커 순서도 바뀐다. 번호마다 제 URL 로 돌아가야 다른 수식 이미지가 끼지 않는다.
@@ -20,7 +26,10 @@ def test_translate_statement_reordered_markers_restore_their_own_urls(monkeypatc
         f"probability is ⟦img:{_URL_A}⟧ and the rival is ⟦img:{_URL_B}⟧", "t", source="Codeforces"
     )
 
-    assert translated == f"상대는 ⟦img:{_URL_B}⟧ 이고 확률은 ⟦img:{_URL_A}⟧ 이다"
+    assert translated == (
+        "상대는 ⟦img:https://espresso.codeforces.com/488158367221f441ba94b9475c03436069df2a7e.png⟧ 이고 "
+        "확률은 ⟦img:https://espresso.codeforces.com/a7487d7e62f90136b78ae3fbf0a008396f146e13.png⟧ 이다"
+    )
 
 
 @pytest.mark.parametrize(
@@ -37,19 +46,13 @@ def test_translate_statement_reordered_markers_restore_their_own_urls(monkeypatc
         (['<p><img src="a.png"/> $a_1 + \\cdots + a_n$, 1 ≤ N ≤ 100</p>'], False),
     ],
 )
-def test_is_foreign_statement_ignores_math_code_and_variables(sections_html, is_foreign):
+def test_is_foreign_statement_math_code_and_variables_present_judges_by_prose(sections_html, is_foreign):
     assert statement_translator.is_foreign_statement(sections_html) is is_foreign
 
 
-# 수식 안에 꾸밈 태그가 있어도(`$ <b>k</b>$`) 수식 하나로 묶여야 뒤따르는 `$` 짝이 밀리지 않는다.
-_LATEX_HTML = (
-    "<p>There are $N$ <code>#</code> cells and $ <b>k</b>$. Each $1 \\le N$.</p>"
-    '<pre>a $x$ b</pre><p><img src="a.png"/> Print $N$.</p>'
-)
-
-
 def _translate_latex_html(monkeypatch, answer: str) -> str:
-    monkeypatch.setattr(statement_translator, "ask_claude", lambda system_prompt, user_prompt: answer)
+    monkeypatch.setattr(claude_client.settings, "claude_code_oauth_token", "tok")
+    monkeypatch.setattr(claude_client, "complete", lambda system_prompt, user_prompt: answer)
     return statement_translator.translate_statement(_LATEX_HTML, "t", source="BOJ", html=True, latex=True)
 
 
@@ -83,7 +86,7 @@ def test_translate_statement_empty_answer_raises(monkeypatch):
     """빈 응답을 원문으로 바꿔 돌려주면 라우터가 번역된 것으로 보고 원문을 오래 저장한다."""
     choice = SimpleNamespace(message=SimpleNamespace(content=None, refusal=None), finish_reason="stop")
     completions = SimpleNamespace(create=lambda **kwargs: SimpleNamespace(choices=[choice]))
-    monkeypatch.setattr(statement_translator, "ask_claude", lambda system_prompt, user_prompt: None)
+    monkeypatch.setattr(claude_client, "is_configured", lambda: False)
     monkeypatch.setattr(
         statement_translator, "get_client", lambda: SimpleNamespace(chat=SimpleNamespace(completions=completions))
     )

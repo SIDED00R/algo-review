@@ -1,6 +1,6 @@
 // 공용 드롭다운 — 화면의 모든 select 를 누르면 아래로 펼쳐지는 목록으로 그린다(WAI-ARIA select-only combobox).
-// 원래 select 는 숨긴 채 값의 원본으로 남는다. 다른 스크립트는 지금처럼 select.value·change 이벤트·fillSelect(옵션 교체)·
-// disabled 를 쓰고, 드롭다운은 그 변화를 따라 다시 그린다. 나중에 그려지는 select(기록 탭 필터 등)도 문서 감시로 잡는다.
+// 원래 select 는 숨긴 채 값의 원본으로 남는다. 다른 스크립트는 select.value·change 이벤트·fillSelect(옵션 교체)·disabled 를
+// 쓰고, 드롭다운은 그 변화를 따라 다시 그린다.
 
 const DROPDOWN_TYPEAHEAD_MILLISECONDS = 500;
 const DROPDOWN_PAGE_STEP = 10;
@@ -49,7 +49,12 @@ const isTypeaheadKey = event =>
 class Dropdown {
   constructor(select) {
     this.select = select;
-    this.idPrefix = `dd-${select.id || ++dropdownSequence}`;
+    this.idPrefix = `dropdown-${select.id || ++dropdownSequence}`;
+    this.wrapper = document.createElement('div');
+    this.trigger = document.createElement('button');
+    this.valueText = document.createElement('span');
+    this.sizer = document.createElement('span');
+    this.list = document.createElement('ul');
     this.items = []; // 보이는 option 과 그 li
     this.activeIndex = -1;
     this.typedText = '';
@@ -63,23 +68,18 @@ class Dropdown {
   }
 
   build() {
-    this.wrapper = document.createElement('div');
     this.wrapper.className = 'dropdown';
-    // 배치용 클래스(filter-fixed 등)는 감싸개가 받는다. .select 는 입력칸 모양이라 옮기지 않는다.
-    for (const className of this.select.classList)
-      if (className !== 'select') this.wrapper.classList.add(className);
+    // 배치용 클래스(review-platform 등)는 감싸개가 받는다.
+    this.wrapper.classList.add(...this.select.classList);
 
-    this.trigger = document.createElement('button');
     this.trigger.type = 'button';
     this.trigger.className = 'dropdown-trigger';
     this.trigger.setAttribute('role', 'combobox');
     this.trigger.setAttribute('aria-haspopup', 'listbox');
     this.trigger.setAttribute('aria-expanded', 'false');
     this.trigger.setAttribute('aria-controls', `${this.idPrefix}-list`);
-    this.valueText = document.createElement('span');
     this.valueText.className = 'dropdown-value';
     // 선택지 이름을 모두 숨겨 값과 한 칸에 겹친다 — 내용 폭으로 놓인 트리거는 가장 긴 선택지보다 좁아지지 않는다.
-    this.sizer = document.createElement('span');
     this.sizer.className = 'dropdown-sizer';
     this.sizer.setAttribute('aria-hidden', 'true');
     const label = document.createElement('span');
@@ -87,7 +87,6 @@ class Dropdown {
     label.append(this.valueText, this.sizer);
     this.trigger.append(label, createDropdownIcon('i-caret'));
 
-    this.list = document.createElement('ul');
     this.list.className = 'dropdown-menu';
     this.list.id = `${this.idPrefix}-list`;
     this.list.setAttribute('role', 'listbox');
@@ -177,7 +176,7 @@ class Dropdown {
       .filter(option => !option.hidden)
       .map(option => {
         const listItem = document.createElement('li');
-        listItem.id = `${this.idPrefix}-opt-${option.index}`;
+        listItem.id = `${this.idPrefix}-option-${option.index}`;
         listItem.className = 'dropdown-item';
         listItem.setAttribute('role', 'option');
         listItem.setAttribute('aria-selected', String(option.selected));
@@ -219,9 +218,9 @@ class Dropdown {
     const listItem = this.items[this.activeIndex].listItem;
     this.trigger.setAttribute('aria-activedescendant', listItem.id);
     // 목록 안에서만 스크롤한다 — scrollIntoView 는 페이지까지 움직인다.
-    if (listItem.offsetTop < this.list.scrollTop)
+    if (listItem.offsetTop < this.list.scrollTop) {
       this.list.scrollTop = listItem.offsetTop;
-    else if (
+    } else if (
       listItem.offsetTop + listItem.offsetHeight >
       this.list.scrollTop + this.list.clientHeight
     ) {
@@ -269,7 +268,7 @@ class Dropdown {
     this.close();
     this.select.value = item.option.value;
     this.trigger.focus();
-    // 네이티브 select 와 같은 순서로 알린다 — 듣는 쪽은 지금처럼 select 의 change 를 받는다.
+    // 네이티브 select 와 같은 순서로 알린다 — 듣는 쪽은 select 의 change 를 받는다.
     if (changed) {
       this.select.dispatchEvent(new Event('input', {bubbles: true}));
       this.select.dispatchEvent(new Event('change', {bubbles: true}));
@@ -354,8 +353,9 @@ function enhanceSelects(root) {
 }
 
 enhanceSelects(document);
-// 기록 탭 필터처럼 나중에 innerHTML 로 그려지는 select 도 같은 드롭다운으로 바꾼다.
+// 가져온 문제 표의 필터처럼 나중에 innerHTML 로 그려지는 select 도 같은 드롭다운으로 바꾼다.
 new MutationObserver(records => {
-  for (const record of records)
+  for (const record of records) {
     record.addedNodes.forEach(node => enhanceSelects(node));
+  }
 }).observe(document.body, {childList: true, subtree: true});

@@ -1,15 +1,13 @@
 // 추천 탭 — 사이트마다 고른 문제를 카드로 보인다. 저장한 문제(나중에 풀기)도 여기서 본다.
 const recommendButton = document.getElementById('recommend-btn');
-recommendButton.dataset.label = '다시 추천받기';
-recommendButton.dataset.loadingLabel = '고르는 중...';
 const recommendResult = document.getElementById('recommend-result');
+const SAVED_VIEW = 'saved';
 
 // 이번 세션에서 이미 본 문제 ID. `&exclude=` 쿼리스트링에 통째로 실리므로 상한을 둔다.
 // Set 은 삽입 순서를 유지하므로 앞(오래된 것)부터 버린다.
 const SHOWN_ID_LIMIT = 300;
 const shownIds = new Set();
 
-const SAVED_VIEW = 'saved';
 // 보고 있는 탭 — 플랫폼이거나 SAVED_VIEW 다. 추천 조건은 recommendPlatform 의 것이다.
 let recommendPlatform = APPLICATION_METADATA.default_statistics_platform;
 let recommendView = recommendPlatform;
@@ -18,6 +16,8 @@ let shownRecommendPlatform = null;
 
 // 세대 토큰 — 탭이나 조건을 바꿔 연속 요청하면 늦게 온 응답이 새 결과를 덮는다.
 let recommendToken = 0;
+// 저장한 문제 조회의 세대. 늦게 온 응답이 방금 담거나 뺀 것을 되돌린다.
+let savedViewToken = 0;
 
 function renderRecommendViews(savedCount = 0) {
   const views = APPLICATION_METADATA.platforms.map(platform => ({
@@ -60,8 +60,9 @@ function markRecommendView() {
 function showRecommendView(view) {
   recommendView = view;
   markRecommendView();
-  if (view !== SAVED_VIEW && view !== recommendPlatform)
+  if (view !== SAVED_VIEW && view !== recommendPlatform) {
     setRecommendPlatform(view);
+  }
   shownRecommendPlatform = null;
   loadRecommendations();
 }
@@ -69,8 +70,12 @@ function showRecommendView(view) {
 /** 추천 탭을 열 때 부른다. 그려 둔 추천은 그대로 두고, 저장한 문제 개수만 다시 읽는다. */
 function loadRecommendations() {
   loadSavedProblems();
-  if (recommendView !== SAVED_VIEW && shownRecommendPlatform !== recommendView)
+  if (
+    recommendView !== SAVED_VIEW &&
+    shownRecommendPlatform !== recommendView
+  ) {
     fetchRecommendations();
+  }
 }
 
 // ── 추천 조건 ──
@@ -88,11 +93,12 @@ function setRecommendPlatform(platform) {
   for (const [id, label] of [
     ['recommend-min', '최소 난이도 자동'],
     ['recommend-max', '최대 난이도 자동'],
-  ])
+  ]) {
     fillSelect(
       document.getElementById(id),
       [{value: '', label}].concat(getLevelItems(platform))
     );
+  }
 }
 
 // 최소 > 최대가 되면 반대쪽을 끌어 맞춘다 — 서버는 그런 요청을 400 으로 돌려준다.
@@ -147,31 +153,34 @@ async function fetchRecommendations(excludeIds = new Set()) {
   // 저장한 문제로 옮긴 뒤에 온 추천은 그 목록을 덮으므로 버린다.
   const isStale = () =>
     token !== recommendToken || recommendView === SAVED_VIEW;
+  const parameters = {
+    platform: recommendPlatform,
+    exclude: [...excludeIds].join(','),
+  };
+  for (const name of ['tag', 'min', 'max']) {
+    parameters[name] = document.getElementById(`recommend-${name}`).value;
+  }
   setLoading(recommendButton, true);
   recommendResult.innerHTML =
     '<div class="empty-note"><span class="spinner"></span> 문제를 고르는 중...</div>';
 
+  let data;
   try {
-    const parameters = {
-      platform: recommendPlatform,
-      exclude: [...excludeIds].join(','),
-    };
-    for (const name of ['tag', 'min', 'max'])
-      parameters[name] = document.getElementById(`recommend-${name}`).value;
-    const data = await fetchJsonOk(
+    data = await fetchJsonOk(
       `/api/recommend?${buildListQuery(parameters)}`,
       undefined,
       '추천을 불러오지 못했습니다.'
     );
-    if (isStale()) return;
-    shownRecommendPlatform = data.platform;
-    renderRecommendations(data);
   } catch (e) {
     if (isStale()) return;
     showError(recommendResult, e.message);
+    return;
   } finally {
     if (token === recommendToken) setLoading(recommendButton, false);
   }
+  if (isStale()) return;
+  shownRecommendPlatform = data.platform;
+  renderRecommendations(data);
 }
 
 // ── 추천 결과 ──
@@ -214,7 +223,7 @@ function buildProblemCardHtml(problem, {note = '', footHtml = ''}) {
       ${buildHexagonHtml(problem.platform, problem, 'hexagon-lg')}
       <div>
         <h3>${escapeHtml(problem.title)}</h3>
-        <p class="desc">${escapeHtml(getProblemName(problem) + note)}</p>
+        <p class="description">${escapeHtml(getProblemName(problem) + note)}</p>
       </div>
       ${buildSaveButtonHtml(problem)}
       ${footHtml}
@@ -239,7 +248,7 @@ function buildRecommendedTagHtml({tag, reason, problems}) {
     <section class="tag-row">
       <div class="tag-row-head">
         <h2>${escapeHtml(tag)}</h2>
-        <span class="desc">${escapeHtml(reason)}</span>
+        <span class="description">${escapeHtml(reason)}</span>
       </div>
       <div class="problem-cards">${problems
         .map(problem => buildProblemCardHtml(problem, {footHtml}))
@@ -252,11 +261,12 @@ function renderRecommendations(data) {
     recommendResult.innerHTML = buildEmptyRecommendationHtml(data);
     return;
   }
-  for (const {problems} of data.recommendations)
+  for (const {problems} of data.recommendations) {
     problems.forEach(problem => {
       rememberShownId(problem.problem_reference);
       rememberRecommendedProblem(problem.platform, problem.problem_reference);
     });
+  }
   recommendResult.innerHTML =
     buildRecommendationSummaryHtml(data) +
     data.recommendations.map(buildRecommendedTagHtml).join('');
@@ -272,35 +282,43 @@ function renderRecommendations(data) {
 }
 
 async function clearFeedback(platform) {
-  if (!confirm('남긴 반응을 모두 지울까요? 빠졌던 문제가 다시 추천됩니다.'))
+  if (!confirm('남긴 반응을 모두 지울까요? 빠졌던 문제가 다시 추천됩니다.')) {
     return;
+  }
   try {
     await fetchJsonOk(
       `/api/recommend/feedback/${encodeURIComponent(platform)}`,
       {method: 'DELETE'},
       '반응을 지우지 못했습니다.'
     );
-    if (recommendView === platform) fetchRecommendations();
   } catch (e) {
     alert(e.message);
+    return;
   }
+  if (recommendView === platform) fetchRecommendations();
 }
 
 // ── 저장한 문제 ──
 
 async function loadSavedProblems() {
+  const token = ++savedViewToken;
+  let data;
   try {
-    const {problems} = await fetchJsonOk(
+    data = await fetchJsonOk(
       '/api/saved-problems',
       undefined,
       '저장한 문제를 불러오지 못했습니다.'
     );
-    rememberSavedProblems(problems);
-    renderRecommendViews(problems.length);
-    if (recommendView === SAVED_VIEW) renderSavedProblems(problems);
   } catch (e) {
+    if (token !== savedViewToken) return;
     if (recommendView === SAVED_VIEW) showError(recommendResult, e.message);
+    return;
   }
+  if (token !== savedViewToken) return;
+  const problems = data.problems;
+  rememberSavedProblems(problems);
+  renderRecommendViews(problems.length);
+  if (recommendView === SAVED_VIEW) renderSavedProblems(problems);
 }
 
 function renderSavedProblems(problems) {
@@ -322,10 +340,15 @@ function renderSavedProblems(problems) {
 }
 
 document.addEventListener('saved-problems-changed', () => {
-  if (document.getElementById('tab-recommend').classList.contains('active'))
+  // 탭이 꺼져 있어도 진행 중인 조회는 옛 목록이라 버린다.
+  savedViewToken++;
+  if (document.getElementById('tab-recommend').classList.contains('active')) {
     loadSavedProblems();
+  }
 });
 
+recommendButton.dataset.label = '다시 추천받기';
+recommendButton.dataset.loadingLabel = '고르는 중...';
 recommendButton.addEventListener('click', () =>
   fetchRecommendations(new Set(shownIds))
 );

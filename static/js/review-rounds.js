@@ -46,8 +46,9 @@ function refreshWaitingRound(platform, reference) {
     latest?.efficiency === PENDING_EFFICIENCY &&
     latest.platform === platform &&
     latest.problem_reference === reference
-  )
+  ) {
     loadReviewRounds(platform, reference);
+  }
 }
 
 async function loadReviewRounds(platform, reference) {
@@ -60,15 +61,17 @@ async function loadReviewRounds(platform, reference) {
       '지난 리뷰를 불러오지 못했습니다.'
     );
   } catch (e) {
-    if (token === reviewRoundsToken && !isReviewPending && !freshReview)
+    if (token === reviewRoundsToken && !isReviewPending && !freshReview) {
       showError(reviewResult, e.message);
+    }
     return;
   }
   if (token !== reviewRoundsToken) return;
   reviewRounds = data.reviews;
   renderReviewRoundTabs(0);
-  if (reviewRounds.length && !isReviewPending && !freshReview)
+  if (reviewRounds.length && !isReviewPending && !freshReview) {
     showReviewRound(0);
+  }
 }
 
 function renderReviewRoundTabs(activeIndex) {
@@ -86,11 +89,12 @@ function renderReviewRoundTabs(activeIndex) {
       return button;
     })
   );
-  if (reviewRounds.length)
+  if (reviewRounds.length) {
     markActiveButton(
       [...reviewRoundTabs.children],
       reviewRoundTabs.children[activeIndex]
     );
+  }
 }
 
 function showReviewRound(index) {
@@ -100,8 +104,12 @@ function showReviewRound(index) {
   }
   const review = reviewRounds[index];
   const isWaiting = review.efficiency === PENDING_EFFICIENCY;
+  const waitingText =
+    index === 0
+      ? '아직 리뷰를 받지 않은 제출입니다. 기록 창에서 AI 리뷰를 받을 수 있습니다.'
+      : '리뷰를 받지 않은 회차입니다. AI 리뷰는 최신 회차만 받을 수 있어 이대로 남습니다.';
   const contentHtml = isWaiting
-    ? '<div class="alert">아직 리뷰를 받지 않은 제출입니다. 기록 창에서 AI 리뷰를 받을 수 있습니다.</div>'
+    ? `<div class="alert">${waitingText}</div>`
     : `${buildReviewSummaryHtml(review)}${buildReviewFeedbackHtml(review)}`;
   reviewResult.innerHTML = `
     <div class="review-body">

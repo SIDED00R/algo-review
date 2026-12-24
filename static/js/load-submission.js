@@ -8,10 +8,13 @@ const loadSubmissionMessage = document.getElementById('load-submission-msg');
 // select 에 없는 값을 대입하면 조용히 실패해 selectedIndex 가 -1 이 된다.
 function chooseSubmissionLanguage(language, code) {
   const select = document.getElementById('code-language');
-  if (language && [...select.options].some(option => option.value === language))
+  if (
+    language &&
+    [...select.options].some(option => option.value === language)
+  ) {
     return language;
-  // detectLanguage 의 반환값 도메인이 select 의 option value 와 같고, 제출할 때
-  // review.js 도 같은 함수로 폴백한다 — 로더와 제출 경로의 판정이 어긋나지 않는다.
+  }
+  // 제출할 때 review.js 도 같은 함수로 폴백한다 — 로더와 제출 경로의 판정이 어긋나지 않는다.
   return detectLanguage(code || '');
 }
 
@@ -26,19 +29,23 @@ function confirmEditorOverwrite() {
 function buildSubmissionSummary(review, attempt, attemptCount) {
   const submittedDate = formatLocalDate(review.created_at);
   const parts = [];
-  if (attempt)
+  if (attempt) {
     parts.push(`${attempt}차${attempt === attemptCount ? '(최신)' : ''}`);
+  }
   if (submittedDate) parts.push(submittedDate);
   parts.push(getEfficiencyLabel(review.efficiency));
   let message = `${parts.join(', ')} 코드를 불러왔습니다.`;
-  if (attemptCount)
+  if (attemptCount) {
     message += ` 고친 뒤 '리뷰 받기'를 누르면 ${attemptCount + 1}차로 새로 기록됩니다.`;
+  }
   // 재리뷰는 최신 회차만 대상이라(routes/rereview.py) 대기 회차 위에 새 제출을 쌓으면
   // 그 회차는 영구히 대기로 남는다.
   if (review.efficiency === PENDING_EFFICIENCY) {
     message +=
-      ' 이 회차는 아직 리뷰를 받지 않았습니다. 새로 제출하면 리뷰 없이 남으니' +
-      ' 기록에서 AI 리뷰를 먼저 받으세요.';
+      attempt === attemptCount
+        ? ' 이 회차는 아직 리뷰를 받지 않았습니다. 새로 제출하면 리뷰 없이 남으니' +
+          ' 기록에서 AI 리뷰를 먼저 받으세요.'
+        : ' 리뷰를 받지 않은 회차입니다. AI 리뷰는 최신 회차만 받을 수 있어 이대로 남습니다.';
   }
   return message;
 }
@@ -132,17 +139,17 @@ if (loadSubmissionButton) {
     if (!confirmEditorOverwrite()) return;
 
     setLoading(loadSubmissionButton, true);
+    let submission;
     try {
-      const {review, attemptCount} = await fetchLatestSubmission(
-        platform,
-        problemReference
-      );
-      fillReviewForm(review, attemptCount, attemptCount); // 최신 회차 = attemptCount 회차
+      submission = await fetchLatestSubmission(platform, problemReference);
     } catch (e) {
       loadSubmissionMessage.classList.add('hint-bad');
       loadSubmissionMessage.textContent = e.message;
+      return;
     } finally {
       setLoading(loadSubmissionButton, false);
     }
+    const {review, attemptCount} = submission;
+    fillReviewForm(review, attemptCount, attemptCount); // 최신 회차 = attemptCount 회차
   });
 }

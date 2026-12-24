@@ -11,6 +11,11 @@ import pytest
 
 _JS_DIRECTORY = Path(__file__).resolve().parent.parent / "static" / "js"
 
+# 제목을 이스케이프 없이 끼우는 곳. 그릴 때 이스케이프한다(아래 테스트가 그 자리를 고정한다).
+_RAW_TITLE_INTERPOLATIONS = {
+    "home.js": ["problem.title", "pickObjectParticle(problem.title)"],
+}
+
 
 def _extract_js_function_body(source, signature):
     """`signature` 로 시작하는 함수의 본문을 중괄호 균형으로 잘라낸다."""
@@ -57,12 +62,6 @@ def test_js_file_markdown_rendering_never_calls_marked_parse_directly(path):
     assert "marked.parse" not in path.read_text(encoding="utf-8")
 
 
-# 제목을 이스케이프 없이 끼우는 곳. 그릴 때 이스케이프한다(아래 테스트가 그 자리를 고정한다).
-_RAW_TITLE_INTERPOLATIONS = {
-    "home.js": ["problem.title", "pickObjectParticle(problem.title)"],
-}
-
-
 @pytest.mark.parametrize("path", sorted(_JS_DIRECTORY.glob("*.js")), ids=lambda path: path.name)
 def test_js_file_problem_title_interpolation_escaped_outside_text_sinks(path):
     """문제 제목은 외부 사이트와 가져온 GitHub 저장소에서 온다. HTML 템플릿에 그대로 넣으면 제목으로 스크립트가 들어온다."""
@@ -71,13 +70,17 @@ def test_js_file_problem_title_interpolation_escaped_outside_text_sinks(path):
     assert raw == _RAW_TITLE_INTERPOLATIONS.get(path.name, [])
 
 
-def test_raw_title_outside_escape_call_is_inserted_as_text(js):
-    """위 목록의 제목은 홈의 오늘 풀 문제 문장으로 가고, 풀이 창 제목은 보간 없이 넣는다. 둘 다 글자로 들어간다."""
+def test_today_problem_raw_title_is_escaped_in_heading(js):
+    """_RAW_TITLE_INTERPOLATIONS 의 제목은 홈의 오늘 풀 문제 문장으로 간다. 그 문장을 그릴 때 이스케이프한다."""
     today = _extract_js_function_body(js["home.js"], "function showTodayProblem")
     assert re.search(r"buildTodayHtml\(\{\s*heading:\s*`[^`]*\$\{problem\.title\}", today)
     assert re.search(
         r"escapeHtml\(\s*heading\s*\)", _extract_js_function_body(js["home.js"], "function buildTodayHtml")
     )
+
+
+def test_problem_header_title_is_inserted_as_text(js):
+    """풀이 창 제목은 HTML 템플릿에 끼우지 않고 글자로 넣는다."""
     header = _extract_js_function_body(js["problem-modal.js"], "function renderProblemHeader")
     assert re.search(r"getElementById\(\s*['\"]pm-title['\"]\s*\)\.textContent\s*=\s*problem\.title\b", header)
 

@@ -85,8 +85,7 @@ def test_rereview_latest_round_without_statement_pushes_earlier_round_statement(
 def test_rereview_new_pending_round_during_llm_call_result_and_push_use_reviewed_round(
     minimal_client, monkeypatch, at_time
 ):
-    """LLM 이 도는 사이 같은 문제의 대기 회차가 하나 더 쌓여도 결과와 README 는 리뷰한 회차의 것이어야 한다.
-    최신 대기 행에 쓰면 리뷰한 적 없는 코드가 리뷰 결과를 갖고 그대로 GitHub 에 올라간다."""
+    """LLM 이 도는 사이 같은 문제의 대기 회차가 하나 더 쌓여도 결과와 README 는 리뷰한 회차의 것이어야 한다."""
     at_time("2026-01-01T00:00:00")
     _save(PENDING_EFFICIENCY, code="코드 A", problem_statement="문제 본문")
     pushed = _capture_github_push(monkeypatch)

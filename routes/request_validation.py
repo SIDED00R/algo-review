@@ -5,11 +5,11 @@ from fastapi import HTTPException
 import clients as api_client
 from config import settings
 from definitions.platforms import build_unsupported_platform_error
-from routes.api_schemas import MAX_CODE_LENGTH, validate_platform
+from routes.api_schemas import MAX_CODE_CHARACTERS, validate_platform
 
 
 def require_openai_key(suffix: str = "") -> None:
-    """LLM 을 쓰는 라우터의 공통 전제. 설정 누락은 서버 문제라 500 이다."""
+    """OpenAI 키가 설정돼 있는지 확인한다. 없으면 서버 문제라 500 이다."""
     if not settings.openai_api_key:
         raise HTTPException(status_code=500, detail="OPENAI_API_KEY가 설정되지 않았습니다." + suffix)
 
@@ -22,25 +22,23 @@ def require_platform(value: str) -> str:
     try:
         return validate_platform(value)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from None
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 def build_unsupported_platform_response(platform: str) -> HTTPException:
-    """라우터 플랫폼 분기의 else. require_platform 을 통과한 값이 분기에 없으면 400 이다."""
+    """분기에 없는 플랫폼의 400 응답을 만든다."""
     return HTTPException(status_code=400, detail=str(build_unsupported_platform_error(platform)))
 
 
 def require_reviewable_code(code: str) -> str:
-    """LLM 에 넘길 코드의 길이 상한. 저장된 코드를 리뷰하는 경로가 공유한다.
+    """LLM 에 넘길 저장된 코드의 길이를 확인한다. 상한을 넘으면 400 이다.
 
-    `ReviewRequest` 는 pydantic 이 요청 본문에서 막지만, 가져오기로 들어온 코드는 그
-    검증을 거치지 않는다(`/api/import*` 는 크롤링·API 결과를 그대로 저장한다).
-    `code_review.analyze_code` 는 문제 본문만 자르고 코드는 자르지 않는다.
+    가져온 코드는 요청 본문 검증을 거치지 않고, `analyze_code` 는 코드를 자르지 않는다.
     """
-    if len(code or "") > MAX_CODE_LENGTH:
+    if len(code or "") > MAX_CODE_CHARACTERS:
         raise HTTPException(
             status_code=400,
-            detail=f"코드가 {MAX_CODE_LENGTH:,}자를 넘어 리뷰할 수 없습니다. 리뷰 탭에서 핵심 부분만 붙여 넣어 주세요.",
+            detail=f"코드가 {MAX_CODE_CHARACTERS:,}자를 넘어 리뷰할 수 없습니다. 리뷰 탭에서 핵심 부분만 붙여 넣어 주세요.",
         )
     return code
 
@@ -71,11 +69,11 @@ def require_problem_reference(platform: str, problem_reference: str | None) -> s
         try:
             contest_id, index = api_client.normalize_codeforces_problem_reference(reference)
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e)) from None
+            raise HTTPException(status_code=400, detail=str(e)) from e
         return f"{contest_id}{index}"
     if platform == "leetcode":
         try:
             return api_client.normalize_leetcode_problem_reference(reference)
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e)) from None
+            raise HTTPException(status_code=400, detail=str(e)) from e
     raise build_unsupported_platform_response(platform)

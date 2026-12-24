@@ -25,6 +25,7 @@ CODEFORCES_HEADERS = {
 
 
 def normalize_codeforces_problem_reference(problem_reference: str) -> tuple[int, str]:
+    """'4A', '4/A' 를 (대회 번호, 대문자 인덱스)로 나눈다. 형식이 다르면 ValueError."""
     match = re.match(r"^\s*(\d+)\s*[-/_ ]?\s*([A-Za-z][A-Za-z0-9]*)\s*$", problem_reference or "")
     if not match:
         raise ValueError("Codeforces 문제는 '4A' 또는 '4/A' 형식으로 입력해주세요.")
@@ -34,11 +35,13 @@ def normalize_codeforces_problem_reference(problem_reference: str) -> tuple[int,
 
 
 def build_codeforces_problem_url(problem_reference: str) -> str:
+    """문제 페이지 URL 을 만든다. 형식이 다르면 ValueError."""
     contest_id, index = normalize_codeforces_problem_reference(problem_reference)
     return f"https://codeforces.com/problemset/problem/{contest_id}/{index}"
 
 
 def get_codeforces_problem_information(problem_reference: str) -> dict:
+    """문제 메타를 준다. 형식 오류와 없는 문제는 ValueError, 연결 실패와 상류 장애는 UpstreamUnavailableError."""
     contest_id, index = normalize_codeforces_problem_reference(problem_reference)
     problem = _snapshot.get().problem_by_key.get((contest_id, index))
     # 스냅샷을 받은 뒤 새로 열린 대회의 문제일 수 있다.
@@ -80,7 +83,6 @@ def _request_codeforces_api(
             timeout=30,
         )
     except requests.RequestException as e:
-        # UpstreamUnavailableError 다 — 상류 장애를 400(입력 오류)으로 보고하면 안 된다.
         raise UpstreamUnavailableError(f"Codeforces API 연결 실패 ({type(e).__name__})") from None
     return _parse_api_response(response)
 
@@ -116,11 +118,9 @@ def _parse_api_response(response: requests.Response) -> dict:
     if status >= 400:
         raise ValueError(f"Codeforces API 오류 (HTTP {status})")
     if payload is None or payload.get("status") != "OK":
-        # 2xx 인데 JSON 이 아니거나 status 가 OK 가 아닌 응답이다.
         raise UpstreamUnavailableError("Codeforces API 응답을 해석할 수 없습니다.")
     result = payload.get("result")
     if result is None:
-        # status 는 OK 인데 result 가 없다 — CF 가 자기 계약을 깬 경우다.
         raise UpstreamUnavailableError("Codeforces API 응답에 result 가 없습니다.")
     return result
 
@@ -132,11 +132,11 @@ class _Problemset:
 
 
 def _fetch_codeforces_problemset() -> _Problemset:
-    """problemset.problems 전체 다운로드. 빈 응답은 ValueError 로 올려 스냅샷에 남지 않게 한다."""
+    """problemset.problems 전체 다운로드. 빈 응답은 UpstreamUnavailableError 로 올려 스냅샷에 남지 않게 한다."""
     result = _request_codeforces_api("problemset.problems")
     problems = result.get("problems", [])
     if not problems:
-        raise ValueError("Codeforces problemset 응답이 비어 있습니다.")
+        raise UpstreamUnavailableError("Codeforces problemset 응답이 비어 있습니다.")
     solved_count_by_problem = {}
     for statistic in result.get("problemStatistics", []):
         contest_id = statistic.get("contestId")
@@ -166,6 +166,7 @@ def reset_codeforces_problemset() -> None:
 
 
 def get_codeforces_user_information(handle: str) -> dict:
+    """유저 정보를 준다. 없는 유저는 ValueError."""
     users = _request_codeforces_api("user.info", {"handles": handle})
     if not users:
         raise ValueError("Codeforces 유저를 찾을 수 없습니다.")
@@ -175,6 +176,7 @@ def get_codeforces_user_information(handle: str) -> dict:
 def get_codeforces_user_submissions(
     handle: str, count: int = 1000, api_key: str | None = None, api_secret: str | None = None
 ) -> list[dict]:
+    """최근 제출 count 개에서 맞은 것을 문제당 최신 한 건씩 준다. 키와 시크릿이 있어야 코드가 실린다."""
     result = _request_codeforces_api(
         "user.status",
         {"handle": handle, "from": 1, "count": count, "includeSources": "true" if api_key and api_secret else None},

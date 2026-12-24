@@ -1,7 +1,7 @@
 """채점 사이트의 언어 표기와 저장소 파일 확장자 사이의 변환.
 
-이 매핑이 저장소 파일명을 정한다. `.txt` 로 떨어지거나 확장자를 언어로 되돌리지 못하면 rereview 가
-"저장된 언어 정보가 없어 파일명을 재현할 수 없습니다"로 재업로드를 거부한다.
+이 매핑이 저장소 파일명을 정한다. 다시 가져올 때 확장자를 언어로 되돌리지 못하면 language 가 비고,
+rereview 가 재업로드를 거부한다.
 """
 
 from unittest.mock import MagicMock
@@ -16,13 +16,11 @@ from clients import file_extensions, github
     [
         # BOJ 의 C 계열 표기에는 표준 연도와 `(Clang)` 이 붙는다.
         ("C99 (Clang)", ".c"),
-        # 컴파일러 이름이 앞에 붙어 `c++` 부분문자열이 없는 C++ 표기
         ("GNU G++17 7.3.0", ".cpp"),
         ("PyPy 3-64", ".py"),
         ("node.js", ".js"),
         # `java` 를 품고 있다.
         ("JavaScript", ".js"),
-        # `go` 를 부분문자열로 찾으면 BOJ 채점 목록의 Golfscript 가 .go 로 걸린다.
         ("Golfscript", ".txt"),
     ],
 )

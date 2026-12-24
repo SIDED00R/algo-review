@@ -22,7 +22,10 @@ def get_recommendations(
     min_level: int | None = Query(None, alias="min"),
     max_level: int | None = Query(None, alias="max"),
 ) -> dict:
-    """min·max 를 생략하면 평균 난이도와 난이도 평가로 범위를, tag 를 생략하면 약한 순서로 분야를 자동으로 정한다."""
+    """약한 분야에서 안 푼 문제를 추천한다.
+
+    min·max 를 생략하면 평균 난이도와 난이도 평가로 범위를, tag 를 생략하면 약한 순서로 분야를 자동으로 정한다.
+    """
     # 기본값이 codeforces 라 빈 값만 먼저 채우고 검증은 공용 헬퍼에 맡긴다 —
     # 검증 진입점이 갈리면 케이스 정규화·오류 문구가 라우터마다 달라진다.
     platform = require_platform(platform or "codeforces")

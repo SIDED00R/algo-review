@@ -1,6 +1,7 @@
 """/api/import-sources/run — 하루 한 번만 가져오는 것, 한 계정의 실패가 나머지를 막지 않는 것."""
 
-from datetime import UTC, datetime
+from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,41 +13,57 @@ _RUN_URL = "/api/import-sources/run"
 
 
 @pytest.fixture
-def imported_accounts(monkeypatch):
-    """LeetCode 제출 목록 대역. 조회한 계정을 차례로 남긴다."""
-    accounts = []
-
-    def list_no_submissions(username, count, session):
-        accounts.append(username)
-        return []
-
-    monkeypatch.setattr(api_client, "get_leetcode_user_submissions", list_no_submissions)
-    return accounts
+def leetcode_without_submissions(monkeypatch):
+    """LeetCode 제출 목록 대역. 어느 계정이든 비어 있다."""
+    monkeypatch.setattr(api_client, "get_leetcode_user_submissions", lambda username, count, session: [])
 
 
-def test_run_due_imports_second_run_within_a_day_skips_account(minimal_application, imported_accounts, at_time):
+@pytest.fixture
+def set_now(monkeypatch, at_time):
+    """하루가 지났는지 보는 시각과 저장되는 시각을 함께 정한다. 인자는 UTC 벽시계다."""
+
+    def _apply(iso):
+        at_time(iso)
+        now = datetime.fromisoformat(iso)
+        monkeypatch.setattr(import_sources, "datetime", SimpleNamespace(now=lambda tz: now.replace(tzinfo=tz)))
+
+    return _apply
+
+
+def test_run_due_imports_second_run_within_a_day_skips_account(
+    minimal_application, leetcode_without_submissions, set_now
+):
     client = minimal_application(import_sources.router)
-    at_time("2026-01-01T00:00:00")
+    set_now("2026-01-01T00:00:00")
     db.save_import_source("leetcode", "me", 20)
-    at_time(datetime.now(UTC).replace(tzinfo=None).isoformat())
 
-    client.post(_RUN_URL)
-    response = client.post(_RUN_URL)
+    set_now("2026-01-02T12:00:00")
+    first = client.post(_RUN_URL)
+    set_now("2026-01-03T11:59:00")
+    second = client.post(_RUN_URL)
 
-    assert imported_accounts == ["me"]
-    assert response.json() == {"results": []}
+    assert first.json() == {"results": [{"platform": "leetcode", "imported_count": 0, "error": ""}]}
+    assert second.json() == {"results": []}
 
 
-def test_run_due_imports_failed_account_keeps_others(minimal_application, imported_accounts, monkeypatch, at_time):
-    def refuse(handle):
-        raise ValueError("handle not found")
+def _refuse_handle(handle):
+    raise ValueError("handle not found")
 
-    monkeypatch.setattr(api_client, "get_codeforces_user_information", refuse)
+
+def test_run_due_imports_failed_account_keeps_others(
+    minimal_application, leetcode_without_submissions, monkeypatch, at_time
+):
+    monkeypatch.setattr(api_client, "get_codeforces_user_information", _refuse_handle)
     at_time("2026-01-01T00:00:00")
     db.save_import_source("codeforces", "me", 200)
     db.save_import_source("leetcode", "you", 20)
 
-    minimal_application(import_sources.router).post(_RUN_URL)
+    response = minimal_application(import_sources.router).post(_RUN_URL)
 
-    assert imported_accounts == ["you"]
+    assert response.json() == {
+        "results": [
+            {"platform": "codeforces", "imported_count": 0, "error": "handle not found"},
+            {"platform": "leetcode", "imported_count": 0, "error": ""},
+        ]
+    }
     assert [bool(source["last_error"]) for source in db.get_import_sources()] == [True, False]

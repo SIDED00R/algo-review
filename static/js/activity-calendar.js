@@ -24,6 +24,7 @@ function getDayFromToday(dayOffset) {
   );
 }
 
+/** 그날의 YYYY-MM-DD. 보는 사람의 시간대를 쓴다. */
 function getDateKey(day) {
   return formatLocalDate(day.toISOString());
 }
@@ -46,9 +47,9 @@ function getWeekStartOffset(weekOffset) {
 
 function countWeekSubmissions(countByDate, weekOffset) {
   const firstDayOffset = getWeekStartOffset(weekOffset);
-  return WEEKDAY_NAMES.reduce((total, _, i) => {
+  return WEEKDAY_NAMES.reduce((sum, _, i) => {
     const date = getDateKey(getDayFromToday(firstDayOffset + i));
-    return total + (countByDate.get(date) || 0);
+    return sum + (countByDate.get(date) || 0);
   }, 0);
 }
 
@@ -81,7 +82,7 @@ function buildActivitySummary(countByDate, weekCount) {
   const counts = [...countByDate]
     .filter(([date]) => date >= firstDate)
     .map(([, count]) => count);
-  const totalCount = counts.reduce((total, count) => total + count, 0);
+  const totalCount = counts.reduce((sum, count) => sum + count, 0);
   const period = weekCount >= 52 ? '1년' : `${weekCount}주`;
   return `최근 ${period} 동안 ${counts.length}일, ${totalCount}회 제출`;
 }

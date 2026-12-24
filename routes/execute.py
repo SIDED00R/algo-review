@@ -1,10 +1,6 @@
-"""'예제 실행' 엔드포인트.
+"""'예제 실행' 엔드포인트. 제출 코드는 앱이 돌리지 않고 격리된 실행 서비스(`EXECUTOR_URL`, 없으면 403)로 넘긴다.
 
-실행 자체는 하지 않고 격리된 실행 전용 서비스(`EXECUTOR_URL`)로 위임한다. 앱 프로세스
-옆에서 임의 코드를 돌리면 자식이 앱과 같은 uid·같은 네트워크 네임스페이스에 있어
-메타데이터 서버(→ SA 토큰)와 `/proc/1/environ`(→ 앱 환경변수 전체)에 도달한다.
-
-`EXECUTOR_URL` 이 없으면 403 이다.
+앱 옆에서 돌리면 자식이 메타데이터 서버의 SA 토큰과 앱 환경변수에 닿는다.
 """
 
 import logging
@@ -24,6 +20,15 @@ logger = logging.getLogger("uvicorn.error")
 _METADATA_IDENTITY_URL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
 # ID 토큰 수명은 1시간이다. 만료 판정을 JWT 파싱에 맡기지 않고 넉넉히 짧게 잡아 재발급한다.
 _TOKEN_TTL_SECONDS = 1800
+
+# 이 엔드포인트에는 사용자 인증이 없다 — 남용을 IP 단위로만 막을 수 있다. 실행 서비스의 max-instances 가
+# 비용 상한이고, 이쪽은 한 명이 그 상한을 독점하지 못하게 한다. 전체 상한은 IP 를 위조해도 넘지 못한다.
+_rate_limiter = RateLimiter(
+    per_client_limit=30,
+    total_limit=120,
+    max_clients=4096,
+    message="실행 요청이 너무 잦습니다. 잠시 후 다시 시도해주세요.",
+)
 
 
 class _IdentityTokens:
@@ -47,14 +52,6 @@ class _IdentityTokens:
 
 
 _identity_tokens = _IdentityTokens()
-# 이 엔드포인트에는 사용자 인증이 없다 — 남용을 IP 단위로만 막을 수 있다. 실행 서비스의 max-instances 가
-# 비용 상한이고, 이쪽은 한 명이 그 상한을 독점하지 못하게 한다. 전체 상한은 IP 를 위조해도 넘지 못한다.
-_rate_limiter = RateLimiter(
-    per_client_limit=30,
-    total_limit=120,
-    max_clients=4096,
-    message="실행 요청이 너무 잦습니다. 잠시 후 다시 시도해주세요.",
-)
 
 
 def _get_client_ip(request: Request) -> str:
@@ -100,7 +97,7 @@ def _delegate_to_executor(base_url: str, execute_request: ExecuteRequest) -> dic
             timeout=execute_request.timeout_seconds + 60,
         )
     except requests.RequestException as e:
-        # 예외 원문에는 요청 URL 과 토큰 헤더가 실릴 수 있다 — 타입만 로그로 보낸다.
+        # 예외 원문에는 요청 URL 과 토큰 헤더가 실릴 수 있다 — 타입만 로그로 보내고 원인도 잇지 않는다.
         logger.warning("실행 서비스 호출 실패: %s", type(e).__name__)
         raise HTTPException(status_code=502, detail="코드 실행 서비스에 연결할 수 없습니다.") from None
     if response.status_code == 400:
@@ -110,10 +107,10 @@ def _delegate_to_executor(base_url: str, execute_request: ExecuteRequest) -> dic
         raise HTTPException(status_code=502, detail="코드 실행 서비스가 오류를 반환했습니다.")
     try:
         return response.json()
-    except ValueError:
+    except ValueError as e:
         # 200 인데 본문이 JSON 이 아니면 앞단(프록시·GFE)이 응답을 갈아치운 것이다.
         logger.warning("실행 서비스가 JSON 이 아닌 200 을 줬다: %s", response.text[:200])
-        raise HTTPException(status_code=502, detail="코드 실행 서비스가 오류를 반환했습니다.") from None
+        raise HTTPException(status_code=502, detail="코드 실행 서비스가 오류를 반환했습니다.") from e
 
 
 @router.post("/api/execute", response_model=None)

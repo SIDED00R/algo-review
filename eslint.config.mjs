@@ -13,8 +13,8 @@ const LIBRARY_NAMES = [
 ];
 
 // 모듈이 아니라 index.html 이 차례로 읽는 일반 script 라 파일끼리 전역 이름을 나눠 쓴다.
-// 선언한 파일 → 다른 파일이 쓰는 이름. 선언한 파일에는 넣지 않는다 — 넣으면 no-redeclare 가
-// 자기 선언을 전역 재선언으로 본다. 새 이름을 다른 파일에서 쓰면 no-undef 가 여기에 넣으라고 알린다.
+// 선언한 파일 → 다른 파일이 쓰는 이름. 선언한 파일에는 넣지 않는다 — 넣으면 no-redeclare 가 자기 선언을 전역 재선언으로 본다.
+// 새 이름을 다른 파일에서 쓰면 no-undef 가 여기에 넣으라고 알린다. window. 을 붙여 쓰는 이름은 알리지 못한다.
 const SHARED_NAMES_BY_FILE = {
   'activity-calendar.js': [
     'bindActivityCaption',
@@ -43,7 +43,9 @@ const SHARED_NAMES_BY_FILE = {
     'getLanguageMode',
     'getLevelGroups',
     'getLevels',
+    'getRunLanguageLabel',
     'getTierFilterGroups',
+    'isSqlRunLanguage',
   ],
   'chart-canvas.js': [
     'buildChartOptions',
@@ -52,6 +54,7 @@ const SHARED_NAMES_BY_FILE = {
     'drawChart',
   ],
   'code-diff.js': ['buildCodeDiffHtml'],
+  'editor.js': ['codeMirrorEditors', 'getEditorValue', 'setEditorValue'],
   'history.js': ['loadHistory', 'openHistoryTab'],
   'home.js': ['loadHome', 'refreshHome'],
   'import-history.js': ['loadImportedHistory', 'refreshImportList'],
@@ -63,9 +66,7 @@ const SHARED_NAMES_BY_FILE = {
   'language-detection.js': ['detectLanguage'],
   'language-solutions.js': [
     'fillSavedSolution',
-    'getRunLanguageLabel',
     'getViewerSolutionLanguage',
-    'isSqlRunLanguage',
     'renderLanguageSolutionsBox',
     'startViewerSolutionMode',
     'stopViewerSolutionMode',
@@ -184,6 +185,7 @@ const SHARED_NAMES_BY_FILE = {
   'ui-controls.js': [
     'buildIconHtml',
     'debounce',
+    'linkTierFilter',
     'makeRowActivatable',
     'markActiveButton',
     'readCssPixels',
@@ -191,6 +193,7 @@ const SHARED_NAMES_BY_FILE = {
     'setLoading',
     'showError',
   ],
+  'viewer-draft.js': ['bindDraft', 'setDraftBlank', 'unbindDraft'],
   'viewer-samples.js': [
     'SAMPLE_VERDICT_LABELS',
     'cancelSampleRun',
@@ -236,7 +239,14 @@ for (const [file, names] of Object.entries(SHARED_NAMES_BY_FILE)) {
 
 export default [
   js.configs.recommended,
-  {rules: {eqeqeq: 'error', 'no-var': 'error', 'prefer-const': 'error'}},
+  {
+    rules: {
+      curly: ['error', 'multi-line'],
+      eqeqeq: 'error',
+      'no-var': 'error',
+      'prefer-const': 'error',
+    },
+  },
   {
     files: ['static/js/**/*.js'],
     languageOptions: {

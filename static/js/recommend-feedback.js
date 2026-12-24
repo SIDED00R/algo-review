@@ -5,6 +5,10 @@
 const RECOMMENDED_PROBLEMS_KEY = 'recommend:unrated:v1';
 const RECOMMENDED_PROBLEMS_LIMIT = 1000;
 
+// 화면에 그린 난이도 질문 {box, platform, reference}. box 는 WeakRef 다 — 다른 회차를 보는 동안 문서에서
+// 떨어져 있는 질문도 찾아야 하고, 버려진 질문은 붙잡지 않아야 한다.
+const difficultyQuestions = new Set();
+
 const readRecommendedProblems = () =>
   readLocalStorage(RECOMMENDED_PROBLEMS_KEY) || [];
 
@@ -75,12 +79,13 @@ function showFeedbackChoices(box, platform, reference, choicesHtml) {
          ${buildFeedbackButtonHtml({key: '', label: '되돌리기'}, 'btn-ghost')}`
       : choicesHtml;
     if (hadFocus) box.querySelector('button').focus();
-    if (feedback)
+    if (feedback) {
       document.dispatchEvent(
         new CustomEvent('recommend-feedback-saved', {
           detail: {box, platform, reference},
         })
       );
+    }
   });
 }
 
@@ -114,13 +119,19 @@ function askDifficulty(container, {platform, problem_reference: reference}) {
     reference,
     `<span>추천받은 문제입니다. 난이도는 어땠나요?</span>${buttonsHtml}`
   );
-  // 같은 문제를 다른 화면에서 평가했으면 이 질문은 거둔다.
-  document.addEventListener('recommend-feedback-saved', ({detail}) => {
-    if (
-      detail.box !== box &&
-      detail.platform === platform &&
-      detail.reference === reference
-    )
-      box.remove();
-  });
+  difficultyQuestions.add({box: new WeakRef(box), platform, reference});
 }
+
+// 같은 문제를 다른 화면에서 평가했으면 남은 질문을 거둔다.
+document.addEventListener('recommend-feedback-saved', ({detail}) => {
+  for (const question of difficultyQuestions) {
+    const box = question.box.deref();
+    const isAnsweredElsewhere =
+      box !== detail.box &&
+      question.platform === detail.platform &&
+      question.reference === detail.reference;
+    if (box && !isAnsweredElsewhere) continue;
+    box?.remove();
+    difficultyQuestions.delete(question);
+  }
+});

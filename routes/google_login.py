@@ -1,7 +1,6 @@
 """구글 로그인 흐름 — 구글로 보내고, 돌아온 인가 코드로 이메일을 확인해 세션 쿠키를 심는다.
 
 인가 URL, state 와 nonce 대조, 토큰 교환, ID 토큰 검증(서명·발급자·대상·만료)은 Authlib 이 한다.
-세션 검증과 미로그인 요청 차단은 login_gate 가 요청마다 한다.
 """
 
 import logging
@@ -103,6 +102,7 @@ async def handle_google_login_callback(
     try:
         claims = (await google.authorize_access_token(request))["userinfo"]
     except MismatchingStateError:
+        logger.warning("구글 로그인 콜백의 state 가 맞지 않는다")
         return incomplete_page
     except _GOOGLE_FAILURES as e:
         return _build_google_failure_page(e)

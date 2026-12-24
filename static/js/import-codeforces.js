@@ -45,20 +45,22 @@ async function importFromCodeforces() {
   result.innerHTML =
     '<div class="alert"><span class="spinner"></span> 제출 기록을 읽고 있습니다.</div>';
 
+  let data;
   try {
-    const data = await postJson(
+    data = await postJson(
       '/api/import-codeforces',
       request,
       '가져오지 못했습니다.'
     );
-    result.innerHTML = buildCodeforcesImportResultHtml(data);
-    loadImportSources();
-    loadImportedHistory();
   } catch (e) {
     showError(result, e.message);
+    return;
   } finally {
     setLoading(codeforcesImportButton, false);
   }
+  result.innerHTML = buildCodeforcesImportResultHtml(data);
+  loadImportSources();
+  loadImportedHistory();
 }
 
 codeforcesImportButton.addEventListener('click', importFromCodeforces);

@@ -29,24 +29,29 @@ class _UsedNonces:
         self._expires_at_by_nonce: dict[str, float] = {}
 
     def is_used(self, nonce: str) -> bool:
-        return nonce in self._expires_at_by_nonce and self._expires_at_by_nonce[nonce] > time.time()
+        return self._expires_at_by_nonce.get(nonce, 0.0) > time.time()
 
     def consume(self, nonce: str) -> None:
-        """트랜잭션 성공 후에만 호출. 만료된 항목만 정리해 유효 기간 내 nonce는 항상 차단."""
+        """nonce 를 쓴 것으로 기록하고 만료된 것을 지운다. 계정 저장에 성공한 뒤에만 부른다."""
         now = time.time()
         self._expires_at_by_nonce[nonce] = now + _STATE_TTL_SECONDS
         # 스냅샷을 뜬다 — 동시 콜백이 겹치면 순회 중 크기가 바뀌어 RuntimeError 가 난다.
         expired = [key for key, expires_at in list(self._expires_at_by_nonce.items()) if expires_at <= now]
         for key in expired:
-            del self._expires_at_by_nonce[key]
+            self._expires_at_by_nonce.pop(key, None)
 
 
 _used_nonces = _UsedNonces()
 
 
 def _create_state() -> tuple[str, str]:
-    """(state, nonce). nonce 를 함께 돌려준다 — 호출부가 방금 만든 문자열을
-    되파싱하지 않아도 된다."""
+    """서명한 OAuth state 를 만든다.
+
+    호출부가 state 를 다시 파싱하지 않게 nonce 를 함께 돌려준다.
+
+    Returns:
+        (state, 그 안의 nonce).
+    """
     nonce = secrets.token_urlsafe(16)
     timestamp = str(int(time.time()))
     signature = hmac.new(_HMAC_KEY, f"{nonce}.{timestamp}".encode(), hashlib.sha256).hexdigest()
@@ -54,7 +59,11 @@ def _create_state() -> tuple[str, str]:
 
 
 def _validate_state(state: str) -> tuple[bool, str]:
-    """nonce를 반환하되 소비하지 않음."""
+    """state 의 서명, 만료, 재사용을 확인한다. nonce 를 소비하지는 않는다.
+
+    Returns:
+        (유효한지, nonce).
+    """
     try:
         nonce, timestamp, signature = state.split(".", 2)
     except ValueError:
@@ -100,6 +109,19 @@ def start_github_oauth() -> RedirectResponse:
     return redirect
 
 
+def _save_github_account(token: str) -> str:
+    """토큰 주인의 계정을 저장하고 사용자 이름을 돌려준다."""
+    user = api_client.get_github_user(token)
+    username = user.get("login", "")
+    # 다른 계정으로 다시 연결하면 저장소를 비우고 새로 고르게 한다. 남기면(단일 행 설계) 새로 연결한 계정의
+    # 토큰이 **이전 사용자가 고른 저장소**와 짝지어진다. 같은 계정이면 그 계정이 고른 저장소라 유지한다.
+    previous = db.get_github_settings()
+    same_account = bool(username) and previous is not None and previous["github_username"] == username
+    target_repository = previous["target_repository"] if same_account else ""
+    db.save_github_settings(access_token=token, github_username=username, target_repository=target_repository)
+    return username
+
+
 @router.get("/auth/github/callback", response_model=None)
 def handle_github_oauth_callback(
     request: Request, code: str = "", error: str = "", state: str = ""
@@ -126,14 +148,7 @@ def handle_github_oauth_callback(
         return RedirectResponse(f"{application_url}/?github=error")
     try:
         token = api_client.exchange_github_code(code, client_id, client_secret)
-        user = api_client.get_github_user(token)
-        username = user.get("login", "")
-        # 다른 계정으로 다시 연결하면 저장소를 비우고 새로 고르게 한다. 남기면(단일 행 설계) 새로 연결한 계정의
-        # 토큰이 **이전 사용자가 고른 저장소**와 짝지어진다. 같은 계정이면 그 계정이 고른 저장소라 유지한다.
-        previous = db.get_github_settings()
-        same_account = bool(username) and previous is not None and previous["github_username"] == username
-        target_repository = previous["target_repository"] if same_account else ""
-        db.save_github_settings(access_token=token, github_username=username, target_repository=target_repository)
+        username = _save_github_account(token)
     except Exception:
         _logger.exception("GitHub OAuth callback failed")
         # nonce를 소비하지 않아 재시도 가능

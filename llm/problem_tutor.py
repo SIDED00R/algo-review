@@ -1,8 +1,4 @@
-"""문제 질문 답변과 단계별 힌트 — 뷰어가 보낸 문제 본문·질문(앞선 대화 포함)으로 답을 만든다.
-
-claude_gate 의 Claude 답을 먼저 쓰고, 없으면 OpenAI 호환 엔드포인트(llm_client)로 묻는다.
-답과 함께 답한 모델의 표시 이름을 돌려준다(뷰어가 답 옆에 적는다).
-"""
+"""문제 질문 답변과 단계별 힌트 — 뷰어가 보낸 문제 본문·질문(앞선 대화 포함)으로 답을 만든다."""
 
 from config import settings
 from definitions.platforms import PLATFORM_LABELS
@@ -36,7 +32,10 @@ def _build_user_prompt(
     code: str = "",
     history: list[dict] | None = None,
 ) -> str:
-    """history 는 앞선 [{"question", "answer"}] 이다. 서버는 대화를 저장하지 않는다."""
+    """문제와 질문을 한 프롬프트로 묶는다.
+
+    history 는 앞선 [{"question", "answer"}] 이다. 서버는 대화를 저장하지 않는다.
+    """
     parts = [
         "## 문제",
         f"- 플랫폼: {PLATFORM_LABELS[platform]}",
@@ -62,7 +61,10 @@ def answer_question(
     code: str = "",
     history: list[dict] | None = None,
 ) -> tuple[str, str]:
-    """(답, 답한 모델 표시 이름). 빈 답은 사람이 읽을 수 있는 ValueError 로 알린다."""
+    """질문에 답하고 (답, 답한 모델 표시 이름)을 준다. 모델 이름은 뷰어가 답 옆에 적는다.
+
+    빈 답은 사람이 읽을 수 있는 ValueError 로 알린다.
+    """
     user_prompt = _build_user_prompt(platform, problem_reference, title, statement, question, code, history)
     return _ask_tutor(_SYSTEM_PROMPT, user_prompt)
 
@@ -82,7 +84,7 @@ def write_hint(
 
 
 def _ask_tutor(system_prompt: str, user_prompt: str) -> tuple[str, str]:
-    """(답, 답한 모델 표시 이름)."""
+    """LLM 에 물어 (답, 답한 모델 표시 이름)을 준다."""
     claude_text = ask_claude(system_prompt, user_prompt)
     if claude_text is not None:
         return claude_text, "Claude"

@@ -1,10 +1,4 @@
-"""solved.ac v4 응답을 앱 메타로 바꾸는 규약.
-
-- 모든 요청에 앱 자격증명 헤더가 있어야 한다(없으면 403).
-- 제목은 `titles[]` 에서 고르고, 문제의 태그는 key 만 와서 이름은 `/tags` 에서 붙인다.
-- 사용자 토큰 없는 검색은 8항까지다(넘으면 401).
-- 다른 OJ(정올 등) 문제가 섞여 오므로 백준 문제만 받는다.
-"""
+"""solved.ac v4 응답을 앱 메타로 바꾸는 규약."""
 
 import pytest
 import requests
@@ -61,7 +55,7 @@ def fake_api(monkeypatch):
     }
 
     def get(url, params=None, headers=None, timeout=None):
-        state["calls"].append({"url": url, "params": params or {}, "headers": headers or {}})
+        state["calls"].append({"headers": headers or {}})
         if url.endswith("/tags"):
             return _Response(_TAGS, state["tags_status"])
         if url.endswith("/problems"):
@@ -82,8 +76,8 @@ def fake_api(monkeypatch):
 @pytest.mark.parametrize(
     "request_problems",
     [
-        pytest.param(lambda: solved_ac.get_problem_information(1000), id="problem_information"),
-        pytest.param(lambda: solved_ac.get_problems_bulk([1000]), id="bulk"),
+        pytest.param(lambda: solved_ac.get_boj_problem_information(1000), id="problem_information"),
+        pytest.param(lambda: solved_ac.get_boj_problems_bulk([1000]), id="bulk"),
         pytest.param(lambda: solved_ac.list_boj_problems_after(999), id="problem_list"),
     ],
 )
@@ -94,8 +88,8 @@ def test_solved_ac_request_any_endpoint_sends_application_credentials(fake_api, 
     assert (headers["x-client-id"], headers["x-client-secret"]) == ("test-client-id", "test-client-secret")
 
 
-def test_get_problem_information_v4_response_returns_korean_title_and_tag_names(fake_api):
-    assert solved_ac.get_problem_information(1000) == {
+def test_get_boj_problem_information_v4_response_returns_korean_title_and_tag_names(fake_api):
+    assert solved_ac.get_boj_problem_information(1000) == {
         "id": 1000,
         "title": "에이 더하기 비",
         "tier": 1,
@@ -104,8 +98,7 @@ def test_get_problem_information_v4_response_returns_korean_title_and_tag_names(
     }
 
 
-def test_get_problem_information_other_judge_korean_title_returns_boj_title(fake_api):
-    """2884 실측 순서: 백준 영어 원문 → 정올 한국어 원문 → 백준 한국어 번역. 백준 제목은 `알람 시계`."""
+def test_get_boj_problem_information_other_judge_korean_title_returns_boj_title(fake_api):
     fake_api["problems"][2884] = _build_problem(
         2884,
         judges=("boj", "jungol"),
@@ -116,18 +109,17 @@ def test_get_problem_information_other_judge_korean_title_returns_boj_title(fake
         ],
     )
 
-    assert solved_ac.get_problem_information(2884)["title"] == "알람 시계"
+    assert solved_ac.get_boj_problem_information(2884)["title"] == "알람 시계"
 
 
-def test_get_problem_information_number_only_on_other_judge_raises_not_found(fake_api):
-    """v4 는 정올·doj 문제(번호 100022~)도 200 으로 준다. 받으면 그 메타가 백준 문제로 리뷰에 저장된다."""
+def test_get_boj_problem_information_number_only_on_other_judge_raises_not_found(fake_api):
     fake_api["problems"][101001] = _build_problem(101001, judges=("doj",))
 
     with pytest.raises(solved_ac.ProblemNotFoundError):
-        solved_ac.get_problem_information(101001)
+        solved_ac.get_boj_problem_information(101001)
 
 
-def test_get_problem_information_no_korean_title_returns_original_title(fake_api):
+def test_get_boj_problem_information_no_korean_title_returns_original_title(fake_api):
     fake_api["problems"][1000] = _build_problem(
         1000,
         titles=[
@@ -136,25 +128,24 @@ def test_get_problem_information_no_korean_title_returns_original_title(fake_api
         ],
     )
 
-    assert solved_ac.get_problem_information(1000)["title"] == "Original"
+    assert solved_ac.get_boj_problem_information(1000)["title"] == "Original"
 
 
-def test_get_problem_information_tag_missing_from_catalog_returns_key(fake_api):
+def test_get_boj_problem_information_tag_missing_from_catalog_returns_key(fake_api):
     fake_api["problems"][1000] = _build_problem(1000, tags=("math", "hidden_tag"))
 
-    assert solved_ac.get_problem_information(1000)["tags"] == ["수학", "hidden_tag"]
+    assert solved_ac.get_boj_problem_information(1000)["tags"] == ["수학", "hidden_tag"]
 
 
-def test_get_problem_information_tag_catalog_failure_raises(fake_api):
-    """key(`math`)를 이름 대신 돌려주면 같은 태그가 DB 에서 `math`·`수학` 으로 갈라진다."""
+def test_get_boj_problem_information_tag_catalog_failure_raises(fake_api):
     fake_api["tags_status"] = 503
 
     with pytest.raises(requests.HTTPError):
-        solved_ac.get_problem_information(1000)
+        solved_ac.get_boj_problem_information(1000)
 
 
-def test_get_problems_bulk_nine_ids_searches_eight_then_one(fake_api):
-    result = solved_ac.get_problems_bulk([1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008])
+def test_get_boj_problems_bulk_nine_ids_searches_eight_then_one(fake_api):
+    result = solved_ac.get_boj_problems_bulk([1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008])
 
     assert fake_api["searches"] == [
         "id:1000|id:1001|id:1002|id:1003|id:1004|id:1005|id:1006|id:1007",
@@ -163,8 +154,7 @@ def test_get_problems_bulk_nine_ids_searches_eight_then_one(fake_api):
     assert list(result) == [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008]
 
 
-def test_list_boj_problems_after_queries_boj_only_and_keeps_tag_names_and_keys(fake_api):
-    """v4 는 다른 OJ 문제도 돌려준다. `oj:boj` 가 빠지면 백준에 없는 번호가 문제 목록에 섞인다."""
+def test_list_boj_problems_after_last_number_queries_boj_only_and_returns_tag_names_and_keys(fake_api):
     fake_api["search_result"] = [{**_build_problem(1541, level=9, tags=("math", "impl")), "solvedUserCount": 77}]
 
     found = solved_ac.list_boj_problems_after(1540)

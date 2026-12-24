@@ -1,14 +1,17 @@
 """clients/leetcode_judge — requests.Session 대역으로 예제 분할·결과 정규화·자격증명 순서·쿠키 갱신 저장을 본다. 네트워크 없음."""
 
 import json
+import traceback
+from types import SimpleNamespace
 
 import pytest
 from requests.cookies import RequestsCookieJar
 
-import db
 from clients import leetcode_judge as judge
 
 _TWO_PARAMETERS_METADATA = json.dumps({"params": [{"name": "nums"}, {"name": "target"}]})
+# 테스트 본문에 값을 적으면 traceback 이 그 줄을 실어 유출과 구별되지 않는다.
+_SESSION_WITH_NEWLINE = "owner-session\ntail"
 
 
 class _Response:
@@ -24,42 +27,45 @@ class _Response:
 
 class _FakeSession:
     """post 는 스크립트(응답 목록)를 차례로, get(폴링)은 poll 목록을 차례로 돌려준다.
-    calls 에는 post 마다 실어 보낸 LEETCODE_SESSION 값을 남긴다(제출은 계정 기록에 남는 호출이다).
+    calls 에는 post 마다 실어 보낸 (LEETCODE_SESSION, csrf 토큰)을 남긴다(제출은 계정 기록에 남는 호출이다).
 
     쿠키 항아리는 진짜 RequestsCookieJar 다 — 서버가 `Domain=.leetcode.com` 으로 내려 주는 갱신 쿠키는
     우리가 `leetcode.com` 으로 넣은 것과 별개 항목으로 들어간다(실측). 그 차이를 흉내 내야 갱신 저장 결함이 보인다.
     """
 
-    script = []
-    polls = []
-    calls = []
-    refreshed_session = None  # 성공 응답에 실어 줄 새 LEETCODE_SESSION 값
-
-    def __init__(self):
+    def __init__(self, state):
+        self.state = state
         self.cookies = RequestsCookieJar()
         self.headers = {}
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return None
+
     def post(self, url, data=None, timeout=None):
-        self.calls.append(self.cookies.get("LEETCODE_SESSION", domain="leetcode.com"))
-        response = self.script.pop(0)
-        if response.status_code == 200 and self.refreshed_session:
+        session = self.cookies.get("LEETCODE_SESSION", domain="leetcode.com")
+        self.state.calls.append((session, self.headers["x-csrftoken"]))
+        response = self.state.script.pop(0)
+        if response.status_code == 200 and self.state.refreshed_session:
             for jar in (self.cookies, response.cookies):
-                jar.set("LEETCODE_SESSION", self.refreshed_session, domain=".leetcode.com", path="/")
+                jar.set("LEETCODE_SESSION", self.state.refreshed_session, domain=".leetcode.com", path="/")
         return response
 
     def get(self, url, timeout=None):
-        return self.polls.pop(0)
+        return self.state.polls.pop(0)
 
 
 @pytest.fixture
 def fake(monkeypatch):
-    _FakeSession.script, _FakeSession.polls, _FakeSession.calls = [], [], []
-    _FakeSession.refreshed_session = None
-    monkeypatch.setattr(judge.requests, "Session", _FakeSession)
+    # refreshed_session 은 성공 응답에 실어 줄 새 LEETCODE_SESSION 값이다.
+    state = SimpleNamespace(script=[], polls=[], calls=[], refreshed_session=None)
+    monkeypatch.setattr(judge.requests, "Session", lambda: _FakeSession(state))
     monkeypatch.setattr(judge.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(judge.settings, "leetcode_session", "env-session")
     monkeypatch.setattr(judge.settings, "leetcode_csrf_token", "env-csrf")
-    return _FakeSession
+    return state
 
 
 def test_split_example_cases_two_parameters_groups_two_lines_per_case():
@@ -123,8 +129,8 @@ def test_run_examples_compare_result_marks_each_case(fake):
     ]
 
 
-def test_run_examples_refreshed_session_cookie_is_stored(fake):
-    fake.script = [_Response({"interpret_id": "run_2"})]
+def test_run_examples_refreshed_session_cookie_is_sent_by_next_call(fake):
+    fake.script = [_Response({"interpret_id": "run_2"}), _Response({"submission_id": 77})]
     fake.polls = [
         _Response(
             {
@@ -135,23 +141,44 @@ def test_run_examples_refreshed_session_cookie_is_stored(fake):
                 "expected_code_answer": ["[0,1]"],
                 "compare_result": "1",
             }
-        )
+        ),
+        _Response({"state": "SUCCESS", "status_msg": "Accepted"}),
     ]
     fake.refreshed_session = "refreshed-session"
 
     judge.run_examples("two-sum", "1", "python3", "print(1)", ["[2,7]\n9"])
+    judge.submit_solution("two-sum", "1", "python3", "code")
 
-    assert db.get_stale_cache(judge.SESSION_CACHE_KEY) == {"session": "refreshed-session", "csrf": "env-csrf"}
+    assert fake.calls == [("env-session", "env-csrf"), ("refreshed-session", "env-csrf")]
 
 
 def test_submit_solution_rejected_stored_session_retries_with_environment_session(fake):
-    db.set_cache(judge.SESSION_CACHE_KEY, {"session": "stale", "csrf": "stale-csrf"})
-    fake.script = [_Response({}, status=403), _Response({"submission_id": 77})]
-    fake.polls = [_Response({"state": "SUCCESS", "status_msg": "Accepted"})]
+    fake.script = [_Response({"submission_id": 76}), _Response({}, status=403), _Response({"submission_id": 77})]
+    fake.polls = [
+        _Response({"state": "SUCCESS", "status_msg": "Accepted"}),
+        _Response({"state": "SUCCESS", "status_msg": "Accepted"}),
+    ]
+    fake.refreshed_session = "stored-session"
 
+    # 첫 제출이 갱신된 세션을 저장시킨다. 둘째 제출에서 그 세션이 거절된다.
+    judge.submit_solution("two-sum", "1", "python3", "code")
     judge.submit_solution("two-sum", "1", "python3", "code")
 
-    assert fake.calls == ["stale", "env-session"]
+    assert fake.calls == [("env-session", "env-csrf"), ("stored-session", "env-csrf"), ("env-session", "env-csrf")]
+
+
+@pytest.mark.filterwarnings("ignore:Unverified HTTPS request")
+def test_submit_solution_session_with_newline_error_omits_cookie(monkeypatch):
+    monkeypatch.setattr(judge.settings, "leetcode_session", _SESSION_WITH_NEWLINE)
+    monkeypatch.setattr(judge.settings, "leetcode_csrf_token", "env-csrf")
+    # 연결만 막는다. 헤더 검사는 실제 requests 와 http.client 가 한다.
+    monkeypatch.setattr("urllib3.connection.HTTPSConnection.connect", lambda self: None)
+
+    with pytest.raises(judge.LeetCodeSessionError) as caught:
+        judge.submit_solution("two-sum", "1", "python3", "code")
+
+    assert "owner-session" not in str(caught.value)
+    assert "owner-session" not in "".join(traceback.format_exception(caught.value))
 
 
 def test_submit_solution_wrong_answer_returns_failing_case(fake):
@@ -174,8 +201,8 @@ def test_submit_solution_wrong_answer_returns_failing_case(fake):
         "url": "https://leetcode.com/submissions/detail/78/",
         "status_message": "Wrong Answer",
         "accepted": False,
-        "total_correct": 3,
-        "total_testcases": 65,
+        "correct_count": 3,
+        "testcase_count": 65,
         "runtime": "",
         "memory": "",
         "error": "",

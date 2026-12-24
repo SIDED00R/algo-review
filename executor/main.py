@@ -1,10 +1,6 @@
 """실행 전용 서비스 — 제출 코드를 돌리는 것 외에는 아무것도 하지 않는다.
 
-앱과 분리된 Cloud Run 서비스로 배포한다. 이 이미지에는 앱 코드도, DB 접속도, 시크릿도
-없고 런타임 서비스 계정에는 권한이 하나도 없다. 제출 코드가 메타데이터 서버로 토큰을
-받아내거나 `/proc/1/environ` 을 읽어도 얻을 것이 없다.
-
-호출은 앱만 할 수 있다(`--no-allow-unauthenticated` + 앱 SA 에만 run.invoker).
+앱과 분리해 배포한다. 이미지에 앱 코드·DB 접속·시크릿이 없고, 서비스 계정에 권한이 없고, 앱만 호출할 수 있다.
 """
 
 import errno
@@ -16,7 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, field_validator
 from starlette.middleware.base import RequestResponseEndpoint
 
-from executor.runner import MAX_CODE_LENGTH, MAX_TIMEOUT_SECONDS, UnsupportedLanguageError, run_code
+from executor.runner import MAX_CODE_CHARACTERS, MAX_TIMEOUT_SECONDS, UnsupportedLanguageError, run_code
 
 application = FastAPI(title="algo-review code executor")
 # 실행이 끝날 때마다 컨테이너의 다른 프로세스를 모두 죽이므로, 겹친 요청은 서로의 실행을 끊는다.
@@ -24,7 +20,7 @@ _run_lock = threading.Lock()
 
 
 class RunRequest(BaseModel):
-    """상한은 앱 쪽 `ExecuteRequest` 와 같은 값을 다시 건다 — 호출자를 믿지 않는다."""
+    """`/run` 의 요청 본문. 상한은 앱 쪽 `ExecuteRequest` 와 같은 값을 다시 건다 — 호출자를 믿지 않는다."""
 
     code: str
     language: str = "python3"
@@ -34,8 +30,8 @@ class RunRequest(BaseModel):
     @field_validator("code")
     @classmethod
     def validate_code_length(cls, value: str) -> str:
-        if len(value) > MAX_CODE_LENGTH:
-            raise ValueError(f"코드는 {MAX_CODE_LENGTH:,}자를 초과할 수 없습니다.")
+        if len(value) > MAX_CODE_CHARACTERS:
+            raise ValueError(f"코드는 {MAX_CODE_CHARACTERS:,}자를 초과할 수 없습니다.")
         return value
 
     @field_validator("stdin")
@@ -76,7 +72,7 @@ def run(request: RunRequest) -> dict:
         with _run_lock:
             return run_code(request.language, request.code, request.stdin, request.timeout_seconds)
     except UnsupportedLanguageError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from None
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @application.get("/health", response_model=None)

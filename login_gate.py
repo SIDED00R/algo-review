@@ -1,7 +1,6 @@
 """로그인 게이트 — 운영 앱은 허용한 구글 계정으로 로그인한 요청만 받는다.
 
 세션은 서명한 쿠키 하나(`base64url(이메일, 패딩 없음).만료시각.서명`)이고 서버에 저장하지 않는다.
-서명 키는 GOOGLE_CLIENT_SECRET 에서 파생한다 — 그 비밀을 바꾸면 모든 세션이 끊긴다.
 """
 
 import base64
@@ -26,6 +25,7 @@ _PUBLIC_PREFIXES = ("/static/",)
 
 
 def get_allowed_emails() -> set[str]:
+    """LOGIN_ALLOWED_EMAILS 를 소문자로."""
     return {email.strip().lower() for email in settings.login_allowed_emails.split(",") if email.strip()}
 
 
@@ -59,19 +59,21 @@ def _is_login_required() -> bool:
     return _is_login_configured() or bool(os.getenv("K_SERVICE"))
 
 
+# 서명 키는 GOOGLE_CLIENT_SECRET 에서 파생한다 — 그 비밀을 바꾸면 모든 세션이 끊긴다.
 def _sign(payload: str) -> str:
     key = hmac.new(settings.google_client_secret.encode(), b"session-cookie", hashlib.sha256).digest()
     return hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()
 
 
 def make_session(email: str) -> str:
+    """그 이메일의 세션 쿠키 값. SESSION_TTL_SECONDS 뒤에 만료된다."""
     # 패딩(=)을 뺀다 — `=` 가 든 값은 Set-Cookie 에서 따옴표로 감싸진다.
     encoded = base64.urlsafe_b64encode(email.lower().encode()).decode().rstrip("=")
     payload = f"{encoded}.{int(time.time()) + SESSION_TTL_SECONDS}"
     return f"{payload}.{_sign(payload)}"
 
 
-def get_session_email(value: str) -> str | None:
+def _get_session_email(value: str) -> str | None:
     """서명·만료·허용 목록을 모두 통과한 세션의 이메일. 아니면 None. 목록에서 빼면 기존 세션도 바로 막힌다."""
     parts = value.split(".")
     if len(parts) != 3 or not value.isascii():
@@ -85,6 +87,7 @@ def get_session_email(value: str) -> str | None:
     try:
         email = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode()
     except (binascii.Error, UnicodeDecodeError):
+        # 서명이 맞아도 해독되지 않는 값은 로그인하지 않은 것으로 본다.
         return None
     return email if email in get_allowed_emails() else None
 
@@ -108,7 +111,7 @@ class LoginGateMiddleware:
             response = JSONResponse(
                 status_code=503, content={"detail": f"로그인 설정({'·'.join(missing)})이 없어 막았습니다."}
             )
-        elif get_session_email(HTTPConnection(scope).cookies.get(SESSION_COOKIE, "")):
+        elif _get_session_email(HTTPConnection(scope).cookies.get(SESSION_COOKIE, "")):
             await self.application(scope, receive, send)
             return
         elif scope["path"] == "/":

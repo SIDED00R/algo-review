@@ -19,13 +19,15 @@ function findRunLanguage(reviewLanguage) {
 function findRunInputError(payload, problemInput) {
   const inputError = findReviewInputError(problemInput, payload);
   if (inputError) return inputError;
-  if (!findRunLanguage(payload.language))
+  if (!findRunLanguage(payload.language)) {
     return `${payload.language} 코드는 예제를 실행할 수 없습니다. 리뷰는 받을 수 있습니다.`;
+  }
   if (
     payload.platform !== 'leetcode' &&
     isSqlRunLanguage(findRunLanguage(payload.language))
-  )
+  ) {
     return 'SQL 은 LeetCode 문제에서만 실행할 수 있습니다.';
+  }
   return '';
 }
 
@@ -87,15 +89,16 @@ async function runReviewSamples() {
     const {samples, reference} = await fetchReviewSamples(payload.platform);
     if (token !== reviewRunToken) return;
     if (!samples.length) throw new Error('이 문제는 공개 예제가 없습니다.');
-    if (payload.platform === 'leetcode')
+    if (payload.platform === 'leetcode') {
       await runReviewLeetcodeCases(samples, payload, reference, token);
-    else
+    } else {
       await runReviewCases(
         samples,
         payload.code,
         findRunLanguage(payload.language),
         token
       );
+    }
   } catch (e) {
     if (token === reviewRunToken) showError(reviewRunResult, e.message);
   } finally {

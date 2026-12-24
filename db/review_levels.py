@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from db.connection import open_session
 from db.tables import Review
 
-_AVERAGE_TIER_WINDOW = 30  # UI 표시("최근 30개")와 일치
+_AVERAGE_TIER_WINDOW = 30  # 화면의 "최근 30문제 평균"(static/js/recommend.js)과 같은 수다.
 
 # 'Codeforces N' 라벨이 붙은 CF 리뷰 행의 술어.
 _CODEFORCES_RATED = (
@@ -18,8 +18,7 @@ _CODEFORCES_RATED = (
 def get_average_tier(platform: str = "boj") -> float:
     """최근 30개 고유 문제의 tier 평균 — 성장에 따라 추천 난이도가 올라간다.
 
-    모집단은 platform 으로 명시한다. 지금은 CF 리뷰의 tier 가 항상 0 이라 `tier > 0`
-    만으로도 걸러지지만, 이 함수의 기준은 tier 값이 아니라 플랫폼이다.
+    LeetCode 의 tier(1~3)가 백준 티어 숫자와 겹쳐 platform 으로 거른다.
     """
     round_rank = (
         func.row_number()
@@ -58,8 +57,7 @@ def has_graded_tier(platform: str = "boj") -> bool:
 
 
 def get_average_codeforces_rating() -> float:
-    """최근 30개 고유 문제 중 **레이팅 있는** 최신 회차의 CF 레이팅 평균 — get_average_tier 와
-    동일한 윈도우(static/js/recommend.js 라벨과 일치)."""
+    """최근 30개 고유 문제 중 **레이팅 있는** 최신 회차의 CF 레이팅 평균 — get_average_tier 와 동일한 윈도우."""
     round_rank = (
         func.row_number()
         .over(partition_by=Review.problem_reference, order_by=Review.created_at.desc())
@@ -85,20 +83,18 @@ def has_codeforces_rating() -> bool:
 
 
 def parse_codeforces_rating(tier_name: str) -> int | None:
+    """Codeforces 난이도는 tier 가 아니라 이름("Codeforces 1400")에만 있다. 숫자가 없으면 None."""
     rating = (tier_name or "").removeprefix("Codeforces ")
     return int(rating) if rating.isdigit() else None
 
 
 def get_tier_history(platform: str) -> list:
-    """성장 곡선용 — 난이도 있는 문제의 첫 등장 한 점씩, created_at 오름차순.
+    """성장 곡선용 — 난이도 있는 문제의 첫 등장 한 점씩, created_at 오름차순. `level` 의 뜻은 `Problem.level` 과 같다.
 
-    `level` 은 백준 티어(1~30), Codeforces 레이팅, LeetCode 난이도(1~3)다.
-    첫 등장을 남긴다. 마지막 회차를 남기면 재제출이 그 점을 오늘로 옮겨 지난 구간의
-    곡선이 소급해서 바뀐다.
+    마지막 회차를 남기면 재제출이 그 점을 오늘로 옮겨 지난 구간의 곡선이 소급해서 바뀐다.
     """
     rows = _read_first_rounds(platform)
     if platform == "codeforces":
-        # 레이팅은 라벨("Codeforces 1400")에만 있다. 숫자가 아닌 라벨은 뺀다.
         ratings = [parse_codeforces_rating(row["tier_name"]) for row in rows]
         return [{**row, "level": rating} for row, rating in zip(rows, ratings, strict=True) if rating]
     return [{**row, "level": row["tier"]} for row in rows]

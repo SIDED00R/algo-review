@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from clients import boj_problem, solved_ac
+from clients import boj_problem
 
 _PAGE = """<html><body>
 <span id="problem_title">오아시스 재결합</span>
@@ -59,7 +59,6 @@ def test_scrape_boj_problem_information_table_returns_title_and_limits():
 
 
 def test_scrape_boj_problem_relative_image_and_link_return_absolute_urls():
-    """앱 도메인에서 그리면 상대 경로가 앱을 가리킨다."""
     html = _scrape()["sections_html"]
 
     assert 'src="https://www.acmicpc.net/upload/images/line.png"' in html["statement"]
@@ -85,7 +84,7 @@ def test_scrape_boj_problem_nested_scripts_fold_from_inside():
 
 
 def test_scrape_boj_problem_blank_script_adds_no_operator():
-    """공백뿐인 첨자(21610 `s<sub>i</sub><sub> </sub>`)가 없는 `^`·`_` 를 만들지 않는다."""
+    """공백뿐인 첨자의 예: 21610 의 `s<sub>i</sub><sub> </sub>`."""
     page = _PAGE.replace("2<sup>31</sup>", "2<sup>31</sup><sup> </sup>")
 
     assert (
@@ -118,10 +117,10 @@ def test_scrape_boj_problem_page_without_sections_raises():
 
 def _get_review_statement(page: str) -> str:
     with patch.object(boj_problem.requests, "get", lambda *args, **kwargs: _build_response(page)):
-        return solved_ac.get_problem_statement(3015)
+        return boj_problem.get_boj_problem_statement(3015)
 
 
-def test_get_problem_statement_samples_follow_sections_without_empty_output():
+def test_get_boj_problem_statement_samples_follow_sections_without_empty_output():
     """리뷰 본문 끝에 예제가 붙는다. 출력 없는 예제는 출력 칸을 빼고, 스페셜 저지가 아니면 채점 안내가 없다."""
     statement = _get_review_statement(_PAGE)
 
@@ -131,8 +130,8 @@ def test_get_problem_statement_samples_follow_sections_without_empty_output():
     )
 
 
-def test_get_problem_statement_special_judge_label_leads_statement():
-    """스페셜 저지 표시가 있으면 맨 앞에 알린다 — 본문은 길면 뒤가 잘린다."""
+def test_get_boj_problem_statement_special_judge_label_leads_statement():
+    """스페셜 저지 표시가 있으면 맨 앞에 알린다."""
     label = '<span class="problem-label problem-label-spj">스페셜 저지</span>'
     statement = _get_review_statement(_PAGE.replace('<div id="problem-body">', label + '<div id="problem-body">'))
 

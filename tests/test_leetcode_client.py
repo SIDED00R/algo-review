@@ -1,13 +1,17 @@
 """LeetCode 클라이언트 — GraphQL 응답을 대역으로 두고 스냅샷·본문·목록·제출 파싱을 본다. 네트워크 없음."""
 
 import json
+import traceback
 
 import pytest
 import requests
 
-import db
 from clients import leetcode
 from clients.errors import UpstreamUnavailableError
+
+_CONTENT = "<p>Given <code>nums</code>, 10<sup>9</sup></p><pre>Input: a\nOutput: b</pre>"
+# 테스트 본문에 값을 적으면 traceback 이 그 줄을 실어 유출과 구별되지 않는다.
+_SESSION_WITH_NEWLINE = "owner-session\ntail"
 
 
 class _Response:
@@ -47,7 +51,6 @@ _QUESTIONS = [
 # questionList 는 한 번에 100개까지 준다 — 둘째 페이지가 생기도록 채운다.
 _FILLERS = [_build_question(f"filler-{number}", number, "Medium", ["Filler"]) for number in range(1000, 1100)]
 _PROBLEMSET = _QUESTIONS + _FILLERS
-_CONTENT = "<p>Given <code>nums</code>, 10<sup>9</sup></p><pre>Input: a\nOutput: b</pre>"
 
 
 def _build_question_response(query, slug):
@@ -159,11 +162,16 @@ def test_get_leetcode_problem_information_question_list_item_maps_to_problem_met
     }
 
 
-def test_get_leetcode_problem_information_fresh_fetch_stores_snapshot_in_day_cache(fake_api):
+def _fail_on_request(*args, **kwargs):
+    raise AssertionError("저장본이 있는데 LeetCode 를 불렀다")
+
+
+def test_get_leetcode_problem_information_after_memory_reset_reads_stored_snapshot(fake_api, monkeypatch):
     leetcode.get_leetcode_problem_information("two-sum")
-    cached = db.get_cache(leetcode.SNAPSHOT_CACHE_KEY, leetcode.SNAPSHOT_TTL_SECONDS)
-    assert cached is not None
-    assert len(cached) == 106
+    leetcode.reset_leetcode_caches()
+    monkeypatch.setattr(leetcode.requests, "post", _fail_on_request)
+
+    assert leetcode.get_leetcode_problem_information("edit-distance")["id"] == 72
 
 
 def test_get_leetcode_problem_statement_html_keeps_pre_lines_and_marks_superscripts(fake_api):
@@ -190,7 +198,7 @@ def test_scrape_leetcode_problem_question_response_maps_viewer_and_judge_fields(
     }
 
 
-def test_list_leetcode_problems_keeps_tag_keys_and_solved_count_without_paid_problems(fake_api):
+def test_list_leetcode_problems_two_pages_with_paid_problem_returns_free_problems_with_tag_keys(fake_api):
     problems = leetcode.list_leetcode_problems()
 
     assert problems[3] == {
@@ -216,7 +224,9 @@ def test_list_leetcode_problems_null_page_raises_and_caches_nothing(fake_api, mo
     monkeypatch.setattr(leetcode.requests, "post", _return_null_second_page)
     with pytest.raises(UpstreamUnavailableError):
         leetcode.list_leetcode_problems()
-    assert db.get_stale_cache(leetcode.SNAPSHOT_CACHE_KEY) is None
+    # 앞 페이지만이라도 저장됐으면 저장본에서 찾아 성공한다.
+    with pytest.raises(UpstreamUnavailableError):
+        leetcode.get_leetcode_problem_information("two-sum")
 
 
 def test_get_leetcode_user_submissions_public_list_keeps_latest_submission_per_problem(fake_api):
@@ -296,5 +306,22 @@ def test_get_leetcode_user_submissions_graphql_errors_raise_instead_of_empty_lis
         return problemset_post(url, json=json, **kwargs)
 
     monkeypatch.setattr(leetcode.requests, "post", _return_submission_list_errors)
-    with pytest.raises(ValueError):
+    with pytest.raises(UpstreamUnavailableError):
         leetcode.get_leetcode_user_submissions("me", 20, session="good")
+
+
+@pytest.mark.filterwarnings("ignore:Unverified HTTPS request")
+def test_get_leetcode_user_submissions_session_with_newline_error_omits_cookie(monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(leetcode.time, "sleep", lambda seconds: None)
+        patch.setattr(leetcode.requests, "post", _respond_to_post)
+        leetcode.list_leetcode_problems()
+    # 연결만 막는다. 헤더 검사는 실제 requests 와 http.client 가 한다.
+    monkeypatch.setattr("urllib3.connection.HTTPSConnection.connect", lambda self: None)
+
+    with pytest.raises(ValueError) as caught:
+        leetcode.get_leetcode_user_submissions("me", 5, session=_SESSION_WITH_NEWLINE)
+
+    assert caught.type is ValueError
+    assert "owner-session" not in str(caught.value)
+    assert "owner-session" not in "".join(traceback.format_exception(caught.value))

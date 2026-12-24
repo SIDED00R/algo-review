@@ -1,7 +1,6 @@
 """제출 코드를 자식 프로세스로 실행한다.
 
-실행 전용 서비스(`executor/main.py`)가 쓴다. 앱 모듈을 import 하지 않는다 — 실행 서비스
-이미지에는 앱 코드가 들어가지 않는다.
+실행 서비스 이미지에는 앱 코드가 들어가지 않으므로 앱 모듈을 import 하지 않는다.
 """
 
 import os
@@ -15,9 +14,8 @@ import time
 if os.name == "posix":
     import resource
 
-MAX_CODE_LENGTH = 50_000
-# stdin 은 파이프 버퍼(리눅스 기본 64KB)보다 클 수 있어 별도 스레드로 쓴다. 상한은 그와
-# 무관하게 메모리를 묶기 위한 것이다.
+MAX_CODE_CHARACTERS = 50_000
+# stdin 상한. 쓰기는 별도 스레드가 한다. 자식이 입력을 읽지 않아도 실행 시간 상한이 걸리게 한다.
 _MAX_STDIN_BYTES = 64 * 1024
 # 스트림당 상한. 넘는 바이트는 읽어서 버린다 — 파이프를 계속 비워야 자식이 write 에서
 # 막히지 않으면서도 버퍼가 이 크기를 넘지 않는다.
@@ -65,7 +63,7 @@ def _spawn(command: list[str], cwd: str) -> subprocess.Popen:
 
 
 def _kill_tree(process: subprocess.Popen, process_group_id: int | None) -> None:
-    """자식이 이미 끝났어도 호출한다 — 손자가 남아 파이프를 붙잡고 있을 수 있다.
+    """프로세스 그룹째 죽인다. 자식이 이미 끝났어도 호출한다 — 손자가 남아 파이프를 붙잡고 있을 수 있다.
 
     process_group_id 를 인자로 받는 이유: `wait()` 로 자식이 회수된 뒤에는 `os.getpgid(process.pid)` 가
     ProcessLookupError 를 던져 손자를 죽일 수 없다. 그룹에 멤버가 남아 있는 한 커널은 그
@@ -107,7 +105,7 @@ def _kill_leftovers() -> None:
             while os.waitpid(-1, os.WNOHANG)[0]:
                 pass
         except ChildProcessError:
-            return
+            return  # 회수할 자식이 없다
 
 
 def _read_limits() -> list[tuple[int, int]]:
@@ -174,7 +172,6 @@ def _execute(command: list[str], stdin: bytes, timeout_seconds: int, cwd: str) -
     process = _spawn(command, cwd)
     try:
         # start_new_session 이라 자식이 그룹 리더이고 그룹 id 는 자식의 pid 와 같다.
-        # 회수 전에 확보해 둔다 — 회수 뒤에는 pid 로 그룹을 되찾을 수 없다.
         process_group_id = process.pid if os.name == "posix" else None
         stdout_buffer, stderr_buffer = bytearray(), bytearray()
         stdout_truncated, stderr_truncated = [False], [False]
@@ -211,13 +208,13 @@ def _run_python(code: str, stdin: bytes, timeout_seconds: int) -> dict:
     # -I 는 PYTHON* 환경변수를 전부 무시하고(-E) 사용자 site·스크립트 디렉터리를 sys.path 에서 뺀다.
     # 그래서 UTF-8·무버퍼는 환경변수가 아니라 커맨드라인 플래그로 준다.
     # cwd 는 임시 디렉터리다 — 제출 코드가 만드는 파일과 상대 경로 접근이 여기 갇힌다.
-    try:
-        with tempfile.TemporaryDirectory() as temporary_directory:
+    with tempfile.TemporaryDirectory() as temporary_directory:
+        try:
             return _execute(
                 [sys.executable, "-I", "-X", "utf8=1", "-u", "-c", code], stdin, timeout_seconds, temporary_directory
             )
-    except FileNotFoundError:
-        return {"stdout": "", "stderr": "[Python 실행 환경을 찾을 수 없습니다]", "exit_code": -1}
+        except FileNotFoundError:
+            return {"stdout": "", "stderr": "[Python 실행 환경을 찾을 수 없습니다]", "exit_code": -1}
 
 
 def _run_cpp(code: str, stdin: bytes, timeout_seconds: int, compile_timeout_seconds: int) -> dict:
@@ -318,7 +315,7 @@ def _compile(command: list[str], directory: str, compile_timeout_seconds: int, m
         process.wait()
         for worker in workers:
             worker.join(timeout=1)
-        return {"stdout": "", "stderr": f"[컴파일 시간 초과 - {compile_timeout_seconds}초]", "exit_code": -1}
+        return {"stdout": "", "stderr": f"[컴파일 시간 초과 - {_COMPILE_TIMEOUT_SECONDS}초]", "exit_code": -1}
     return_code = process.wait()
     for worker in workers:
         worker.join(timeout=1)

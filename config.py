@@ -27,8 +27,8 @@ class Settings(BaseSettings):
     # OpenAI 호환 엔드포인트를 제공하는 다른 제공자(예: Gemini)로 갈아끼울 때 지정한다.
     # 비워 두면 OpenAI 기본 엔드포인트를 쓴다 — 되돌리려면 이 값만 지우면 된다.
     openai_base_url: str | None = None
-    # model / max_tokens 는 리뷰(llm.code_review)와 번역(llm.statement_translator)의 기본값이 다르므로
-    # None 으로 두고 각 호출부에서 폴백한다(env 설정 시 양쪽 모두 그 값을 쓴다).
+    # model 기본값은 번역이 gpt-4o-mini, 리뷰·리포트·질문·힌트가 gpt-4o 로 갈리고 max_tokens 기본값도 갈린다.
+    # 그래서 None 으로 두고 llm/ 에서 폴백한다(env 로 설정하면 그 값을 함께 쓴다. 리포트의 토큰 상한만 따로다).
     openai_model: str | None = None
     openai_max_tokens: int | None = None
     openai_report_max_tokens: int = 1024
@@ -41,7 +41,7 @@ class Settings(BaseSettings):
 
     # --- Claude 구독 (Claude Agent SDK) ---
     # `claude setup-token` 으로 발급한 장기 토큰. llm.claude_client 가 CLI 환경변수로 넘긴다.
-    # 비어 있으면 모든 LLM 호출이 위의 OpenAI 호환 엔드포인트로 간다.
+    # 비어 있으면 모든 LLM 호출이 위의 OpenAI 호환 엔드포인트로 간다. 임베딩은 늘 그쪽으로 간다.
     claude_code_oauth_token: str = ""
     # CLI 모델 별칭(sonnet·opus 등). 비우면 구독 계정의 기본 모델.
     claude_model: str | None = None

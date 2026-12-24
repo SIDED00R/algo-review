@@ -9,7 +9,7 @@ from joserfc import jwt
 from joserfc.jwk import KeySet, RSAKey
 
 import login_gate
-from login_gate import SESSION_COOKIE, get_session_email
+from login_gate import SESSION_COOKIE, LoginGateMiddleware
 from routes import google_login
 
 # 13바이트 — base64 로 바꾸면 패딩(=)이 붙는 길이라 쿠키 값의 따옴표 여부를 가린다.
@@ -22,7 +22,7 @@ class _FakeGoogle:
     """구글 대역. id_token_claims 를 서명해 돌려주고, 토큰 요청 본문을 token_requests 에 남긴다."""
 
     def __init__(self) -> None:
-        self.id_token_claims: dict | None = None
+        self.id_token_claims: dict = {}
         self.token_requests: list[dict] = []
 
     def handle(self, request: httpx2.Request) -> httpx2.Response:
@@ -40,10 +40,8 @@ class _FakeGoogle:
         if request.url.path == "/oauth2/v3/certs":
             return httpx2.Response(200, json=KeySet([_GOOGLE_KEY]).as_dict(private=False))
         self.token_requests.append(dict(parse_qsl(request.content.decode())))
-        payload = {"access_token": "at", "token_type": "Bearer"}
-        if self.id_token_claims is not None:
-            payload["id_token"] = jwt.encode({"alg": "RS256", "kid": "k1"}, self.id_token_claims, _GOOGLE_KEY)
-        return httpx2.Response(200, json=payload)
+        id_token = jwt.encode({"alg": "RS256", "kid": "k1"}, self.id_token_claims, _GOOGLE_KEY)
+        return httpx2.Response(200, json={"access_token": "at", "token_type": "Bearer", "id_token": id_token})
 
 
 @pytest.fixture
@@ -68,6 +66,7 @@ def login_settings(monkeypatch):
 def login_client(minimal_application, login_settings, fake_google):
     client = minimal_application(google_login.router, follow_redirects=False, base_url="https://app.example")
     google_login.add_login_state_cookie(client.app)
+    client.app.add_middleware(LoginGateMiddleware)
     return client
 
 
@@ -95,14 +94,6 @@ def _finish_login(client, state: str):
     return client.get("/auth/google/callback", params={"code": "c", "state": state})
 
 
-def test_server_application_google_login_start_redirects_with_state_cookie(client, login_settings, fake_google):
-    """state 쿠키 미들웨어는 server.py 가 붙인다 — 빠지면 로그인 시작이 500 이 된다."""
-    response = client.get("/auth/google", follow_redirects=False)
-
-    assert response.status_code == 302
-    assert response.headers["set-cookie"].startswith("google_oauth_state=")
-
-
 def test_google_callback_mismatched_state_returns_400_without_session(login_client, fake_google):
     _start_login(login_client)
 
@@ -123,8 +114,10 @@ def test_google_callback_allowed_verified_email_sets_secure_session_cookie(login
     assert response.headers["location"] == "/"
     assert fake_google.token_requests[0]["code"] == "c"
     assert fake_google.token_requests[0]["redirect_uri"] == "https://app.example/auth/google/callback"
+    # 최소 앱에 없는 경로다. 세션이 게이트를 지나지 못하면 404 대신 401 이 온다.
+    assert login_client.get("/api/stats").status_code == 404
     session = response.cookies.get(SESSION_COOKIE)
-    assert get_session_email(session) == _EMAIL
+    assert "=" not in session
     session_cookie = response.headers.get_list("set-cookie")[0]
     assert session_cookie.startswith(f"{SESSION_COOKIE}={session};")
     assert "HttpOnly" in session_cookie

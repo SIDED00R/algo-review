@@ -32,7 +32,7 @@ FEEDBACKS = (*DIFFICULTY_RATINGS, DISLIKE)
 _LEVEL_FEEDBACK_WINDOW = 10  # 난이도에 반영하는 최근 평가 수
 _MAX_LEVEL_SHIFT = 3
 # 한 단계의 크기 — 백준 티어 1, CF 레이팅 100, LeetCode 난이도 한 칸.
-_LEVEL_SHIFT_SIZE = {"boj": 1, "codeforces": 100, "leetcode": 1}
+_LEVEL_SHIFT_SIZE_BY_PLATFORM = {"boj": 1, "codeforces": 100, "leetcode": 1}
 # 한 단계를 옮기는 데 필요한 반응 수. LeetCode 는 난이도가 셋뿐이라 두 번 모여야 옮긴다.
 _FEEDBACKS_PER_SHIFT = {"boj": 1, "codeforces": 1, "leetcode": 2}
 
@@ -49,11 +49,11 @@ def count_level_shift(platform: str, feedbacks: list[dict]) -> int:
 def shift_average(platform: str, average: float, level_shift: int) -> float:
     """난이도 평가만큼 옮긴 평균 난이도. 플랫폼의 난이도 한계 안에 둔다."""
     low, high = LEVEL_LIMITS[platform]
-    return max(low, min(high, average + level_shift * _LEVEL_SHIFT_SIZE[platform]))
+    return max(low, min(high, average + level_shift * _LEVEL_SHIFT_SIZE_BY_PLATFORM[platform]))
 
 
 def _build_boj_bands(average_tier: float) -> tuple[int, int, int, int]:
-    """(same_min, same_max, hard_min, hard_max) — 검색 밴드와 표시 문구가 같은 값을 쓴다."""
+    """평균 티어로 (same_min, same_max, hard_min, hard_max)를 정한다. 검색 밴드와 표시 문구가 같은 값을 쓴다."""
     tier = int(average_tier)
     return (
         max(1, tier - _TIER_RANGE_LOW),
@@ -64,7 +64,7 @@ def _build_boj_bands(average_tier: float) -> tuple[int, int, int, int]:
 
 
 def _build_codeforces_bands(average_rating: float) -> tuple[int, int, int, int]:
-    """(same_min, same_max, hard_min, hard_max) — 검색 밴드와 표시 문구가 같은 값을 쓴다.
+    """평균 레이팅으로 (same_min, same_max, hard_min, hard_max)를 정한다. 검색 밴드와 표시 문구가 같은 값을 쓴다.
 
     hard 구간은 same_max 다음 레이팅부터 시작한다 — 경계값이 양쪽에 걸리면 같은 문제가
     중복 추천된다. (average_rating 이 상한 근처면 same_max·hard_min 이 둘 다 3500 으로
@@ -80,9 +80,11 @@ def _build_codeforces_bands(average_rating: float) -> tuple[int, int, int, int]:
 
 
 def _build_leetcode_bands(average_tier: float) -> tuple[int, int, int, int]:
-    """(same_min, same_max, hard_min, hard_max) — 난이도가 3단계라 same 은 평균 난이도 하나,
-    hard 는 한 단계 위부터 Hard 까지다. Hard 평균이면 둘이 같은 밴드가 된다(id 로 중복 제거).
-    반올림은 half-up — routes.average_difficulty 의 라벨·프런트 배지와 같은 규칙이다."""
+    """평균 난이도로 (same_min, same_max, hard_min, hard_max)를 정한다.
+
+    난이도가 3단계라 same 은 평균 난이도 하나, hard 는 한 단계 위부터 Hard 까지다. Hard 평균이면 둘이 같은
+    밴드가 된다(같은 문제는 get_recommendations 가 거른다). 반올림은 routes.average_difficulty 의 라벨과 같은 half-up 이다.
+    """
     level = min(_LEETCODE_TIER_MAX, max(_LEETCODE_TIER_MIN, int(average_tier + 0.5)))
     return level, level, min(_LEETCODE_TIER_MAX, level + 1), _LEETCODE_TIER_MAX
 
@@ -90,7 +92,7 @@ def _build_leetcode_bands(average_tier: float) -> tuple[int, int, int, int]:
 def build_bands(
     platform: str, average: float, low: int | None = None, high: int | None = None
 ) -> tuple[int, int, int, int]:
-    """(same_min, same_max, hard_min, hard_max). 범위를 안 주면 평균 난이도로 자동으로 정한다.
+    """추천할 (same_min, same_max, hard_min, hard_max)를 정한다. 범위를 안 주면 평균 난이도로 자동으로 정한다.
 
     범위를 주면 아래 절반이 same(쉬운 쪽), 위 절반이 hard 다. 한쪽 끝만 주면 다른 끝은 자동 범위의 끝을 쓰되,
     범위가 자동 범위의 폭보다 좁아지면 그 폭까지 넓힌다(한계에서 멈춤). 평균 10 이면 자동 범위는 9~15(폭 6)라
@@ -145,7 +147,7 @@ def _score_tags(tag_data: list) -> list:
             # 그 태그를 순위 밑으로 민다.
             row["days_since"] = max(0, (now - parse_stored(row["last_solved_at"])).days)
         except (TypeError, ValueError):
-            # 값이 없거나(첫 집계 전) 형식이 깨진 경우만 — '아주 오래 전' 으로 둔다.
+            # 아직 안 푼 핵심 태그는 빈 문자열이다. 형식이 깨진 값과 함께 '아주 오래 전' 으로 둔다.
             row["days_since"] = 365
 
     # 0 으로 나누지 않는다. 전부 오늘이면 최신성으로는 우열이 없다는 뜻이라 값은 0 이 된다.
@@ -165,7 +167,7 @@ def _find_core_search_tag(platform: str, stored_tag: str) -> str | None:
     """저장된 태그 이름이 핵심 태그면 그 검색 키, 아니면 None.
 
     백준은 표시 이름이나 key 와 같을 때만(대소문자 무시) 맞춘다 — solved.ac /tags 를 부르지 않으므로 그 조회가 막혀도
-    풀이 기록을 잃지 않는다. slug 대조는 쓰지 않는다('트리DP'·'유향 MST' 가 dp·mst 로 잘못 맞는다).
+    풀이 기록을 잃지 않는다. slug 로 맞추면 '트리DP', '유향 MST' 가 dp, mst 로 잘못 맞는다.
     LC 는 이름이 바뀐 태그(Graph → Graph Theory, Union Find → Union-Find)가 옛 기록에 남아 있어 slug 로도 맞춘다.
     """
     lowered = stored_tag.lower()
@@ -193,7 +195,7 @@ def build_chosen_tag_candidate(platform: str, average: float, search_tag: str) -
 def find_weak_core_tags(platform: str, average: float) -> list[dict]:
     """취약한 순서의 핵심 태그 후보. 태그 달린 기록이 하나도 없으면 빈 목록이다.
 
-    점수는 _score_tags 그대로(수준 근처 풀이 수 0.5 · 비효율 비율 0.3 · 마지막 기록 경과 0.2)이고,
+    점수는 _score_tags 가 수준 근처 풀이 수, 비효율 비율, 마지막 기록 경과로 매기고,
     아직 안 푼 핵심 태그도 풀이 0개로 넣는다. 항목: tag(표시 이름)·search_tag·solve_count(수준 근처)·
     last_solved_at·poor_ratio·days_since·weakness_score.
     """

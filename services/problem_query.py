@@ -37,6 +37,8 @@ _STEPPED_WORD = re.compile(rf"(\D+)([1-{_STEP_COUNT}])")
 
 @dataclass(frozen=True)
 class ProblemQuery:
+    """검색어에서 읽은 조건. low 와 high 는 난이도 범위이고 없으면 None."""
+
     platform: str
     low: int | None
     high: int | None
@@ -44,7 +46,10 @@ class ProblemQuery:
 
 
 def parse_problem_query(text: str, platform: str = "") -> ProblemQuery:
-    """platform 은 화면에서 이미 고른 사이트다. 다른 사이트의 등급 이름은 낱말로 남는다."""
+    """검색어를 사이트, 난이도 범위, 낱말로 나눈다.
+
+    platform 은 화면에서 이미 고른 사이트다. 다른 사이트의 등급 이름은 낱말로 남는다.
+    """
     tokens = text.lower().split()
     named = next((_PLATFORM_WORDS[token] for token in tokens if token in _PLATFORM_WORDS), "")
     if named and platform in ("", named):

@@ -1,4 +1,4 @@
-"""성장 곡선(`get_tier_history`)과 CF 추천 난이도(`get_average_codeforces_rating`)의 집계 규칙."""
+"""성장 곡선(`get_tier_history`)과 최근 평균(`get_average_tier`, `get_average_codeforces_rating`)의 집계 규칙."""
 
 import db
 
@@ -21,8 +21,13 @@ def _save(problem_id, reference, platform="boj", **overrides):
     db.save_review(**arguments)
 
 
+def _add_reviews_of_distinct_problems(count, **overrides):
+    """problem_id 가 0 부터 count-1 인 문제를 하나씩 리뷰한다."""
+    for problem_id in range(count):
+        _save(problem_id, str(problem_id), **overrides)
+
+
 def test_get_tier_history_resubmitted_problem_keeps_first_date(at_time):
-    """마지막 회차를 남기면 재제출이 그 점을 오늘로 옮겨 이미 지나간 구간의 곡선이 소급해서 바뀐다."""
     at_time("2026-01-01T10:00:00")
     _save(1000, "1000")
     at_time("2026-08-01T10:00:00")
@@ -35,7 +40,6 @@ def test_get_tier_history_resubmitted_problem_keeps_first_date(at_time):
 
 
 def test_get_tier_history_other_platforms_and_unrated_excluded():
-    """LeetCode 의 tier 1~3 은 BOJ 브론즈와 겹친다. 플랫폼으로 거르지 않으면 BOJ 곡선에 섞인다."""
     _save(1, "two-sum", platform="leetcode", tier=2, tier_name="Medium")
     _save(9999, "9999", tier=0, tier_name="Unrated")
     _save(1000, "1000")
@@ -65,3 +69,25 @@ def test_get_average_codeforces_rating_resubmitted_problem_uses_latest_rating(at
     _save(0, "2B", platform="codeforces", tier=0, tier_name="Codeforces 1000")
 
     assert db.get_average_codeforces_rating() == 1500.0
+
+
+def test_get_average_tier_resubmitted_problem_uses_latest_tier(at_time):
+    at_time("2024-01-01T00:00:00")
+    _save(1, "1", tier=10)
+    at_time("2024-01-02T00:00:00")
+    _save(1, "1", tier=30)
+    assert db.get_average_tier() == 30.0
+
+
+def test_get_average_tier_over_30_problems_averages_latest_30(at_time):
+    at_time("2024-01-01T00:00:00")
+    _save(999, "999", tier=5000)
+    at_time("2024-02-01T00:00:00")
+    _add_reviews_of_distinct_problems(30, tier=10)
+    assert db.get_average_tier() == 10.0
+
+
+def test_get_average_tier_leetcode_rows_excluded():
+    _save(1, "1", tier=12)
+    _save(1, "two-sum", platform="leetcode", tier=1, tier_name="LeetCode Easy")
+    assert db.get_average_tier() == 12.0

@@ -1,6 +1,7 @@
 """problem_marks 테이블 CRUD — 리뷰한 문제에 사용자가 남긴 메모·즐겨찾기·복습 기록. 문제마다 한 행이다."""
 
 import json
+import logging
 from collections.abc import Callable
 
 from sqlalchemy import select
@@ -9,6 +10,8 @@ from sqlalchemy.exc import IntegrityError
 from db.connection import open_session
 from db.tables import ProblemMark, Review
 from timestamps import get_utc_now_iso
+
+logger = logging.getLogger("uvicorn.error")
 
 
 def _update_mark(platform: str, problem_reference: str, apply: Callable[[ProblemMark], None]) -> None:
@@ -28,13 +31,14 @@ def _update_mark(platform: str, problem_reference: str, apply: Callable[[Problem
                     session.add(mark)
                 apply(mark)
             return
-        except IntegrityError:
+        except IntegrityError as e:
             if is_last_try:
                 raise
+            logger.warning("문제 메모 키 충돌, 다시 저장한다 (시도 1/2): %s", e)
 
 
 def save_problem_mark(platform: str, problem_reference: str, note: str | None, is_favorite: bool | None) -> None:
-    """None 인 값은 그대로 둔다 — 즐겨찾기만 눌렀을 때 저장된 메모를 지우지 않는다."""
+    """메모와 즐겨찾기를 저장한다. None 인 값은 그대로 둔다 — 즐겨찾기만 눌렀을 때 메모를 지우지 않는다."""
 
     def apply(mark: ProblemMark) -> None:
         if note is not None:
@@ -55,7 +59,7 @@ def _append_repeat(mark: ProblemMark) -> None:
 
 
 def get_problem_mark(platform: str, problem_reference: str) -> dict:
-    """남긴 것이 없는 문제는 빈 메모와 즐겨찾기 해제 상태다."""
+    """문제에 남긴 메모와 즐겨찾기를 돌려준다. 남긴 것이 없으면 빈 메모와 즐겨찾기 해제 상태다."""
     with open_session() as session:
         mark = session.get(ProblemMark, (platform, problem_reference))
         if mark is None:

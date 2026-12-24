@@ -1,5 +1,5 @@
-// LeetCode 채점기 경로 — 뷰어의 예제 실행(/api/leetcode/run)과 제출(/api/leetcode/submit).
-// problem-modal.js 의 currentProblem·setReviewOutcome, viewer-samples.js 의 currentRunToken·resetRunButton 을 쓴다.
+// LeetCode 채점기 경로 — 뷰어의 예제 실행(/api/leetcode/run)과 제출(/api/leetcode/submit). problem-modal.js 의
+// currentProblem·setReviewOutcome, viewer-samples.js 의 currentRunToken·resetRunButton·showRunSummary 를 쓴다.
 // 예제는 CF 처럼 케이스마다 요청하지 않고 한 번에 보낸다 — 채점기가 케이스별 결과를 준다.
 
 function formatLeetcodeCaseLabel(index, builtinCount) {
@@ -8,6 +8,7 @@ function formatLeetcodeCaseLabel(index, builtinCount) {
     : `직접 입력 ${index - builtinCount + 1}`;
 }
 
+/** 예제 실행 결과 HTML. 앞의 builtinCount 개가 예제이고 나머지는 직접 입력이다. */
 function renderLeetcodeRun(result, builtinCount) {
   if (!result.run_success) {
     // 컴파일 오류·런타임 오류는 케이스별 결과가 없다 — 상태와 오류 원문만 보인다.
@@ -58,6 +59,24 @@ function buildLeetcodeErrorHtml(message) {
   return `<div class="test-case fail"><span class="tc-badge">실패</span>${escapeHtml(message)}</div>`;
 }
 
+/** 예제 실행 결과와 통과 개수를 그리고, 전부 통과했는지에 맞춰 리뷰 버튼 문구를 바꾼다. */
+function showLeetcodeRun(result, builtinCount) {
+  document.getElementById('pm-test-results').innerHTML = renderLeetcodeRun(
+    result,
+    builtinCount
+  );
+  if (result.run_success) {
+    showRunSummary(
+      result.cases.filter(testCase => testCase.passed).length,
+      result.cases.length
+    );
+  }
+  setReviewOutcome(
+    result.run_success && result.cases.every(testCase => testCase.passed)
+  );
+}
+
+/** 케이스를 한 요청으로 채점하고 결과와 리뷰 버튼 문구를 바꾼다. */
 async function runLeetcodeSamples(allCases, code, language) {
   const resultsElement = document.getElementById('pm-test-results');
   const builtinCount = allCases.filter(testCase => !testCase.isCustom).length;
@@ -69,9 +88,9 @@ async function runLeetcodeSamples(allCases, code, language) {
 
   // 요청 중 모달을 닫거나 다른 문제를 열면 세대가 바뀐다 — 늦은 응답을 그리지 않는다.
   const runToken = ++currentRunToken;
-  let allPassed = false;
+  let result;
   try {
-    const result = await postJson(
+    result = await postJson(
       '/api/leetcode/run',
       {
         problem_reference: currentProblem.reference,
@@ -81,29 +100,25 @@ async function runLeetcodeSamples(allCases, code, language) {
       },
       '예제 실행 실패'
     );
-    if (runToken !== currentRunToken) return;
-    allPassed =
-      result.run_success && result.cases.every(testCase => testCase.passed);
-    resultsElement.innerHTML = renderLeetcodeRun(result, builtinCount);
-    if (result.run_success)
-      showRunSummary(
-        result.cases.filter(testCase => testCase.passed).length,
-        result.cases.length
-      );
   } catch (e) {
     if (runToken !== currentRunToken) return;
     resultsElement.innerHTML = buildLeetcodeErrorHtml(e.message);
+    setReviewOutcome(false);
+    return;
   } finally {
     if (runToken === currentRunToken) resetRunButton();
   }
-  setReviewOutcome(allPassed);
+  if (runToken !== currentRunToken) return;
+  showLeetcodeRun(result, builtinCount);
 }
 
 function renderLeetcodeSubmit(result) {
   const link = `<a href="${escapeHtml(result.url)}" target="_blank" rel="noopener noreferrer">제출 기록 보기</a>`;
   const score =
-    result.total_testcases !== undefined && result.total_testcases !== null
-      ? `${result.total_correct ?? 0}/${result.total_testcases} 케이스`
+    result.testcase_count !== undefined && result.testcase_count !== null
+      ? escapeHtml(
+          `${result.correct_count ?? 0}/${result.testcase_count} 케이스`
+        )
       : '';
   const performanceText = [result.runtime, result.memory]
     .filter(Boolean)
@@ -151,21 +166,23 @@ async function submitToLeetcode() {
   );
 
   const runToken = ++currentRunToken;
+  let result;
   try {
-    const result = await postJson(
+    result = await postJson(
       '/api/leetcode/submit',
       {problem_reference: currentProblem.reference, language, code},
       '제출 실패'
     );
-    if (runToken !== currentRunToken) return;
-    resultsElement.innerHTML = renderLeetcodeSubmit(result);
-    setReviewOutcome(result.accepted);
   } catch (e) {
     if (runToken !== currentRunToken) return;
     resultsElement.innerHTML = buildLeetcodeErrorHtml(e.message);
+    return;
   } finally {
     if (runToken === currentRunToken) resetRunButton();
   }
+  if (runToken !== currentRunToken) return;
+  resultsElement.innerHTML = renderLeetcodeSubmit(result);
+  setReviewOutcome(result.accepted);
 }
 
 document

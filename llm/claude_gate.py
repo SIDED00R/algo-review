@@ -1,7 +1,6 @@
-"""LLM 제공자 선택 — Claude 구독 토큰이 있으면 Claude 로 답을 받고, 없거나 실패하면 None.
+"""LLM 제공자 선택 — Claude 의 답을 받지 못한 호출부는 OpenAI 호환 엔드포인트(llm_client)로 진행한다.
 
-None 을 받은 호출부는 OpenAI 호환 엔드포인트(llm_client)로 진행한다. 구독 사용량 한도·
-토큰 만료·CLI 실패가 리뷰와 번역을 멈추지 않게 실패 사유는 로그로만 남긴다.
+구독 사용량 한도·토큰 만료·CLI 실패가 리뷰와 번역을 멈추지 않게 실패 사유는 로그로만 남긴다.
 """
 
 import logging
@@ -12,6 +11,7 @@ logger = logging.getLogger("uvicorn.error")
 
 
 def ask_claude(system_prompt: str, user_prompt: str) -> str | None:
+    """Claude 의 답을 준다. 토큰이 없거나 실패하면 None."""
     if not claude_client.is_configured():
         return None
     try:
