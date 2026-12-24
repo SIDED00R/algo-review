@@ -101,14 +101,23 @@ def test_run_code_worker_thread_fails_to_start_kills_before_removing_temporary_d
 
 
 @pytest.mark.skipif(os.name != "posix", reason="자원 상한은 POSIX 에만 있다")
-def test_run_code_changed_limits_stops_the_container(monkeypatch, kills_as_container_init):
+def test_run_code_changed_limits_stops_the_container_and_refuses_next_run(monkeypatch, kills_as_container_init):
     """제출 코드가 실행기의 CPU 상한을 낮추면 다음 요청의 정답 코드가 중간에 죽는다."""
-    monkeypatch.setattr(runner, "_INITIAL_LIMITS", [])
+    run_python = runner._run_python
+
+    def run_python_then_change_limits(*arguments):
+        result = run_python(*arguments)
+        monkeypatch.setattr(runner, "_INITIAL_LIMITS", [])
+        return result
+
+    monkeypatch.setattr(runner, "_run_python", run_python_then_change_limits)
 
     result = run_code("Python 3", "print('done')", "", 5)
 
     assert result["stdout"].strip() == "done"
     assert kills_as_container_init[-1] == (1, signal.SIGTERM)
+    with pytest.raises(RuntimeError):
+        run_code("Python 3", "print('done')", "", 5)
 
 
 class _HangingCompiler:

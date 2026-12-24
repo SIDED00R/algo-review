@@ -119,14 +119,9 @@ def _read_limits() -> list[tuple[int, int]]:
 _INITIAL_LIMITS = _read_limits()
 
 
-def _stop_if_limits_changed() -> None:
-    """제출 코드가 실행기의 자원 상한을 바꿨으면 실행기를 끝낸다. 다음 실행이 그 상한을 물려받는다.
-
-    낮아진 하드 상한은 권한 없이 되돌릴 수 없다. uvicorn 은 SIGTERM 을 받으면 진행 중인 응답을 보내고
-    끝나며, Cloud Run 이 새 인스턴스를 띄운다.
-    """
-    if os.getpid() == 1 and _read_limits() != _INITIAL_LIMITS:
-        os.kill(1, signal.SIGTERM)
+def _are_limits_changed() -> bool:
+    """제출 코드가 실행기의 자원 상한을 바꿨는지. 다음 실행이 그 상한을 물려받는다."""
+    return os.getpid() == 1 and _read_limits() != _INITIAL_LIMITS
 
 
 def _pump(stream, sink: bytearray, truncated: list) -> None:
@@ -341,6 +336,9 @@ def _compile(command: list[str], directory: str, compile_timeout_seconds: int, m
 
 def run_code(language: str, code: str, stdin: str = "", timeout_seconds: int = 5) -> dict:
     """언어별 실행. 상한(타임아웃·stdin 크기)은 여기서 강제한다 — 호출부를 믿지 않는다."""
+    if _are_limits_changed():
+        # uvicorn 은 종료 신호를 받은 뒤에도 잠깐 요청을 더 받는다. 틀린 결과를 주느니 실패한다.
+        raise RuntimeError("자원 상한이 바뀌어 종료 중인 실행기입니다.")
     bounded_timeout_seconds = max(1, min(int(timeout_seconds), MAX_TIMEOUT_SECONDS))
     payload = stdin.encode("utf-8")[:_MAX_STDIN_BYTES]
     normalized_language = language.lower()
@@ -360,6 +358,9 @@ def run_code(language: str, code: str, stdin: str = "", timeout_seconds: int = 5
     finally:
         # 컴파일 단계에서 예외가 나면 컴파일러가 남는다.
         _kill_leftovers()
-        _stop_if_limits_changed()
+        if _are_limits_changed():
+            # 낮아진 하드 상한은 권한 없이 되돌릴 수 없다. uvicorn 이 이 응답을 보내고 끝나면
+            # Cloud Run 이 새 인스턴스를 띄운다.
+            os.kill(1, signal.SIGTERM)
     result["elapsed_milliseconds"] = int((time.time() - start) * 1000)
     return result
