@@ -8,8 +8,9 @@
 │  editor · safe-html · time-format · local-storage · ui-controls │
 │  api-requests · application-metadata · problem-display · theme  │
 │  language-detection · dropdown · github · tabs · finder         │
-│  home · problems · recommend · saved-problems · statistics      │
-│  tier-chart · chart-canvas · solved-charts · activity-calendar  │
+│  home · problems · recommend · recommend-feedback               │
+│  saved-problems · statistics · tier-chart · chart-canvas        │
+│  solved-charts · activity-calendar                              │
 │  history · review-modal · review-detail · problem-marks         │
 │  code-diff · language-solutions · report · load-submission      │
 │  review · review-rounds · review-draft · review-samples         │
@@ -92,7 +93,7 @@
 | 파일 | 단일 책임 |
 |------|----------|
 | `server.py` | FastAPI 앱 초기화, 미들웨어·라우터 등록, `manage_lifespan` 으로 DB 마이그레이션, `GET /`(index.html 서빙 + `__V__` 자산 캐시 버전 치환 + `__APPLICATION_METADATA__` 에 화면용 표 주입), `GET /health`, 전역 예외 핸들러 |
-| `application_metadata.py` | 화면이 쓰는 선택지·등급표를 서버 원본에서 만든다(`build_application_metadata`) — 플랫폼 목록·난이도 선택지와 그룹(백준 티어·CF 등급·LeetCode 난이도)·공통 태그·추천 분야·리뷰/실행 언어와 에디터 모드·가져오기 개수·페이지 크기·정렬·풀이 여부·효율 판정. 화면(HTML·JS)은 이 목록을 다시 적지 않는다 |
+| `application_metadata.py` | 화면이 쓰는 선택지·등급표를 서버 원본에서 만든다(`build_application_metadata`) — 플랫폼 목록·난이도 선택지와 그룹(백준 티어·CF 등급·LeetCode 난이도)·공통 태그·추천 분야와 반응·리뷰/실행 언어와 에디터 모드·가져오기 개수·페이지 크기·정렬·풀이 여부·효율 판정. 화면(HTML·JS)은 이 목록을 다시 적지 않는다 |
 | `config.py` | 모든 환경변수를 읽는 중앙 설정(pydantic-settings) — DB URL + OpenAI/GitHub/CF/LeetCode 세션/CORS 등 |
 | `login_gate.py` | 로그인 게이트 — `LoginGateMiddleware` 가 운영 요청의 세션 쿠키(서명·만료·허용 이메일)를 확인해 미로그인이면 `/` 는 `APPLICATION_URL` 의 로그인 주소로 보내고(Cloud Run 주소가 둘이라 state 쿠키 호스트를 콜백 호스트에 맞춘다) 나머지는 401. 세션 쿠키 발급(`make_session`)·검증(`get_session_email`)·빠진 로그인 설정 목록(`list_missing_login_settings` — 로그인 흐름 라우트도 같은 기준으로 503). 예외 경로·설정 누락은 보안 경계 15번 |
 | `timestamps.py` | 저장 시각의 단일 규약 — 항상 오프셋 있는 UTC 로 저장(`get_utc_now_iso`), 읽을 때 오프셋 없는 값은 UTC 로 해석(`parse_stored`) |
@@ -117,7 +118,7 @@
 | `services/repeat_schedule.py` | 복습할 문제 고르기(`list_due_repeats`) — 리뷰에 낸 날부터 1일·7일·30일 뒤. 다시 볼 날 전에 또 푼 것은 복습으로 치지 않고 그날부터 다시 센다. 30일 넘게 밀린 문제는 알리지 않는다. 날짜는 보는 사람의 시간대로 센다 |
 | `services/solution_readme.py` | 풀이 저장소에 올리는 문제별 README 본문(`build_readme`) — 문제 설명 섹션, 리뷰 섹션, 제출 일자(KST) |
 | `services/markdown_escape.py` | GitHub README 의 리뷰 텍스트에서 물결표 한 개(`~`)를 `\~` 로 이스케이프(`escape_single_tildes`) — GFM 은 `1~2, 3~4` 의 `2, 3` 을 취소선으로 그린다. 펜스 코드 블록(목록·인용 안 포함)·한 줄 안의 인라인 코드·URL·`~~` 는 그대로(줄 단위 판정이라 4칸 들여쓴 코드 블록과 줄을 넘는 인라인 코드는 예외). 앱 화면은 `safe-html.js` 의 `renderMarkdown` 이 marked 의 취소선 토크나이저를 `~~` 에만 쓰게 해 한 개짜리를 물결표 그대로 그린다 |
-| `services/recommender.py` | 취약 태그 기반 문제 추천 알고리즘. 후보는 플랫폼별 핵심 태그(`CORE_TAGS`)뿐이고 안 푼 핵심 태그도 넣는다. 점수는 수준 근처 풀이 수(백준은 평균 티어 −3 이상, `near_count`)·비효율 비율·경과일. 문제는 DB 의 문제 목록에서 안 푼 것을 많이 푼 순으로 읽어 고르며, 안 푼 문제가 없는 태그는 건너뛰어 3개 태그를 채운다(최대 6개 시도). 범위는 자동(BOJ 평균 −1~+5 / CF −100~+500 / LC 같은 난이도~Hard)이거나 사용자 범위를 절반으로 나눈 것(아래 절반 1문제·위 절반 2문제). 분야를 직접 고르면(`build_chosen_tag_candidate`) 그 태그 하나에서 같은 수의 문제를 고른다. 추천에 남긴 반응(`FEEDBACKS`)은 그 문제를 다시 추천하지 않게 하고, 최근 난이도 반응 10개의 '쉬움 − 어려움' 만큼(최대 3단계, LeetCode 는 둘에 한 단계) 자동 범위를 옮긴다(`count_level_shift`·`shift_average`). 태그마다 추천 이유 한 줄(`reason`) |
+| `services/recommender.py` | 취약 태그 기반 문제 추천 알고리즘. 후보는 플랫폼별 핵심 태그(`CORE_TAGS`)뿐이고 안 푼 핵심 태그도 넣는다. 점수는 수준 근처 풀이 수(백준은 평균 티어 −3 이상, `near_count`)·비효율 비율·경과일. 문제는 DB 의 문제 목록에서 안 푼 것을 많이 푼 순으로 읽어 고르며, 안 푼 문제가 없는 태그는 건너뛰어 3개 태그를 채운다(최대 6개 시도). 범위는 자동(BOJ 평균 −1~+5 / CF −100~+500 / LC 같은 난이도~Hard)이거나 사용자 범위를 절반으로 나눈 것(아래 절반 1문제·위 절반 2문제). 분야를 직접 고르면(`build_chosen_tag_candidate`) 그 태그 하나에서 같은 수의 문제를 고른다. 추천에 남긴 반응(`FEEDBACKS`)은 그 문제를 다시 추천하지 않게 하고, 최근 난이도 평가 10개(`DIFFICULTY_RATINGS`, '적당함' 포함)의 '쉬움 − 어려움' 만큼(최대 3단계, LeetCode 는 둘에 한 단계) 자동 범위를 옮긴다(`count_level_shift`·`shift_average`). 태그마다 추천 이유 한 줄(`reason`) |
 
 ### 정의 (`definitions/`)
 여러 레이어가 함께 쓰는 순수 값이다. 다른 폴더를 import 하지 않는다. `clients` 에 두면 `import db` 만 해도
@@ -208,7 +209,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/problem_cache.py` | — | 문제 뷰어 응답의 캐시 + 같은 문제 동시 요청 병합. 라우터가 `codeforces:{reference}`·`leetcode:{slug}`·`boj:{번호}` 키로 쓴다. 번역까지 끝난 응답은 `api_cache`(`viewer:v1:{키}`)에 90일 저장하고, 번역 실패는 메모리에 60초만 둔다. DB 를 3초 안에 쓰지 못하면 저장본 없이 진행한다. 응답 필드, 본문 파싱, 번역 방식을 바꾸면 `v1` 을 올린다 |
 | `routes/statement_translation.py` | — | 뷰어 라우터 공용 `translate_or_keep_original` — 본문 하나를 번역하고, 너무 길거나 실패하면 원문과 실패 표시를 돌려준다 |
 | `routes/execute.py` | `POST /api/execute` | Python/C++/Go/Rust 코드 실행을 실행 전용 서비스로 **위임**(`EXECUTOR_URL`) + IP 레이트리밋. `EXECUTOR_URL` 이 없으면 403 — 앱은 어떤 경로로도 직접 실행하지 않는다 |
-| `routes/recommend.py` | `GET /api/recommend?platform=&exclude=&tag=&min=&max=`, `POST /api/recommend/feedback`, `DELETE /api/recommend/feedback/{platform}[/{reference}]` | 문제 추천 API 와 추천에 남긴 반응의 저장·취소·초기화. min·max 를 생략하면 평균 난이도와 난이도 반응으로 자동 범위, tag 를 생략하면 약한 순서로 분야를 고른다. 범위 밖·최소>최대·핵심 태그가 아닌 tag 는 400. 빈 결과는 `empty_reason`(`no_history` 태그 달린 기록 없음 / `no_match` 범위 안에 안 푼 문제 없음)과 `error`(문제 목록을 아직 모으지 못함)로 구분한다 |
+| `routes/recommend.py` | `GET /api/recommend?platform=&exclude=&tag=&min=&max=`, `POST /api/recommend/feedback`, `DELETE /api/recommend/feedback/{platform}[/{reference}]` | 문제 추천 API 와 추천에 남긴 반응의 저장·취소·초기화. min·max 를 생략하면 평균 난이도와 난이도 평가로 자동 범위, tag 를 생략하면 약한 순서로 분야를 고른다. 범위 밖·최소>최대·핵심 태그가 아닌 tag 는 400. 빈 결과는 `empty_reason`(`no_history` 태그 달린 기록 없음 / `no_match` 범위 안에 안 푼 문제 없음)과 `error`(문제 목록을 아직 모으지 못함)로 구분한다 |
 | `routes/problems.py` | `GET /api/problems?query=&platform=&tag=&min=&max=&status=&page=&per_page=`, `GET /api/problems/random`, `POST /api/problems/update` | 문제 목록 검색(검색어 안의 난이도가 따로 고른 난이도보다 우선), 같은 조건에서 하나 뽑기(없으면 404), 확인할 때가 된 사이트의 새 문제 더하기. 난이도로 거르려면 사이트를 골라야 하고, 범위 밖·모르는 태그·모르는 풀이 여부는 400 |
 | `routes/drafts.py` | `GET /api/drafts`, `GET /api/drafts/{key}`, `POST /api/drafts/{key}` | 끝내지 않은 임시 저장본 목록(코드 제외), 에디터 임시 저장본 조회/저장. 없는 저장본은 404 가 아니라 빈 값이다 — 프론트가 '아직 없음' 과 '조회 실패' 를 구분해야 한다 |
 | `routes/language_solutions.py` | `GET`·`POST /api/language-solutions/{platform}/{reference}`, `POST /api/language-solutions/{platform}/{reference}/{language}/push` | 언어별 풀이 조회(원래 풀이 언어 포함)·저장(언어당 하나, 덮어쓰기)·저장소에 올리기. 언어는 SQL 전용이 아닌 실행 언어 값만 받고(아니면 400), 빈 코드 저장은 400 이다. 올리기는 리뷰 업로드와 같은 규칙으로 정한 문제 폴더(리뷰를 올린 적 없으면 새로 생긴다)에 그 언어 확장자의 코드 파일 하나만 커밋하고 README 는 건드리지 않는다. 어느 회차든 리뷰와 확장자가 같으면 리뷰한 코드 파일을 덮으므로 409, 저장한 풀이나 리뷰 기록이 없으면 404 |
@@ -273,7 +274,8 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `review-rounds.js` | 코드 리뷰 화면의 오른쪽 — 고른 문제의 지난 리뷰를 회차 탭으로 보이고 새 리뷰를 맨 앞에 더한다 |
 | `review-draft.js` | 코드 리뷰 탭의 쓰다 만 코드(저장 자리 `review` 하나) — 저장본이 있으면 알리기만 하고 '불러오기'를 눌러야 채운다. 불러오거나 지우기 전에는 새 코드로 덮지 않는다. 리뷰를 마치면 지운다 |
 | `review-samples.js` | 코드 리뷰 탭의 예제 실행 — `/api/problem/samples` 로 예제를 받아 백준·CF 는 `/api/execute`, LeetCode 는 `/api/leetcode/run` 으로 돌린다. 판정과 그리기는 뷰어의 함수(viewer-samples.js·leetcode-judge.js)를 쓴다 |
-| `recommend.js` | 추천 탭 — 태그별로 묶은 추천 카드, 분야와 난이도 고르기, 추천마다 남기는 반응, 저장한 문제 목록 |
+| `recommend.js` | 추천 탭 — 태그별로 묶은 추천 카드(누르면 풀이 창), 분야와 난이도 고르기, 저장한 문제 목록 |
+| `recommend-feedback.js` | 추천받은 문제에 남기는 반응 — 추천 카드의 '관심 없음'과 리뷰 내용에 붙는 난이도 평가(`askDifficulty`). 추천으로 보인 문제를 localStorage(`recommend:unrated:v1`)에 기억했다가 그 문제의 리뷰에서만 난이도를 묻고, 반응을 남기면 지운다 |
 | `saved-problems.js` | 저장한 문제(나중에 풀기) — 추천 카드·문제 표·문제 풀이 창의 저장 버튼과 담긴 상태 |
 | `pane-splitter.js` | 분할 손잡이 — `role="separator"` 요소를 포인터 캡처·화살표 키(PageUp/Down·Home/End, 더블클릭은 기본값)로 움직여 첫 패널 비율을 컨테이너 CSS 변수(%)에 쓰고 localStorage(`viewer:split:v1:*`·`review:split:v1:left`)에 저장한다. 최소 크기는 CSS 가 지키고(clamp() 의 양 끝 — 상하 분할의 아래 패널은 낮은 창에서 min-height 가 지킨다) 여기서는 같은 수치로 aria-valuenow·저장값을 맞춘다. 요소 ID 를 모른다(배선은 problem-modal.js·review.js) |
 | `problem-modal.js` | 문제 풀이 창(백준·CF·LeetCode, 메뉴를 뺀 화면 전체·닫기는 ✕ 버튼) — 조회, 리뷰 이동. 본문이 HTML 한 덩어리인 응답(LeetCode)과 섹션별 HTML 응답(백준 `statement_sections_html`, 링크는 새 탭)은 `sanitizeHtml` 로 그린다. `fillCodeSnippet` 이 선택 언어의 공식 스텁을 채운다(에디터가 비었거나 직전 스텁 그대로일 때만). 분할 손잡이 2개(`#pm-split-v`·`#pm-split-h`)를 `attachPaneSplitter` 로 붙이고(최소 px 는 workspace.css 의 clamp() 와 같다) 패널 크기가 바뀌면 `refreshViewerEditor` 가 CodeMirror 를 refresh 한다 |
@@ -370,6 +372,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `review-detail.js` | `GET /api/reviews/{id}/similar-weaknesses` | 다른 문제에서 받은 비슷한 지적 |
 | `review-modal.js` | `POST /api/rereview/{platform}/{reference}` | 대기 기록의 AI 리뷰 실행 + README 갱신 |
 | `recommend.js` | `GET /api/recommend` | 문제 추천 요청 |
+| `recommend-feedback.js` | `POST /api/recommend/feedback` · `DELETE /api/recommend/feedback/{platform}/{reference}` | 추천받은 문제의 반응 저장 / 되돌리기 |
 | `import-history.js` | `GET /api/solved-history` | 가져온 기록 목록 조회 |
 | `load-submission.js` | `GET /api/reviews/problem/{platform}/{reference}` | 지난 제출 코드·언어·문제 설명 조회 |
 | `viewer-draft.js` | `GET /api/drafts/{key}` · `POST /api/drafts/{key}` | 임시 저장본 복원 / 자동·수동 저장 |

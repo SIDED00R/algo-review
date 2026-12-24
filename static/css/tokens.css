@@ -120,7 +120,7 @@
   --w-hint-min: 160px;
   --h-menu-max: 320px;
   --w-menu-scrollbar: 12px; /* 드롭다운 폭에 미리 더하는 스크롤바 자리 — 가장 긴 선택지가 한 줄에 든다 */
-  --w-problem-card: 306px; /* 추천 카드의 최소 폭 — 버튼 넷이 한 줄에 든다 */
+  --w-problem-card: 306px; /* 추천 카드의 최소 폭 */
   --w-summary-min: 170px;
   --w-report-list: 190px;
   --w-donut: 158px;

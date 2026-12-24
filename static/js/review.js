@@ -312,6 +312,7 @@ function renderReview(container, review, reviewed) {
   document
     .getElementById('push-github-btn')
     .addEventListener('click', () => pushReviewToGithub(review, reviewed));
+  askDifficulty(container, review);
   showSimilarWeaknesses(container, review);
 }
 

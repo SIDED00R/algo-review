@@ -124,7 +124,10 @@ function showReviewRound(index) {
     .addEventListener('click', () =>
       openReviewModal(review.platform, review.problem_reference, index)
     );
-  if (!isWaiting) showSimilarWeaknesses(reviewResult, review);
+  if (!isWaiting) {
+    askDifficulty(reviewResult, review);
+    showSimilarWeaknesses(reviewResult, review);
+  }
 }
 
 showReviewPlaceholder();

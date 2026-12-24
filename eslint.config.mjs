@@ -116,6 +116,11 @@ const SHARED_NAMES_BY_FILE = {
     'unlockStatementPanels',
   ],
   'problems.js': ['loadProblems', 'openProblemsTab'],
+  'recommend-feedback.js': [
+    'askDifficulty',
+    'rememberRecommendedProblem',
+    'showDislikeButton',
+  ],
   'recommend.js': [
     'loadRecommendations',
     'openRecommendTab',
