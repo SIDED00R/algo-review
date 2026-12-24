@@ -72,6 +72,7 @@ async function openReviewModal(
   const content = document.getElementById('modal-content');
   const token = ++reviewModalToken;
   const noteSaved = flushProblemNote();
+  modal.dataset.problemKey = `${platform}:${problemReference}`;
   modal.classList.remove('hidden');
   content.innerHTML =
     '<div class="empty-note"><span class="spinner"></span> 불러오는 중...</div>';
@@ -230,23 +231,16 @@ function showRereviewError(platform, problemReference, message) {
   messageElement.classList.add('bad');
 }
 
-/**
- * 재리뷰한 문제가 아직 기록 창에 보이는지. 기다리는 사이 창을 닫거나 다른 문제를 열 수 있다.
- * 시작한 창이 그대로이거나(modalToken), 다시 연 창에 이 문제의 버튼이 있으면 보이는 것이다.
- */
-function isRereviewShown(platform, problemReference, modalToken) {
-  if (document.getElementById('review-modal').classList.contains('hidden')) {
-    return false;
-  }
+/** 재리뷰한 문제가 아직 기록 창에 보이는지. 기다리는 사이 창을 닫거나 다른 문제를 열 수 있다. */
+function isRereviewShown(key) {
+  const modal = document.getElementById('review-modal');
   return (
-    modalToken === reviewModalToken ||
-    findRereviewButton(platform, problemReference) !== null
+    !modal.classList.contains('hidden') && modal.dataset.problemKey === key
   );
 }
 
 async function runRereview(platform, problemReference) {
   const key = `${platform}:${problemReference}`;
-  const modalToken = reviewModalToken; // 이 재리뷰를 시작한 창의 세대
   rereviewingKeys.add(key);
   setLoading(findRereviewButton(platform, problemReference), true);
   const messageElement = document.getElementById('rereview-msg');
@@ -272,7 +266,7 @@ async function runRereview(platform, problemReference) {
         "최신 회차의 'GitHub 문서 다시 올리기'를 누르면 업로드만 다시 합니다. 리뷰는 다시 받지 않습니다."
     );
   }
-  if (isRereviewShown(platform, problemReference, modalToken)) {
+  if (isRereviewShown(key)) {
     await openReviewModal(platform, problemReference);
   }
   loadHistory();

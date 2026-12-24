@@ -186,6 +186,7 @@
       const state = getDraftState(editorId);
       state.savedCode = window.getEditorValue(editorId);
       state.savedLanguage = getDraftLanguage(editorId);
+      state.problem.draftLanguage = data.language;
       setDraftStatus(
         editorId,
         `임시 저장본을 불러왔습니다 (${formatDraftTime(data.updated_at)})`

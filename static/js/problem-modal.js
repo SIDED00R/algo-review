@@ -167,9 +167,12 @@ function applyViewerLanguage(specification, category) {
   }
   // 언어별 풀이 모드는 고른 언어 그대로다(language-solutions.js).
   const solutionLanguage = getViewerSolutionLanguage();
+  // 저장본에서 되돌린 언어는 바꾸지 않는다. 바꾸면 열기만 해도 저장본의 언어가 덮인다.
+  const isRestored = languageSelect.value === currentProblem.draftLanguage;
   if (solutionLanguage) languageSelect.value = solutionLanguage;
-  else if (category === 'Database') languageSelect.value = sqlValues[0];
-  else if (sqlValues.includes(languageSelect.value)) {
+  else if (!isRestored && category === 'Database') {
+    languageSelect.value = sqlValues[0];
+  } else if (!isRestored && sqlValues.includes(languageSelect.value)) {
     languageSelect.value = APPLICATION_METADATA.run_languages.find(
       language => !language.sql_only
     ).value;
@@ -264,7 +267,8 @@ function renderProblemStatement(data) {
 }
 
 // snippets 는 응답이 오면 언어 → 기본 코드 사전이 된다(없는 플랫폼은 빈 사전). draftChecked 는 임시 저장본과
-// 저장된 풀이의 조회가 모두 끝나면 선다. appliedSnippet 은 fillCodeSnippet 이 마지막에 채운 값이다.
+// 저장된 풀이의 조회가 모두 끝나면 선다. appliedSnippet 은 fillCodeSnippet 이 마지막에 채운 값이고, draftLanguage 는
+// viewer-draft.js 가 저장본에서 되돌린 언어다.
 function createViewerProblem(platform, reference, title, tierName) {
   return {
     platform,
@@ -276,6 +280,7 @@ function createViewerProblem(platform, reference, title, tierName) {
     snippets: null,
     draftChecked: false,
     appliedSnippet: undefined,
+    draftLanguage: undefined,
   };
 }
 

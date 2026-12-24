@@ -104,19 +104,27 @@ function showLoadedSubmissionMessage(
   }
 }
 
-/** 번호 칸에는 문제 주소나 LeetCode 번호도 들어가 서버가 푼 식별자로 찾는다. */
-async function fetchLatestSubmission(platform, reference) {
-  const problem = await lookupProblem(platform, reference);
+async function fetchReviews(platform, problemReference) {
   const data = await fetchJsonOk(
-    buildProblemUrl(
-      '/api/reviews/problem',
-      platform,
-      problem.problem_reference
-    ),
+    buildProblemUrl('/api/reviews/problem', platform, problemReference),
     undefined,
     '기록 조회 실패'
   );
-  const reviews = data.reviews || [];
+  return data.reviews || [];
+}
+
+/** 번호 칸에는 문제 주소나 LeetCode 번호도 들어가 서버가 푼 식별자로 찾는다. */
+async function fetchLatestSubmission(platform, reference) {
+  let reviews;
+  try {
+    const problem = await lookupProblem(platform, reference);
+    reviews = await fetchReviews(platform, problem.problem_reference);
+  } catch (e) {
+    // solved.ac 에 없는 번호로 남긴 기록이 있고, 원래 사이트가 응답하지 않을 때도 있다. 적은 그대로 찾아보고
+    // 없으면 처음 오류를 보인다.
+    reviews = await fetchReviews(platform, reference).catch(() => []);
+    if (!reviews.length) throw e;
+  }
   if (!reviews.length) throw new Error('이 문제의 리뷰 기록이 없습니다.');
   return {review: reviews[0], attemptCount: reviews.length};
 }

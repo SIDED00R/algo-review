@@ -46,6 +46,7 @@ async function reimportFromGithub(result) {
   }
   // 지워진 문제가 고른 채로 남으면 표에 줄이 없어 풀 수 없다.
   selectedImportKeys.clear();
+  loadImportedHistory();
   githubImportButton.click();
 }
 
@@ -72,6 +73,8 @@ async function importFromGithub() {
     );
   } catch (e) {
     showError(result, e.message);
+    // 다시 가져오기는 먼저 지우므로, 실패해도 카드의 문제 수가 바뀌어 있다.
+    loadImportSources();
     return;
   } finally {
     setLoading(githubImportButton, false);
