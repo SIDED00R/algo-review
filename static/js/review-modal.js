@@ -146,7 +146,10 @@ function renderReviewDetail(reviews, index) {
     actionHtml,
     Boolean(previous)
   );
-  if (!isPending) showSimilarWeaknesses(detailArea, review);
+  if (!isPending) {
+    askDifficulty(detailArea, review);
+    showSimilarWeaknesses(detailArea, review);
+  }
 
   document
     .getElementById('code-diff-btn')

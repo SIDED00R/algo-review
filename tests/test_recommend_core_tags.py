@@ -181,6 +181,13 @@ def test_level_feedback_leetcode_moves_range_once_per_two_feedbacks(feedback, co
     assert recommender.build_bands("leetcode", average) == expected
 
 
+def test_count_level_shift_recent_fit_ratings_push_out_old_easy_ratings():
+    """'적당함'도 최근 평가 10개에 든다. 세지 않으면 옮긴 난이도가 맞아도 옛 '너무 쉬움'이 계속 난이도를 올린다."""
+    feedbacks = [{"feedback": "fit"}] * 8 + [{"feedback": "easy"}] * 3
+
+    assert recommender.count_level_shift("boj", feedbacks) == 2
+
+
 def test_build_bands_no_range_spans_one_below_to_five_above_average():
     assert recommender.build_bands("boj", 10.0) == (9, 12, 13, 15)
 

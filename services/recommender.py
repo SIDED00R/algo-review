@@ -24,10 +24,12 @@ WANTED_TAG_COUNT = 3  # 추천을 채울 태그 수
 _MAX_TRIED_TAG_COUNT = 6  # 문제가 없는 태그를 건너뛰며 시도하는 최대 태그 수
 _NEAR_LEVEL_BELOW = 3  # 백준: 평균 티어 - 3 이상에서 푼 문제만 '지금 수준의 풀이'로 센다
 
-# 추천받은 문제에 남기는 반응 — (키, 이름). 셋 다 그 문제를 다시 추천하지 않는다.
-# '너무 쉬움'과 '너무 어려움'은 다음 추천의 난이도를 옮긴다.
-FEEDBACKS = (("easy", "너무 쉬움"), ("hard", "너무 어려움"), ("dislike", "관심 없음"))
-_LEVEL_FEEDBACK_WINDOW = 10  # 난이도에 반영하는 최근 반응 수
+# 추천받은 문제에 남기는 반응 — (키, 이름). 어느 것이든 남긴 문제는 다시 추천하지 않는다.
+# 난이도 평가는 다 푼 뒤에 남기고 다음 추천의 난이도를 옮긴다. '관심 없음'은 풀기 전에 남긴다.
+DIFFICULTY_RATINGS = (("easy", "너무 쉬움"), ("fit", "적당함"), ("hard", "너무 어려움"))
+DISLIKE = ("dislike", "관심 없음")
+FEEDBACKS = (*DIFFICULTY_RATINGS, DISLIKE)
+_LEVEL_FEEDBACK_WINDOW = 10  # 난이도에 반영하는 최근 평가 수
 _MAX_LEVEL_SHIFT = 3
 # 한 단계의 크기 — 백준 티어 1, CF 레이팅 100, LeetCode 난이도 한 칸.
 _LEVEL_SHIFT_SIZE = {"boj": 1, "codeforces": 100, "leetcode": 1}
@@ -36,8 +38,8 @@ _FEEDBACKS_PER_SHIFT = {"boj": 1, "codeforces": 1, "leetcode": 2}
 
 
 def count_level_shift(platform: str, feedbacks: list[dict]) -> int:
-    """최근 난이도 반응으로 옮길 단계 수. 양수면 어렵게, 음수면 쉽게 한다. feedbacks 는 최근 것부터다."""
-    level_feedbacks = [row["feedback"] for row in feedbacks if row["feedback"] in ("easy", "hard")]
+    """최근 난이도 평가로 옮길 단계 수. 양수면 어렵게, 음수면 쉽게 한다. feedbacks 는 최근 것부터다."""
+    level_feedbacks = [row["feedback"] for row in feedbacks if row["feedback"] in dict(DIFFICULTY_RATINGS)]
     recent = level_feedbacks[:_LEVEL_FEEDBACK_WINDOW]
     # int 는 0 쪽으로 버린다 — `//` 로 나누면 '너무 어려움' 하나(-1)가 -1 단계가 된다.
     shift = int((recent.count("easy") - recent.count("hard")) / _FEEDBACKS_PER_SHIFT[platform])

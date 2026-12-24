@@ -1,5 +1,4 @@
-// 추천 탭 — 사이트마다 고른 문제를 카드로 보이고, 쉬움·어려움 같은 반응을 받아 다음 추천에 쓴다.
-// 저장한 문제(나중에 풀기)도 여기서 본다.
+// 추천 탭 — 사이트마다 고른 문제를 카드로 보인다. 저장한 문제(나중에 풀기)도 여기서 본다.
 const recommendButton = document.getElementById('recommend-btn');
 recommendButton.dataset.label = '다시 추천받기';
 recommendButton.dataset.loadingLabel = '고르는 중...';
@@ -208,17 +207,8 @@ function buildRecommendationSummaryHtml(data) {
     </p>`;
 }
 
-function buildFeedbackButtonsHtml() {
-  return APPLICATION_METADATA.recommend_feedbacks
-    .map(
-      feedback =>
-        `<button type="button" class="btn-secondary btn-sm" data-feedback="${escapeHtml(feedback.key)}">${escapeHtml(feedback.label)}</button>`
-    )
-    .join('');
-}
-
-/** 문제 카드 하나. note 는 문제 번호 뒤에 잇는 말이고, actionsHtml 은 풀기 옆에 놓는 버튼이다. */
-function buildProblemCardHtml(problem, {note = '', actionsHtml = ''}) {
+/** 문제 카드 하나. note 는 문제 번호 뒤에 잇는 말이고, footHtml 은 카드 아랫줄이다. */
+function buildProblemCardHtml(problem, {note = '', footHtml = ''}) {
   return `
     <div class="card problem-card" ${buildProblemAttributes(problem.platform, problem)}>
       ${buildHexagonHtml(problem.platform, problem, 'hexagon-lg')}
@@ -227,28 +217,24 @@ function buildProblemCardHtml(problem, {note = '', actionsHtml = ''}) {
         <p class="desc">${escapeHtml(getProblemName(problem) + note)}</p>
       </div>
       ${buildSaveButtonHtml(problem)}
-      <div class="problem-card-actions">
-        <button type="button" class="btn-primary btn-sm" data-open-problem>풀기</button>
-        <span class="problem-card-feedback">${actionsHtml}</span>
-      </div>
+      ${footHtml}
     </div>`;
 }
 
+/** 카드를 누르면 풀이 창을 연다. 카드 안의 버튼은 자기 동작을 한다. */
 function bindProblemCards(container) {
   container.querySelectorAll('.problem-card').forEach(card => {
     const {platform, reference, title, tier} = card.dataset;
-    card
-      .querySelector('[data-open-problem]')
-      .addEventListener('click', () =>
-        openProblemModal(platform, reference, title, tier)
-      );
+    makeRowActivatable(card, () =>
+      openProblemModal(platform, reference, title, tier)
+    );
   });
   bindSaveButtons(container);
 }
 
 /** 태그 하나의 줄 — 태그 이름과 고른 이유, 그 아래 추천한 문제들. */
 function buildRecommendedTagHtml({tag, reason, problems}) {
-  const actionsHtml = buildFeedbackButtonsHtml();
+  const footHtml = '<div class="problem-card-foot"></div>';
   return `
     <section class="tag-row">
       <div class="tag-row-head">
@@ -256,7 +242,7 @@ function buildRecommendedTagHtml({tag, reason, problems}) {
         <span class="desc">${escapeHtml(reason)}</span>
       </div>
       <div class="problem-cards">${problems
-        .map(problem => buildProblemCardHtml(problem, {actionsHtml}))
+        .map(problem => buildProblemCardHtml(problem, {footHtml}))
         .join('')}</div>
     </section>`;
 }
@@ -267,60 +253,22 @@ function renderRecommendations(data) {
     return;
   }
   for (const {problems} of data.recommendations)
-    problems.forEach(problem => rememberShownId(problem.problem_reference));
+    problems.forEach(problem => {
+      rememberShownId(problem.problem_reference);
+      rememberRecommendedProblem(problem.platform, problem.problem_reference);
+    });
   recommendResult.innerHTML =
     buildRecommendationSummaryHtml(data) +
     data.recommendations.map(buildRecommendedTagHtml).join('');
 
   bindProblemCards(recommendResult);
-  recommendResult.querySelectorAll('.problem-card-feedback').forEach(box => {
-    box.addEventListener('click', event => {
-      const button = event.target.closest('[data-feedback]');
-      if (button) changeFeedback(button);
-    });
+  recommendResult.querySelectorAll('.problem-card-foot').forEach(box => {
+    const {platform, reference} = box.closest('.problem-card').dataset;
+    showDislikeButton(box, platform, reference);
   });
   document
     .getElementById('recommend-feedback-clear')
     ?.addEventListener('click', () => clearFeedback(data.platform));
-}
-
-// ── 추천받은 문제에 남기는 반응 ── 반응을 남긴 문제는 다음 추천부터 빠진다.
-
-function buildChosenFeedbackHtml(key) {
-  const label = APPLICATION_METADATA.recommend_feedbacks.find(
-    feedback => feedback.key === key
-  ).label;
-  return `<span class="hint">${escapeHtml(label)}, 다음 추천에 반영합니다</span>
-    <button type="button" class="btn-ghost" data-feedback="">되돌리기</button>`;
-}
-
-/** 반응 버튼을 눌렀을 때. 빈 값은 남긴 반응을 되돌리는 버튼이다. */
-async function changeFeedback(button) {
-  const box = button.closest('.problem-card-feedback');
-  const {platform, reference} = button.closest('.problem-card').dataset;
-  const key = button.dataset.feedback;
-  button.disabled = true;
-  try {
-    if (key)
-      await postJson(
-        '/api/recommend/feedback',
-        {platform, problem_reference: reference, feedback: key},
-        '반응을 저장하지 못했습니다.'
-      );
-    else
-      await fetchJsonOk(
-        buildProblemUrl('/api/recommend/feedback', platform, reference),
-        {method: 'DELETE'},
-        '반응을 되돌리지 못했습니다.'
-      );
-    box.innerHTML = key
-      ? buildChosenFeedbackHtml(key)
-      : buildFeedbackButtonsHtml();
-    box.querySelector('button').focus();
-  } catch (e) {
-    button.disabled = false;
-    alert(e.message);
-  }
 }
 
 async function clearFeedback(platform) {

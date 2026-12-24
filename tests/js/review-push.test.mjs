@@ -11,6 +11,7 @@ test('GitHub push with code edited while waiting for review asks before sending'
   const review = Promise.withResolvers();
   const {document, editor} = loadPage(['review.js'], 'code-input', {
     ...stubFunctions([
+      'askDifficulty',
       'attachPaneSplitter',
       'buildHexagonHtml',
       'buildReviewFeedbackHtml',

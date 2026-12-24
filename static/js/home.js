@@ -130,6 +130,7 @@ function buildTodayHtml({heading, note, actionsHtml}) {
 function showTodayProblem(container, choices, index) {
   const problem = choices[index];
   todayReference = problem.problem_reference;
+  rememberRecommendedProblem(problem.platform, problem.problem_reference);
   const level = findProblemLevel(problem.platform, problem);
   const name = [level?.label, getProblemName(problem)]
     .filter(Boolean)

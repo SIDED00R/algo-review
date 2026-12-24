@@ -25,30 +25,33 @@
 .problem-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: 1fr;
   align-items: center;
   gap: var(--s-3);
   padding: var(--s-4);
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease);
+}
+.problem-card:hover {
+  border-color: var(--line-strong);
 }
 .problem-card h3 {
   overflow-wrap: anywhere;
+  transition: color var(--dur) var(--ease);
+}
+.problem-card:hover h3 {
+  color: var(--accent-text);
 }
 .problem-card > .icon-button {
   align-self: start;
 }
-.problem-card-actions {
+.problem-card-foot {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--s-1);
-}
-.problem-card-actions .btn-sm {
-  padding-inline: var(--s-2);
-}
-/* 반응 버튼을 풀기 버튼과 한 줄에 흘린다. 묶음이 상자를 가지면 좁은 화면에서 묶음째 다음 줄로 밀린다 */
-.problem-card-feedback {
-  display: contents;
+  gap: 0 var(--s-2);
+  font-size: var(--fs-sm);
 }
 
 /* ═══ 기록 ═══ */

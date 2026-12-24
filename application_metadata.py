@@ -29,7 +29,7 @@ from routes.api_schemas import (
     LEETCODE_IMPORT_DEFAULT,
     MAX_NOTE_LENGTH,
 )
-from services.recommender import FEEDBACKS
+from services.recommender import DIFFICULTY_RATINGS, DISLIKE
 
 # 화면에 놓는 플랫폼 순서.
 PLATFORM_ORDER = ("boj", "codeforces", "leetcode")
@@ -161,7 +161,8 @@ def _build_application_metadata() -> dict:
             platform: [{"value": search_tag, "label": name} for search_tag, name in CORE_TAGS[platform]]
             for platform in PLATFORM_ORDER
         },
-        "recommend_feedbacks": [{"key": key, "label": label} for key, label in FEEDBACKS],
+        "difficulty_ratings": [{"key": key, "label": label} for key, label in DIFFICULTY_RATINGS],
+        "recommend_dislike": {"key": DISLIKE[0], "label": DISLIKE[1]},
         "hint_steps": [name for name, _scope in HINT_STEPS],
         "max_note_length": MAX_NOTE_LENGTH,
         # 기록 탭 난이도 필터의 '난이도 없음' 그룹(백준 티어 0).
