@@ -79,7 +79,7 @@
       <pre class="code-block">${escapeHtml(result.stderr)}</pre>`
       : '';
     return `
-      <div class="test-case ${verdict === 'pass' ? 'pass' : 'fail'}" data-verdict="${verdict}">
+      <div class="test-case ${verdict === 'pass' ? 'pass' : 'fail'}">
         <span class="tc-badge">${VERDICT_LABELS[verdict]}</span>
         <span class="tc-time">${result.elapsed_milliseconds}ms</span>${exitHtml}
       </div>

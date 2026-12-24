@@ -21,7 +21,7 @@ _MAX_STDIN_BYTES = 64 * 1024
 # 막히지 않으면서도 버퍼가 이 크기를 넘지 않는다.
 _MAX_OUTPUT_BYTES = 64 * 1024
 MAX_TIMEOUT_SECONDS = 10
-_COMPILE_TIMEOUT_SECONDS = int(os.getenv("COMPILE_TIMEOUT_SECONDS", "30"))
+_COMPILE_TIMEOUT_SECONDS = 30
 
 # 툴체인 경로는 실행기 이미지(executor/Dockerfile)가 정한다. Go 는 `go` 명령을 거치지 않는다 — `go` 는
 # 상위 디렉터리의 go.mod·go.work 와 $HOME 의 환경 파일을 읽는데, 둘 다 앞선 요청의 제출 코드가 남길 수 있다.

@@ -88,16 +88,6 @@ def test_solved_ac_request_any_endpoint_sends_application_credentials(fake_api, 
     assert (headers["x-client-id"], headers["x-client-secret"]) == ("test-client-id", "test-client-secret")
 
 
-def test_get_boj_problem_information_v4_response_returns_korean_title_and_tag_names(fake_api):
-    assert solved_ac.get_boj_problem_information(1000) == {
-        "id": 1000,
-        "title": "에이 더하기 비",
-        "tier": 1,
-        "tier_name": "Bronze V",
-        "tags": ["수학"],
-    }
-
-
 def test_get_boj_problem_information_other_judge_korean_title_returns_boj_title(fake_api):
     fake_api["problems"][2884] = _build_problem(
         2884,

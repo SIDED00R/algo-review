@@ -22,7 +22,7 @@ _MAX_CACHED_PROBLEM_COUNT = 200
 _FALLBACK_TTL_SECONDS = 60
 
 # 저장된 응답은 만들 때의 코드 그대로다 — 응답 필드, 본문 파싱, 번역 방식을 바꾸면 v 번호를 올려 옛 저장본을 버린다.
-_STORED_KEY_PREFIX = "viewer:v1:"
+_STORED_KEY_PREFIX = "viewer:v2:"
 _STORED_TTL_SECONDS = 90 * 24 * 60 * 60  # 원래 사이트가 본문·예제를 고치면 이 안에 반영된다
 _STORE_TIMEOUT_SECONDS = 3
 

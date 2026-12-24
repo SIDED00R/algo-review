@@ -5,7 +5,7 @@ Revises: b1e7ca113c96
 Create Date: 2026-08-14 10:00:00.000000
 
 리뷰 대기 상태로 올린 풀이를 나중에 재리뷰·재업로드할 때 같은 파일명(확장자)을 재현하려면
-제출 언어가 필요하다. 기존 행은 빈 문자열이 되고, 확장자 폴백은 clients.get_file_extension 이 처리한다.
+제출 언어가 필요하다. 기존 행은 빈 문자열이 되고, 언어가 빈 행은 다시 올리지 않는다(routes/rereview.py).
 
 컬럼이 이미 있으면 건너뛴다(이유는 baseline). SQLite 는 ADD COLUMN IF NOT EXISTS 를 지원하지 않아 조회로 확인한다.
 """

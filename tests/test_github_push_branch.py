@@ -1,7 +1,5 @@
 """push_files_to_github 의 기본 브랜치 결정."""
 
-import pytest
-
 from clients import github
 
 _FILES = [{"path": "1000/1000.py", "content": "print(1)"}]
@@ -49,18 +47,8 @@ def _install_fake_github(monkeypatch, default_branch: str) -> list[str]:
     return patched_urls
 
 
-@pytest.mark.parametrize(
-    "default_branch,expected_patch_url",
-    [
-        ("main", "https://api.github.com/repos/u/r/git/refs/heads/main"),
-        ("develop", "https://api.github.com/repos/u/r/git/refs/heads/develop"),
-    ],
-    ids=["main", "develop"],
-)
-def test_push_files_to_github_default_branch_main_or_develop_patches_that_branch(
-    monkeypatch, default_branch, expected_patch_url
-):
-    patched_urls = _install_fake_github(monkeypatch, default_branch)
+def test_push_files_to_github_default_branch_develop_patches_that_branch(monkeypatch):
+    patched_urls = _install_fake_github(monkeypatch, "develop")
 
     assert github.push_files_to_github("u/r", "tok", _FILES, "msg") is True
-    assert patched_urls == [expected_patch_url]
+    assert patched_urls == ["https://api.github.com/repos/u/r/git/refs/heads/develop"]

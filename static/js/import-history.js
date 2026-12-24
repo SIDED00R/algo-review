@@ -30,7 +30,6 @@ function buildImportQuery() {
     sort: document.getElementById('import-sort').value,
     page: importPage,
     per_page: getImportPageSize(),
-    // 이 결과의 platform 이 위의 platform 을 덮어야 해 맨 뒤에 편다.
     ...getTierGroupParameters(tierKey),
   });
 }
@@ -80,7 +79,6 @@ function renderImportShell(list) {
   bindImportFilterReload();
 }
 
-// 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
 function bindImportFilterReload() {
   const reloadFirstPage = debounce(() => {
     importPage = 1;

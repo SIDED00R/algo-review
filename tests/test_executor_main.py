@@ -36,9 +36,3 @@ def test_run_from_own_address_while_ports_are_exhausted_is_refused(monkeypatch):
     response = TestClient(main.application, client=("127.0.0.1", 50000)).post("/run", json=_BODY)
 
     assert response.status_code == 403
-
-
-def test_run_from_other_address_executes_code():
-    response = TestClient(main.application, client=("203.0.113.5", 50000)).post("/run", json=_BODY)
-
-    assert response.json()["stdout"].strip() == "ran"

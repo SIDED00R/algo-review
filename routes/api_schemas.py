@@ -73,7 +73,6 @@ class ReviewRequest(BaseModel):
     code: str
     # 저장소 파일 확장자에 쓰인다 — 나중에 재업로드할 때 같은 파일명을 재현하려면 기록해 두어야 한다.
     language: str = ""
-    # 문제 뷰어에서 잰 풀이 시간(초). 재지 않았으면 0 이다.
     solve_seconds: int = 0
 
     @field_validator("solve_seconds")
@@ -315,12 +314,11 @@ class DraftSaveRequest(BaseModel):
     """에디터 임시 저장 요청. 코드가 비면 저장 대신 그 임시 저장본을 지운다(db.save_draft)."""
 
     code: str
-    # 복원할 때 되돌릴 언어 선택 값이다 — select 의 option value 라 짧다.
+    # select 의 option value 라 짧다.
     language: str = Field(default="", max_length=50)
-    # 임시 저장 목록에 보일 문제 제목과 난이도 이름이다.
     title: str = Field(default="", max_length=_MAX_TITLE_CHARACTERS)
     tier_name: str = Field(default="", max_length=50)
-    # 코드 리뷰 탭의 플랫폼과 문제 번호 칸 '{platform}:{입력값}'. 입력값은 문제 주소일 수 있다.
+    # 입력값은 문제 주소일 수 있다.
     problem_input: str = Field(default="", max_length=_MAX_URL_CHARACTERS)
 
     @field_validator("code")

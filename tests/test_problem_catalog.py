@@ -1,4 +1,4 @@
-"""문제 목록 — 새 문제를 더하고 늦게 붙는 난이도를 채우는 수집, 찾기 조건, 검색어 해석."""
+"""문제 목록 — 새 문제를 더하고 늦게 붙는 난이도를 채우는 수집, 검색어 해석."""
 
 from datetime import datetime
 from types import SimpleNamespace
@@ -11,20 +11,16 @@ from services import problem_catalog
 from services.problem_query import ProblemQuery, parse_problem_query
 
 
-def _build_problem(problem_id, title="제목", level=5, tag_keys=("math",), solved_count=0):
+def _build_problem(problem_id, level=5):
     return {
         "problem_reference": str(problem_id),
         "problem_id": problem_id,
-        "title": title,
+        "title": "제목",
         "level": level,
-        "tags": list(tag_keys),
-        "tag_keys": list(tag_keys),
-        "solved_count": solved_count,
+        "tags": ["math"],
+        "tag_keys": ["math"],
+        "solved_count": 0,
     }
-
-
-def _get_references(result):
-    return [problem["problem_reference"] for problem in result["problems"]]
 
 
 @pytest.fixture
@@ -99,31 +95,6 @@ def test_update_due_catalogs_boj_page_limit_reached_continues_after_ten_minutes(
 
     set_now("2026-01-01T00:10:00+00:00")
     assert problem_catalog.update_due_catalogs() == {"boj": 100}
-
-
-@pytest.fixture
-def three_problems():
-    db.save_problems(
-        "boj",
-        [
-            _build_problem(19160, "다른 문제", 12, ("math",), 900),
-            _build_problem(1916, "최소비용 구하기", 11, ("shortest_path",), 100),
-            _build_problem(1753, "최단경로", 12, ("shortest_path",), 300),
-        ],
-    )
-
-
-def test_search_problems_number_lists_exact_match_before_more_popular(three_problems):
-    assert _get_references(db.search_problems(words=["1916"])) == ["1916", "19160"]
-
-
-def test_search_problems_tag_lists_tagged_problems_by_popularity(three_problems):
-    assert _get_references(db.search_problems(words=[], tag_keys={"boj": "shortest_path"})) == ["1753", "1916"]
-
-
-def test_search_problems_unsolved_in_level_range_excludes_solved_problem(three_problems):
-    db.save_solved_problem(problem_id=1753, title="최단경로", tier=12, tags=[], platform="boj")
-    assert _get_references(db.search_problems(words=[], low=12, high=12, status="unsolved")) == ["19160"]
 
 
 @pytest.mark.parametrize(

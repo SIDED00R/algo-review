@@ -9,6 +9,7 @@ import clients as api_client
 import db
 from definitions.platforms import build_unsupported_platform_error
 from routes.request_validation import build_unsupported_platform_response, require_problem_reference
+from routes.upstream_failures import build_upstream_failure
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -40,10 +41,7 @@ _SCRAPE_FAILURE_PREFIXES = (
 
 
 def _build_unresolved_problem_information(problem_id: int) -> dict:
-    """solved.ac 조회가 실패해도 리뷰를 진행하려고 쓰는 자리표시 메타를 만든다.
-
-    저장되면 다음 조회의 캐시가 되므로 `_is_unresolved_problem_information` 이 알아볼 제목을 쓴다.
-    """
+    """solved.ac 조회가 실패해도 리뷰를 진행하려고 쓰는 자리표시 메타를 만든다."""
     return {
         "id": problem_id,
         "platform": "boj",
@@ -100,7 +98,7 @@ def fetch_problem_information(platform: str, problem_reference: str | None) -> d
     except (ValueError, api_client.ProblemNotFoundError) as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"{label} 문제 조회 실패 ({type(e).__name__})") from e
+        raise build_upstream_failure(f"{label} 문제 조회 실패", e) from e
 
 
 def resolve_problem_information(platform: str, problem_id: int | None, problem_reference: str | None) -> dict:

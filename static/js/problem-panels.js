@@ -102,17 +102,7 @@ function renderPastSubmissions(container, problem, reviews) {
       '<p class="empty-note">아직 이 문제를 제출한 기록이 없습니다.</p>';
     return;
   }
-  container.innerHTML = `<div class="ledger">${reviews
-    .map(
-      (review, i) => `
-      <button type="button" class="ledger-row is-clickable">
-        <span class="ledger-sequence">${reviews.length - i}차</span>
-        <span>${escapeHtml(formatLocalDate(review.created_at))}</span>
-        <span class="ledger-meta">${escapeHtml([review.language, review.complexity].filter(Boolean).join(', '))}</span>
-        ${buildEfficiencyHtml(review.efficiency)}
-      </button>`
-    )
-    .join('')}</div>`;
+  container.innerHTML = `<div class="ledger">${buildLedgerHtml(reviews, -1)}</div>`;
   container.querySelectorAll('.ledger-row').forEach((row, i) => {
     row.addEventListener('click', () =>
       openReviewModal(problem.platform, problem.reference, i)

@@ -19,7 +19,7 @@ function toggleTheme() {
   applyTheme(nextTheme);
   try {
     localStorage.setItem('theme', nextTheme);
-  } catch (e) {
+  } catch {
     /* 저장소 차단 */
   }
 }

@@ -64,12 +64,7 @@ def _build_boj_bands(average_tier: float) -> tuple[int, int, int, int]:
 
 
 def _build_codeforces_bands(average_rating: float) -> tuple[int, int, int, int]:
-    """평균 레이팅으로 (same_min, same_max, hard_min, hard_max)를 정한다. 검색 밴드와 표시 문구가 같은 값을 쓴다.
-
-    hard 구간은 same_max 다음 레이팅부터 시작한다 — 경계값이 양쪽에 걸리면 같은 문제가
-    중복 추천된다. (average_rating 이 상한 근처면 same_max·hard_min 이 둘 다 3500 으로
-    클램프되어 경계가 겹칠 수 있다.)
-    """
+    """평균 레이팅으로 (same_min, same_max, hard_min, hard_max)를 정한다. 검색 밴드와 표시 문구가 같은 값을 쓴다."""
     rating = int(average_rating)
     return (
         max(800, rating - _CODEFORCES_RANGE_LOW),
@@ -134,9 +129,6 @@ def describe_range(platform: str, band: tuple[int, int, int, int]) -> str:
 
 
 def _score_tags(tag_data: list) -> list:
-    if not tag_data:
-        return []
-
     now = datetime.now(UTC)
     max_count = max(row["solve_count"] for row in tag_data) or 1
 

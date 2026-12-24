@@ -8,8 +8,7 @@ import db
 from clients import UpstreamUnavailableError
 from config import settings
 from routes.api_schemas import CodeforcesImportRequest
-from routes.repository_upload import build_solution_target, merge_github_target, push_solution
-from services.solution_readme import build_readme
+from routes.repository_upload import merge_github_target, save_and_push_submissions
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
@@ -37,7 +36,7 @@ def import_codeforces_history(request: CodeforcesImportRequest) -> dict:
 
     github_repository, github_token = merge_github_target(request.github_repository or "", request.github_token or "")
     db.fill_missing_solved_values("codeforces", submissions)
-    github_pushed_count = _save_and_push_submissions(new_submissions, github_repository, github_token)
+    github_pushed_count = save_and_push_submissions("codeforces", new_submissions, github_repository, github_token)
     if request.is_automatic:
         db.save_import_source("codeforces", handle, request.count)
 
@@ -75,42 +74,3 @@ def _fetch_codeforces_history(
         logger.exception("Codeforces 기록 조회 실패")
         raise HTTPException(status_code=502, detail=f"Codeforces 기록 조회 실패 ({type(e).__name__})") from e
     return user, submissions
-
-
-def _save_and_push_submissions(new_submissions: list[dict], github_repository: str, github_token: str) -> int:
-    """새 제출을 저장하고, 저장소가 연결돼 있으면 코드가 있는 제출을 push 한다. push 성공 수를 돌려준다."""
-    github_push_enabled = bool(github_repository and github_token)
-    github_pushed_count = 0
-
-    for submission in new_submissions:
-        db.save_solved_problem(
-            problem_id=0,
-            title=submission["title"],
-            tier=0,
-            tier_name=submission["tier_name"],
-            tags=submission["tags"],
-            code=submission["code"],
-            language=submission["language"],
-            platform="codeforces",
-            problem_reference=submission["problem_reference"],
-            solved_at=submission["solved_at"],
-        )
-        if github_push_enabled and submission.get("code"):
-            # get_codeforces_user_submissions 가 아래 키를 전부 채운다 — 계약을 믿고 직접 인덱싱한다.
-            extension = api_client.get_file_extension(submission["language"])
-            reference = submission["problem_reference"]
-            folder, message = build_solution_target("codeforces", reference, submission["title"])
-            readme = build_readme(
-                reference,
-                submission["title"],
-                submission["tier_name"],
-                submission["tags"],
-                submission["language"],
-                submission["problem_url"],
-                submitted_at=submission["solved_at"],
-            )
-            if push_solution(
-                github_repository, github_token, folder, reference, extension, submission["code"], readme, message
-            ):
-                github_pushed_count += 1
-    return github_pushed_count

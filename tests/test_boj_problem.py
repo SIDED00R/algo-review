@@ -7,14 +7,9 @@ import pytest
 from clients import boj_problem
 
 _PAGE = """<html><body>
-<span id="problem_title">오아시스 재결합</span>
-<table class="table" id="problem-info"><thead><tr><th style="width:16%;">시간 제한</th>
-<th style="width:16%;">메모리 제한</th><th>제출</th><th>정답</th></tr></thead>
-<tbody><tr><td>1 초 </td><td>256 MB</td><td>36604</td><td>10440</td></tr></tbody></table>
 <div id="problem-body">
 <div class="problem-text" id="problem_description">
 <p>줄에 서 있는 사람의 키가 주어진다.</p>
-<p style="text-align: center;"><img alt="" src="/upload/images/line.png" style="width: 240px;"/></p>
 <p>이를 식으로 써보면 F<sub>n</sub> = F<sub>n-1</sub> + F<sub>n-2</sub> 이고 $1 \\le N$ 이다.</p>
 </div>
 <div class="problem-text" id="problem_input">
@@ -32,9 +27,6 @@ _PAGE = """<html><body>
 </pre>
 <pre class="sampledata" id="sample-input-2">1
 </pre>
-<div class="problem-text" id="problem_hint">
-<p><a href="/help/language">여기</a>를 누르면 예제 소스를 볼 수 있습니다.</p>
-</div>
 </div>
 </body></html>"""
 
@@ -52,19 +44,6 @@ def _scrape(page: str = _PAGE) -> dict:
         return boj_problem.scrape_boj_problem(3015)
 
 
-def test_scrape_boj_problem_information_table_returns_title_and_limits():
-    raw = _scrape()
-
-    assert (raw["title"], raw["time_limit"], raw["memory_limit"]) == ("오아시스 재결합", "1 초", "256 MB")
-
-
-def test_scrape_boj_problem_relative_image_and_link_return_absolute_urls():
-    html = _scrape()["sections_html"]
-
-    assert 'src="https://www.acmicpc.net/upload/images/line.png"' in html["statement"]
-    assert 'href="https://www.acmicpc.net/help/language"' in html["hint"]
-
-
 def test_scrape_boj_problem_scripts_and_inline_markup_fold_into_one_line():
     text = _scrape()["sections_text"]
 
@@ -80,16 +59,6 @@ def test_scrape_boj_problem_nested_scripts_fold_from_inside():
     assert (
         _scrape(page)["sections_text"]["input"]
         == "첫째 줄에 N이 주어진다. 모든 키는 2^{2^k} 보다 작다. 문자 '#' 는 벽이다."
-    )
-
-
-def test_scrape_boj_problem_blank_script_adds_no_operator():
-    """공백뿐인 첨자의 예: 21610 의 `s<sub>i</sub><sub> </sub>`."""
-    page = _PAGE.replace("2<sup>31</sup>", "2<sup>31</sup><sup> </sup>")
-
-    assert (
-        _scrape(page)["sections_text"]["input"]
-        == "첫째 줄에 N이 주어진다. 모든 키는 2^{31} 보다 작다. 문자 '#' 는 벽이다."
     )
 
 

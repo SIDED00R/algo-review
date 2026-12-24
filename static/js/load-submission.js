@@ -28,16 +28,12 @@ function confirmEditorOverwrite() {
 
 function buildSubmissionSummary(review, attempt, attemptCount) {
   const submittedDate = formatLocalDate(review.created_at);
-  const parts = [];
-  if (attempt) {
-    parts.push(`${attempt}차${attempt === attemptCount ? '(최신)' : ''}`);
-  }
+  const parts = [`${attempt}차${attempt === attemptCount ? '(최신)' : ''}`];
   if (submittedDate) parts.push(submittedDate);
   parts.push(getEfficiencyLabel(review.efficiency));
-  let message = `${parts.join(', ')} 코드를 불러왔습니다.`;
-  if (attemptCount) {
-    message += ` 고친 뒤 '리뷰 받기'를 누르면 ${attemptCount + 1}차로 새로 기록됩니다.`;
-  }
+  let message =
+    `${parts.join(', ')} 코드를 불러왔습니다.` +
+    ` 고친 뒤 '리뷰 받기'를 누르면 ${attemptCount + 1}차로 새로 기록됩니다.`;
   // 재리뷰는 최신 회차만 대상이라(routes/rereview.py) 대기 회차 위에 새 제출을 쌓으면
   // 그 회차는 영구히 대기로 남는다.
   if (review.efficiency === PENDING_EFFICIENCY) {
@@ -50,15 +46,14 @@ function buildSubmissionSummary(review, attempt, attemptCount) {
   return message;
 }
 
-// review = /api/reviews/problem/{platform}/{problem_reference} 의 한 원소.
-// attempt/attemptCount 를 주면 몇 회차를 불러왔는지 안내한다.
+/** 리뷰 폼을 채우고 코드 리뷰 화면을 연다. review 는 기록의 한 회차이거나 문제 풀이 창이 넘긴
+ *  {platform, problem_reference, code, language} 다. attempt·attemptCount 를 주면 몇 회차를 불러왔는지 안내한다. */
 function fillReviewForm(review, attempt, attemptCount) {
   const problemPlatformSelect = document.getElementById('problem-platform');
   problemPlatformSelect.value = review.platform || 'boj';
   // change 를 직접 발생시켜야 review.js 가 placeholder·안내문을 갱신한다.
   problemPlatformSelect.dispatchEvent(new Event('change'));
 
-  // getProblemLabel 이 CF 는 problem_reference, BOJ 는 problem_id 를 준다 — 분기를 새로 쓰지 않는다.
   const problemIdField = document.getElementById('problem-id');
   problemIdField.value = getProblemLabel(review);
   // review.js 가 앞 문제의 이름·예제 결과·풀이 시간을 지우고 새 문제 이름을 읽는다.
@@ -99,7 +94,6 @@ function showLoadedSubmissionMessage(
   attemptCount,
   languageSelect
 ) {
-  if (!loadSubmissionMessage) return;
   loadSubmissionMessage.classList.remove('hint-bad');
   loadSubmissionMessage.textContent = attempt
     ? buildSubmissionSummary(review, attempt, attemptCount)
@@ -110,46 +104,67 @@ function showLoadedSubmissionMessage(
   }
 }
 
-async function fetchLatestSubmission(platform, problemReference) {
+async function fetchReviews(platform, problemReference) {
   const data = await fetchJsonOk(
-    `/api/reviews/problem/${encodeURIComponent(platform)}/${encodeURIComponent(problemReference)}`,
+    buildProblemUrl('/api/reviews/problem', platform, problemReference),
     undefined,
     '기록 조회 실패'
   );
-  const reviews = data.reviews || [];
+  return data.reviews || [];
+}
+
+/** 번호 칸에는 문제 주소나 LeetCode 번호도 들어가 서버가 푼 식별자로 찾는다. */
+async function fetchLatestSubmission(platform, reference) {
+  let reviews;
+  try {
+    const problem = await lookupProblem(platform, reference);
+    reviews = await fetchReviews(platform, problem.problem_reference);
+  } catch (e) {
+    // solved.ac 에 없는 번호로 남긴 기록이 있고, 원래 사이트가 응답하지 않을 때도 있다. 적은 그대로 찾아보고
+    // 없으면 처음 오류를 보인다.
+    reviews = await fetchReviews(platform, reference).catch(() => []);
+    if (!reviews.length) throw e;
+  }
   if (!reviews.length) throw new Error('이 문제의 리뷰 기록이 없습니다.');
   return {review: reviews[0], attemptCount: reviews.length};
 }
 
-if (loadSubmissionButton) {
-  loadSubmissionButton.dataset.label = '지난 코드 불러오기';
-  loadSubmissionButton.dataset.loadingLabel = '불러오는 중...';
-
-  loadSubmissionButton.addEventListener('click', async () => {
-    const platform = document.getElementById('problem-platform').value || 'boj';
-    const problemReference = document.getElementById('problem-id').value.trim();
-    loadSubmissionMessage.classList.remove('hint-bad');
-    loadSubmissionMessage.textContent = '';
-
-    if (!problemReference) {
-      loadSubmissionMessage.classList.add('hint-bad');
-      loadSubmissionMessage.textContent = '먼저 문제 번호를 입력하세요.';
-      return;
-    }
-    if (!confirmEditorOverwrite()) return;
-
-    setLoading(loadSubmissionButton, true);
-    let submission;
-    try {
-      submission = await fetchLatestSubmission(platform, problemReference);
-    } catch (e) {
-      loadSubmissionMessage.classList.add('hint-bad');
-      loadSubmissionMessage.textContent = e.message;
-      return;
-    } finally {
-      setLoading(loadSubmissionButton, false);
-    }
-    const {review, attemptCount} = submission;
-    fillReviewForm(review, attemptCount, attemptCount); // 최신 회차 = attemptCount 회차
-  });
+function showLoadSubmissionError(message) {
+  loadSubmissionMessage.classList.add('hint-bad');
+  loadSubmissionMessage.textContent = message;
 }
+
+async function loadLatestSubmission() {
+  const platform = platformSelect.value;
+  const reference = problemIdInput.value.trim();
+  loadSubmissionMessage.classList.remove('hint-bad');
+  loadSubmissionMessage.textContent = '';
+  if (!reference) {
+    showLoadSubmissionError('먼저 문제 번호를 입력하세요.');
+    return;
+  }
+
+  // 기다리는 사이 문제나 탭을 바꿨으면 늦게 온 응답을 버린다.
+  const isStillWanted = () =>
+    platformSelect.value === platform &&
+    problemIdInput.value.trim() === reference &&
+    document.getElementById('tab-review').classList.contains('active');
+
+  setLoading(loadSubmissionButton, true);
+  let submission;
+  try {
+    submission = await fetchLatestSubmission(platform, reference);
+  } catch (e) {
+    if (isStillWanted()) showLoadSubmissionError(e.message);
+    return;
+  } finally {
+    setLoading(loadSubmissionButton, false);
+  }
+  if (!isStillWanted() || !confirmEditorOverwrite()) return;
+  const {review, attemptCount} = submission;
+  fillReviewForm(review, attemptCount, attemptCount); // 최신 회차 = attemptCount 회차
+}
+
+loadSubmissionButton.dataset.label = '지난 코드 불러오기';
+loadSubmissionButton.dataset.loadingLabel = '불러오는 중...';
+loadSubmissionButton.addEventListener('click', loadLatestSubmission);

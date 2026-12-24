@@ -122,8 +122,8 @@ function computeChartPoints(history, calculate) {
     reviewsByDate[date].push(review);
   });
 
-  const sortedLevels = []; // 내림차순 정렬, 상위 20% 계산용
-  const recentLevels = []; // 최근 TREND_WINDOW 문제 큐
+  const sortedLevels = [];
+  const recentLevels = [];
   const points = [];
   for (const date of Object.keys(reviewsByDate).sort()) {
     for (const review of reviewsByDate[date]) {

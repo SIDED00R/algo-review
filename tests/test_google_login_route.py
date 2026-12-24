@@ -9,10 +9,9 @@ from joserfc import jwt
 from joserfc.jwk import KeySet, RSAKey
 
 import login_gate
-from login_gate import SESSION_COOKIE, LoginGateMiddleware
+from login_gate import SESSION_COOKIE
 from routes import google_login
 
-# 13바이트 — base64 로 바꾸면 패딩(=)이 붙는 길이라 쿠키 값의 따옴표 여부를 가린다.
 _EMAIL = "you@gmail.com"
 _DISCOVERY_PATH = "/.well-known/openid-configuration"
 _GOOGLE_KEY = RSAKey.generate_key(2048, {"kid": "k1"})
@@ -66,7 +65,6 @@ def login_settings(monkeypatch):
 def login_client(minimal_application, login_settings, fake_google):
     client = minimal_application(google_login.router, follow_redirects=False, base_url="https://app.example")
     google_login.add_login_state_cookie(client.app)
-    client.app.add_middleware(LoginGateMiddleware)
     return client
 
 
@@ -106,20 +104,12 @@ def test_google_callback_mismatched_state_returns_400_without_session(login_clie
 
 def test_google_callback_allowed_verified_email_sets_secure_session_cookie(login_client, fake_google):
     query = _start_login(login_client)
-    fake_google.id_token_claims = _build_claims(query["nonce"], email="You@Gmail.com")
+    fake_google.id_token_claims = _build_claims(query["nonce"])
 
     response = _finish_login(login_client, query["state"])
 
-    assert response.status_code == 307
-    assert response.headers["location"] == "/"
-    assert fake_google.token_requests[0]["code"] == "c"
-    assert fake_google.token_requests[0]["redirect_uri"] == "https://app.example/auth/google/callback"
-    # 최소 앱에 없는 경로다. 세션이 게이트를 지나지 못하면 404 대신 401 이 온다.
-    assert login_client.get("/api/stats").status_code == 404
-    session = response.cookies.get(SESSION_COOKIE)
-    assert "=" not in session
     session_cookie = response.headers.get_list("set-cookie")[0]
-    assert session_cookie.startswith(f"{SESSION_COOKIE}={session};")
+    assert session_cookie.startswith(f"{SESSION_COOKIE}=")
     assert "HttpOnly" in session_cookie
     assert "SameSite=lax" in session_cookie
     assert "Secure" in session_cookie

@@ -23,11 +23,7 @@ def get_problems_grouped(
     tag: str = "",
     favorites_only: bool = False,
 ) -> dict:
-    """문제 단위로 접은 리뷰 기록 **한 페이지**. `{"problems": [...], "total": N}`.
-
-    필터·정렬·페이지를 전부 SQL 에서 한다. 전 행을 파이썬으로 끌어와 접으면 응답 크기와
-    메모리가 리뷰 수에 비례해 자란다. 난이도 그룹(bronze/silver/…)은 호출부가 tier_min/tier_max 로 풀어서 보낸다.
-    """
+    """문제 단위로 접은 리뷰 기록 **한 페이지**. `{"problems": [...], "total": N}`."""
     page, per_page = clamp_paging_bounds(page, per_page)
     ranked = _build_ranked_reviews()
     select_statement = _filter_latest_rounds(ranked, query, platform, tier_min, tier_max, efficiency, tag)

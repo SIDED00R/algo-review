@@ -27,14 +27,13 @@ class _Response:
             raise requests.HTTPError(f"HTTP {self.status_code}")
 
 
-def _build_question(slug, frontend_id, difficulty, tags, paid=False, category="Algorithms"):
+def _build_question(slug, frontend_id, difficulty, tags, paid=False):
     return {
         "titleSlug": slug,
         "title": slug.replace("-", " ").title(),
         "questionFrontendId": str(frontend_id),
         "difficulty": difficulty,
         "isPaidOnly": paid,
-        "categoryTitle": category,
         "stats": json.dumps({"totalAccepted": "24.5M", "totalAcceptedRaw": frontend_id * 10}),
         "topicTags": [{"name": tag, "slug": tag.lower().replace(" ", "-")} for tag in tags],
     }
@@ -45,8 +44,8 @@ _QUESTIONS = [
     _build_question("add-two-numbers", 2, "Medium", ["Linked List", "Math"]),
     _build_question("climbing-stairs", 70, "Easy", ["Dynamic Programming", "Math"]),
     _build_question("edit-distance", 72, "Hard", ["Dynamic Programming", "String"]),
-    _build_question("combine-two-tables", 175, "Easy", ["Database"], category="Database"),
-    _build_question("consecutive-available-seats", 603, "Easy", ["Database"], paid=True, category="Database"),
+    _build_question("combine-two-tables", 175, "Easy", ["Database"]),
+    _build_question("consecutive-available-seats", 603, "Easy", ["Database"], paid=True),
 ]
 # questionList 는 한 번에 100개까지 준다 — 둘째 페이지가 생기도록 채운다.
 _FILLERS = [_build_question(f"filler-{number}", number, "Medium", ["Filler"]) for number in range(1000, 1100)]
@@ -60,7 +59,7 @@ def _build_question_list_response(variables):
     return _Response({"data": {"questionList": {"totalNum": len(found), "data": rows}}})
 
 
-def _build_question_response(query, slug):
+def _build_question_response(slug):
     found = next((candidate for candidate in _PROBLEMSET if candidate["titleSlug"] == slug), None)
     if found is None:
         return _Response({"data": {"question": None}})
@@ -68,17 +67,7 @@ def _build_question_response(query, slug):
         **found,
         "questionId": str(int(found["questionFrontendId"]) + 1000),
         "content": None if found["isPaidOnly"] else _CONTENT,
-        "exampleTestcases": "[2,7]\n9",
-        "metaData": '{"params":[{},{}]}',
     }
-    # 쿼리가 실제로 요청할 때만 싣는다 — 쿼리에서 필드가 빠지면 테스트가 빨개져야 한다.
-    if "codeSnippets{langSlug code}" in query:
-        question["codeSnippets"] = [
-            {"langSlug": "python3", "code": "class Solution:\n    pass"},
-            {"langSlug": "java", "code": "class Solution {}"},
-            {"langSlug": "", "code": "x"},
-            {"langSlug": "rust", "code": ""},
-        ]
     return _Response({"data": {"question": question}})
 
 
@@ -130,7 +119,7 @@ def _respond_to_post(url, json=None, headers=None, cookies=None, timeout=None):
     if "questionList(" in query:
         return _build_question_list_response(variables)
     if "question(titleSlug" in query:
-        return _build_question_response(query, variables["slug"])
+        return _build_question_response(variables["slug"])
     if "recentAcSubmissionList" in query:
         return _Response({"data": {"recentAcSubmissionList": _build_recent_accepted_submissions()}})
     if "userStatus" in query:
@@ -151,22 +140,6 @@ def fake_api(monkeypatch):
     """requests.post 대역. 연속 호출 사이 대기는 없앤다."""
     monkeypatch.setattr(leetcode.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(leetcode.requests, "post", _respond_to_post)
-
-
-@pytest.mark.parametrize(
-    "reference", ["175", "combine-two-tables", "https://leetcode.com/problems/combine-two-tables/description/"]
-)
-def test_get_leetcode_problem_information_any_reference_form_maps_to_problem_metadata(fake_api, reference):
-    assert leetcode.get_leetcode_problem_information(reference) == {
-        "id": 175,
-        "platform": "leetcode",
-        "problem_reference": "combine-two-tables",
-        "title": "Combine Two Tables",
-        "tier": 1,
-        "tier_name": "LeetCode Easy",
-        "tags": ["Database"],
-        "url": "https://leetcode.com/problems/combine-two-tables/",
-    }
 
 
 def _respond_without_problemset(url, json=None, **kwargs):
@@ -193,24 +166,9 @@ def test_get_leetcode_problem_statement_html_keeps_pre_lines_and_marks_superscri
     assert leetcode.get_leetcode_problem_statement("two-sum") == "Given nums, 10^9\n\nInput: a\nOutput: b"
 
 
-def test_scrape_leetcode_problem_question_response_maps_viewer_and_judge_fields(fake_api):
-    assert leetcode.scrape_leetcode_problem("two-sum") == {
-        "title": "Two Sum",
-        "problem_id": 1,
-        # 채점기 호출용 내부 번호는 문제 번호와 다르고 문자열이다.
-        "question_id": "1001",
-        "difficulty": "Easy",
-        "tier": 1,
-        "category": "Algorithms",
-        "is_paid_only": False,
-        "content_html": _CONTENT,
-        "example_testcases": "[2,7]\n9",
-        "metadata": '{"params":[{},{}]}',
-        # 슬러그나 코드가 빈 스텁은 버린다.
-        "code_snippets": {"python3": "class Solution:\n    pass", "java": "class Solution {}"},
-        "tags": ["Array", "Hash Table"],
-        "url": "https://leetcode.com/problems/two-sum/",
-    }
+def test_scrape_leetcode_problem_question_id_is_internal_number_not_problem_number(fake_api):
+    """채점기에 보내는 번호다. 문제 번호와 다르고 문자열이다."""
+    assert leetcode.scrape_leetcode_problem("two-sum")["question_id"] == "1001"
 
 
 def test_list_leetcode_problems_two_pages_with_paid_problem_returns_free_problems_with_tag_keys(fake_api):

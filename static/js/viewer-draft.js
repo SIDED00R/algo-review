@@ -7,7 +7,7 @@
   // 첫 변경 후 이만큼 지나면 디바운스를 더 밀지 않고 저장한다.
   const MAX_WAIT_MILLISECONDS = 5000;
 
-  // 에디터마다 언어 select 가 다르다. 언어도 함께 저장해 복원 때 되돌린다.
+  // 저장할 에디터와 그 언어 select. 언어도 함께 저장해 복원 때 되돌린다.
   const LANGUAGE_SELECT_IDS = {
     'pm-code': 'pm-language',
   };
@@ -20,7 +20,8 @@
       drafts[editorId] = {
         key: null, // null 이면 저장하지 않는다(바인딩 전·해제 후)
         token: 0, // 자리 세대. 늦게 온 응답을 버리는 데 쓴다
-        savedCode: '', // 서버에 있다고 아는 코드. 같으면 자동 저장하지 않는다
+        savedCode: '', // 서버에 있다고 아는 코드. 언어까지 같으면 자동 저장하지 않는다
+        savedLanguage: '', // savedCode 와 함께 저장된 언어
         loaded: false, // 저장본을 읽었거나 버튼으로 저장했는지. 그때만 자동 저장한다
         timer: null,
         dirtySinceMilliseconds: 0,
@@ -38,6 +39,7 @@
     state.key = key;
     state.problem = problem;
     state.savedCode = '';
+    state.savedLanguage = '';
     state.blankCode = '';
     state.loaded = false;
     state.dirtySinceMilliseconds = 0;
@@ -79,14 +81,21 @@
     select.dispatchEvent(new Event('change'));
   }
 
-  function buildSaveRequest(editorId, problem, code, keepalive) {
+  /** 서버의 저장본과 같은 내용인지. 코드가 비었으면 언어는 보지 않는다. */
+  function isDraftSaved(state, code, language) {
+    return (
+      code === state.savedCode && (!code || language === state.savedLanguage)
+    );
+  }
+
+  function buildSaveRequest(problem, code, language, keepalive) {
     return {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       keepalive,
       body: JSON.stringify({
         code,
-        language: getDraftLanguage(editorId),
+        language,
         title: problem.title || '',
         tier_name: problem.tierName || '',
       }),
@@ -110,7 +119,8 @@
     if (!state.loaded && !manual) return;
     let code = window.getEditorValue(editorId);
     if (state.blankCode && code === state.blankCode) code = '';
-    if (code === state.savedCode && !manual) return;
+    const language = getDraftLanguage(editorId);
+    if (isDraftSaved(state, code, language) && !manual) return;
     const key = state.key;
     const token = state.token;
     setDraftStatus(editorId, '임시 저장 중...');
@@ -118,7 +128,7 @@
     try {
       data = await fetchJsonOk(
         `/api/drafts/${encodeURIComponent(key)}`,
-        buildSaveRequest(editorId, state.problem, code, keepalive),
+        buildSaveRequest(state.problem, code, language, keepalive),
         '임시 저장 실패'
       );
     } catch (e) {
@@ -128,6 +138,7 @@
     }
     if (token !== state.token) return; // 그 사이 다른 자리로 옮겼다
     state.savedCode = code;
+    state.savedLanguage = language;
     state.loaded = true;
     // updated_at 이 없으면 서버가 빈 코드를 받아 저장본을 지운 것이다.
     setDraftStatus(
@@ -170,8 +181,12 @@
     if (data.code && !window.getEditorValue(editorId).trim()) {
       applyDraftLanguage(editorId, data.language);
       window.setEditorValue(editorId, data.code);
-      // 에디터가 들여쓰기를 탭으로 바꿔 넣는다 — 바뀐 값을 기준으로 삼아야 열기만 한 저장본이 다시 저장되지 않는다.
-      getDraftState(editorId).savedCode = window.getEditorValue(editorId);
+      // 에디터는 들여쓰기를 탭으로 바꾸고, 선택지에 없는 언어는 되돌리지 못한다. 화면의 값을 기준으로 삼아야
+      // 열기만 한 저장본이 다시 저장되지 않는다.
+      const state = getDraftState(editorId);
+      state.savedCode = window.getEditorValue(editorId);
+      state.savedLanguage = getDraftLanguage(editorId);
+      state.problem.draftLanguage = data.language;
       setDraftStatus(
         editorId,
         `임시 저장본을 불러왔습니다 (${formatDraftTime(data.updated_at)})`
@@ -253,6 +268,4 @@
     // 앱을 떠나면 디바운스를 기다릴 수 없다 — 대기 중인 변경을 바로 보낸다.
     window.addEventListener('pagehide', () => saveDraft(editorId, false, true));
   });
-
-  // 문제 뷰어는 문제마다 키가 달라 problem-modal.js 가 열 때 붙인다.
 })();

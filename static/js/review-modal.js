@@ -4,6 +4,10 @@
 // 나중에 연 창의 내용을 덮는다.
 let reviewModalToken = 0;
 
+// 재리뷰가 진행 중인 문제의 `platform:reference` 집합. 진행 중 상태를 버튼에만 두면 회차를 바꾸거나 창을 다시 열 때
+// 사라져, 같은 문제의 AI 리뷰를 두 번 요청한다.
+const rereviewingKeys = new Set();
+
 /** 회차 목록. reviews 는 최신 회차가 앞이다. */
 function buildLedgerHtml(reviews, activeIndex) {
   return reviews
@@ -68,6 +72,7 @@ async function openReviewModal(
   const content = document.getElementById('modal-content');
   const token = ++reviewModalToken;
   const noteSaved = flushProblemNote();
+  modal.dataset.problemKey = `${platform}:${problemReference}`;
   modal.classList.remove('hidden');
   content.innerHTML =
     '<div class="empty-note"><span class="spinner"></span> 불러오는 중...</div>';
@@ -166,9 +171,7 @@ function renderReviewDetail(reviews, index) {
     ?.addEventListener('click', event =>
       toggleCodeDiff(event.currentTarget, review, previous)
     );
-  document
-    .getElementById('rereview-btn')
-    ?.addEventListener('click', runRereview);
+  bindRereviewButton(review);
   // 고른 회차의 코드를 그대로 쓰므로 과거 회차에도 준다.
   document.getElementById('reuse-code-btn').addEventListener('click', () => {
     if (!confirmEditorOverwrite()) return;
@@ -199,13 +202,48 @@ function buildRereviewActionHtml(review, isPending, isLatest) {
     </div>`;
 }
 
-async function runRereview(event) {
-  const button = event.currentTarget;
+/** 지금 보이는 회차의 재리뷰 버튼. 그 회차에 버튼이 없거나 다른 문제의 창이면 null. */
+function findRereviewButton(platform, problemReference) {
+  const button = document.getElementById('rereview-btn');
+  const isSameProblem =
+    button?.dataset.platform === platform &&
+    button.dataset.problemReference === problemReference;
+  return isSameProblem ? button : null;
+}
+
+function bindRereviewButton({platform, problem_reference: problemReference}) {
+  const button = findRereviewButton(platform, problemReference);
+  if (!button) return;
+  button.addEventListener('click', () =>
+    runRereview(platform, problemReference)
+  );
+  if (rereviewingKeys.has(`${platform}:${problemReference}`)) {
+    setLoading(button, true);
+  }
+}
+
+function showRereviewError(platform, problemReference, message) {
+  const button = findRereviewButton(platform, problemReference);
+  if (!button) return;
+  setLoading(button, false);
   const messageElement = document.getElementById('rereview-msg');
-  const platform = button.dataset.platform;
-  const problemReference = button.dataset.problemReference;
-  const modalToken = reviewModalToken; // 이 재리뷰를 시작한 창의 세대
-  setLoading(button, true);
+  messageElement.textContent = message;
+  messageElement.classList.add('bad');
+}
+
+/** 재리뷰한 문제가 아직 기록 창에 보이는지. 기다리는 사이 창을 닫거나 다른 문제를 열 수 있다. */
+function isRereviewShown(key) {
+  const modal = document.getElementById('review-modal');
+  return (
+    !modal.classList.contains('hidden') && modal.dataset.problemKey === key
+  );
+}
+
+async function runRereview(platform, problemReference) {
+  const key = `${platform}:${problemReference}`;
+  rereviewingKeys.add(key);
+  setLoading(findRereviewButton(platform, problemReference), true);
+  const messageElement = document.getElementById('rereview-msg');
   messageElement.textContent = '';
   messageElement.className = 'action-msg';
 
@@ -217,10 +255,10 @@ async function runRereview(event) {
       '리뷰를 받지 못했습니다.'
     );
   } catch (e) {
-    setLoading(button, false);
-    messageElement.textContent = e.message;
-    messageElement.classList.add('bad');
+    showRereviewError(platform, problemReference, e.message);
     return;
+  } finally {
+    rereviewingKeys.delete(key);
   }
   if (!data.pushed) {
     alert(
@@ -228,11 +266,7 @@ async function runRereview(event) {
         "최신 회차의 'GitHub 문서 다시 올리기'를 누르면 업로드만 다시 합니다. 리뷰는 다시 받지 않습니다."
     );
   }
-  // 이 재리뷰를 시작한 창이 그대로일 때만 다시 그린다. 기다리는 사이 닫거나 다른 문제를 열 수 있다.
-  if (
-    modalToken === reviewModalToken &&
-    !document.getElementById('review-modal').classList.contains('hidden')
-  ) {
+  if (isRereviewShown(key)) {
     await openReviewModal(platform, problemReference);
   }
   loadHistory();

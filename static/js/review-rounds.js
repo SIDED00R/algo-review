@@ -20,7 +20,7 @@ function clearReviewRounds() {
   reviewRoundsToken++;
   reviewRounds = [];
   freshReview = null;
-  renderReviewRoundTabs(0);
+  renderReviewRoundTabs();
   if (!isReviewPending) showReviewPlaceholder();
 }
 
@@ -68,13 +68,13 @@ async function loadReviewRounds(platform, reference) {
   }
   if (token !== reviewRoundsToken) return;
   reviewRounds = data.reviews;
-  renderReviewRoundTabs(0);
+  renderReviewRoundTabs();
   if (reviewRounds.length && !isReviewPending && !freshReview) {
     showReviewRound(0);
   }
 }
 
-function renderReviewRoundTabs(activeIndex) {
+function renderReviewRoundTabs() {
   reviewRoundTabs.classList.toggle('hidden', !reviewRounds.length);
   reviewRoundTabs.replaceChildren(
     ...reviewRounds.map((_, i) => {
@@ -92,7 +92,7 @@ function renderReviewRoundTabs(activeIndex) {
   if (reviewRounds.length) {
     markActiveButton(
       [...reviewRoundTabs.children],
-      reviewRoundTabs.children[activeIndex]
+      reviewRoundTabs.children[0]
     );
   }
 }

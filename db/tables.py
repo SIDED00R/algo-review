@@ -34,8 +34,8 @@ class Review(Base):
     strengths: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'[]'"))
     weaknesses: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'[]'"))
     language: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
-    # 불러오기로 폼을 복원할 때 쓴다. 리뷰를 저장할 때 사용자가 붙여 넣은 원문을 담는다 —
-    # 서버가 스크래핑한 본문은 재제출 시 다시 해석된다(routes/problem_resolve.py).
+    # 리뷰를 저장할 때 사용자가 붙여 넣은 원문을 담는다. 폼 복원, 재리뷰, 저장소 README 가 쓴다.
+    # 서버가 스크래핑한 본문은 넣지 않는다(routes/problem_resolve.py 가 다시 해석한다).
     problem_statement: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     # 문제 뷰어에서 잰 풀이 시간(초). 재지 않은 회차는 0 이다.
     solve_seconds: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
@@ -47,7 +47,7 @@ class Review(Base):
         Index("idx_reviews_platform", "platform"),
         Index("idx_reviews_platform_reference", "platform", "problem_reference"),
         Index("idx_reviews_created_at", "created_at"),
-        # get_review_history 의 `WHERE platform=? ORDER BY created_at DESC LIMIT 20` 용.
+        # get_review_history 의 `WHERE efficiency!=? AND platform=? ORDER BY created_at DESC LIMIT 10` 용.
         # 없으면 platform 인덱스로 고른 행을 전부 임시 B-트리에 넣어 정렬한다.
         Index("idx_reviews_platform_created", "platform", "created_at"),
     )

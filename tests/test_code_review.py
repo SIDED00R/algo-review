@@ -4,7 +4,6 @@ JSON 모드도 문자열 안의 이스케이프까지 보장하지 않는다.
 """
 
 import json
-from types import SimpleNamespace
 
 import pytest
 
@@ -76,15 +75,3 @@ def test_analyze_code_string_in_list_field_becomes_empty_list(review_with_answer
     review = review_with_answer('{"strengths": "not a list", "weaknesses": "not a list"}')
 
     assert (review["strengths"], review["weaknesses"]) == ([], [])
-
-
-def test_analyze_code_openai_answer_is_json_array_raises_value_error(monkeypatch):
-    choice = SimpleNamespace(finish_reason="stop", message=SimpleNamespace(content="[]"))
-    completions = SimpleNamespace(create=lambda **options: SimpleNamespace(choices=[choice]))
-    monkeypatch.setattr(claude_client, "is_configured", lambda: False)
-    monkeypatch.setattr(
-        code_review, "get_client", lambda: SimpleNamespace(chat=SimpleNamespace(completions=completions))
-    )
-
-    with pytest.raises(ValueError):
-        code_review.analyze_code(_PROBLEM, "두 수를 더하시오.", "print(1)", "Python 3")

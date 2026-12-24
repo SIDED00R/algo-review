@@ -318,9 +318,6 @@ input[type='checkbox'].switch:checked::after {
   flex-wrap: wrap;
   gap: var(--s-1) var(--s-3);
 }
-.field-head > .label {
-  margin: 0;
-}
 .action-row {
   display: flex;
   align-items: center;
@@ -339,9 +336,7 @@ input[type='checkbox'].switch:checked::after {
   color: var(--status-danger);
 }
 
-/* ═══ 드롭다운 ═══ dropdown.js 가 모든 select 를 이것으로 바꾼다. select 는 감싸개 안에 숨은 채 값의 원본으로 남고,
-   배치용 클래스는 감싸개가 받는다. 내용 폭으로 놓인 트리거는 가장 긴 선택지(숨은 .dropdown-sizer)보다 좁아지지 않아
-   값을 바꿔도 폭이 그대로다. */
+/* ═══ 드롭다운 ═══ 구조와 .dropdown-sizer 의 쓰임은 dropdown.js 에 있다. */
 .dropdown {
   position: relative;
   width: 100%;

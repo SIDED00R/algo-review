@@ -278,10 +278,17 @@ function findViewerSections(review) {
     : null;
 }
 
-function buildPushReviewBody(review, code, language) {
+/** 붙여 넣은 본문. 리뷰를 기다리는 사이 문제를 바꿨으면 입력칸은 다른 문제의 것이라, 요청에 실은 본문을 쓴다. */
+function findPastedStatement(reviewed) {
+  const current = readReviewPayload();
+  const isSameProblem = ['platform', 'problem_id', 'problem_reference'].every(
+    field => current[field] === reviewed[field]
+  );
+  return (isSameProblem ? current : reviewed).problem_statement;
+}
+
+function buildPushReviewBody(review, reviewed, code, language) {
   const viewerSections = findViewerSections(review);
-  const pastedStatement =
-    document.getElementById('problem-statement')?.value?.trim() || '';
   return {
     platform: review.platform,
     problem_reference: review.problem_reference,
@@ -292,7 +299,8 @@ function buildPushReviewBody(review, code, language) {
     language,
     url: review.problem_url,
     // 붙여넣은 본문이 먼저다 — 서버 resolve_statement 와 같은 우선순위여야 한다.
-    description: pastedStatement || viewerSections?.statement || '',
+    description:
+      findPastedStatement(reviewed) || viewerSections?.statement || '',
     input_description: viewerSections?.input || '',
     output_description: viewerSections?.output || '',
   };
@@ -313,7 +321,7 @@ async function pushReviewToGithub(review, reviewed) {
   try {
     data = await postJson(
       '/api/push-review',
-      buildPushReviewBody(review, code, language),
+      buildPushReviewBody(review, reviewed, code, language),
       '올리지 못했습니다.'
     );
   } catch (e) {
@@ -328,7 +336,7 @@ async function pushReviewToGithub(review, reviewed) {
   messageElement.classList.add('ok');
 }
 
-// reviewed 는 요청에 실은 코드·언어다 — 응답을 기다리는 사이 입력칸이 바뀔 수 있어, 올릴 때 지금 값과 비교한다.
+// reviewed 는 리뷰 요청 본문이다 — 응답을 기다리는 사이 입력칸이 바뀔 수 있어, 올릴 때 지금 값과 비교한다.
 function renderReview(container, review, reviewed) {
   container.innerHTML = buildReviewResultHtml(review);
   document

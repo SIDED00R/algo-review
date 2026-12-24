@@ -67,7 +67,7 @@ _LEETCODE_LANGUAGE_NAMES = {
 _QUESTION_LIST_QUERY = (
     "query($categorySlug:String,$limit:Int,$skip:Int,$filters:QuestionListFilterInput){"
     "questionList(categorySlug:$categorySlug,limit:$limit,skip:$skip,filters:$filters){"
-    "totalNum data{titleSlug title questionFrontendId difficulty isPaidOnly categoryTitle stats "
+    "totalNum data{titleSlug title questionFrontendId difficulty isPaidOnly stats "
     "topicTags{name slug}}}}"
 )
 _QUESTION_QUERY = (
@@ -173,7 +173,6 @@ def _build_snapshot_item(question: dict) -> dict | None:
         "title": question.get("title") or question["titleSlug"],
         "tier": tier,
         "paid": bool(question.get("isPaidOnly")),
-        "category": question.get("categoryTitle") or "",
         "tags": [tag.get("name", "") for tag in tags if tag.get("name")],
         "tag_slugs": [tag.get("slug", "") for tag in tags if tag.get("slug")],
         # stats 는 JSON 문자열이고 목록 조회에만 있다.
