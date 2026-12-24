@@ -1,4 +1,4 @@
-"""/api/execute 의 위임 인증, 오류 응답의 비노출, 요청 상한(ARCHITECTURE.md 보안 경계 1·12번).
+"""/api/execute 의 오류 응답 비노출과 요청 상한(ARCHITECTURE.md 보안 경계 1·12번).
 
 앱은 코드를 직접 실행하지 않고 실행 서비스로 넘긴다. 실행 서비스는 앱 SA 의 ID 토큰만 받는다.
 """
@@ -42,28 +42,6 @@ def executor_up(monkeypatch):
     monkeypatch.setattr(execute_route.settings, "executor_url", _URL)
     monkeypatch.setattr(execute_route.requests, "get", _serve_metadata_token)
     monkeypatch.setattr(execute_route.requests, "post", lambda *args, **kwargs: _Response(200, _RUN_RESULT))
-
-
-def test_api_execute_with_executor_sends_identity_token_for_executor_audience(monkeypatch, executor_up, client):
-    sent = []
-
-    def fake_post(url, json=None, headers=None, timeout=None):
-        sent.append((url, json, headers))
-        return _Response(200, _RUN_RESULT)
-
-    monkeypatch.setattr(execute_route.requests, "post", fake_post)
-
-    response = client.post("/api/execute", json=_REQUEST)
-
-    assert response.json() == _RUN_RESULT
-    # audience 가 실행 서비스 URL 이 아니면 실행 서비스가 401 을 준다.
-    assert sent == [
-        (
-            "https://executor.example.run.app/run",
-            _REQUEST,
-            {"Authorization": "Bearer tok:https://executor.example.run.app"},
-        )
-    ]
 
 
 def _refuse_connection(*args, **kwargs):

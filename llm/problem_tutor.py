@@ -3,7 +3,7 @@
 from config import settings
 from definitions.platforms import PLATFORM_LABELS
 from llm.claude_gate import ask_claude
-from llm.llm_client import GPT_MODEL, get_choice_text, get_client, require_choice
+from llm.llm_client import GPT_MODEL, get_choice_text, get_client
 
 _MAX_TOKENS = settings.openai_max_tokens or 2048
 
@@ -98,7 +98,6 @@ def _ask_tutor(system_prompt: str, user_prompt: str) -> tuple[str, str]:
         ],
         max_tokens=_MAX_TOKENS,
     )
-    require_choice(response)
     text = get_choice_text(response)
     if not text:
         raise ValueError("AI 가 빈 응답을 돌려줬습니다. 잠시 후 다시 시도해주세요.")

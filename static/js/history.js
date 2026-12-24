@@ -7,9 +7,8 @@ const historyRows = document.getElementById('history-rows');
 
 // 세대 토큰 — 탭 전환·재리뷰 성공·메모 저장·필터 입력이 모두 목록을 다시 부른다.
 let historyToken = 0;
-// 현재 페이지·전체 개수. 목록은 서버가 걸러 주므로 클라이언트가 들고 있지 않는다.
+// 보고 있는 쪽. 목록은 서버가 걸러 준다.
 let historyPage = 1;
-let historyTotalCount = 0;
 // 보고 있는 탭 — 판정 키, FAVORITES_VIEW, 전체면 ''.
 let historyView = '';
 // 통계의 태그 표에서 넘어온 태그 조건. 선택칸이 아니라 칩으로 보인다.
@@ -28,7 +27,6 @@ function buildHistoryQuery() {
     sort: document.getElementById('history-sort').value,
     page: historyPage,
     per_page: HISTORY_PER_PAGE,
-    // 이 결과의 platform 이 위의 platform 을 덮어야 해 맨 뒤에 편다.
     ...getTierGroupParameters(tierKey),
   });
 }
@@ -116,8 +114,7 @@ async function loadHistory({keepPage = false} = {}) {
     return;
   }
   if (token !== historyToken) return;
-  historyTotalCount = data.total || 0;
-  const lastPage = Math.max(1, Math.ceil(historyTotalCount / HISTORY_PER_PAGE));
+  const lastPage = Math.max(1, Math.ceil(data.total / HISTORY_PER_PAGE));
   // 마지막 페이지의 하나 남은 문제가 목록에서 빠지면 보던 페이지가 없어진다.
   if (historyPage > lastPage) {
     historyPage = lastPage;
@@ -251,7 +248,6 @@ async function toggleHistoryRounds(row, problem) {
   });
 }
 
-// 필터가 바뀌면 첫 페이지부터 다시 받는다. 입력마다 서버를 치지 않도록 묶는다.
 const reloadFirstHistoryPage = debounce(() => {
   historyPage = 1;
   loadHistory({keepPage: true});

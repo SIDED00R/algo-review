@@ -6,7 +6,7 @@ from bs4 import BeautifulSoup
 from clients.codeforces_problem import TEX_IMAGE_MARKER
 from config import settings
 from llm.claude_gate import ask_claude
-from llm.llm_client import get_choice_text, get_client, require_choice
+from llm.llm_client import get_choice_text, get_client
 
 _MAX_TOKENS = settings.openai_max_tokens or 2000
 _TEMPERATURE = settings.openai_temperature
@@ -196,7 +196,6 @@ def _request_translation(text: str, title: str, source: str, html: bool, origina
         max_tokens=_MAX_TOKENS,
         temperature=_TEMPERATURE,
     )
-    require_choice(response)
     answer = get_choice_text(response)
     if not answer:
         raise ValueError("번역 응답이 비어 있다")

@@ -57,7 +57,11 @@ const SHARED_NAMES_BY_FILE = {
   'editor.js': ['codeMirrorEditors', 'getEditorValue', 'setEditorValue'],
   'history.js': ['loadHistory', 'openHistoryTab'],
   'home.js': ['loadHome', 'refreshHome'],
-  'import-history.js': ['loadImportedHistory', 'refreshImportList'],
+  'import-history.js': [
+    'loadImportedHistory',
+    'refreshImportList',
+    'selectedImportKeys',
+  ],
   'import-sources.js': [
     'buildGithubPushText',
     'buildImportCountText',
@@ -255,8 +259,8 @@ export default [
       globals: {...globals.browser, ...buildGlobals(LIBRARY_NAMES)},
     },
     rules: {
-      // 다른 파일이 쓰는 최상위 함수가 이 파일 안에서는 안 쓰는 것으로 보인다.
-      'no-unused-vars': 'off',
+      // 최상위 이름은 다른 파일이 쓸 수 있어 함수 안의 이름만 본다.
+      'no-unused-vars': ['error', {vars: 'local', args: 'none'}],
     },
   },
   {

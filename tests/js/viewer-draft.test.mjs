@@ -23,10 +23,12 @@ beforeEach(() => {
  */
 function createDraftServer() {
   const codes = new Map();
+  const languages = new Map();
   const heldSaves = new Map();
   let isReadable = true;
   return {
     codes,
+    languages,
     failReads: () => (isReadable = false),
     holdSaves: key => heldSaves.set(key, Promise.withResolvers()),
     releaseSaves: key => heldSaves.get(key).resolve(),
@@ -35,7 +37,9 @@ function createDraftServer() {
       const key = decodeURIComponent(url.replace('/api/drafts/', ''));
       if (options?.method === 'POST') {
         await heldSaves.get(key)?.promise;
-        codes.set(key, JSON.parse(options.body).code);
+        const {code, language} = JSON.parse(options.body);
+        codes.set(key, code);
+        languages.set(key, language);
         return {updated_at: '2026-12-01T00:00:00Z'};
       }
       if (!isReadable) throw new Error('조회 실패');
@@ -130,6 +134,21 @@ test('bindDraft reopened through another problem before save finishes restores n
   await bound;
 
   assert.equal(editor.getValue(), 'new');
+});
+
+test('unbindDraft with only language changed saves new language', async () => {
+  const {window, document, editor} = loadDraftPage();
+  const languageSelect = document.getElementById('pm-language');
+  languageSelect.value = 'python3';
+  await window.bindDraft(EDITOR_ID, 'boj:1000', {});
+  editor.setValue('typed');
+  mock.timers.tick(AUTOSAVE_WAIT_MILLISECONDS);
+  await waitTick();
+
+  languageSelect.value = 'cpp';
+  await window.unbindDraft(EDITOR_ID);
+
+  assert.equal(server.languages.get('boj:1000'), 'cpp');
 });
 
 test('openProblemModal called with another problem open saves its typed code', async () => {

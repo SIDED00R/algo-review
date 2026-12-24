@@ -145,7 +145,7 @@ ruff check .                 # 린트
 ruff format --check .        # 포맷 검사
 python scripts/check_js.py   # JS 구문, 전역 충돌, index.html 로드 누락 검사
 npm ci && npm run lint       # JS, CSS, HTML 포맷(prettier)과 JS 린트(eslint)
-npm test                     # JS 테스트 (임시 저장, GitHub 올리기, 메모)
+npm test                     # JS 테스트 (임시 저장, GitHub 올리기와 다시 가져오기, 메모, 예제 판정)
 ```
 
 CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR 과 push 마다 lint(`ruff check`, `ruff format --check`), lint-js(`check_js.py`, `npm run lint`, `npm test`), test(SQLite 와 PostgreSQL 두 방언)를 돌리고, 셋이 통과해야 배포한다.
@@ -180,6 +180,8 @@ gcloud run deploy algo-review \
 ```
 
 컨테이너는 non-root 로 돌고 `/app` 은 root 소유라 `DB_PATH` 를 쓰기 가능한 경로로 지정하지 않으면 모든 DB 호출이 503 이 된다. 인스턴스가 재생성되면 `/tmp` 의 데이터는 사라진다.
+
+새 서비스라면 `OPENAI_API_KEY` 와 로그인 설정 넷(`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `LOGIN_ALLOWED_EMAILS`, `APPLICATION_URL`)도 넣는다. 로그인 설정이 없으면 모든 화면이 503 이 된다.
 
 `--set-env-vars` 는 **치환**이다. 이미 떠 있는 `algo-review` 에 쓰면 `EXECUTOR_URL`, `DB_TYPE`, `APPLICATION_URL` 이 함께 지워진다. 값 하나만 더할 때는 `--update-env-vars` 를 쓴다.
 

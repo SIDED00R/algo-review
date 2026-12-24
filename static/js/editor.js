@@ -177,20 +177,14 @@
       const token = editor.getTokenAt(cursor);
       if (token.type === 'string' || token.type === 'comment') return;
       const prefix = token.string;
-      if (!prefix || prefix.length < 1) return;
+      if (!prefix) return;
       // 숫자 리터럴 입력 중에는 자동완성하지 않음 (식별자는 숫자로 시작 불가)
       if (/^\d/.test(prefix)) return;
 
-      const anywordResult = CodeMirror.hint.anyword(editor) || {
-        list: [],
-        from: cursor,
-        to: cursor,
-      };
-      // anyword는 문서 전체 단어를 반환하므로 prefix + 식별자 형태로 필터 (숫자 리터럴 제외)
+      const anywordResult = CodeMirror.hint.anyword(editor);
+      // anyword 는 커서 앞이 단어 글자가 아니면 주변의 모든 단어를 돌려준다.
       const documentWords = new Set(
-        anywordResult.list.filter(
-          word => word.startsWith(prefix) && !/^\d/.test(word)
-        )
+        anywordResult.list.filter(word => word.startsWith(prefix))
       );
       const keywordMatches = keywords.filter(
         keyword => keyword.startsWith(prefix) && !documentWords.has(keyword)
@@ -231,13 +225,9 @@
     ) {
       return code;
     }
-    return code.replace(/^[ \t]+/gm, whitespace => {
-      const column = getColumn(whitespace);
-      return (
-        '\t'.repeat(Math.floor(column / INDENT_COLUMN_COUNT)) +
-        ' '.repeat(column % INDENT_COLUMN_COUNT)
-      );
-    });
+    return code.replace(/^[ \t]+/gm, whitespace =>
+      '\t'.repeat(getColumn(whitespace) / INDENT_COLUMN_COUNT)
+    );
   }
 
   // 파이썬 모드는 else:·elif·except·finally: 를 치면 줄을 '가장 안쪽 블록 − 1단'으로 다시 맞춘다.
@@ -278,14 +268,14 @@
   function buildEditorOptions(mode) {
     return {
       value: '',
-      mode: mode || DEFAULT_MODE,
+      mode,
       lineNumbers: true,
       autoCloseBrackets: true,
       matchBrackets: true,
       indentUnit: INDENT_COLUMN_COUNT,
       tabSize: INDENT_COLUMN_COUNT,
       indentWithTabs: true,
-      electricChars: usesBuiltinElectric(mode || DEFAULT_MODE),
+      electricChars: usesBuiltinElectric(mode),
       lineWrapping: false,
       styleActiveLine: true,
       extraKeys: {
@@ -306,8 +296,6 @@
 
   function createEditor(id, mode) {
     const container = document.getElementById(id);
-    if (!container) return;
-
     const editor = CodeMirror(container, buildEditorOptions(mode));
 
     // aria-describedby 는 조상에서 상속되지 않는다 — 포커스를 받는 textarea 에 직접 건다.
@@ -315,13 +303,10 @@
       .getInputField()
       .setAttribute('aria-describedby', `${id}-escape-help`);
 
-    editor.getHints = createHintFunction(
-      MODE_WORDS[mode || DEFAULT_MODE] || []
-    );
+    editor.getHints = createHintFunction(MODE_WORDS[mode] || []);
     bindInputHandlers(editor);
 
     window.codeMirrorEditors[id] = editor;
-    return editor;
   }
 
   /** 붙여넣은 들여쓰기를 탭으로 맞추고, 입력할 때 내어쓰기와 자동완성을 돌린다. */
@@ -372,37 +357,33 @@
 
   createEditor(
     'code-input',
-    getReviewMode(document.getElementById('code-language')?.value)
+    getReviewMode(document.getElementById('code-language').value)
   );
   createEditor(
     'pm-code',
-    getRunMode(document.getElementById('pm-language')?.value)
+    getRunMode(document.getElementById('pm-language').value)
   );
   createEditor(
     'scratch-code',
-    getRunMode(document.getElementById('scratch-language')?.value)
+    getRunMode(document.getElementById('scratch-language').value)
   );
 
-  document
-    .getElementById('code-language')
-    ?.addEventListener('change', event => {
-      switchEditorLanguage('code-input', getReviewMode(event.target.value));
-    });
-  document.getElementById('pm-language')?.addEventListener('change', event => {
+  document.getElementById('code-language').addEventListener('change', event => {
+    switchEditorLanguage('code-input', getReviewMode(event.target.value));
+  });
+  document.getElementById('pm-language').addEventListener('change', event => {
     switchEditorLanguage('pm-code', getRunMode(event.target.value));
   });
   // 연습장 언어 값은 뷰어와 같은 실행기 값이다.
   document
     .getElementById('scratch-language')
-    ?.addEventListener('change', event => {
+    .addEventListener('change', event => {
       switchEditorLanguage('scratch-code', getRunMode(event.target.value));
     });
 
-  if (problemModal) {
-    new MutationObserver(() => {
-      if (!problemModal.classList.contains('hidden')) {
-        setTimeout(() => window.codeMirrorEditors['pm-code']?.refresh(), 50);
-      }
-    }).observe(problemModal, {attributes: true, attributeFilter: ['class']});
-  }
+  new MutationObserver(() => {
+    if (!problemModal.classList.contains('hidden')) {
+      setTimeout(() => window.codeMirrorEditors['pm-code']?.refresh(), 50);
+    }
+  }).observe(problemModal, {attributes: true, attributeFilter: ['class']});
 })();

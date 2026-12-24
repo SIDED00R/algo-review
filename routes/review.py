@@ -24,8 +24,7 @@ def review_code(request: ReviewRequest) -> ReviewResponse:
         "코드 분석 실패", code_review.analyze_code, problem_information, statement, request.code, language=language
     )
 
-    # 저장하는 것은 사용자가 붙여 넣은 원문(request.problem_statement)이다 — 위 statement 는
-    # 스크래핑 결과가 섞여 있고, 재제출 때 resolve_statement 가 다시 해석한다.
+    # 위 statement 가 아니라 붙여 넣은 원문을 저장한다(db/tables.py 의 Review.problem_statement).
     return save_and_build_response(
         problem_information,
         request.code,

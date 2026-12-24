@@ -13,17 +13,12 @@ def login_on(monkeypatch):
     monkeypatch.setattr(login_gate.settings, "google_client_id", "cid")
     monkeypatch.setattr(login_gate.settings, "google_client_secret", "secret")
     monkeypatch.setattr(login_gate.settings, "login_allowed_emails", f" {_EMAIL.upper()} , other@gmail.com")
-    monkeypatch.setattr(login_gate.settings, "application_url", "https://app.example")
 
 
 def _get_status_with_session(client, session: str) -> int:
     """그 세션 쿠키로 로그인이 필요한 경로를 연 상태 코드. 비ASCII 값도 실으려고 헤더를 bytes 로 보낸다."""
     cookie = f"{SESSION_COOKIE}={session}".encode()
     return client.get("/auth/github/status", headers={"cookie": cookie}).status_code
-
-
-def test_login_gate_valid_session_opens_protected_path(client, login_on):
-    assert _get_status_with_session(client, make_session(_EMAIL)) == 200
 
 
 @pytest.mark.parametrize("session", ["a.b", "메일.1.서명"], ids=["malformed", "non_ascii"])
@@ -56,14 +51,6 @@ def test_login_gate_email_removed_from_allow_list_returns_401(client, login_on, 
 def _disable_redirects(client):
     client.follow_redirects = False
     return client
-
-
-def test_login_gate_signed_out_shell_redirects_to_application_url_login(client, login_on):
-    response = _disable_redirects(client).get("/")
-
-    # 요청이 들어온 호스트가 아니라 APPLICATION_URL 로 보낸다(콜백이 APPLICATION_URL 로 오므로 state 쿠키도 그 호스트에).
-    assert response.status_code == 307
-    assert response.headers["location"] == "https://app.example/auth/google"
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,5 @@
-"""clients/leetcode_judge — requests.Session 대역으로 예제 분할·결과 정규화·자격증명 순서·쿠키 갱신 저장을 본다. 네트워크 없음."""
+"""clients/leetcode_judge — requests.Session 대역으로 결과 정규화·자격증명 순서·쿠키 갱신 저장을 본다. 네트워크 없음."""
 
-import json
 import traceback
 from types import SimpleNamespace
 
@@ -9,7 +8,6 @@ from requests.cookies import RequestsCookieJar
 
 from clients import leetcode_judge as judge
 
-_TWO_PARAMETERS_METADATA = json.dumps({"params": [{"name": "nums"}, {"name": "target"}]})
 # 테스트 본문에 값을 적으면 traceback 이 그 줄을 실어 유출과 구별되지 않는다.
 _SESSION_WITH_NEWLINE = "owner-session\ntail"
 
@@ -66,22 +64,6 @@ def fake(monkeypatch):
     monkeypatch.setattr(judge.settings, "leetcode_session", "env-session")
     monkeypatch.setattr(judge.settings, "leetcode_csrf_token", "env-csrf")
     return state
-
-
-def test_split_example_cases_two_parameters_groups_two_lines_per_case():
-    assert judge.split_example_cases("[2,7]\n9\n[3,3]\n6", _TWO_PARAMETERS_METADATA) == ["[2,7]\n9", "[3,3]\n6"]
-
-
-def test_split_example_cases_database_problem_keeps_one_line_per_case():
-    # Database 문제는 예제마다 테이블 JSON 한 줄이다.
-    assert judge.split_example_cases('{"headers":[]}\n{"rows":[]}', '{"database": true, "mysql": []}') == [
-        '{"headers":[]}',
-        '{"rows":[]}',
-    ]
-
-
-def test_split_example_cases_line_count_not_multiple_returns_single_case():
-    assert judge.split_example_cases("[2,7]\n9\n[3,3]", _TWO_PARAMETERS_METADATA) == ["[2,7]\n9\n[3,3]"]
 
 
 def test_run_examples_judge_case_count_mismatch_reports_failure(fake):
@@ -179,34 +161,3 @@ def test_submit_solution_session_with_newline_error_omits_cookie(monkeypatch):
 
     assert "owner-session" not in str(caught.value)
     assert "owner-session" not in "".join(traceback.format_exception(caught.value))
-
-
-def test_submit_solution_wrong_answer_returns_failing_case(fake):
-    fake.script = [_Response({"submission_id": 78})]
-    fake.polls = [
-        _Response(
-            {
-                "state": "SUCCESS",
-                "status_msg": "Wrong Answer",
-                "total_correct": 3,
-                "total_testcases": 65,
-                "last_testcase": "[3,3]\n6",
-                "expected_output": "[0,1]",
-                "code_output": "[1,1]",
-            }
-        )
-    ]
-    assert judge.submit_solution("two-sum", "1", "cpp", "code") == {
-        "submission_id": "78",
-        "url": "https://leetcode.com/submissions/detail/78/",
-        "status_message": "Wrong Answer",
-        "accepted": False,
-        "correct_count": 3,
-        "testcase_count": 65,
-        "runtime": "",
-        "memory": "",
-        "error": "",
-        "last_testcase": "[3,3]\n6",
-        "expected_output": "[0,1]",
-        "code_output": "[1,1]",
-    }

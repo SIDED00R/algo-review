@@ -36,7 +36,8 @@ def _check_syntax(files: list[Path]) -> bool:
 
 def _check_combined_scope(files: list[Path]) -> bool:
     # 브라우저는 이 파일들을 하나의 전역 렉시컬 환경에서 평가한다 — 합본을 파싱해야 전역 스코프 충돌이 보인다.
-    # 확장자는 `.js` 여야 한다(Node 22 는 확장자로 모듈 타입을 판정한다). package.json 이 없어 CommonJS 로 파싱된다.
+    # 확장자는 `.js` 여야 한다(Node 22 는 확장자로 모듈 타입을 판정한다). 임시 폴더에는 package.json 이 없어
+    # CommonJS 로 파싱된다.
     with tempfile.TemporaryDirectory() as temporary_directory:
         combined = Path(temporary_directory) / "_all.js"
         # 파일마다 개행을 덧붙인다 — 마지막 줄이 주석이면 다음 파일 첫 줄이 삼켜진다.

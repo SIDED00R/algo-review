@@ -296,7 +296,6 @@ async function openProblemModal(
   const specification = getPlatformSpecification(platform);
   const problem = createViewerProblem(platform, reference, title, tierName);
   currentProblem = problem;
-  // 질문 대화는 문제마다 새로 시작한다(problem-ask.js).
   resetProblemAsk(problem);
   resetProblemHints(problem);
   resetProblemPanels(problem);
@@ -405,7 +404,6 @@ document
 document
   .getElementById('pm-review-btn')
   .addEventListener('click', proceedToReview);
-// 언어를 바꾸면 손대지 않은 스텁을 그 언어의 스텁으로 바꾼다.
 document
   .getElementById('pm-language')
   .addEventListener('change', fillCodeSnippet);

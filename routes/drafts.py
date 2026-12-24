@@ -7,9 +7,7 @@ from routes.api_schemas import DraftSaveRequest
 
 router = APIRouter()
 
-# 키 하나가 에디터 자리 하나다 — 문제 뷰어는 `{platform}:{reference}` (예: `codeforces:4A`, `leetcode:two-sum`),
-# 언어별 풀이 모드는 `{platform}:{reference}:{language}` (예: `boj:1260:cpp`), 코드 리뷰 탭은 `review`.
-# 이 값이 그대로 PK 가 된다. LeetCode slug 는 길어질 수 있어 상한을 넉넉히 둔다.
+# 키 형식은 db/tables.py 의 CodeDraft 에 있다. LeetCode slug 가 길어 상한을 넉넉히 둔다.
 _DRAFT_KEY = re.compile(r"^[A-Za-z0-9:_-]{1,120}$")
 
 # 홈의 '이어서 풀기'에 보일 개수 상한.

@@ -1,4 +1,4 @@
-// 리뷰받은 코드와 다른 코드를 GitHub 에 올리기 전에 확인을 받는지(static/js/review.js).
+// 리뷰받은 코드와 다른 코드는 확인을 받고 올리는지, 기다리는 사이 바꾼 문제의 본문이 README 에 들어가지 않는지(static/js/review.js).
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {setImmediate as waitTick} from 'node:timers/promises';
@@ -58,4 +58,28 @@ test('GitHub push with code edited while waiting for review asks before sending'
 
   assert.equal(confirmMessages.length, 1);
   assert.deepEqual(requestedUrls, ['/api/review']);
+});
+
+test('GitHub push after switching problem while waiting keeps reviewed statement', async () => {
+  const pushBodies = [];
+  const review = Promise.withResolvers();
+  const {document} = loadReviewPage((url, body) => {
+    if (url === '/api/review') return review.promise;
+    pushBodies.push(body);
+    return Promise.resolve({});
+  });
+  document.getElementById('problem-statement').value = 'reviewed statement';
+  document.getElementById('review-btn').dispatchEvent(new Event('click'));
+  document.getElementById('problem-id').value = '2000';
+  document.getElementById('problem-statement').value = 'other statement';
+  review.resolve({platform: 'boj', problem_reference: '1000'});
+  await waitTick();
+
+  document.getElementById('push-github-btn').dispatchEvent(new Event('click'));
+  await waitTick();
+
+  assert.deepEqual(
+    pushBodies.map(body => body.description),
+    ['reviewed statement']
+  );
 });

@@ -2,7 +2,6 @@ from fastapi import APIRouter, HTTPException
 
 import db
 from definitions import weakness_types
-from definitions.review_efficiency import PENDING_EFFICIENCY
 from llm import cumulative_report
 from routes.average_difficulty import get_average_difficulty
 from routes.request_validation import build_unsupported_platform_response, require_openai_key, require_platform
@@ -40,10 +39,7 @@ def create_report(platform: str = "boj") -> dict:
     if not tag_statistics:
         raise HTTPException(status_code=400, detail="아직 저장된 기록이 없습니다.")
 
-    # 대기 행은 판정이 없어 프롬프트에 '→ pending' 으로 새어 나간다 — 리포트에서는 제외한다.
-    history = [
-        review for review in db.get_review_history(20, platform=platform) if review["efficiency"] != PENDING_EFFICIENCY
-    ][:10]
+    history = db.get_review_history(10, platform=platform)
     weaknesses = weakness_types.group_weaknesses(db.get_weaknesses(platform))
     weak_tags = _find_weak_tags(platform)
 

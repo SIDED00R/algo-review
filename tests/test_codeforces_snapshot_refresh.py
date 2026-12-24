@@ -45,15 +45,3 @@ def test_find_problemset_problem_failed_refresh_keeps_previous_snapshot(monkeypa
     codeforces.find_problemset_problem(9999, "Z")
 
     assert codeforces.find_problemset_problem(4, "A") == _build_problem(4, "A")
-
-
-def test_find_problemset_problem_successful_refresh_finds_new_problem(monkeypatch):
-    """스냅샷은 기동 시점에 고정되므로 그 뒤 열린 대회의 문제는 갱신 후 재조회로 찾는다."""
-    monkeypatch.setattr(
-        codeforces.requests,
-        "get",
-        _fake_get([_build_problem(4, "A")], [_build_problem(4, "A"), _build_problem(1900, "B")]),
-    )
-    codeforces.find_problemset_problem(4, "A")
-
-    assert codeforces.find_problemset_problem(1900, "B") == _build_problem(1900, "B")

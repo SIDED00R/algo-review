@@ -1,6 +1,6 @@
 """풀이 저장소 업로드 — 저장 폴더, 커밋 메시지, 대상 저장소를 정해 GitHub 에 올린다.
 
-가져오기는 파일마다(push_solution), 단건 등록은 한 커밋으로(push_review_bundle) 올린다.
+가져오기는 기록을 저장하며 파일마다(save_and_push_submissions), 단건 등록은 한 커밋으로(push_review_bundle) 올린다.
 """
 
 import logging
@@ -21,7 +21,43 @@ logger = logging.getLogger("uvicorn.error")
 _PATH_SEPARATORS = str.maketrans({"/": "-", "\\": "-"})
 
 
-def push_solution(
+def save_and_push_submissions(platform: str, submissions: list[dict], repository: str, token: str) -> int:
+    """가져온 제출을 저장하고, 저장소가 연결돼 있으면 코드가 있는 제출을 push 한다. push 성공 수를 돌려준다."""
+    pushed_count = 0
+    for submission in submissions:
+        reference = submission["problem_reference"]
+        db.save_solved_problem(
+            # Codeforces 제출에는 problem_id 와 tier 가 없다.
+            problem_id=submission.get("problem_id", 0),
+            title=submission["title"],
+            tier=submission.get("tier", 0),
+            tier_name=submission["tier_name"],
+            tags=submission["tags"],
+            code=submission["code"],
+            language=submission["language"],
+            platform=platform,
+            problem_reference=reference,
+            solved_at=submission["solved_at"],
+        )
+        if not (repository and token and submission["code"]):
+            continue
+        extension = api_client.get_file_extension(submission["language"])
+        folder, message = build_solution_target(platform, reference, submission["title"], submission["tier_name"])
+        readme = build_readme(
+            reference,
+            submission["title"],
+            submission["tier_name"],
+            submission["tags"],
+            submission["language"],
+            submission["problem_url"],
+            submitted_at=submission["solved_at"],
+        )
+        if _push_solution(repository, token, folder, reference, extension, submission["code"], readme, message):
+            pushed_count += 1
+    return pushed_count
+
+
+def _push_solution(
     repository: str, token: str, folder: str, file_stem: str, extension: str, code: str, readme: str, message: str
 ) -> bool:
     """README + 코드 파일을 저장소에 push 하고 둘 다 성공했는지 돌려준다.

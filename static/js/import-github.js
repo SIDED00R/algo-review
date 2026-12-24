@@ -13,7 +13,16 @@ function buildGithubImportResultHtml(data) {
       </button>`;
 }
 
+/** 저장소 칸을 읽는다. 비었으면 적으라고 알리고 빈 문자열을 준다. */
+function readGithubRepository(result) {
+  const repository = document.getElementById('github-repository').value.trim();
+  if (!repository) showError(result, 'GitHub 저장소를 먼저 적어 주세요.');
+  return repository;
+}
+
 async function reimportFromGithub(result) {
+  // 저장소를 모르면 지우기만 하고 다시 가져오지 못한다.
+  if (!readGithubRepository(result)) return;
   // DELETE /api/solved-history 는 플랫폼 구분 없이 전 행을 지운다. 이 버튼은 GitHub 기록만 다시 가져온다.
   if (
     !confirm(
@@ -25,8 +34,7 @@ async function reimportFromGithub(result) {
     return;
   }
   try {
-    // 응답을 확인한다 — 확인하지 않으면 DB 정지(503)에서 삭제가 실패해도
-    // 그대로 재수입이 진행되어 "전체 삭제" 계약이 조용히 깨진다.
+    // 지우지 못했으면 다시 가져오지 않는다.
     await fetchJsonOk(
       '/api/solved-history',
       {method: 'DELETE'},
@@ -36,18 +44,16 @@ async function reimportFromGithub(result) {
     showError(result, e.message);
     return;
   }
+  // 지워진 문제가 고른 채로 남으면 표에 줄이 없어 풀 수 없다.
+  selectedImportKeys.clear();
   githubImportButton.click();
 }
 
 async function importFromGithub() {
-  const repository = document.getElementById('github-repository').value.trim();
-  const token = document.getElementById('github-token').value.trim();
   const result = document.getElementById('github-import-result');
-
-  if (!repository) {
-    showError(result, 'GitHub 저장소를 먼저 적어 주세요.');
-    return;
-  }
+  const repository = readGithubRepository(result);
+  const token = document.getElementById('github-token').value.trim();
+  if (!repository) return;
 
   setLoading(githubImportButton, true);
   result.innerHTML =

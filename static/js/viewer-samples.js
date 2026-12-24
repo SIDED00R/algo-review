@@ -26,6 +26,11 @@ function isSameOutput(actual, expected) {
     const decimalPattern = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
     const actualText = actualLine.trim();
     const expectedText = expectedLine.trim();
+    // 정수를 parseFloat 로 읽으면 2^53 을 넘는 이웃한 두 수가 같아진다.
+    const integerPattern = /^[+-]?\d+$/;
+    if (integerPattern.test(actualText) && integerPattern.test(expectedText)) {
+      return BigInt(actualText) === BigInt(expectedText);
+    }
     return (
       decimalPattern.test(actualText) &&
       decimalPattern.test(expectedText) &&
@@ -161,7 +166,7 @@ function renderSampleResult(sample, label, result) {
       </details>`
     : '';
   const html = `
-      <div class="test-case ${passed ? 'pass' : 'fail'}" data-verdict="${verdict}" data-exit-code="${result.exit_code}">
+      <div class="test-case ${passed ? 'pass' : 'fail'}">
         <span class="tc-badge">${SAMPLE_VERDICT_LABELS[verdict]}</span>${label}
         <span class="tc-time">${result.elapsed_milliseconds}ms</span>${exitHtml}
         ${detailHtml}${errorOutputHtml}
@@ -241,9 +246,7 @@ async function runCasesInOrder(allCases, code, language, runToken) {
     const rendered = await runSampleCase(sample, label, code, language);
     if (rendered.passed) passedCount++;
     if (runToken !== currentRunToken) return null;
-    // 노드가 없으면 건너뛰고 남은 예제를 계속 돌린다.
-    const caseElement = document.getElementById(caseElementId);
-    if (caseElement) caseElement.outerHTML = rendered.html;
+    document.getElementById(caseElementId).outerHTML = rendered.html;
   }
   showRunSummary(passedCount, allCases.length);
   return passedCount === allCases.length;

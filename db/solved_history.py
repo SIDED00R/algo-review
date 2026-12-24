@@ -131,8 +131,7 @@ def get_solved_history(
 ) -> dict:
     """가져온 기록 **한 페이지**. `{"problems": [...], "total": N}`.
 
-    필터·정렬·페이지를 SQL 에서 한다. 난이도 그룹은 호출부가 tier_min/tier_max 로 풀어서
-    보낸다. `code` 는 싣지 않고 `has_code` 만 준다.
+    `code` 는 싣지 않고 `has_code` 만 준다.
     """
     page, per_page = clamp_paging_bounds(page, per_page)
     select_statement = _filter_solved_history(query, platform, tier_min, tier_max)

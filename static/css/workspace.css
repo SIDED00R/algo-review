@@ -241,7 +241,6 @@ div.CodeMirror span.CodeMirror-matchingbracket {
 .review-body h3 {
   font-size: var(--fs-base);
 }
-.review-body + .review-body,
 .alert + .review-body {
   margin-top: var(--s-5);
 }

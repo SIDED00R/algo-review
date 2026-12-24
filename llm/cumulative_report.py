@@ -41,8 +41,7 @@ def _build_cumulative_prompt(tag_statistics: list[dict], review_history: list[di
     )
 
     recent_problems = "\n".join(
-        # tier_name 을 쓴다. CF 행은 tier 가 항상 0 이다.
-        # tier_name 은 BOJ 가 "Gold V", CF 가 "Codeforces 1400" 으로 양쪽 다 의미를 갖는다.
+        # CF 행은 tier 가 항상 0 이라 tier 로는 난이도를 알 수 없다.
         f"- [{review['tier_name'] or '난이도 미상'}] {review['title']} ({', '.join(review['tags'][:3])})"
         f" → {review['efficiency']}"
         for review in review_history[:10]
@@ -85,7 +84,7 @@ def _ask_cumulative_report(prompt: str) -> str:
         raise ValueError(f"AI 응답이 최대 토큰({_MAX_TOKENS})을 초과해 잘렸습니다. 데이터가 너무 많을 수 있습니다.")
 
     text = get_choice_text(response)
-    if not text.strip():
+    if not text:
         # 빈 문자열을 그대로 반환하면 프론트가 오류 안내 없이 빈 카드를 그린다.
         raise ValueError("AI 가 빈 응답을 돌려줬습니다. 잠시 후 다시 시도해주세요.")
     return text

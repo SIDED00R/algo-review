@@ -72,10 +72,7 @@
 
   // 열림/닫힘은 .hidden 토글로 표현된다 — 그 변화를 감시해 포커스를 다룬다.
   function watchOpenState(root, initialFocus) {
-    let wasOpen = !root.classList.contains('hidden');
-    // 등록 시점에 이미 열려 있으면 감시자는 아무 변화도 보지 못한다. 그러면 장부가 비어
-    // recoverFocus 가 영구 no-op 이 되므로, 여기서 한 번 열림 처리를 해 둔다.
-    if (wasOpen) handleOpen(root, initialFocus);
+    let wasOpen = false;
     new MutationObserver(() => {
       const isOpen = !root.classList.contains('hidden');
       if (isOpen === wasOpen) return;
@@ -95,7 +92,6 @@
    */
   function registerModal(id, close, options = {}) {
     const root = document.getElementById(id);
-    if (!root) return;
     // tabindex 가 없으면 root.focus() 가 조용히 무효다 — 안에 포커스 가능한 요소가
     // 하나도 없을 때 회수에 실패한다.
     root.tabIndex = -1;

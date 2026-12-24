@@ -183,7 +183,6 @@
    * @param {function} [options.handleResize]   비율을 적용한 뒤(드래그 중 프레임당 1회)
    */
   function attachPaneSplitter(options) {
-    if (!options.handle || !options.container) return;
     const splitter = new PaneSplitter(options);
     splitter.handle.setAttribute('aria-valuemin', '0');
     splitter.handle.setAttribute('aria-valuemax', '100');

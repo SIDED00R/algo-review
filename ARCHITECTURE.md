@@ -209,7 +209,7 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/problem_boj.py` | `GET /api/problem/boj/{번호}` | 백준 문제 조회 라우트 — 외국어 본문만 섹션별로 번역한다. 본문은 `statement_sections_html` 과 그 텍스트판 `statement_sections_ko`(질문 칸 문맥·GitHub README 본문)이고, 키는 `statement`·`input`·`output`·`limit`·`hint` 다. 다 번역하지 못했으면 `translation_failed`. `samples` 는 번역하지 않고 이 앱의 실행기로 채점한다. 숫자 아닌 번호 400, 없는 문제 404, 상류 502 |
 | `routes/problem_lookup.py` | `GET /api/problem/lookup?platform=&reference=` | 문제 번호·slug·URL → 뷰어가 여는 정규 식별자 + 제목·난이도 라벨. 미지원 플랫폼·빈 입력·형식 오류·없는 문제 400, 상류 502 |
 | `routes/leetcode_judge.py` | `POST /api/leetcode/run` · `POST /api/leetcode/submit` | 뷰어의 예제 실행·제출을 LeetCode 채점기로 위임. 언어는 `python3`·`cpp`·`golang`·`rust`·`mysql`(뷰어 select 값 = langSlug). 세션 없음·만료 401, 429(프로세스 전역 분당 20회 상한 또는 LeetCode 자체 제한), 상류 502 |
-| `routes/problem_cache.py` | — | 문제 뷰어 응답의 캐시(메모리 + `api_cache` 의 `viewer:v1:{키}`)와 같은 문제 동시 요청 병합 |
+| `routes/problem_cache.py` | — | 문제 뷰어 응답의 캐시(메모리 + `api_cache` 의 `viewer:v2:{키}`)와 같은 문제 동시 요청 병합 |
 | `routes/statement_translation.py` | — | 뷰어 라우터 공용 `translate_or_keep_original` — 본문 하나를 번역하고, 너무 길거나 실패하면 원문과 실패 표시를 돌려준다 |
 | `routes/execute.py` | `POST /api/execute` | Python/C++/Go/Rust 코드 실행을 실행 전용 서비스로 **위임**(`EXECUTOR_URL`) + IP 레이트리밋. `EXECUTOR_URL` 이 없으면 403 |
 | `routes/recommend.py` | `GET /api/recommend?platform=&exclude=&tag=&min=&max=`, `POST /api/recommend/feedback`, `DELETE /api/recommend/feedback/{platform}[/{reference}]` | 문제 추천 API 와 추천에 남긴 반응의 저장·취소·초기화. min·max 를 생략하면 평균 난이도와 난이도 평가로 자동 범위, tag 를 생략하면 약한 순서로 분야를 고른다. 범위 밖·최소>최대·핵심 태그가 아닌 tag 는 400. 빈 결과는 `empty_reason`(`no_history` 태그 달린 기록 없음 / `no_match` 범위 안에 안 푼 문제 없음)과 `error`(문제 목록을 아직 모으지 못함)로 구분한다 |
@@ -231,8 +231,8 @@ SQLAlchemy 2.0 ORM 을 쓴다. SQLite(로컬) ↔ PostgreSQL(운영) 은 접속 
 | `routes/import_leetcode.py` | `POST /api/import-leetcode` | LeetCode AC 기록 가져오기 — 세션 쿠키(요청 > `.env`)가 있으면 코드까지, 없으면 공개 최근 AC 목록 |
 | `routes/problem_ask.py` | `POST /api/problem/ask` | 문제 뷰어 질문 → 답 + 답한 모델 이름. 빈 질문·지원 밖 플랫폼 422 |
 | `routes/api_schemas.py` | — | Pydantic 요청/응답 스키마 |
-| `routes/repository_upload.py` | — | GitHub push 공용 헬퍼 — 저장 폴더·커밋 메시지 조립, 설정+override 병합, README+코드 번들 push. README 본문은 `services/solution_readme.py` 가 만든다 |
-| `routes/request_validation.py` · `routes/upstream_failures.py` · `routes/average_difficulty.py` | — | 요청 검증(`require_platform`·`require_language`·`require_reviewable_code`)·LLM 전제 검사(`require_openai_key`) / 상류 실패 매핑(`build_upstream_failure`·`run_llm`) / 평균 난이도와 화면 이름(`get_average_difficulty` — 기록이 없으면 이름은 빈 문자열) |
+| `routes/repository_upload.py` | — | GitHub push 공용 헬퍼 — 저장 폴더·커밋 메시지 조립, 설정+override 병합, README+코드 번들 push, 가져온 제출의 저장+push(`save_and_push_submissions`). README 본문은 `services/solution_readme.py` 가 만든다 |
+| `routes/request_validation.py` · `routes/upstream_failures.py` · `routes/average_difficulty.py` | — | 요청 검증(`require_platform`·`require_problem_reference`·`require_language`·`require_reviewable_code`)·LLM 전제 검사(`require_openai_key`) / 상류 실패 매핑(`build_upstream_failure`·`run_llm`) / 평균 난이도와 화면 이름(`get_average_difficulty` — 기록이 없으면 이름은 빈 문자열) |
 | `routes/review_response.py` | — | 리뷰 저장 + ReviewResponse 생성 (review/solved 공용) |
 | `routes/rate_limit.py` | — | `RateLimiter` — 요청자별·전체 분당 상한과 키 수 상한. `routes/execute.py` 와 `routes/leetcode_judge.py` 가 쓴다 |
 
@@ -361,7 +361,7 @@ CodeMirror CSS 를 먼저 걸고 앱 CSS 를 뒤에 두어야 오버라이드가
 | `scratchpad.js` | `POST /api/execute` | 코드 연습장 실행 |
 | `problems.js` | `GET /api/problems` · `GET /api/problems/random` · `POST /api/problems/update` | 문제 표 / 하나 뽑기 / 새 문제 더하기 |
 | `finder.js` | `GET /api/problems` · `GET /api/reviews/grouped` | 찾기 창의 문제 / 내 기록 |
-| `finder.js` · `review.js` | `GET /api/problem/lookup` | 번호·slug·URL → 정규 식별자·제목·난이도 |
+| `finder.js` · `review.js` · `review-samples.js` · `load-submission.js` | `GET /api/problem/lookup` | 번호·slug·URL → 정규 식별자·제목·난이도 |
 | `home.js` | `GET /api/recommend` · `GET /api/overview` · `GET /api/repeats` · `GET /api/drafts` · `GET /api/reviews/grouped` | 오늘 풀 문제 / 홈 현황 / 복습할 문제 / 이어서 풀기 / 다시 풀어볼 문제·최근 리뷰 |
 | `home.js` | `POST /api/repeats/{platform}/{reference}` | 복습했다고 남기기 |
 | `home.js` | `POST /api/drafts/{key}` | 이어서 풀기의 '지우기'(빈 코드 저장) |
@@ -396,7 +396,7 @@ CodeMirror CSS 를 먼저 걸고 앱 CSS 를 뒤에 두어야 오버라이드가
 
 | # | 위치 | 무엇을 막는가 |
 |---|------|----------|
-| 1 | `routes/execute.py` · `executor/` | 임의 코드 실행을 **앱 밖으로 분리**했다. 앱은 `EXECUTOR_URL` 로 위임만 한다. 앱 안에서 돌리면 제출 코드가 메타데이터 서버의 서비스 계정 토큰과 `/proc/1/environ` 의 환경변수에 닿고, 컨테이너 안에서는 막을 수 없다(네트워크 차단에 `NET_ADMIN` 이 필요하다. 격리 조건은 10번). 위임 배선은 `tests/test_execute_delegation.py` 가 고정 |
+| 1 | `routes/execute.py` · `executor/` | 임의 코드 실행을 **앱 밖으로 분리**했다. 앱은 `EXECUTOR_URL` 로 위임만 한다. 앱 안에서 돌리면 제출 코드가 메타데이터 서버의 서비스 계정 토큰과 `/proc/1/environ` 의 환경변수에 닿고, 컨테이너 안에서는 막을 수 없다(네트워크 차단에 `NET_ADMIN` 이 필요하다. 격리 조건은 10번). `tests/test_execute_delegation.py` 가 오류 응답의 비노출과 요청 상한을 고정 |
 | 2 | `db/` | 쿼리는 SQLAlchemy ORM 으로만 만든다 — 전부 파라미터 바인딩되어 SQL injection 표면이 없다 |
 | 3 | `routes/github_connection.py` | OAuth 콜백이 실패하면 예외는 서버 로그에만 남기고 redirect URL 에 싣지 않는다 |
 | 4 | `server.py` | `CORSMiddleware` 가 `CORS_ORIGINS` 에 적은 출처만 허용한다 |
@@ -450,7 +450,7 @@ Cloud Run 은 공개(`--allow-unauthenticated`, 위 7번)라 URL 만 알면 요�
 | 언어 문자열 ↔ 파일 확장자 | `get_file_extension` 이 만든 확장자를 `convert_extension_to_language` 가 모르면 다시 가져올 때 `language` 가 비고, 재리뷰가 저장소에 다시 올리지 못한다. 빈 `language` 로 올려도 같은 상태가 된다 | 요청자가 언어를 고르는 라우트는 `require_language` 를 부른다. `/api/review-imported` 는 요청자가 언어를 고칠 수 없어 부르지 않는다. `tests/test_file_extensions.py` 가 고정 |
 | 본문 수집 실패 문자열 | `get_boj_problem_statement` 같은 수집 함수는 실패를 예외가 아니라 문자열로 돌려준다. 거르지 않으면 LLM 프롬프트의 문제 설명 자리에 오류 문구가 들어간다 | LLM 에 넘기는 본문은 `resolve_statement` 를 거친다. 실패 문구를 바꾸면 판별 접두사도 바꾼다. `tests/test_scrape_failure_contract.py` 가 백준·Codeforces 생산자를 실제로 불러 고정 |
 | BOJ 저장소 경로 | 폴더명은 BaekjoonHub 규칙이라 공백이 `U+2005`, 특수문자가 전각이다. 티어 폴더도 저장 당시 값이라, DB 값으로 경로를 조립하면 404 가 난다 | `get_baekjoonhub_problems` 가 트리를 한 번 받아 번호로 찾는다 |
-| 뷰어에 남은 본문과 붙여넣은 본문 | 뷰어를 닫아도 `currentProblem` 은 남는다. 화면이 `resolve_statement` 와 다른 우선순위로 고르면 LLM 리뷰와 GitHub README 의 문제 설명이 갈린다 | `review.js` 의 `buildPushReviewBody` 도 붙여넣은 본문을 먼저 쓴다 |
+| 뷰어에 남은 본문과 붙여넣은 본문 | 뷰어를 닫아도 `currentProblem` 은 남는다. 화면이 `resolve_statement` 와 다른 우선순위로 고르면 LLM 리뷰와 GitHub README 의 문제 설명이 갈린다 | `review.js` 의 `buildPushReviewBody` 도 붙여넣은 본문을 먼저 쓴다. 리뷰를 기다리는 사이 문제를 바꿨으면 입력칸 대신 요청에 실은 본문을 쓴다. `tests/js/review-push.test.mjs` 가 고정 |
 | 가져온 기록 목록 | `/api/review-imported` 는 서버의 `solved_history` 행을 지운다. 화면의 DOM 만 고치면 지운 항목이 되살아난다 | `requestImportedReview` 가 성공이든 실패든 목록을 다시 받는다 |
 | 서드파티 CDN | `marked`·`DOMPurify`·KaTeX·Chart.js 를 확인 없이 부르면, CDN 이 막힐 때 저장까지 끝난 리뷰가 화면에서 사라진다 | 부르기 전에 있는지 확인한다. 마크다운은 `renderMarkdown` 한 곳이 평문으로 폴백한다 |
 | 503 과 빈 데이터 | `res.ok` 를 안 보면 DB 정지(503)가 빈 목록으로 보여 "기록이 없습니다"가 된다 | 요청은 `api-requests.js` 의 `fetchJsonOk` 를 거친다 |

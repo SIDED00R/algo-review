@@ -119,8 +119,8 @@ def _replace_tex_spans_with_latex(element) -> None:
     첨자를 ^{}/_{} 로 옮기고 전체를 $…$ 로 감싸 KaTeX 가 렌더하게 한다.
     """
     for span in element.xpath('.//span[contains(@class,"tex-span")]'):
-        # 첨자를 먼저 텍스트로 접어 넣어야 아래 itertext() 에 반영된다.
-        for node in span.xpath(".//sup | .//sub"):
+        # 첨자를 안쪽부터 텍스트로 접는다. 바깥부터 접으면 안쪽 첨자 표시가 사라진다.
+        for node in reversed(span.xpath(".//sup | .//sub")):
             inner = " ".join("".join(node.itertext()).split())
             operator = "^" if node.tag == "sup" else "_"
             _drop_element_keeping_tail(node, f"{operator}{{{inner}}}" if inner else "")
@@ -273,10 +273,14 @@ def get_codeforces_problem_sections(problem_reference: str) -> dict | None:
     """
     try:
         tree, _url, _contest_id, _index = _fetch_codeforces_tree(problem_reference)
-        return _extract_codeforces_sections(tree)
+        sections = _extract_codeforces_sections(tree)
     except (ValueError, requests.RequestException, ProblemNotFoundError, AttributeError, etree.LxmlError) as e:
         logger.warning("CF 문제 섹션 수집 실패 (%s): %s", problem_reference, e)
         return None
+    if not any(sections.values()):
+        logger.warning("CF 문제 섹션이 비어 있음 — 점검 화면이나 페이지 구조 변경 가능 (%s)", problem_reference)
+        return None
+    return sections
 
 
 def scrape_codeforces_problem(problem_reference: str) -> dict:

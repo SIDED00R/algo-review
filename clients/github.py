@@ -109,8 +109,7 @@ def push_file_to_github(repository: str, token: str, path: str, content: str, co
 
 def _resolve_branch_head(base: str, headers: dict) -> tuple[str, str]:
     """커밋을 올릴 브랜치 이름과 그 브랜치의 HEAD 커밋 sha 를 찾는다."""
-    # 기본 브랜치를 여기서 확정해 아래 PATCH 까지 그대로 쓴다 — 다시 추측하면 실패 PATCH 를
-    # 낭비하고, 폴백 조건에 걸리지 않는 응답에서 tree·commit 객체가 고아로 남는다.
+    # 여기서 정한 이름을 push_files_to_github 의 PATCH 가 그대로 쓴다.
     branch = "main"
     reference_response = requests.get(f"{base}/git/ref/heads/main", headers=headers, timeout=10)
     if reference_response.status_code == 404:

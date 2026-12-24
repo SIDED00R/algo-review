@@ -69,7 +69,7 @@ function buildListQuery(parameters) {
 }
 
 /** 난이도 그룹 키를 tier 범위로 푼다. 경계는 서버 표(APPLICATION_METADATA)의 백준 그룹이다.
- *  그룹은 solved.ac 티어 1~30 체계라 platform 을 boj 로 함께 고정한다. */
+ *  백준 티어 체계라 platform 도 boj 로 고정하므로, 쿼리 객체의 맨 뒤에 펴서 앞의 platform 을 덮는다. */
 function getTierGroupParameters(key) {
   const group = getTierFilterGroups().find(tierGroup => tierGroup.key === key);
   if (!group) return {};

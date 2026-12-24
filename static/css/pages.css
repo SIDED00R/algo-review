@@ -184,9 +184,6 @@
 }
 
 /* ═══ 리포트 ═══ */
-.report-compare {
-  width: auto;
-}
 .report-layout {
   display: flex;
   align-items: flex-start;

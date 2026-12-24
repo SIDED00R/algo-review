@@ -59,7 +59,6 @@ const SELECT_SOURCES = {
 
 /** 선택칸(select 요소)을 [{value, label, hidden}] 로 채운다. selected 가 선택지에 없으면 첫 항목이 선택된다. */
 function fillSelect(select, items, selected) {
-  if (!select) return;
   select.replaceChildren(
     ...items.map(item => {
       const option = new Option(item.label, String(item.value));

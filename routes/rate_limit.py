@@ -39,8 +39,7 @@ class RateLimiter:
     def _try_acquire(self, client: str, now: float) -> bool:
         cutoff = now - 60
         with self._lock:
-            # 조용해진 키는 지운다 — 지우지 않으면 요청한 키 수만큼 계속 자란다.
-            for key in [key for key, hits in self._calls_by_client.items() if not hits or hits[-1] <= cutoff]:
+            for key in [key for key, hits in self._calls_by_client.items() if hits[-1] <= cutoff]:
                 del self._calls_by_client[key]
             hits = [called_at for called_at in self._calls_by_client.get(client, []) if called_at > cutoff]
             if len(hits) >= self._per_client_limit:

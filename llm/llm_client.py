@@ -14,8 +14,7 @@ from config import settings
 
 # 리뷰·리포트·질문·힌트가 쓰는 모델. 번역은 더 싼 기본 모델을 따로 둔다(statement_translator.py).
 GPT_MODEL = settings.openai_model or "gpt-4o"
-# openai SDK 기본값은 read 600s·재시도 2회 — 제공자가 멎으면 워커가 수십 분 잡힌다.
-# 실효 상한이 3×timeout + 백오프라 재시도 횟수도 함께 못박고, 둘 다 설정으로 노출한다.
+# openai SDK 기본값은 read 600초에 재시도 2회라, 제공자가 멎으면 워커가 수십 분 잡힌다.
 _API_TIMEOUT_SECONDS = settings.openai_timeout_seconds
 _MAX_RETRIES = settings.openai_max_retries
 
@@ -43,10 +42,9 @@ def _create_client() -> OpenAI:
 
 
 def require_choice(response: ChatCompletion) -> None:
-    """응답에 choices 가 없으면 사람이 읽을 수 있는 ValueError 를 던진다. **인덱싱보다 먼저 호출해야 한다.**
+    """응답에 choices 가 없으면 제공자 설정을 확인하라는 ValueError 를 던진다. 인덱싱보다 먼저 부른다.
 
-    choices 가 비면 인덱싱이 IndexError 로 새어 "list index out of range" 라는 해독 불가 500 이 된다.
-    .env.example 은 Gemini 호환 엔드포인트를 대안으로 안내하며, 그 경우 응답 형태가 미묘하게 다를 수 있다.
+    OpenAI 호환 제공자(.env.example 의 Gemini 등)는 응답 형태가 다를 수 있다.
     """
     if not getattr(response, "choices", None):
         raise ValueError("AI 응답에 결과가 없습니다. 제공자 설정(OPENAI_BASE_URL·모델)을 확인해주세요.")

@@ -2,10 +2,8 @@
  *  재연결을 시도하지 않는다 — 서버가 503(온디맨드 DB 정지)일 때 이 경로를 탄다. */
 function showGithubStatusError(iconButton, statusBadge, connectInner, message) {
   showDisconnectedGithubUi(iconButton, statusBadge, connectInner);
-  const errorElement = document.getElementById('github-status-error');
-  if (errorElement) {
-    errorElement.textContent = `GitHub 연결 상태를 확인하지 못했습니다: ${message}`;
-  }
+  document.getElementById('github-status-error').textContent =
+    `GitHub 연결 상태를 확인하지 못했습니다: ${message}`;
 }
 
 function showDisconnectedGithubUi(iconButton, statusBadge, connectInner) {
@@ -60,26 +58,14 @@ async function loadGithubRepositories(repositorySelect, targetRepository) {
 async function saveGithubRepository(repository) {
   const messageElement = document.getElementById('github-repository-msg');
   try {
-    await fetchJsonOk(
-      '/auth/github/repo',
-      {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({repository}),
-      },
-      '저장소 변경 실패'
-    );
+    await postJson('/auth/github/repo', {repository}, '저장소 변경 실패');
   } catch (e) {
-    if (messageElement) {
-      messageElement.textContent = e.message;
-      messageElement.className = 'action-msg bad';
-    }
+    messageElement.textContent = e.message;
+    messageElement.className = 'action-msg bad';
     return;
   }
-  if (messageElement) {
-    messageElement.textContent = '저장소를 저장했습니다.';
-    messageElement.className = 'action-msg ok';
-  }
+  messageElement.textContent = '저장소를 저장했습니다.';
+  messageElement.className = 'action-msg ok';
 }
 
 async function loadGithubStatus() {
@@ -104,25 +90,21 @@ async function loadGithubStatus() {
   showConnectedGithubUi(iconButton, statusBadge, connectInner, data.username);
   const repositorySelect = document.getElementById('github-repository-select');
   await loadGithubRepositories(repositorySelect, data.target_repository);
-  if (!repositorySelect.dataset.bound) {
-    // 데이터 로딩 함수 안에서 리스너를 걸면 재호출 시 누적된다.
-    repositorySelect.dataset.bound = '1';
-    repositorySelect.addEventListener('change', () => {
-      if (repositorySelect.value) saveGithubRepository(repositorySelect.value);
-    });
-  }
+  repositorySelect.addEventListener('change', () => {
+    if (repositorySelect.value) saveGithubRepository(repositorySelect.value);
+  });
 }
 
 function setGithubDropdown(isOpen) {
   document
     .getElementById('github-dropdown')
-    ?.classList.toggle('hidden', !isOpen);
+    .classList.toggle('hidden', !isOpen);
   document
     .getElementById('github-icon-btn')
-    ?.setAttribute('aria-expanded', String(isOpen));
+    .setAttribute('aria-expanded', String(isOpen));
 }
 
-document.getElementById('github-icon-btn')?.addEventListener('click', event => {
+document.getElementById('github-icon-btn').addEventListener('click', event => {
   event.stopPropagation();
   const dropdown = document.getElementById('github-dropdown');
   setGithubDropdown(dropdown.classList.contains('hidden'));
@@ -130,25 +112,23 @@ document.getElementById('github-icon-btn')?.addEventListener('click', event => {
 
 document.addEventListener('click', event => {
   const wrapper = document.querySelector('.github-wrap');
-  if (wrapper && !wrapper.contains(event.target)) setGithubDropdown(false);
+  if (!wrapper.contains(event.target)) setGithubDropdown(false);
 });
 
-document.getElementById('github-connect-btn')?.addEventListener('click', () => {
+document.getElementById('github-connect-btn').addEventListener('click', () => {
   window.location.href = '/auth/github';
 });
 
 document
   .getElementById('github-disconnect-btn')
-  ?.addEventListener('click', async () => {
+  .addEventListener('click', async () => {
     if (!confirm('GitHub 연결을 해제하시겠습니까?')) return;
     try {
       await fetchJsonOk('/auth/github', {method: 'DELETE'}, '연결 해제 실패');
     } catch (e) {
       const messageElement = document.getElementById('github-repository-msg');
-      if (messageElement) {
-        messageElement.textContent = e.message;
-        messageElement.className = 'action-msg bad';
-      }
+      messageElement.textContent = e.message;
+      messageElement.className = 'action-msg bad';
       return; // 실패했는데 새로고침하면 해제된 것처럼 보인다
     }
     location.reload();

@@ -15,10 +15,7 @@ def require_openai_key(suffix: str = "") -> None:
 
 
 def require_platform(value: str) -> str:
-    """플랫폼 문자열을 검증해 400 으로 바꾼다.
-
-    validate_platform 은 pydantic 검증용이라 ValueError 를 던진다.
-    """
+    """플랫폼 문자열을 검증해 400 으로 바꾼다."""
     try:
         return validate_platform(value)
     except ValueError as e:
@@ -62,7 +59,7 @@ def require_problem_reference(platform: str, problem_reference: str | None) -> s
     """
     reference = str(problem_reference or "").strip()
     if platform == "boj":
-        if not reference.isdigit():
+        if not reference.isdecimal():
             raise HTTPException(status_code=400, detail="BOJ 문제 번호는 숫자여야 합니다.")
         return reference
     if platform == "codeforces":

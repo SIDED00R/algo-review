@@ -7,7 +7,7 @@ let viewerSolutionMode = null;
 let languageBeforeSolutionMode = '';
 
 function buildLanguageSolutionsUrl(platform, reference) {
-  return `/api/language-solutions/${encodeURIComponent(platform)}/${encodeURIComponent(reference)}`;
+  return buildProblemUrl('/api/language-solutions', platform, reference);
 }
 
 function fetchLanguageSolutions(platform, reference) {

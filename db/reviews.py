@@ -185,7 +185,7 @@ def get_stored_problem_statement(platform: str, problem_reference: str) -> str:
 
 
 def get_review_history(limit: int = 10, platform: str | None = None) -> list:
-    """최근 리뷰부터 limit 개. 코드와 피드백은 싣지 않는다."""
+    """판정이 있는 리뷰를 최근 것부터 limit 개. 리뷰 대기 회차는 빼고, 코드와 피드백은 싣지 않는다."""
     with open_session() as session:
         select_statement = select(
             Review.id,
@@ -198,7 +198,7 @@ def get_review_history(limit: int = 10, platform: str | None = None) -> list:
             Review.tags,
             Review.efficiency,
             Review.created_at,
-        )
+        ).where(Review.efficiency != PENDING_EFFICIENCY)
         if platform:
             select_statement = select_statement.where(Review.platform == platform.strip().lower())
         select_statement = select_statement.order_by(Review.created_at.desc()).limit(limit)

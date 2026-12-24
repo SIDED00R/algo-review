@@ -45,7 +45,6 @@ const PLATFORMS = {
     referencePattern: /^\d+\s*[-/_ ]?\s*[a-z][a-z0-9]*$/i,
     averageLabel: '평균 레이팅',
     getProblemLabel: problem => problem.problem_reference,
-    // 파싱 실패 시에도 BOJ 로 흘려보내지 않는다.
     getProblemUrl: problem =>
       getCodeforcesProblemUrl(problem.problem_reference) ||
       'https://codeforces.com/problemset',
