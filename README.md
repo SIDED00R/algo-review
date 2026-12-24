@@ -157,7 +157,7 @@ CI([.github/workflows/deploy.yml](.github/workflows/deploy.yml))는 PR 과 push 
 
 ## LeetCode 관련 주의사항
 
-- 문제 목록, 본문, 태그는 공개 GraphQL 로 받습니다. 문제 목록에 없는 문제의 정보를 찾거나 LeetCode 문제를 리뷰할 때는 하루 동안 `api_cache` 에 둔 목록을 쓰므로, 하루 첫 요청은 1분 가까이 걸릴 수 있습니다.
+- 문제 목록, 본문, 태그는 공개 GraphQL 로 받습니다. 제출 기록을 가져올 때는 하루 동안 `api_cache` 에 둔 목록을 쓰므로, 하루 첫 가져오기는 1분 넘게 걸릴 수 있습니다.
 - 내 제출 코드 import 는 로그인 세션 쿠키 `LEETCODE_SESSION` 이 필요합니다. 브라우저에서 leetcode.com 로그인 후 개발자 도구의 Application, Cookies 에서 복사해 `.env` 에 두거나 가져오기 폼에 넣습니다. 쿠키는 주기적으로 만료됩니다.
 - 유료 문제는 본문을 받을 수 없어 뷰어는 링크만 보여 주고, 리뷰는 제목, 난이도, 태그로만 진행되며, 문제 목록과 추천에서는 제외됩니다.
 - 예제 실행과 제출은 웹사이트가 쓰는 비공개 엔드포인트(`interpret_solution`, `submit`)를 부릅니다. 서버에 설정된 계정 하나로 호출하므로 `LEETCODE_SESSION` 과 `LEETCODE_CSRF_TOKEN`(둘 다 브라우저 쿠키) 이 필요하고, 없으면 401 입니다. 예제 실행은 제출 기록을 남기지 않고, 제출은 계정의 제출 목록에 남습니다.

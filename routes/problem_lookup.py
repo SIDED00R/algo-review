@@ -7,28 +7,11 @@ import requests
 from fastapi import APIRouter, HTTPException
 
 import clients as api_client
-import db
-from routes.problem_resolve import resolve_problem_information
+from routes.problem_resolve import fetch_problem_information, find_stored_problem
 from routes.request_validation import require_platform, require_problem_reference
 from routes.upstream_failures import build_upstream_failure
 
 router = APIRouter()
-
-
-def _look_up_stored(platform: str, reference: str) -> dict | None:
-    """문제 목록에 있는 문제. 형식이 틀린 입력은 400 이다."""
-    reference = reference.strip()
-    # LeetCode 번호는 정규 식별자(slug)가 아니라서 형식 검증을 거치지 않고 번호로 찾는다.
-    if platform != "leetcode" or not reference.isdigit():
-        reference = require_problem_reference(platform, reference)
-    problem = db.get_problem(platform, reference)
-    if problem is None:
-        return None
-    return {
-        **problem,
-        "id": problem["problem_id"],
-        "url": api_client.get_problem_url(platform, problem["problem_reference"]),
-    }
 
 
 def _look_up_boj(reference: str) -> dict:
@@ -60,11 +43,11 @@ def look_up_problem(platform: str, reference: str = "") -> dict:
         HTTPException: 빈 입력·형식 오류·없는 문제는 400, 원래 사이트 장애는 502.
     """
     platform = require_platform(platform)
-    information = _look_up_stored(platform, reference)
+    information = find_stored_problem(platform, reference)
     if information is None and platform == "boj":
         information = _look_up_boj(reference)
     elif information is None:
-        information = resolve_problem_information(platform, None, reference)
+        information = fetch_problem_information(platform, reference)
     return {
         "platform": platform,
         "problem_reference": information["problem_reference"],

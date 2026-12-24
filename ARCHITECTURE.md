@@ -317,7 +317,7 @@ CodeMirror CSS 를 먼저 걸고 앱 CSS 를 뒤에 두어야 오버라이드가
 | `services/problem_catalog.py` | `clients.list_boj_problems_after` · `list_codeforces_problems` · `list_leetcode_problems` | 사이트별 문제 목록 읽기 |
 | `services/problem_catalog.py` | `db.claim_problem_catalog` · `db.save_problems` · `db.schedule_problem_catalog` | 이번 확인을 선점하고, 문제를 저장하고, 다음 확인 시각을 남기기 |
 | `routes/problem_resolve.py` | `clients.get_codeforces_problem_information` | CF 문제 메타데이터 조회 |
-| `routes/problem_resolve.py` | `clients.get_leetcode_problem_information` | LeetCode 문제 메타데이터 조회 (번호·slug·URL → slug) |
+| `routes/problem_resolve.py` | `clients.get_leetcode_problem_information` | 문제 목록(DB)에 없는 LeetCode 문제의 메타데이터 조회 (번호·slug·URL → slug) |
 | `routes/problem_resolve.py` | `clients.get_boj_problem_information` | BOJ 문제 메타데이터 조회 |
 | `routes/review.py` · `routes/solved.py` | `llm.code_review.analyze_code` | LLM 코드 분석 (모델은 `OPENAI_MODEL`, 기본 gpt-4o — `.env.example` 은 Gemini 호환 엔드포인트도 안내한다) |
 | `routes/review_response.py` | `db.save_review` | 리뷰 결과 저장 (`routes/review.py`·`routes/solved.py` 공용) |
@@ -365,7 +365,7 @@ CodeMirror CSS 를 먼저 걸고 앱 CSS 를 뒤에 두어야 오버라이드가
 | `home.js` | `GET /api/recommend` · `GET /api/overview` · `GET /api/repeats` · `GET /api/drafts` · `GET /api/reviews/grouped` | 오늘 풀 문제 / 홈 현황 / 복습할 문제 / 이어서 풀기 / 다시 풀어볼 문제·최근 리뷰 |
 | `home.js` | `POST /api/repeats/{platform}/{reference}` | 복습했다고 남기기 |
 | `home.js` | `POST /api/drafts/{key}` | 이어서 풀기의 '지우기'(빈 코드 저장) |
-| `routes/problem_lookup.py` | `routes.problem_resolve.resolve_problem_information` | CF·LeetCode 문제 메타 조회(스냅샷, CF 는 없으면 문제 페이지) |
+| `routes/problem_lookup.py` | `routes.problem_resolve.find_stored_problem` · `fetch_problem_information` | 문제 목록(DB)에서 찾고, 없는 CF·LeetCode 문제는 원래 사이트에서 메타 조회 |
 | `routes/problem_lookup.py` | `clients.get_boj_problem_information` | 백준 문제 메타 조회(solved.ac) |
 | `leetcode-judge.js` | `POST /api/leetcode/run` · `POST /api/leetcode/submit` | LeetCode 채점기 예제 실행·제출 |
 | `review.js` | `POST /api/review` | AI 코드 리뷰 요청 |

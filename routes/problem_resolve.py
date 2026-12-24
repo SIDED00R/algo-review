@@ -8,7 +8,7 @@ from fastapi import HTTPException
 import clients as api_client
 import db
 from definitions.platforms import build_unsupported_platform_error
-from routes.request_validation import build_unsupported_platform_response
+from routes.request_validation import build_unsupported_platform_response, require_problem_reference
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -68,7 +68,28 @@ def _is_unresolved_problem_information(information: dict, problem_id: int) -> bo
     )
 
 
-def _resolve_remote(platform: str, problem_reference: str | None) -> dict:
+def find_stored_problem(platform: str, problem_reference: str) -> dict | None:
+    """문제 목록(DB)에 있는 문제의 메타. 형식이 틀린 입력은 400 이다."""
+    reference = problem_reference.strip()
+    # LeetCode 번호는 정규 식별자(slug)가 아니라서 형식 검증을 거치지 않고 번호로 찾는다.
+    if platform != "leetcode" or not reference.isdigit():
+        reference = require_problem_reference(platform, reference)
+    problem = db.get_problem(platform, reference)
+    if problem is None:
+        return None
+    return {
+        **problem,
+        "id": problem["problem_id"],
+        "url": api_client.get_problem_url(platform, problem["problem_reference"]),
+    }
+
+
+def fetch_problem_information(platform: str, problem_reference: str | None) -> dict:
+    """Codeforces·LeetCode 문제 메타를 원래 사이트에서 읽는다.
+
+    Raises:
+        HTTPException: 빈 입력·형식 오류·없는 문제는 400, 원래 사이트 장애는 502.
+    """
     fetch_name, empty_message, label = _REMOTE_LOOKUPS[platform]
     if not (problem_reference or "").strip():
         raise HTTPException(status_code=400, detail=empty_message)
@@ -84,8 +105,12 @@ def _resolve_remote(platform: str, problem_reference: str | None) -> dict:
 
 def resolve_problem_information(platform: str, problem_id: int | None, problem_reference: str | None) -> dict:
     """플랫폼별 문제 메타(제목·티어·태그)를 반환한다. LLM 을 쓰지 않는다."""
-    if platform in _REMOTE_LOOKUPS:
-        return _resolve_remote(platform, problem_reference)
+    if platform == "leetcode":
+        # 목록에 있는 문제는 LeetCode 가 응답하지 않아도 리뷰할 수 있어야 한다.
+        stored = find_stored_problem(platform, problem_reference or "")
+        return stored or fetch_problem_information(platform, problem_reference)
+    if platform == "codeforces":
+        return fetch_problem_information(platform, problem_reference)
 
     if platform != "boj":
         raise build_unsupported_platform_response(platform)

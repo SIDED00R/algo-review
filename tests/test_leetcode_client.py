@@ -53,6 +53,13 @@ _FILLERS = [_build_question(f"filler-{number}", number, "Medium", ["Filler"]) fo
 _PROBLEMSET = _QUESTIONS + _FILLERS
 
 
+def _build_question_list_response(variables):
+    keyword = variables["filters"].get("searchKeywords", "")
+    found = [question for question in _PROBLEMSET if keyword in question["questionFrontendId"] + question["title"]]
+    rows = found[variables["skip"] : variables["skip"] + variables["limit"]]
+    return _Response({"data": {"questionList": {"totalNum": len(found), "data": rows}}})
+
+
 def _build_question_response(query, slug):
     found = next((candidate for candidate in _PROBLEMSET if candidate["titleSlug"] == slug), None)
     if found is None:
@@ -121,10 +128,7 @@ def _build_submission_list_response(page):
 def _respond_to_post(url, json=None, headers=None, cookies=None, timeout=None):
     query, variables = json["query"], json["variables"]
     if "questionList(" in query:
-        skip, limit = variables["skip"], variables["limit"]
-        return _Response(
-            {"data": {"questionList": {"totalNum": len(_PROBLEMSET), "data": _PROBLEMSET[skip : skip + limit]}}}
-        )
+        return _build_question_list_response(variables)
     if "question(titleSlug" in query:
         return _build_question_response(query, variables["slug"])
     if "recentAcSubmissionList" in query:
@@ -149,8 +153,11 @@ def fake_api(monkeypatch):
     monkeypatch.setattr(leetcode.requests, "post", _respond_to_post)
 
 
-def test_get_leetcode_problem_information_question_list_item_maps_to_problem_metadata(fake_api):
-    assert leetcode.get_leetcode_problem_information("175") == {
+@pytest.mark.parametrize(
+    "reference", ["175", "combine-two-tables", "https://leetcode.com/problems/combine-two-tables/description/"]
+)
+def test_get_leetcode_problem_information_any_reference_form_maps_to_problem_metadata(fake_api, reference):
+    assert leetcode.get_leetcode_problem_information(reference) == {
         "id": 175,
         "platform": "leetcode",
         "problem_reference": "combine-two-tables",
@@ -162,16 +169,24 @@ def test_get_leetcode_problem_information_question_list_item_maps_to_problem_met
     }
 
 
-def _fail_on_request(*args, **kwargs):
-    raise AssertionError("저장본이 있는데 LeetCode 를 불렀다")
+def _respond_without_problemset(url, json=None, **kwargs):
+    assert "questionList(" not in json["query"] or json["variables"]["filters"], "전체 목록을 받았다"
+    return _respond_to_post(url, json=json, **kwargs)
 
 
-def test_get_leetcode_problem_information_after_memory_reset_reads_stored_snapshot(fake_api, monkeypatch):
-    leetcode.get_leetcode_problem_information("two-sum")
-    leetcode.reset_leetcode_caches()
-    monkeypatch.setattr(leetcode.requests, "post", _fail_on_request)
+# 7 은 70·72·175번이 검색에 걸리지만 7번 문제는 없다.
+@pytest.mark.parametrize("reference", ["7", "no-such-problem"])
+def test_get_leetcode_problem_information_missing_problem_raises_without_problemset_download(
+    fake_api, monkeypatch, reference
+):
+    """전체 목록은 요청이 수십 번이라 받는 데 1분이 넘는다(#286 회귀)."""
+    monkeypatch.setattr(leetcode.requests, "post", _respond_without_problemset)
 
-    assert leetcode.get_leetcode_problem_information("edit-distance")["id"] == 72
+    with pytest.raises(ValueError) as caught:
+        leetcode.get_leetcode_problem_information(reference)
+
+    # LeetCode 장애(UpstreamUnavailableError)도 ValueError 라서 타입까지 본다.
+    assert caught.type is ValueError
 
 
 def test_get_leetcode_problem_statement_html_keeps_pre_lines_and_marks_superscripts(fake_api):
@@ -224,9 +239,9 @@ def test_list_leetcode_problems_null_page_raises_and_caches_nothing(fake_api, mo
     monkeypatch.setattr(leetcode.requests, "post", _return_null_second_page)
     with pytest.raises(UpstreamUnavailableError):
         leetcode.list_leetcode_problems()
-    # 앞 페이지만이라도 저장됐으면 저장본에서 찾아 성공한다.
+    # 앞 페이지만이라도 저장됐으면 저장본을 읽어 성공한다.
     with pytest.raises(UpstreamUnavailableError):
-        leetcode.get_leetcode_problem_information("two-sum")
+        leetcode.get_leetcode_user_submissions("someone", 20)
 
 
 def test_get_leetcode_user_submissions_public_list_keeps_latest_submission_per_problem(fake_api):

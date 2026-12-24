@@ -159,7 +159,7 @@ def _build_lookup(problems: list[dict]) -> dict[tuple[int, str], dict]:
     return lookup
 
 
-_snapshot = ProblemSnapshot("Codeforces", load=_fetch_codeforces_problemset, fetch=_fetch_codeforces_problemset)
+_snapshot = ProblemSnapshot("Codeforces", _fetch_codeforces_problemset)
 
 
 def reset_codeforces_problemset() -> None:
