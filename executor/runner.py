@@ -12,6 +12,9 @@ import tempfile
 import threading
 import time
 
+if os.name == "posix":
+    import resource
+
 MAX_CODE_LENGTH = 50_000
 # stdin 은 파이프 버퍼(리눅스 기본 64KB)보다 클 수 있어 별도 스레드로 쓴다. 상한은 그와
 # 무관하게 메모리를 묶기 위한 것이다.
@@ -107,6 +110,25 @@ def _kill_leftovers() -> None:
             return
 
 
+def _read_limits() -> list[tuple[int, int]]:
+    if os.name != "posix":
+        return []
+    return [resource.getrlimit(getattr(resource, name)) for name in dir(resource) if name.startswith("RLIMIT_")]
+
+
+_INITIAL_LIMITS = _read_limits()
+
+
+def _stop_if_limits_changed() -> None:
+    """제출 코드가 실행기의 자원 상한을 바꿨으면 실행기를 끝낸다. 다음 실행이 그 상한을 물려받는다.
+
+    낮아진 하드 상한은 권한 없이 되돌릴 수 없다. uvicorn 은 SIGTERM 을 받으면 진행 중인 응답을 보내고
+    끝나며, Cloud Run 이 새 인스턴스를 띄운다.
+    """
+    if os.getpid() == 1 and _read_limits() != _INITIAL_LIMITS:
+        os.kill(1, signal.SIGTERM)
+
+
 def _pump(stream, sink: bytearray, truncated: list) -> None:
     try:
         while True:
@@ -155,27 +177,30 @@ def _decode(buffer: bytearray, truncated: bool) -> str:
 def _execute(command: list[str], stdin: bytes, timeout_seconds: int, cwd: str) -> dict:
     """출력 상한·프로세스 그룹 종료를 건 실행. 시간 초과면 exit_code -1."""
     process = _spawn(command, cwd)
-    # start_new_session 이라 자식이 그룹 리더이고 그룹 id 는 자식의 pid 와 같다.
-    # 회수 전에 확보해 둔다 — 회수 뒤에는 pid 로 그룹을 되찾을 수 없다.
-    process_group_id = process.pid if os.name == "posix" else None
-    stdout_buffer, stderr_buffer = bytearray(), bytearray()
-    stdout_truncated, stderr_truncated = [False], [False]
-    workers = [
-        threading.Thread(target=_pump, args=(process.stdout, stdout_buffer, stdout_truncated), daemon=True),
-        threading.Thread(target=_pump, args=(process.stderr, stderr_buffer, stderr_truncated), daemon=True),
-        threading.Thread(target=_feed, args=(process.stdin, stdin), daemon=True),
-    ]
-    for worker in workers:
-        worker.start()
-    timed_out = False
     try:
-        process.wait(timeout=timeout_seconds)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-    # 그룹을 먼저 죽여야 파이프가 닫히고 pump 스레드가 끝난다.
-    _kill_tree(process, process_group_id)
-    exit_code = process.wait()
-    _kill_leftovers()
+        # start_new_session 이라 자식이 그룹 리더이고 그룹 id 는 자식의 pid 와 같다.
+        # 회수 전에 확보해 둔다 — 회수 뒤에는 pid 로 그룹을 되찾을 수 없다.
+        process_group_id = process.pid if os.name == "posix" else None
+        stdout_buffer, stderr_buffer = bytearray(), bytearray()
+        stdout_truncated, stderr_truncated = [False], [False]
+        workers = [
+            threading.Thread(target=_pump, args=(process.stdout, stdout_buffer, stdout_truncated), daemon=True),
+            threading.Thread(target=_pump, args=(process.stderr, stderr_buffer, stderr_truncated), daemon=True),
+            threading.Thread(target=_feed, args=(process.stdin, stdin), daemon=True),
+        ]
+        for worker in workers:
+            worker.start()
+        timed_out = False
+        try:
+            process.wait(timeout=timeout_seconds)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+        # 그룹을 먼저 죽여야 파이프가 닫히고 pump 스레드가 끝난다.
+        _kill_tree(process, process_group_id)
+        exit_code = process.wait()
+    finally:
+        # 예외가 나도 임시 폴더를 지우기 전에 죽인다. 살아서 파일을 계속 만들면 삭제가 끝나지 않는다.
+        _kill_leftovers()
     for worker in workers:
         worker.join(timeout=1)
     if timed_out:
@@ -333,7 +358,8 @@ def run_code(language: str, code: str, stdin: str = "", timeout_seconds: int = 5
         else:
             raise UnsupportedLanguageError(f"지원하지 않는 언어: {language}")
     finally:
-        # 실행 도중 예외가 나면 _execute 의 정리에 닿지 않아 제출 코드가 살아남는다.
+        # 컴파일 단계에서 예외가 나면 컴파일러가 남는다.
         _kill_leftovers()
+        _stop_if_limits_changed()
     result["elapsed_milliseconds"] = int((time.time() - start) * 1000)
     return result

@@ -73,16 +73,42 @@ def test_run_code_as_container_init_kills_every_other_process(kills_as_container
 
 
 @pytest.mark.skipif(os.name != "posix", reason="모든 프로세스 종료는 POSIX 경로다")
-def test_run_code_worker_thread_fails_to_start_still_kills_every_other_process(monkeypatch, kills_as_container_init):
+def test_run_code_worker_thread_fails_to_start_kills_before_removing_temporary_directory(
+    monkeypatch, kills_as_container_init, tmp_path
+):
+    """제출 코드가 살아서 파일을 계속 만들면 임시 폴더 삭제가 끝나지 않아 종료에 닿지 못한다."""
+    temporary_root = tmp_path / "executor"
+    temporary_root.mkdir()
+    directories_at_kill = []
+    record_kill = runner.os.kill
+
+    def kill(pid, signal_number):
+        directories_at_kill.append(os.listdir(temporary_root))
+        record_kill(pid, signal_number)
+
     def fail_to_start(thread):
         raise RuntimeError("can't start new thread")
 
+    monkeypatch.setattr(runner.tempfile, "tempdir", str(temporary_root))
+    monkeypatch.setattr(runner.os, "kill", kill)
     monkeypatch.setattr(runner.threading.Thread, "start", fail_to_start)
 
     with pytest.raises(RuntimeError):
         run_code("Python 3", "print('done')", "", 5)
 
     assert set(kills_as_container_init) == {(-1, signal.SIGKILL)}
+    assert len(directories_at_kill[0]) == 1
+
+
+@pytest.mark.skipif(os.name != "posix", reason="자원 상한은 POSIX 에만 있다")
+def test_run_code_changed_limits_stops_the_container(monkeypatch, kills_as_container_init):
+    """제출 코드가 실행기의 CPU 상한을 낮추면 다음 요청의 정답 코드가 중간에 죽는다."""
+    monkeypatch.setattr(runner, "_INITIAL_LIMITS", [])
+
+    result = run_code("Python 3", "print('done')", "", 5)
+
+    assert result["stdout"].strip() == "done"
+    assert kills_as_container_init[-1] == (1, signal.SIGTERM)
 
 
 class _HangingCompiler:
