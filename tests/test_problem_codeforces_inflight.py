@@ -19,6 +19,8 @@ _STATEMENT_PAGE = (
 
 
 class _PageResponse:
+    url = "https://codeforces.com/contest/4/problem/A"
+
     def __init__(self, content: bytes):
         self.content = content
 

@@ -76,7 +76,7 @@ def _resolve_remote(platform: str, problem_reference: str | None) -> dict:
         return getattr(api_client, fetch_name)(problem_reference.strip())
     except api_client.UpstreamUnavailableError as e:
         raise HTTPException(status_code=502, detail=str(e)) from e
-    except ValueError as e:
+    except (ValueError, api_client.ProblemNotFoundError) as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"{label} 문제 조회 실패 ({type(e).__name__})") from e

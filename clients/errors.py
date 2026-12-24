@@ -11,7 +11,7 @@ class UpstreamUnavailableError(ValueError):
 
 
 class ProblemNotFoundError(LookupError):
-    """형식은 맞지만 그 사이트에 없는 문제다.
+    """형식은 맞지만 그 사이트에 없는 문제다. Codeforces 뷰어와 예제는 본문을 볼 수 없는 문제(PDF, 로그인)에도 던진다.
 
-    다시 시도해도 성공하지 않으므로 502 로 내지 않는다(뷰어·예제·채점은 404, 번호 찾기는 400).
+    다시 시도해도 성공하지 않으므로 502 로 내지 않는다(뷰어·예제·채점은 404, 번호 찾기와 Codeforces 리뷰는 400).
     """
