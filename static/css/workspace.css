@@ -152,8 +152,10 @@
 .CodeMirror-linenumber {
   color: var(--fg-dim);
 }
+/* 굵어진 만큼 왼쪽으로 당겨 글자 사이 가운데에 둔다 */
 .CodeMirror-cursor {
-  border-left-color: var(--fg);
+  border-left: var(--bw-2) solid var(--fg);
+  margin-left: calc(-1 * var(--bw));
 }
 .CodeMirror-selected {
   background: var(--accent-weak);
@@ -164,10 +166,10 @@
 .CodeMirror-activeline-background {
   background: var(--surface-2);
 }
+/* 테두리를 그리면 세로선이 커서와 겹쳐 커서가 괄호 앞인지 뒤인지 보이지 않는다 */
 div.CodeMirror span.CodeMirror-matchingbracket {
   color: inherit;
-  background: var(--accent-weak);
-  outline: var(--bw) solid var(--accent);
+  background: var(--code-bracket-fill);
 }
 
 /* 글자 강조 — CodeMirror 기본 테마(cm-s-default)의 색을 토큰으로 바꾼다 */
@@ -272,6 +274,10 @@ div.CodeMirror span.CodeMirror-matchingbracket {
   .viewer {
     left: var(--w-sidebar-folded);
   }
+}
+/* 뒤 화면은 창에 가려 있으므로 스크롤바와 휠 스크롤을 막는다. 보던 위치는 그대로 남는다. */
+body:has(> .viewer:not(.hidden)) {
+  overflow: hidden;
 }
 /* 창을 열 때 포커스를 받는 자리일 뿐 누를 수 있는 것이 아니다 */
 #pm-title:focus {

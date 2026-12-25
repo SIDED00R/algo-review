@@ -318,6 +318,7 @@
   --code-number: #b4540a;
   --code-name: #1660b8;
   --code-comment: #617085;
+  --code-bracket-fill: color-mix(in srgb, var(--accent) 24%, var(--surface-1));
 
   /* 옛 Codeforces 수식은 투명 배경의 검은 그림이라 어두운 화면에서 뒤집는다 */
   --formula-image-filter: none;
@@ -401,6 +402,7 @@
   --code-number: #f3b27a;
   --code-name: #8cc3f8;
   --code-comment: #9fb0c4;
+  --code-bracket-fill: color-mix(in srgb, var(--accent) 50%, var(--surface-1));
 
   --formula-image-filter: invert(1);
 }
