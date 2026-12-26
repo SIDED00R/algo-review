@@ -11,6 +11,8 @@ const PROBLEM_SECTIONS = [
 const problemModalBody = document.querySelector('#problem-modal .pm-body');
 
 let currentProblem = null;
+// 창을 열기 전 뒤 화면의 스크롤 위치. 창이 닫혀 있으면 null 이다.
+let pageScrollTop = null;
 
 // 수식 이미지 마커(⟦img:URL⟧)를 <img> 로 되살린다. escapeHtml 이후에 호출해야 URL 이
 // 속성값으로 안전하고, http(s) 만 매치해 javascript: 스킴을 배제한다.
@@ -121,6 +123,8 @@ function renderProblemHeader(problem, data = {}, details = []) {
 
 // 응답을 받기 전의 빈 뷰어 — 앞 문제의 본문·예제 결과·커스텀 예제를 지운다.
 function resetProblemModal(problem) {
+  // 창이 보이면 뒤 화면이 스크롤바 폭만큼 넓어져 위치가 바뀔 수 있다 — 그 전에 읽는다.
+  pageScrollTop ??= window.scrollY;
   document.getElementById('problem-modal').classList.remove('hidden');
   syncWorkingLayout();
   renderProblemHeader(problem);
@@ -368,6 +372,8 @@ async function loadViewerProblem(problem, specification) {
 function closeProblemModal() {
   document.getElementById('problem-modal').classList.add('hidden');
   syncWorkingLayout();
+  window.scrollTo(0, pageScrollTop);
+  pageScrollTop = null;
   flushProblemNote();
   stopSolveTimer();
   // unbindDraft 는 대기 중인 임시 저장을 먼저 보낸다. 홈의 '이어서 풀기'는 그 저장이 끝난 뒤에 바뀐다.

@@ -157,6 +157,8 @@
     keepInView();
   }).observe(scratchWindow);
   window.addEventListener('resize', keepInView);
+  // 스크롤바가 생기거나 없어져 화면 폭이 바뀔 때는 resize 가 나지 않는다.
+  new ResizeObserver(keepInView).observe(document.documentElement);
 
   document
     .getElementById('scratch-open-btn')
