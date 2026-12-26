@@ -275,7 +275,7 @@ div.CodeMirror span.CodeMirror-matchingbracket {
     left: var(--w-sidebar-folded);
   }
 }
-/* 뒤 화면은 창에 가려 있으므로 스크롤바와 휠 스크롤을 막는다. 보던 위치는 그대로 남는다. */
+/* 뒤 화면은 창에 가려 있으므로 스크롤바와 휠 스크롤을 막는다. 보던 위치는 problem-modal.js 가 되돌린다. */
 body:has(> .viewer:not(.hidden)) {
   overflow: hidden;
 }
