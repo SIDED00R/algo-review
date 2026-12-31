@@ -2,6 +2,10 @@
 
 백준, Codeforces, LeetCode 풀이 코드를 AI로 리뷰하고, 쌓인 기록에서 약한 태그를 찾아 문제를 추천하는 웹앱입니다.
 
+https://github.com/user-attachments/assets/ca76e888-f0e6-4855-a73c-4a23894ded32
+
+문제를 찾아 풀고, 예제를 실행하고, AI 리뷰와 추천을 받는 과정입니다. 화면의 기록은 시연용으로 만든 것이고, AI 리뷰를 기다리는 시간은 잘라 냈습니다.
+
 ```bash
 pip install -U -r requirements.txt
 python -m uvicorn server:application --reload --port 8080
