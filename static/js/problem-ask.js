@@ -87,6 +87,7 @@ async function askAboutProblem() {
   if (askButton.disabled) return;
 
   const answerElement = appendAskTurn(question);
+  questionInput.value = '';
   setLoading(askButton, true);
 
   let data;
@@ -103,6 +104,8 @@ async function askAboutProblem() {
   } catch (e) {
     if (askProblem !== problem) return;
     answerElement.innerHTML = `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
+    // 다시 보낼 수 있게 되돌린다. 기다리는 사이 새로 쓴 글은 덮어쓰지 않는다.
+    if (!questionInput.value) questionInput.value = question;
     return;
   } finally {
     if (askProblem === problem) setLoading(askButton, false);
@@ -110,7 +113,6 @@ async function askAboutProblem() {
   // 기다리는 사이 다른 문제를 열었으면 그 대화에 끼우지 않는다.
   if (askProblem !== problem) return;
   askTurns.push({question, answer: data.answer});
-  questionInput.value = '';
   renderAskAnswer(answerElement, data);
 }
 
@@ -118,8 +120,8 @@ document
   .getElementById('pm-ask-btn')
   .addEventListener('click', askAboutProblem);
 document.getElementById('pm-ask-input').addEventListener('keydown', event => {
-  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-    event.preventDefault();
-    askAboutProblem();
-  }
+  // 한글을 조합하는 중의 Enter 는 글자를 확정하는 키다.
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  askAboutProblem();
 });
