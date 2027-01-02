@@ -122,6 +122,9 @@ document
 document.getElementById('pm-ask-input').addEventListener('keydown', event => {
   // 한글을 조합하는 중의 Enter 는 글자를 확정하는 키다.
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+  // 폰 키보드는 Shift+Enter 를 누를 수 없어 Enter 를 줄바꿈으로 둔다.
+  const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
+  if (isTouchDevice && !event.ctrlKey && !event.metaKey) return;
   event.preventDefault();
   askAboutProblem();
 });
