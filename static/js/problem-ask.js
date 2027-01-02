@@ -105,7 +105,7 @@ async function askAboutProblem() {
     if (askProblem !== problem) return;
     answerElement.innerHTML = `<div class="alert alert-error">${escapeHtml(e.message)}</div>`;
     // 다시 보낼 수 있게 되돌린다. 기다리는 사이 새로 쓴 글은 덮어쓰지 않는다.
-    if (!questionInput.value) questionInput.value = question;
+    if (!questionInput.value.trim()) questionInput.value = question;
     return;
   } finally {
     if (askProblem === problem) setLoading(askButton, false);
